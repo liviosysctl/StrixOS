@@ -86,7 +86,7 @@ lib.mkIf config.${id}.apps.terminal.enable {
       else
         # Without the owl no image support either (ImageMagick and its codecs), and no shell
         # completions: they run Python, another 140 MB
-        pkgs.fastfetchMinimal.overrideAttrs (old: {
+        pkgs.fastfetch-unwrapped.overrideAttrs (old: {
           postInstall = (old.postInstall or "") + ''
             rm -r $out/share/bash-completion $out/share/zsh $out/share/fish
           '';
