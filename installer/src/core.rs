@@ -439,7 +439,7 @@ fn steps(job: &mut Install, opts: &Options) -> Result<(), String> {
     }
     let swap = checks::swap_size(ram, answers.hibernation);
     job.log.line(&format!(
-        "Installing on {place} ({} GiB{}), swap {swap}, encryption {}, hibernation {}",
+        "Installing on {place} ({} GiB{}), swap {swap}, encryption {}, hibernation {}, clean root {}",
         bytes >> 30,
         if plan.is_some() {
             ", the rest of the disk stays"
@@ -447,7 +447,8 @@ fn steps(job: &mut Install, opts: &Options) -> Result<(), String> {
             ""
         },
         answers.encrypt,
-        answers.hibernation
+        answers.hibernation,
+        answers.clean_root
     ));
 
     job.step(2);
@@ -553,7 +554,17 @@ fn steps(job: &mut Install, opts: &Options) -> Result<(), String> {
 
     job.step(7);
     let line = format!("{}:{password}\n", answers.user_name);
-    let args = in_target("chpasswd");
+    // With Clean Root the hash goes to /persist at once: the next activation (nixos-enter runs
+    // one every time) writes /etc/shadow from there and would lock the user otherwise
+    let set = if answers.clean_root {
+        format!(
+            "chpasswd && {}-persist keep-password --user {}",
+            env.id, answers.user_name
+        )
+    } else {
+        "chpasswd".into()
+    };
+    let args = in_target(&set);
     job.run_with_input(
         "nixos-enter",
         &args.each_ref().map(String::as_str),
@@ -571,6 +582,13 @@ fn steps(job: &mut Install, opts: &Options) -> Result<(), String> {
 
     job.step(9);
     let (code, from_disk) = secure_boot(job)?;
+    if answers.clean_root {
+        // The first boot starts from an empty root: the configuration, the user map, the Secure
+        // Boot key and the time zone have to be in /persist by then
+        let args = in_target(&format!("{}-persist keep-all", env.id));
+        job.run("nixos-enter", &args.each_ref().map(String::as_str))
+            .map_err(|_| "Keeping the system for Clean Root failed.".to_string())?;
+    }
     unsafe { libc::sync() };
     if opts.unmount {
         job.release_disk();

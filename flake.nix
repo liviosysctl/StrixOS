@@ -317,6 +317,11 @@
         # The installer on an empty disk, then the installed disk booted.
         # Needs a clean, committed tree. nix build .#tests.install -L
         install = import ./tests/install.nix { inherit self pkgs; };
+        # The same with Clean Root: what /persist keeps, a reboot that forgets the rest
+        install-clean-root = import ./tests/install.nix {
+          inherit self pkgs;
+          cleanRoot = true;
+        };
         # A server: networkd, SSH with keys only, the terminal in the colors of its god
         server = import ./tests/server-vm.nix { inherit self pkgs; };
         # A host of Incus: pool, network, profile and a container of the distribution

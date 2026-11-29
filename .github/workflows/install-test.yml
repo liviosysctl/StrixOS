@@ -48,6 +48,9 @@ jobs:
       - name: Install test
         run: nix build .#tests.install -L
 
+      - name: Install test with Clean Root
+        run: nix build .#tests.install-clean-root -L
+
       # A server: networkd, SSH with keys only, the terminal of the desktop, the automatic
       # rollback; then a host of Incus with a container of the distribution (minutes each)
       - name: Server test

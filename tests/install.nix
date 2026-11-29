@@ -1,7 +1,10 @@
 # The installer core on an empty disk, then the installed disk booted on its
-# own: passphrase, login, swap, /etc/nixos.
+# own: passphrase, login, swap, /etc/nixos. With cleanRoot (tests.install-clean-root)
+# the machine has Clean Root: what the installer kept in /persist, a file in / gone
+# after a reboot, the password and a changed time zone still there.
 #
 #   nix build .#tests.install -L
+#   nix build .#tests.install-clean-root -L
 #
 # Not part of nix flake check: two VM boots and a full install take 15 to 30
 # minutes with KVM. CI runs it every night (.github/workflows/install-test.yml).
@@ -15,7 +18,11 @@
 #
 # Needs a clean, committed tree: the installer writes a flake.lock that points
 # at this commit (machine-lock), which only exists with self.rev.
-{ self, pkgs }:
+{
+  self,
+  pkgs,
+  cleanRoot ? false,
+}:
 
 let
   inherit (pkgs) lib;
@@ -48,6 +55,7 @@ let
       disk = "/dev/vda";
       encrypt = true;
       hibernation = true;
+      inherit cleanRoot;
       # Chosen at random without it; fixed here so machine.nix can be compared
       labelSuffix = "test";
     }
@@ -75,9 +83,10 @@ let
   # What the installer must write as machine.nix. The test compares it with
   # the written file, so the rendering is tested too.
   machineNix = builtins.toFile "machine.nix" (
-    builtins.replaceStrings [ "@distroId@" "@stateVersion@" ] [ id lib.trivial.release ] (
-      builtins.readFile ./fixtures/machine.nix
-    )
+    builtins.replaceStrings
+      [ "@distroId@" "@stateVersion@" "@cleanRoot@" ]
+      [ id lib.trivial.release (lib.boolToString cleanRoot) ]
+      (builtins.readFile ./fixtures/machine.nix)
   );
 
   # The system the installer will build, from the same files as /etc/nixos
@@ -104,7 +113,7 @@ let
   };
 in
 pkgs.testers.runNixOSTest {
-  name = "${id}-install";
+  name = "${id}-install" + lib.optionalString cleanRoot "-clean-root";
 
   nodes.installer =
     { lib, ... }:
@@ -204,6 +213,14 @@ pkgs.testers.runNixOSTest {
         installer.succeed("cmp ${machineLock} /mnt/etc/nixos/flake.lock")
         installer.succeed("test \"$(stat -c '%U %a' /mnt/etc/nixos/machine.nix)\" = 'root 644'")
 
+    if ${if cleanRoot then "True" else "False"}:
+        with subtest("what the first boot needs is in /persist"):
+            installer.succeed("diff -u ${machineNix} /mnt/persist/etc/nixos/machine.nix >&2")
+            installer.succeed("test \"$(stat -c '%a' /mnt/persist/secrets/passwd-test)\" = 600")
+            installer.succeed("grep -q '^\\$' /mnt/persist/secrets/passwd-test")
+            installer.succeed("test \"$(readlink /mnt/persist/etc/localtime)\" = /etc/zoneinfo/Europe/Zurich")
+            installer.succeed("test -s /mnt/persist/var/lib/nixos/uid-map")
+
     with subtest("no secret is left behind"):
         installer.fail("grep -rqs ${password} /mnt/etc/nixos /mnt/var/log/${id}-install.log")
         installer.fail("test -e /run/${id}-install/user.pass")
@@ -218,14 +235,17 @@ pkgs.testers.runNixOSTest {
         )
         installer.shutdown()
 
+    def unlock():
+        target.wait_for_console_text("Please enter passphrase")
+        target.send_console("${password}\n")
+        target.wait_for_unit("multi-user.target")
+
     # Same disk, now booted from its own boot loader
     target.state_dir = installer.state_dir
     target.start()
 
     with subtest("the passphrase opens the disk"):
-        target.wait_for_console_text("Please enter passphrase")
-        target.send_console("${password}\n")
-        target.wait_for_unit("multi-user.target")
+        unlock()
 
     with subtest("the installed system"):
         target.succeed("test \"$(hostname)\" = ${id}-test")
@@ -234,6 +254,29 @@ pkgs.testers.runNixOSTest {
         target.succeed("findmnt -no OPTIONS /home | grep -q subvol=/@home")
         target.succeed("test -f /etc/nixos/flake.lock")
         target.succeed("test \"$(readlink -f /run/current-system)\" = ${expected.config.system.build.toplevel}")
+
+    if ${if cleanRoot then "True" else "False"}:
+        with subtest("Clean Root: the first boot started empty"):
+            target.succeed("findmnt -no OPTIONS / | grep -q subvol=/@root")
+            target.succeed("findmnt /etc/nixos")
+            target.succeed("test \"$(getent shadow test | cut -d: -f2)\" = \"$(cat /persist/secrets/passwd-test)\"")
+            # The root of the installation, kept aside by the first boot
+            target.succeed("btrfs subvolume list / | grep -q ' path @old-roots/'")
+            target.succeed("test \"$(readlink /etc/localtime)\" = /etc/zoneinfo/Europe/Zurich")
+
+        with subtest("Clean Root: a reboot keeps only what is kept"):
+            target.succeed(
+                "touch /etc/clean-root-probe /home/test/kept-probe",
+                "timedatectl set-timezone Asia/Tokyo",
+            )
+            target.wait_until_succeeds("test \"$(readlink /persist/etc/localtime)\" = /etc/zoneinfo/Asia/Tokyo")
+            target.shutdown()
+            target.start()
+            unlock()
+            target.fail("test -e /etc/clean-root-probe")
+            target.succeed("test -e /home/test/kept-probe")
+            target.succeed("test \"$(readlink /etc/localtime)\" = /etc/zoneinfo/Asia/Tokyo")
+            target.succeed("test \"$(getent shadow test | cut -d: -f2)\" = \"$(cat /persist/secrets/passwd-test)\"")
 
     target.shutdown()
   '';
