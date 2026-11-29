@@ -41,6 +41,7 @@ Sources and licences of every picture are in [docs/images/README.md](docs/images
 | `lib/mk-server.nix` | `lib.mkServer`: builds a server without a screen, on a machine of its own (`bare-metal`), as a system container (`incus-container`) or as a VM in Incus (`incus-vm`). |
 | `modules/` | The distro modules, a folder per area and a `default.nix` in each that lists its files: `core` (what every machine has: os-release, base system, the binary cache, the tools), `boot`, `hardware` (firmware, the newest kernel, memory, heat), `storage`, `desktop` (the session of a user), `apps` (the terminal's tools, Neovim, the packages of `apps.json`, nix-ld for programs built for other systems), `server` (what a server has instead of the desktop: SSH with keys only, systemd-networkd, nftables, `strix-activate`, the targets of `lib.mkServer`, Incus on a bare-metal host). |
 | `modules/storage/btrfs.nix` | Disk layout with disko: GPT, ESP, optional LUKS, btrfs with flat subvolumes, Snapper for `/home`, hibernation. |
+| `modules/storage/impermanence.nix`, `packages/persist/` | Clean Root: `/` starts empty at every boot and only what the module lists survives, from the `@persist` subvolume (with [impermanence](https://github.com/nix-community/impermanence)). `strix-persist` (Rust) makes the new root in the initrd, keeps the password and the time zone, copies what is kept into `/persist` (`keep-all`) and lists what the next boot would take (`lost`). |
 | `modules/boot/loader.nix` | GRUB as the boot loader: hidden menu, shown for a few seconds when Windows or another system is found; drawn in the selected theme. |
 | `modules/boot/splash.nix` | Graphical boot with Plymouth: wordmark, progress line, a styled passphrase field. |
 | `modules/desktop/theme.nix` | The theme engine on the system: the `strix-theme` command, the service that applies the theme at boot, the boot splash that follows it. |
@@ -122,7 +123,7 @@ Commit and push before building a release ISO. Only an ISO from a clean tree wit
 
 ## Installing
 
-Boot the ISO: the installer's window opens by itself. Language and keyboard, the network (Wi-Fi right there if there is no cable), time zone, disk, encryption and hibernation, you and the computer, a summary; it only starts after you tick what will be erased. The window shows each step, and at the end the code for Secure Boot when it is on.
+Boot the ISO: the installer's window opens by itself. Language and keyboard, the network (Wi-Fi right there if there is no cable), time zone, disk, encryption, hibernation and Clean Root, you and the computer, a summary; it only starts after you tick what will be erased. The window shows each step, and at the end the code for Secure Boot when it is on.
 
 Strix takes the whole disk, or one partition or free space on it, next to Windows: shrink C: in Windows first (Disk Management), leave the space free or make it a D:, then pick that in the installer. Only the chosen partition is deleted; Strix makes its own ESP and system partition there, and Windows keeps its own ESP. Windows itself, its ESP, recovery and reserved partitions, BitLocker volumes and anything in use show in the list but cannot be picked. GRUB finds Windows and shows its menu for a few seconds at every start.
 
@@ -139,11 +140,32 @@ sudo strix-install --core --answers answers.json
 {
   "hostName": "laptop", "timeZone": "Europe/Zurich", "locale": "de_CH.UTF-8", "keyboard": "ch",
   "user": { "name": "livio", "fullName": "Livio" },
-  "disk": "/dev/disk/by-id/nvme-...", "encrypt": true, "hibernation": false
+  "disk": "/dev/disk/by-id/nvme-...", "encrypt": true, "hibernation": false, "cleanRoot": true
 }
 ```
 
-Without `space` the whole disk is used. Next to Windows, `"space": { "start": ..., "end": ... }` names a partition or free space by its first and last sector, as `--facts` lists them under the disk's `spaces`.
+Without `space` the whole disk is used, without `cleanRoot` the machine has no Clean Root. Next to Windows, `"space": { "start": ..., "end": ... }` names a partition or free space by its first and last sector, as `--facts` lists them under the disk's `spaces`.
+
+### Clean Root
+
+With Clean Root, `/` starts empty at every boot. The root of the last boot is kept aside in `@old-roots` for 30 days (`strix.impermanence.keepDays`), and only what `modules/storage/impermanence.nix` lists comes back, bind-mounted from `/persist`: the configuration in `/etc/nixos`, Wi-Fi and Bluetooth, the state of systemd and of Strix, the SSH host keys, the time zone. `/home`, `/nix`, `/var/log` and the swap are subvolumes of their own and are never touched. More paths go into `strix.impermanence.directories` and `files` in `machine.nix`; `strix-persist lost` lists what the next boot would take.
+
+The password is read from `/persist/secrets` at every boot, users are fixed by the configuration. `passwd` works as before: a path unit copies the new hash there.
+
+A machine that already runs Strix switches like this (the device is the one `/` is mounted from, `/dev/mapper/cryptsystem` with encryption):
+
+```sh
+dev=$(findmnt -no SOURCE / | sed 's/\[.*//')
+sudo mount -o subvolid=5 "$dev" /mnt && sudo btrfs subvolume create /mnt/@persist && sudo umount /mnt
+sudo mkdir -p /persist && sudo mount -o subvol=@persist "$dev" /persist
+# in /etc/nixos/machine.nix: strix.impermanence.enable = true;
+sudo strix-rebuild boot
+sudo /nix/var/nix/profiles/system/sw/bin/strix-persist keep-all \
+  --list /nix/var/nix/profiles/system/etc/strix/persist.list
+reboot
+```
+
+`keep-all` copies everything that is kept into `/persist` as it is now, the password too; the installer does the same before the first boot.
 
 ## Development
 
@@ -156,8 +178,10 @@ The dev shell activates the commit hook and has the Rust tools for the theme eng
 ```sh
 nix flake check                                       # fast checks, also run by CI on every push
 (cd packages/theme-engine && cargo test && cargo clippy --all-targets -- -D warnings)
+(cd packages/persist && cargo test && cargo clippy --all-targets -- -D warnings)
 nix build .#tests.theme -L                            # the theme engine in a VM, needs KVM
 nix build .#tests.install -L                          # install on an empty disk and boot it, needs KVM
+nix build .#tests.install-clean-root -L               # the same with Clean Root, and a reboot that forgets, needs KVM
 nix build .#tests.server -L                           # a server: networkd, SSH with keys only, the terminal, rollback, needs KVM
 nix build .#tests.incus -L                            # a host of Incus with a container of the distribution, needs KVM
 ```
