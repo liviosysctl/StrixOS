@@ -11,18 +11,29 @@ let
   cfg = config.${branding.id};
 in
 {
-  options.${branding.id}.user = {
-    name = lib.mkOption {
-      type = lib.types.strMatching "^[a-z_][a-z0-9_-]{0,31}$";
-      example = "livio";
-      description = "Login name of the main user.";
+  options.${branding.id} = {
+    user = {
+      name = lib.mkOption {
+        type = lib.types.strMatching "^[a-z_][a-z0-9_-]{0,31}$";
+        example = "livio";
+        description = "Login name of the main user.";
+      };
+
+      description = lib.mkOption {
+        type = lib.types.str;
+        default = "";
+        example = "Livio";
+        description = "Display name, shown at login.";
+      };
     };
 
-    description = lib.mkOption {
-      type = lib.types.str;
-      default = "";
-      example = "Livio";
-      description = "Display name, shown at login.";
+    offlineSources = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Keep the sources of the distro and its inputs in the store (about 200 MB), so /etc/nixos
+        can be rebuilt without a network. A server built on another machine does without.
+      '';
     };
   };
 
@@ -39,14 +50,12 @@ in
       options = "--delete-older-than 30d";
     };
 
-    # Keep the sources of the distro and its inputs in the store, so /etc/nixos
-    # can be rebuilt without a network.
-    system.extraDependencies = [
-      distroFlake.outPath
-    ]
-    ++ map (input: input.outPath) (lib.attrValues distroFlake.inputs);
+    system.extraDependencies = lib.optionals cfg.offlineSources (
+      [ distroFlake.outPath ] ++ map (input: input.outPath) (lib.attrValues distroFlake.inputs)
+    );
 
-    networking.networkmanager.enable = true;
+    # A server takes systemd-networkd instead (modules/server)
+    networking.networkmanager.enable = lib.mkDefault true;
 
     # SSH is on, so the machine can be reached from another computer right
     # after the install. Logging in needs the user's password, root cannot log
@@ -77,9 +86,9 @@ in
       inherit (cfg.user) description;
       extraGroups = [
         "wheel"
-        "networkmanager"
-      ];
+      ]
+      ++ lib.optional config.networking.networkmanager.enable "networkmanager";
     };
-    security.sudo.wheelNeedsPassword = true;
+    security.sudo.wheelNeedsPassword = lib.mkDefault true;
   };
 }

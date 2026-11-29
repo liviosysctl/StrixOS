@@ -7,6 +7,7 @@
 # names the package that has it. Both look it up in an index of every command in nixpkgs, which
 # is built upstream every week (flake input nix-index-database) instead of on the machine.
 {
+  config,
   lib,
   pkgs,
   distroFlake,
@@ -59,95 +60,101 @@ in
 {
   imports = [ distroFlake.inputs.nix-index-database.nixosModules.nix-index ];
 
-  # The small index, with only the commands, is enough for both
-  programs.nix-index-database.comma.enable = true;
-  programs.nix-index.package =
-    distroFlake.inputs.nix-index-database.packages.${pkgs.stdenv.hostPlatform.system}.nix-index-with-small-db;
-
-  environment.systemPackages = with pkgs; [
-    eza
-    bat
-    ripgrep
-    fd
-    fzf
-    (lib.hiPrio lazygit)
-    pkgs.lazygit
-    git
-    wget
-    curl
-    pciutils
-    usbutils
-    parted
-  ];
-
-  environment.shellAliases = {
-    ls = "eza --icons=auto --group-directories-first";
-    ll = "eza --icons=auto --group-directories-first --long --git";
-    la = "eza --icons=auto --group-directories-first --long --git --all";
-    tree = "eza --icons=auto --tree";
-    lg = "lazygit";
-    ff = "fastfetch";
+  options.${id}.apps.git = lib.mkPackageOption pkgs "git" {
+    extraDescription = "A server takes gitMinimal: no Perl, Python and manuals (about 100 MB).";
   };
 
-  # zsh is the shell of every user: suggestions from the history while typing, commands colored
-  # as they are typed, a menu on Tab. The colors are the terminal's, so they follow the theme.
-  users.defaultUserShell = pkgs.zsh;
-  programs.zsh = {
-    enable = true;
-    enableCompletion = true;
-    autosuggestions.enable = true;
-    syntaxHighlighting.enable = true;
-    histSize = 10000;
-    setOptions = [
-      "HIST_IGNORE_ALL_DUPS"
-      "HIST_IGNORE_SPACE"
-      "SHARE_HISTORY"
-      "AUTO_CD"
-      "INTERACTIVE_COMMENTS"
+  config = {
+    # The small index, with only the commands, is enough for both
+    programs.nix-index-database.comma.enable = true;
+    programs.nix-index.package =
+      distroFlake.inputs.nix-index-database.packages.${pkgs.stdenv.hostPlatform.system}.nix-index-with-small-db;
+
+    environment.systemPackages = with pkgs; [
+      eza
+      bat
+      ripgrep
+      fd
+      fzf
+      (lib.hiPrio lazygit)
+      pkgs.lazygit
+      config.${id}.apps.git
+      wget
+      curl
+      pciutils
+      usbutils
+      parted
     ];
-    # No questions at the first start of a user without a .zshrc
-    shellInit = "zsh-newuser-install() { :; }";
-    interactiveShellInit = ''
-      zstyle ':completion:*' menu select
-      zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}'
-      bindkey -e
-      # Up and Down look through the history for what is already typed
-      autoload -Uz up-line-or-beginning-search down-line-or-beginning-search
-      zle -N up-line-or-beginning-search
-      zle -N down-line-or-beginning-search
-      bindkey '^[[A' up-line-or-beginning-search
-      bindkey '^[[B' down-line-or-beginning-search
-      bindkey '^[[1;5C' forward-word
-      bindkey '^[[1;5D' backward-word
-      bindkey '^[[H' beginning-of-line
-      bindkey '^[[F' end-of-line
-      bindkey '^[[3~' delete-char
-      # The colors of the theme for eza, ls and fzf (shell.sh of the theme engine), before every
-      # prompt, so a change of theme shows at once
+
+    environment.shellAliases = {
+      ls = "eza --icons=auto --group-directories-first";
+      ll = "eza --icons=auto --group-directories-first --long --git";
+      la = "eza --icons=auto --group-directories-first --long --git --all";
+      tree = "eza --icons=auto --tree";
+      lg = "lazygit";
+      ff = "fastfetch";
+    };
+
+    # zsh is the shell of every user: suggestions from the history while typing, commands colored
+    # as they are typed, a menu on Tab. The colors are the terminal's, so they follow the theme.
+    users.defaultUserShell = pkgs.zsh;
+    programs.zsh = {
+      enable = true;
+      enableCompletion = true;
+      autosuggestions.enable = true;
+      syntaxHighlighting.enable = true;
+      histSize = 10000;
+      setOptions = [
+        "HIST_IGNORE_ALL_DUPS"
+        "HIST_IGNORE_SPACE"
+        "SHARE_HISTORY"
+        "AUTO_CD"
+        "INTERACTIVE_COMMENTS"
+      ];
+      # No questions at the first start of a user without a .zshrc
+      shellInit = "zsh-newuser-install() { :; }";
+      interactiveShellInit = ''
+        zstyle ':completion:*' menu select
+        zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}'
+        bindkey -e
+        # Up and Down look through the history for what is already typed
+        autoload -Uz up-line-or-beginning-search down-line-or-beginning-search
+        zle -N up-line-or-beginning-search
+        zle -N down-line-or-beginning-search
+        bindkey '^[[A' up-line-or-beginning-search
+        bindkey '^[[B' down-line-or-beginning-search
+        bindkey '^[[1;5C' forward-word
+        bindkey '^[[1;5D' backward-word
+        bindkey '^[[H' beginning-of-line
+        bindkey '^[[F' end-of-line
+        bindkey '^[[3~' delete-char
+        # The colors of the theme for eza, ls and fzf (shell.sh of the theme engine), before every
+        # prompt, so a change of theme shows at once
+        ${id}_colors() { ${colors} }
+        autoload -Uz add-zsh-hook
+        add-zsh-hook precmd ${id}_colors
+      '';
+    };
+
+    # Ctrl R looks through the history with fzf, Ctrl T through the files, ** Tab completes
+    programs.fzf = {
+      keybindings = true;
+      fuzzyCompletion = true;
+    };
+
+    programs.bash.interactiveShellInit = ''
       ${id}_colors() { ${colors} }
-      autoload -Uz add-zsh-hook
-      add-zsh-hook precmd ${id}_colors
+      PROMPT_COMMAND="${id}_colors''${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
     '';
-  };
 
-  # Ctrl R looks through the history with fzf, Ctrl T through the files, ** Tab completes
-  programs.fzf = {
-    keybindings = true;
-    fuzzyCompletion = true;
-  };
+    # bat in the colors of the terminal, so it follows the theme; plain when piped
+    environment.variables.BAT_THEME = "ansi";
 
-  programs.bash.interactiveShellInit = ''
-    ${id}_colors() { ${colors} }
-    PROMPT_COMMAND="${id}_colors''${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
-  '';
-
-  # bat in the colors of the terminal, so it follows the theme; plain when piped
-  environment.variables.BAT_THEME = "ansi";
-
-  # The environment of a project when entering its folder (.envrc, `use flake`)
-  programs.direnv = {
-    enable = lib.mkDefault true;
-    nix-direnv.enable = true;
-    silent = true;
+    # The environment of a project when entering its folder (.envrc, `use flake`)
+    programs.direnv = {
+      enable = lib.mkDefault true;
+      nix-direnv.enable = true;
+      silent = true;
+    };
   };
 }
