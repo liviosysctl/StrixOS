@@ -70,7 +70,7 @@ let
     type: key: keyColor: extra:
     { inherit type key keyColor; } // extra;
 in
-{
+lib.mkIf config.${id}.apps.terminal.enable {
   # The wrapper first: its bin/fastfetch wins over the one of the package
   environment.systemPackages = [
     (
@@ -84,7 +84,13 @@ in
           meta.mainProgram = "fastfetch";
         }
       else
-        pkgs.fastfetch
+        # Without the owl no image support either (ImageMagick and its codecs), and no shell
+        # completions: they run Python, another 140 MB
+        pkgs.fastfetchMinimal.overrideAttrs (old: {
+          postInstall = (old.postInstall or "") + ''
+            rm -r $out/share/bash-completion $out/share/zsh $out/share/fish
+          '';
+        })
     )
   ];
 

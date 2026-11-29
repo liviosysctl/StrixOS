@@ -28,7 +28,8 @@ let
     fi
   '';
 in
-{
+# The ISO takes this file alone, without the switch of terminal.nix
+lib.mkIf (config.${id}.apps.terminal.enable or true) {
   environment.systemPackages = [ pkgs.starship ];
   programs.bash.promptInit = lib.mkAfter (init "bash");
   programs.zsh.promptInit = lib.mkIf config.programs.zsh.enable (lib.mkAfter (init "zsh"));
