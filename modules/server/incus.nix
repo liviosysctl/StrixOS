@@ -14,6 +14,8 @@ let
   cfg = config.${id}.server.incus;
   storage = config.${id}.storage;
   poolLabel = "${id}-incus";
+  # The name of the ZFS pool Incus makes
+  pool = "incus";
   # The pool on the partition of the disk layout, not on a disk of its own
   onLayout = cfg.poolDevice == "/dev/disk/by-partlabel/${poolLabel}";
 in
@@ -125,7 +127,7 @@ in
             driver = "zfs";
             config = {
               source = cfg.poolDevice;
-              "zfs.pool_name" = "incus";
+              "zfs.pool_name" = pool;
             };
           }
         ];
@@ -160,6 +162,25 @@ in
         }) cfg.networks;
       };
     };
+
+    # The pool compresses with zstd, which gives up early on data that does not shrink, and writes
+    # no access times. Set on its top dataset at every start; every dataset of Incus inherits it.
+    systemd.services.incus-pool-properties = {
+      description = "Compression and no access times for the pool of Incus";
+      wantedBy = [ "multi-user.target" ];
+      after = [ "incus-preseed.service" ];
+      wants = [ "incus-preseed.service" ];
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        ExecStart = "${config.boot.zfs.package}/bin/zfs set compression=zstd atime=off ${pool}";
+      };
+    };
+
+    # Pages that several VMs hold the same (the same system, the same libraries) are kept once.
+    # Containers share the kernel of the host and need none of it; without VMs ksmd has nothing
+    # to scan.
+    hardware.ksm.enable = true;
 
     # The user may work with Incus without sudo
     users.users.${config.${id}.user.name}.extraGroups = [ "incus-admin" ];

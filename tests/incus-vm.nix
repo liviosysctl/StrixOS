@@ -69,6 +69,9 @@ pkgs.testers.runNixOSTest {
         machine.succeed("incus network show development | grep -q 'type: macvlan'")
         machine.succeed("incus profile show development | grep -q 'snapshots.schedule'")
         machine.succeed("id -nG alice | grep -qw incus-admin")
+        machine.wait_for_unit("incus-pool-properties.service")
+        machine.succeed("zfs get -H -o value compression incus | grep -x zstd")
+        machine.succeed("zfs get -H -o value atime incus | grep -x off")
 
     with subtest("a container of the distribution from its own image"):
         machine.succeed("incus image import ${container.system.build.incusImage}/metadata.tar.xz ${container.system.build.incusImage}/rootfs.squashfs --alias ${id}/server")
@@ -79,6 +82,8 @@ pkgs.testers.runNixOSTest {
         machine.succeed(in_container("systemctl is-active systemd-networkd sshd.socket"))
         machine.fail(in_container("systemctl cat ${id}-theme.service"))
         print(machine.succeed(in_container("free -m")))
+        print(machine.succeed(in_container("ps -eo rss=,comm= --sort=-rss")))
+        print(machine.succeed("zfs get -H -o name,property,value compression,atime,xattr,acltype -r incus | grep -v @"))
         print(machine.succeed("incus list"))
   '';
 }

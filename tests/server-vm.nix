@@ -74,8 +74,17 @@ pkgs.testers.runNixOSTest {
         machine.succeed("${ssh} root@localhost ${id}-activate confirm")
         machine.succeed("${id}-activate status | grep -qx confirmed")
 
+    with subtest("cheap when idle"):
+        machine.fail("systemctl is-active systemd-oomd")
+        machine.succeed("sysctl -n net.ipv4.tcp_congestion_control | grep -x bbr")
+        machine.succeed("sysctl -n kernel.nmi_watchdog | grep -x 0")
+        machine.fail("command -v nixos-rebuild")
+
     with subtest("memory when idle"):
         machine.succeed("sleep 20")
         print(machine.succeed("free -m"))
+        print(machine.succeed("systemctl list-units --type=service --state=running --no-legend --plain"))
+        print(machine.succeed("ps -eo rss=,comm= --sort=-rss | head -15"))
+        print(machine.succeed("systemctl list-timers --no-legend --plain"))
   '';
 }

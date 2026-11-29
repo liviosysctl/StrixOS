@@ -4,6 +4,9 @@
 # the rule, they cost far less.
 { lib, pkgs, ... }:
 
+let
+  inherit (import ../../../branding.nix) id;
+in
 {
   # As in a container: no channel, no copy of configuration.nix, root only with the keys
   system.installer.channel.enable = false;
@@ -16,4 +19,11 @@
   # The host looks after the hardware
   services.fwupd.enable = false;
   services.thermald.enable = false;
+
+  # Nobody works in here: instances are run through the app, and the AI comes over SSH with plain
+  # commands. No terminal of the desktop and no editor.
+  ${id} = {
+    apps.terminal.enable = lib.mkDefault false;
+    neovim.enable = lib.mkDefault false;
+  };
 }
