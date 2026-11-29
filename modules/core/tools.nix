@@ -110,22 +110,30 @@ let
   };
 in
 {
-  environment.systemPackages = [
-    rebuild
-    update
-    apps
-    generations
-    doctor
-  ];
+  options.${branding.id}.tools.enable = lib.mkOption {
+    type = lib.types.bool;
+    default = true;
+    description = "The tools around /etc/nixos (rebuild, update, apps, generations, doctor).";
+  };
 
-  # Reachable for tests: nix build .#nixosConfigurations.<name>.config.system.build.distroTools.apps
-  system.build.distroTools = {
-    inherit
+  config = {
+    environment.systemPackages = lib.mkIf config.${branding.id}.tools.enable [
       rebuild
       update
       apps
       generations
       doctor
-      ;
+    ];
+
+    # Reachable for tests: nix build .#nixosConfigurations.<name>.config.system.build.distroTools.apps
+    system.build.distroTools = {
+      inherit
+        rebuild
+        update
+        apps
+        generations
+        doctor
+        ;
+    };
   };
 }

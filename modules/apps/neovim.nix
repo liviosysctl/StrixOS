@@ -31,10 +31,18 @@ let
   fill = file: pkgs.replaceVars file (names // { runtimeDir = "/run/${id}/theme"; });
 in
 {
-  options.${id}.neovim.enable = lib.mkOption {
-    type = lib.types.bool;
-    default = true;
-    description = "Neovim as the default editor, in the colors of the theme.";
+  options.${id}.neovim = {
+    enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Neovim as the default editor, in the colors of the theme.";
+    };
+
+    languageServers = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "The language servers for Nix, Lua and TOML (nixd, lua-language-server, taplo) and nixfmt.";
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -101,8 +109,9 @@ in
       ];
     };
 
-    # Nix files: mistakes and the options shown while typing (nixd), formatted on saving (nixfmt)
-    environment.systemPackages = [
+    # Nix files: mistakes and the options shown while typing (nixd), formatted on saving (nixfmt).
+    # languages.lua starts only the servers that are installed.
+    environment.systemPackages = lib.mkIf cfg.languageServers [
       pkgs.nixd
       pkgs.nixfmt
       pkgs.lua-language-server
