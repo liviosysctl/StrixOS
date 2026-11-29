@@ -78,11 +78,11 @@ pkgs.testers.runNixOSTest {
         assert runs.strip() == "1", f"the initrd unit ran {runs.strip()} times"
         machine.succeed("od -An -c ${efiVariable} | tr -d ' \\n' | grep -F 'saturnus:dark'")
         # saturnus: the console background is its terminal background
-        expect_background("saturnus", "#0b0a09")
+        expect_background("saturnus", "#080707")
 
     with subtest("list and show work without root"):
         machine.succeed("runuser -u alice -- ${id}-theme list | grep -E '^\\* saturnus:dark'")
-        machine.succeed("runuser -u alice -- ${id}-theme show janus | grep '\"background\": \"#070c09\"'")
+        machine.succeed("runuser -u alice -- ${id}-theme show janus | grep '\"background\": \"#040807\"'")
 
     with subtest("only root may switch"):
         out = machine.fail("runuser -u alice -- ${id}-theme set janus:dark 2>&1")
@@ -101,7 +101,7 @@ pkgs.testers.runNixOSTest {
         machine.succeed("grep '\"variant\": \"dark\"' /run/${id}/theme/tokens.json")
         machine.succeed("od -An -c ${efiVariable} | tr -d ' \\n' | grep -F 'janus:dark'")
         # The whole screen, not just new text: janus's terminal background
-        expect_background("janus", "#070c09")
+        expect_background("janus", "#040807")
 
     with subtest("after a reboot the initrd shows the chosen splash"):
         machine.shutdown()
@@ -112,14 +112,14 @@ pkgs.testers.runNixOSTest {
         assert runs.strip() == "1", f"the initrd unit ran {runs.strip()} times"
         print(machine.succeed("${id}-theme status"))
         machine.succeed("${id}-theme current | grep -x janus:dark")
-        expect_background("janus-after-reboot", "#070c09")
+        expect_background("janus-after-reboot", "#040807")
 
     with subtest("a broken stored theme falls back to the default"):
         machine.succeed("echo nope > /var/lib/${id}/theme/selection")
         machine.succeed("systemctl restart ${id}-theme.service")
         machine.succeed("${id}-theme current | grep -x saturnus:dark")
         machine.succeed("grep -x 'Theme=${id}-saturnus-dark' /etc/plymouth/plymouthd.conf")
-        expect_background("fallback", "#0b0a09")
+        expect_background("fallback", "#080707")
 
     with subtest("theme repositories"):
         # A theme repository in a local Git repository; on real machines only https://
