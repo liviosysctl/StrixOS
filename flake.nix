@@ -27,6 +27,13 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.pre-commit.follows = "";
     };
+    # Bind mounts for what survives a root that is new on every boot (Clean Root,
+    # modules/storage/impermanence.nix). Not read as a flake: that would bring Home Manager
+    # along, and nixos.nix alone does not need it.
+    impermanence = {
+      url = "github:nix-community/impermanence";
+      flake = false;
+    };
     # Zen, the browser of Strix (not in nixpkgs). Its Home Manager module is not used, so that
     # input points nowhere.
     zen-browser = {
@@ -42,6 +49,7 @@
       nixpkgs,
       disko,
       strixui,
+      impermanence,
       ...
     }:
     let
@@ -156,6 +164,7 @@
       nixosModules.default = {
         imports = [
           disko.nixosModules.disko
+          "${impermanence}/nixos.nix"
           ./modules
         ];
       };
@@ -166,6 +175,7 @@
       nixosModules.server = {
         imports = [
           disko.nixosModules.disko
+          "${impermanence}/nixos.nix"
           ./modules/core
           ./modules/hardware
           ./modules/storage
@@ -178,6 +188,7 @@
       nixosModules.storage = {
         imports = [
           disko.nixosModules.disko
+          "${impermanence}/nixos.nix"
           ./modules/storage
         ];
       };
@@ -294,6 +305,7 @@
       checks.${system} =
         import ./tests/eval.nix { inherit self pkgs; }
         // import ./tests/server-eval.nix { inherit self pkgs; }
+        // import ./tests/impermanence-eval.nix { inherit self pkgs; }
         // import ./tests/style.nix { inherit self pkgs formatter; };
 
       # Tests that boot VMs, too slow for every push: nix build .#tests.theme -L
