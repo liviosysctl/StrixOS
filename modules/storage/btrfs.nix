@@ -52,6 +52,10 @@ let
         # Separate from @home, so restoring @home does not delete the snapshots.
         "@home-snapshots" = "/home/.snapshots";
       }
+      // lib.optionalAttrs config.${branding.id}.impermanence.enable {
+        # What survives a root that is new on every boot (impermanence.nix)
+        "@persist" = "/persist";
+      }
     )
     // lib.optionalAttrs (cfg.swapSize != null) {
       # No compression: swap files on btrfs must be NOCOW and uncompressed.
