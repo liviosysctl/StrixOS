@@ -57,6 +57,35 @@ in
     assert cfg.programs.neovim.enable;
     ok "server-terminal";
 
+  # Cheap when idle, fair under load: no oomd, deploys behind the services, nothing of
+  # /etc/nixos; the power of the hardware on bare metal only, the kernel of the host left alone
+  # in a container
+  server-efficiency =
+    let
+      cfg = server.config;
+      ctr = container.config;
+      sysctl = cfg.boot.kernel.sysctl;
+    in
+    assert !cfg.systemd.oomd.enable && !ctr.systemd.oomd.enable;
+    assert cfg.nix.daemonCPUSchedPolicy == "batch" && cfg.nix.daemonIOSchedClass == "idle";
+    assert !cfg.system.tools.nixos-rebuild.enable && !cfg.system.tools.nixos-generate-config.enable;
+    assert !cfg.${id}.tools.enable && !cfg.${id}.neovim.languageServers;
+    assert sysctl."net.ipv4.tcp_congestion_control" == "bbr" && sysctl."kernel.nmi_watchdog" == 0;
+    assert lib.any (lib.hasInfix "energy_performance_preference") cfg.systemd.tmpfiles.rules;
+    assert cfg.services.logind.settings.Login.HandleLidSwitch == "ignore";
+    assert cfg.systemd.sleep.settings.Sleep.AllowSuspend == "no";
+    assert lib.hasInfix ''SUBSYSTEM=="rfkill"'' cfg.services.udev.extraRules;
+    assert cfg.hardware.ksm.enable && cfg.systemd.services ? incus-pool-properties;
+    assert !(ctr.boot.kernel.sysctl ? "net.core.default_qdisc");
+    assert !(lib.hasInfix "rfkill" ctr.services.udev.extraRules);
+    assert ctr.services.journald.settings.Journal.SystemMaxUse == "100M";
+    # Nobody works in a container: no terminal of the desktop, no editor, no console login
+    assert lib.getName ctr.users.defaultUserShell == "bash-interactive";
+    assert !ctr.programs.neovim.enable && !ctr.programs.nix-index.enable;
+    assert !(lib.hasInfix "starship" ctr.programs.bash.promptInit);
+    assert !ctr.systemd.services.console-getty.enable;
+    ok "server-efficiency";
+
   # Incus: the pool on the rest of the disk, a macvlan network and a profile per VLAN
   server-incus =
     let
@@ -151,6 +180,7 @@ in
     assert lib.elem "networkmanager" cfg.users.users.${id}.extraGroups;
     assert cfg.security.sudo.wheelNeedsPassword;
     assert cfg.system.extraDependencies != [ ] && cfg.${id}.offlineSources;
+    assert cfg.systemd.oomd.enable && cfg.${id}.tools.enable && cfg.${id}.neovim.languageServers;
     assert cfg.systemd.services ? "${id}-theme";
     assert lib.hasInfix ''"logo"'' cfg.environment.etc."xdg/fastfetch/config.jsonc".text;
     ok "desktop-defaults";

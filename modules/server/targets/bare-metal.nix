@@ -2,7 +2,7 @@
 # nobody watches the boot, with Secure Boot as an option (secure-boot.nix); the disk layout of the
 # desktop without swap and without snapshots of /home, encrypted as an option, with the ways to
 # open it unattended (unlock.nix); the kernel of nixpkgs, which ZFS and Incus follow; the care of
-# the disks.
+# the disks; little power when idle (power.nix).
 {
   lib,
   pkgs,
@@ -16,6 +16,7 @@ in
   imports = [
     ./secure-boot.nix
     ./unlock.nix
+    ./power.nix
   ];
 
   boot.loader.systemd-boot = {

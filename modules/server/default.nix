@@ -4,8 +4,9 @@
 #   bare-metal       a machine of its own: boot loader, disk layout, the care of disks
 #   incus-container  a system container in Incus: no boot loader, no disks, no hardware
 #   incus-vm         a virtual machine in Incus, where a kernel of its own is needed
-#   base   what every server has: SSH with keys only, systemd-networkd, nftables, a small journal
-#   incus  a bare-metal server as the host of Incus
+#   base        what every server has: SSH with keys only, systemd-networkd, nftables, a small journal
+#   efficiency  cheap when idle, fair under load
+#   incus       a bare-metal server as the host of Incus
 { lib, ... }:
 
 let
@@ -14,6 +15,7 @@ in
 {
   imports = [
     ./base.nix
+    ./efficiency.nix
     ./incus.nix
   ];
 

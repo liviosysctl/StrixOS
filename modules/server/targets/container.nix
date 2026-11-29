@@ -7,6 +7,9 @@
   ...
 }:
 
+let
+  inherit (import ../../../branding.nix) id;
+in
 {
   # The image of nixpkgs would bring a channel and a copy of configuration.nix; the configuration
   # lives in a repository and is deployed from there
@@ -23,6 +26,18 @@
 
   # Names from the network, not from the host
   networking.useHostResolvConf = false;
+
+  # A container does one thing; with 15 of them on one pool, 500 MB of journal each would be 7 GB
+  services.journald.settings.Journal.SystemMaxUse = "100M";
+
+  # Nobody works in here: instances are run through the app, and the AI comes over SSH with plain
+  # commands. No terminal of the desktop, no editor, no login on the console (`incus exec`
+  # reaches the container without one).
+  ${id} = {
+    apps.terminal.enable = lib.mkDefault false;
+    neovim.enable = lib.mkDefault false;
+  };
+  systemd.services.console-getty.enable = false;
 
   # The image for `incus image import metadata.tar.xz rootfs.squashfs`, both in one folder
   system.build.incusImage = pkgs.runCommand "${config.networking.hostName}-incus-image" { } ''

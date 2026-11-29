@@ -68,7 +68,7 @@ in
     ];
 
     # The journal keeps at most 500 MB, then the oldest goes
-    services.journald.settings.Journal.SystemMaxUse = "500M";
+    services.journald.settings.Journal.SystemMaxUse = lib.mkDefault "500M";
 
     # The container module of nixpkgs turns the documentation on again, above minimal.nix
     documentation.enable = false;
