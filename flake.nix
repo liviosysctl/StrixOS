@@ -20,6 +20,13 @@
       url = "github:nix-community/nix-index-database";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Secure Boot for servers: systemd-boot with signed images, keys made and enrolled on the
+    # machine, the TPM policy kept up to date (modules/server/boot.nix). The newest release.
+    lanzaboote = {
+      url = "github:nix-community/lanzaboote/v1.2.0";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.pre-commit.follows = "";
+    };
     # Zen, the browser of Strix (not in nixpkgs). Its Home Manager module is not used, so that
     # input points nowhere.
     zen-browser = {
@@ -60,6 +67,7 @@
       inherit (nixpkgs) lib;
 
       mkSystem = import ./lib/mk-system.nix { inherit self nixpkgs version; };
+      mkServer = import ./lib/mk-server.nix { inherit self nixpkgs version; };
 
       # Template for /etc/nixos with the distro name and the branch to follow
       # filled in, for the installer
@@ -142,7 +150,7 @@
       };
     in
     {
-      lib = { inherit version mkSystem; };
+      lib = { inherit version mkSystem mkServer; };
 
       # All distro modules together. Meant to be used through lib.mkSystem.
       nixosModules.default = {
@@ -152,11 +160,25 @@
         ];
       };
 
+      # The modules of a server: what every machine has and the terminal, without the desktop,
+      # its theme engine and its boot loader. Meant to be used through lib.mkServer, which adds
+      # the modules of the target.
+      nixosModules.server = {
+        imports = [
+          disko.nixosModules.disko
+          ./modules/core
+          ./modules/hardware
+          ./modules/storage
+          ./modules/apps
+          ./modules/server
+        ];
+      };
+
       # Distro modules. Every module reads the name from branding.nix itself.
       nixosModules.storage = {
         imports = [
           disko.nixosModules.disko
-          ./modules/storage/btrfs.nix
+          ./modules/storage
         ];
       };
 
@@ -177,6 +199,16 @@
         "${branding.id}-reference" = mkSystem {
           modules = [ ./hosts/reference ];
           apps = ./templates/machine/apps.json;
+        };
+
+        # Made-up servers for CI and the binary cache: a host of Incus on its own machine, and
+        # a container in it
+        "${branding.id}-server-reference" = mkServer {
+          modules = [ ./hosts/server-reference ];
+        };
+        "${branding.id}-container-reference" = mkServer {
+          target = "incus-container";
+          modules = [ ./hosts/container-reference ];
         };
       };
 
@@ -221,6 +253,14 @@
         search = pkgs.callPackage ./packages/search { };
         desk = pkgs.callPackage ./packages/desk { };
 
+        # Deploying servers, also from a machine that does not run the distribution:
+        # nix run github:liviosysctl/strixos#deploy -- switch HOST --target root@ADDRESS
+        deploy = (pkgs.callPackage ./packages/deploy { }).command "deploy" [
+          pkgs.nix
+          pkgs.openssh
+          pkgs.nixos-anywhere
+        ];
+
         machine-template = machineTemplate upstream.ref;
 
         # What CI pushes to the binary cache (modules/core/cache.nix): everything
@@ -233,8 +273,13 @@
             theme-engine
             search
             ui
+            deploy
             ;
           reference = self.nixosConfigurations."${branding.id}-reference".config.system.build.toplevel;
+          server-reference =
+            self.nixosConfigurations."${branding.id}-server-reference".config.system.build.toplevel;
+          container-reference =
+            self.nixosConfigurations."${branding.id}-container-reference".config.system.build.toplevel;
         };
 
         default = self.packages.${system}.iso;
@@ -248,6 +293,7 @@
 
       checks.${system} =
         import ./tests/eval.nix { inherit self pkgs; }
+        // import ./tests/server-eval.nix { inherit self pkgs; }
         // import ./tests/style.nix { inherit self pkgs formatter; };
 
       # Tests that boot VMs, too slow for every push: nix build .#tests.theme -L
@@ -259,6 +305,10 @@
         # The installer on an empty disk, then the installed disk booted.
         # Needs a clean, committed tree. nix build .#tests.install -L
         install = import ./tests/install.nix { inherit self pkgs; };
+        # A server: networkd, SSH with keys only, the terminal in the colors of its god
+        server = import ./tests/server-vm.nix { inherit self pkgs; };
+        # A host of Incus: pool, network, profile and a container of the distribution
+        incus = import ./tests/incus-vm.nix { inherit self pkgs; };
       }
       # Secure Boot with OVMF: the signed ISO, an installed machine
       # (nix build .#tests.secure-boot-iso -L, .#tests.secure-boot -L)
