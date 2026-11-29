@@ -1,6 +1,6 @@
 # Every night and on demand: the automated install test (L2). The installer
 # core installs on an empty disk in a VM, then the disk boots on its own.
-# Takes 15 to 30 minutes, too slow for every push.
+# Takes 15 to 30 minutes, too slow for every push. After it, the server in a VM.
 #
 # Start it by hand under Actions, "Install test", "Run workflow", or with
 #   gh workflow run install-test.yml --ref main
@@ -47,6 +47,14 @@ jobs:
 
       - name: Install test
         run: nix build .#tests.install -L
+
+      # A server: networkd, SSH with keys only, the terminal of the desktop, the automatic
+      # rollback; then a host of Incus with a container of the distribution (minutes each)
+      - name: Server test
+        run: nix build .#tests.server -L
+
+      - name: Incus test
+        run: nix build .#tests.incus -L
 
       # Screenshots and logs of the VMs, if the test got that far
       - if: failure()
