@@ -4,7 +4,9 @@
 # of the terminal, which follow the theme. In a narrow terminal the owl goes above the text.
 # `fastfetch` is a wrapper that reads the current theme from tokens.json (the session's, else the
 # machine's) and passes its owl; without one it shows the default theme. Ghostty shows
-# the image through the kitty image protocol. Whoever has an own fastfetch config gets it as is.
+# the image through the kitty image protocol, also over SSH. Whoever has an own fastfetch config gets it as is.
+# The owls come from the theme engine: a machine without it (a server) has the same layout with
+# the logo of fastfetch.
 {
   config,
   lib,
@@ -15,6 +17,8 @@
 let
   branding = import ../../branding.nix;
   inherit (branding) id;
+  # A server has no theme module, so no such option
+  themed = config.${id}.theme.enable or false;
   theme = config.${id}.theme;
   look = theme.defaultLook;
   inherit (theme) logos;
@@ -26,9 +30,17 @@ let
       exec ${real} "$@"
     fi
     args=()
-    # Ghostty and kitty read the owl straight from its file, the console of the kernel shows none
+    # Ghostty and kitty read the owl straight from its file; over SSH that file is on the other
+    # machine, so the picture itself goes through the connection. The console of the kernel shows
+    # none.
     case "''${TERM:-}" in
-      xterm-ghostty | xterm-kitty) args+=(--logo-type kitty-direct) ;;
+      xterm-ghostty | xterm-kitty)
+        if [ -n "''${SSH_CONNECTION:-}" ]; then
+          args+=(--logo-type kitty)
+        else
+          args+=(--logo-type kitty-direct)
+        fi
+        ;;
       linux | dumb) args+=(--logo-type none) ;;
     esac
     # Owl and text side by side need about 90 columns: in less (half a screen) the owl goes on top
@@ -58,56 +70,64 @@ let
     type: key: keyColor: extra:
     { inherit type key keyColor; } // extra;
 in
-# The owls come from the theme engine
-lib.mkIf theme.enable {
+{
   # The wrapper first: its bin/fastfetch wins over the one of the package
   environment.systemPackages = [
-    (pkgs.symlinkJoin {
-      name = "fastfetch-${id}";
-      paths = [
-        wrapper
+    (
+      if themed then
+        pkgs.symlinkJoin {
+          name = "fastfetch-${id}";
+          paths = [
+            wrapper
+            pkgs.fastfetch
+          ];
+          meta.mainProgram = "fastfetch";
+        }
+      else
         pkgs.fastfetch
-      ];
-      meta.mainProgram = "fastfetch";
-    })
+    )
   ];
 
-  environment.etc."xdg/fastfetch/config.jsonc".text = builtins.toJSON {
-    logo = {
-      type = "auto";
-      source = "${logos}/${look.theme or ""}-${look.variant or ""}.png";
-      # In cells, which are about 2.25 times as tall as wide: this keeps the ring round
-      width = 36;
-      height = 16;
-      padding = {
-        top = 0;
-        right = 2;
+  environment.etc."xdg/fastfetch/config.jsonc".text = builtins.toJSON (
+    lib.optionalAttrs themed {
+      logo = {
+        type = "auto";
+        source = "${logos}/${look.theme or ""}-${look.variant or ""}.png";
+        # In cells, which are about 2.25 times as tall as wide: this keeps the ring round
+        width = 36;
+        height = 16;
+        padding = {
+          top = 0;
+          right = 2;
+        };
       };
-    };
-    display.separator = ": ";
-    modules = [
-      (rule "───────────── Hardware ─────────────")
-      (entry "host" "󰌢 Machine" "yellow" { })
-      (entry "cpu" "󰻠 CPU" "yellow" { })
-      (entry "gpu" "󰢮 GPU" "yellow" { })
-      (entry "memory" "󰍛 RAM" "yellow" { })
-      (entry "disk" "󰋊 Disk /" "red" { folders = "/"; })
-      (entry "disk" "󰋊 Disk /boot" "red" { folders = "/boot"; })
-      "break"
-      (rule "───────────── Software ─────────────")
-      (entry "os" "󱄅 OS" "blue" { format = "{pretty-name} {arch}"; })
-      (entry "kernel" "󰌽 Kernel" "blue" { })
-      (entry "packages" "󰏗 Packages" "green" { })
-      (entry "wm" "󰍹 WM" "green" { })
-      (entry "shell" "󰆍 Shell" "green" { })
-      (entry "terminal" "󰞷 Terminal" "green" { })
-      "break"
-      (rule "─────────── Uptime / Age ───────────")
-      (entry "command" "󰃭 OS Age" "magenta" {
-        # Birth time of /, the day of the installation
-        text = "birth_install=$(stat -c %W /); current=$(date +%s); echo $(( (current - birth_install) / 86400 )) days";
-      })
-      (entry "uptime" "󰅐 Uptime" "magenta" { })
-    ];
-  };
+    }
+    // {
+      display.separator = ": ";
+      modules = [
+        (rule "───────────── Hardware ─────────────")
+        (entry "host" "󰌢 Machine" "yellow" { })
+        (entry "cpu" "󰻠 CPU" "yellow" { })
+        (entry "gpu" "󰢮 GPU" "yellow" { })
+        (entry "memory" "󰍛 RAM" "yellow" { })
+        (entry "disk" "󰋊 Disk /" "red" { folders = "/"; })
+        (entry "disk" "󰋊 Disk /boot" "red" { folders = "/boot"; })
+        "break"
+        (rule "───────────── Software ─────────────")
+        (entry "os" "󱄅 OS" "blue" { format = "{pretty-name} {arch}"; })
+        (entry "kernel" "󰌽 Kernel" "blue" { })
+        (entry "packages" "󰏗 Packages" "green" { })
+        (entry "wm" "󰍹 WM" "green" { })
+        (entry "shell" "󰆍 Shell" "green" { })
+        (entry "terminal" "󰞷 Terminal" "green" { })
+        "break"
+        (rule "─────────── Uptime / Age ───────────")
+        (entry "command" "󰃭 OS Age" "magenta" {
+          # Birth time of /, the day of the installation
+          text = "birth_install=$(stat -c %W /); current=$(date +%s); echo $(( (current - birth_install) / 86400 )) days";
+        })
+        (entry "uptime" "󰅐 Uptime" "magenta" { })
+      ];
+    }
+  );
 }

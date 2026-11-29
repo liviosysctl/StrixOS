@@ -58,8 +58,9 @@ let
     extraEnv = {
       REBUILD = lib.getExe rebuild;
     }
-    # The shell of the desktop is restarted and asked whether it works; if not, the update goes back
-    // lib.optionalAttrs config.${branding.id}.desktop.enable {
+    # The shell of the desktop is restarted and asked whether it works; if not, the update goes back.
+    # A server has no desktop module, so no such option.
+    // lib.optionalAttrs (config.${branding.id}.desktop.enable or false) {
       SHELL_UNIT = "${branding.id}-shell.service";
       SHELL_QS = lib.getExe' pkgs.quickshell "qs";
       SHELL_CONFIG = branding.id;
@@ -67,8 +68,8 @@ let
     // lib.optionalAttrs config.services.fwupd.enable {
       FWUPDMGR = "${pkgs.fwupd}/bin/fwupdmgr";
     }
-    # The theme repositories are fetched by the theme engine
-    // lib.optionalAttrs config.${branding.id}.theme.enable {
+    # The theme repositories are fetched by the theme engine, which a server does not have
+    // lib.optionalAttrs (config.${branding.id}.theme.enable or false) {
       THEME_COMMAND = lib.getExe config.${branding.id}.theme.package;
     };
   };

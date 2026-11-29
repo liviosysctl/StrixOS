@@ -54,9 +54,8 @@ in
         "plugin/${id}-languages.lua".source = pkgs.replaceVars ../../shell/nvim/plugin/languages.lua {
           inherit id;
           configDir = "/etc/nixos";
-          hyprStubs =
-            lib.optionalString config.${id}.desktop.enable
-              "${config.programs.hyprland.package}/share/hypr/stubs";
+          hyprStubs = lib.optionalString (config.${id}.desktop.enable or false
+          ) "${config.programs.hyprland.package}/share/hypr/stubs";
         };
         "${id}/cheatsheet.txt".source = ../../shell/nvim/cheatsheet.txt;
       };
