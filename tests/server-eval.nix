@@ -1,0 +1,157 @@
+# Checks of the server (lib.mkServer) that only evaluate and build nothing big.
+# Run with: nix flake check
+{ self, pkgs }:
+
+let
+  inherit (pkgs) lib;
+  branding = import ../branding.nix;
+  inherit (branding) id;
+  configs = self.nixosConfigurations;
+  server = configs."${id}-server-reference";
+  container = configs."${id}-container-reference";
+
+  ok = name: pkgs.runCommand "check-${name}" { } "touch $out";
+  mustFail =
+    name: expr:
+    assert !(builtins.tryEval (builtins.deepSeq expr expr)).success;
+    ok name;
+
+  # The bare-metal server with one extra module, as drvPath
+  serverWith =
+    module: (server.extendModules { modules = [ module ]; }).config.system.build.toplevel.drvPath;
+in
+{
+  eval-server = builtins.seq server.config.system.build.toplevel.drvPath (ok "eval-server");
+  eval-container = builtins.seq container.config.system.build.toplevel.drvPath (ok "eval-container");
+
+  # Without a screen: no desktop, no splash, no NetworkManager, no swap; SSH only with a key
+  server =
+    let
+      cfg = server.config;
+    in
+    assert !cfg.networking.networkmanager.enable;
+    assert cfg.networking.useNetworkd && cfg.networking.nftables.enable;
+    assert !cfg.services.openssh.settings.PasswordAuthentication;
+    assert cfg.services.openssh.settings.PermitRootLogin == "prohibit-password";
+    assert cfg.users.users.root.openssh.authorizedKeys.keys != [ ];
+    assert !cfg.users.mutableUsers;
+    assert (cfg.boot.loader.systemd-boot.enable || cfg.boot.lanzaboote.enable);
+    assert !cfg.boot.loader.grub.enable;
+    assert !cfg.boot.plymouth.enable;
+    assert !(cfg.programs.hyprland.enable or false) && !cfg.services.greetd.enable;
+    assert cfg.${id}.storage.swapSize == null && !cfg.${id}.storage.homeSnapshots;
+    assert !cfg.documentation.enable;
+    ok "server";
+
+  # The terminal of the desktop, without the theme engine: the prompt in the colors of
+  # shell/starship.toml, fastfetch without the owl
+  server-terminal =
+    let
+      cfg = server.config;
+      fastfetch = cfg.environment.etc."xdg/fastfetch/config.jsonc".text;
+    in
+    assert cfg.programs.zsh.enable && lib.getName cfg.users.defaultUserShell == "zsh";
+    assert !(cfg.${id} ? theme) && !(cfg.systemd.services ? "${id}-theme");
+    assert lib.hasInfix "starship.toml" cfg.programs.zsh.promptInit;
+    assert !lib.hasInfix ''"logo"'' fastfetch && lib.hasInfix ''"modules"'' fastfetch;
+    assert cfg.programs.neovim.enable;
+    ok "server-terminal";
+
+  # Incus: the pool on the rest of the disk, a macvlan network and a profile per VLAN
+  server-incus =
+    let
+      cfg = server.config;
+      inherit (cfg.virtualisation.incus) preseed;
+      pool = lib.head preseed.storage_pools;
+      partitions = cfg.disko.devices.disk.main.content.partitions;
+      names = list: lib.sort lib.lessThan (map (entry: entry.name) list);
+    in
+    assert cfg.virtualisation.incus.enable;
+    assert pool.driver == "zfs";
+    assert pool.config.source == "/dev/disk/by-partlabel/${partitions.incus.label}";
+    assert partitions.incus.priority > partitions.system.priority;
+    assert cfg.boot.supportedFilesystems.zfs;
+    assert lib.all (network: network.type == "macvlan") preseed.networks;
+    assert names preseed.profiles == names preseed.networks;
+    assert lib.elem "incus-admin" cfg.users.users.${id}.extraGroups;
+    ok "server-incus";
+
+  # Secure Boot and the disk opened by the TPM (measured boot) or over SSH into the initrd
+  server-unlock =
+    let
+      cfg = server.config;
+      lanza = cfg.boot.lanzaboote;
+    in
+    assert lanza.enable && !cfg.boot.loader.systemd-boot.enable;
+    assert lanza.autoGenerateKeys.enable && lanza.autoEnrollKeys.enable;
+    assert lanza.measuredBoot.enable && lanza.measuredBoot.autoCryptenroll.enable;
+    assert lanza.configurationLimit <= 4;
+    assert lib.elem "tpm2-device=auto" cfg.boot.initrd.luks.devices.cryptsystem.crypttabExtraOpts;
+    assert cfg.boot.initrd.network.ssh.enable && cfg.boot.initrd.network.ssh.port == 2222;
+    assert cfg.boot.initrd.network.ssh.authorizedKeys == cfg.${id}.server.authorizedKeys;
+    assert lib.elem "r8169" cfg.boot.initrd.availableKernelModules;
+    ok "server-unlock";
+
+  tpm-needs-secure-boot = mustFail "tpm-needs-secure-boot" (serverWith {
+    ${id}.server.secureBoot.enable = lib.mkForce false;
+  });
+  unlock-needs-encryption = mustFail "unlock-needs-encryption" (serverWith {
+    ${id}.storage.encrypt = lib.mkForce false;
+  });
+  server-needs-keys = mustFail "server-needs-keys" (serverWith {
+    ${id}.server.authorizedKeys = lib.mkForce [ ];
+  });
+  incus-needs-room = mustFail "incus-needs-room" (serverWith {
+    ${id}.storage.systemSize = lib.mkForce null;
+  });
+  incus-needs-host-id = mustFail "incus-needs-host-id" (serverWith {
+    networking.hostId = lib.mkForce null;
+  });
+  server-unknown-target =
+    mustFail "server-unknown-target"
+      (self.lib.mkServer {
+        target = "cloud";
+      }).config.system.build.toplevel.drvPath;
+
+  # A container: no boot loader, no hardware, root only with a key, nothing to rebuild itself
+  container =
+    let
+      cfg = container.config;
+    in
+    assert cfg.boot.isContainer;
+    assert !cfg.system.installer.channel.enable && !cfg.installer.cloneConfig;
+    assert cfg.users.users.root.hashedPassword == "!";
+    assert cfg.system.extraDependencies == [ ];
+    assert !cfg.services.fwupd.enable && !cfg.zramSwap.enable;
+    assert !cfg.documentation.enable;
+    ok "container";
+
+  # A VM in Incus: its own kernel and boot loader, the agent of Incus, root only with a key
+  vm =
+    let
+      cfg =
+        (self.lib.mkServer {
+          target = "incus-vm";
+          modules = [ ../hosts/container-reference ];
+        }).config;
+    in
+    assert !cfg.boot.isContainer;
+    assert cfg.virtualisation.incus.agent.enable;
+    assert cfg.boot.loader.systemd-boot.enable && !cfg.boot.loader.systemd-boot.editor;
+    assert cfg.users.users.root.hashedPassword == "!";
+    assert !cfg.system.installer.channel.enable;
+    builtins.seq cfg.system.build.toplevel.drvPath (ok "vm");
+
+  # The desktop keeps what a server turns off
+  desktop-defaults =
+    let
+      cfg = configs."${id}-reference".config;
+    in
+    assert cfg.networking.networkmanager.enable;
+    assert lib.elem "networkmanager" cfg.users.users.${id}.extraGroups;
+    assert cfg.security.sudo.wheelNeedsPassword;
+    assert cfg.system.extraDependencies != [ ] && cfg.${id}.offlineSources;
+    assert cfg.systemd.services ? "${id}-theme";
+    assert lib.hasInfix ''"logo"'' cfg.environment.etc."xdg/fastfetch/config.jsonc".text;
+    ok "desktop-defaults";
+}
