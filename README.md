@@ -38,11 +38,15 @@ Sources and licences of every picture are in [docs/images/README.md](docs/images
 |---|---|
 | `branding.nix` | The only place the distro name appears. Everything else derives from it. |
 | `lib/mk-system.nix` | `lib.mkSystem`: builds a machine from the files in `/etc/nixos`. |
-| `modules/` | The distro modules, a folder per area and a `default.nix` in each that lists its files: `core` (what every machine has: os-release, base system, the binary cache, the tools), `boot`, `hardware` (firmware, the newest kernel, memory, heat), `storage`, `desktop` (the session of a user), `apps` (the terminal's tools, Neovim, the packages of `apps.json`, nix-ld for programs built for other systems). |
+| `lib/mk-server.nix` | `lib.mkServer`: builds a server without a screen, on a machine of its own (`bare-metal`), as a system container (`incus-container`) or as a VM in Incus (`incus-vm`). |
+| `modules/` | The distro modules, a folder per area and a `default.nix` in each that lists its files: `core` (what every machine has: os-release, base system, the binary cache, the tools), `boot`, `hardware` (firmware, the newest kernel, memory, heat), `storage`, `desktop` (the session of a user), `apps` (the terminal's tools, Neovim, the packages of `apps.json`, nix-ld for programs built for other systems), `server` (what a server has instead of the desktop: SSH with keys only, systemd-networkd, nftables, `strix-activate`, the targets of `lib.mkServer`, Incus on a bare-metal host). |
 | `modules/storage/btrfs.nix` | Disk layout with disko: GPT, ESP, optional LUKS, btrfs with flat subvolumes, Snapper for `/home`, hibernation. |
 | `modules/boot/loader.nix` | GRUB as the boot loader: hidden menu, shown for a few seconds when Windows or another system is found; drawn in the selected theme. |
 | `modules/boot/splash.nix` | Graphical boot with Plymouth: wordmark, progress line, a styled passphrase field. |
 | `modules/desktop/theme.nix` | The theme engine on the system: the `strix-theme` command, the service that applies the theme at boot, the boot splash that follows it. |
+| `modules/server/incus.nix` | A bare-metal server as the host of Incus: Incus LTS with its web UI, a ZFS pool on the rest of the disk, a macvlan network and a profile per VLAN. |
+| `modules/server/targets/` | What only one target has: `bare-metal.nix` (systemd-boot, the disk layout without swap), `secure-boot.nix` (lanzaboote with the machine's own keys, enrolled by itself), `unlock.nix` (the encrypted disk opened by the TPM or over SSH into the initrd), `container.nix` and `vm.nix` (Incus, with `system.build.incusImage` for `incus image import`). |
+| `packages/deploy/` | `strix-deploy` (Rust) on the machine that deploys: builds a server's system from its flake, copies it over SSH and switches; the server goes back by itself unless it is reached again (`strix-activate`). Also the first install with nixos-anywhere, the passphrase into the initrd, Wake-on-LAN. `nix run .#deploy` works on any NixOS. |
 | `themes/` | `default.nix`, the theme a new installation starts with (`saturnus`). The themes are the eight Roman gods of [StrixUI](https://github.com/liviosysctl/StrixUI), a flake input, each in a dark and a light variant. [themes/README.md](themes/README.md) describes the format and the theme repositories. |
 | `packages/theme-engine/` | The theme engine in Rust: reads and checks themes, switches them at runtime, fetches and checks theme repositories, writes the colours for Hyprland, Ghostty and GTK, the effect of the terminal, and the pointer of every god. |
 | `packages/search/`, `modules/desktop/search.nix` | The search service behind Search and the cheat sheet: apps, the actions of `menu.toml`, every row of Settings, commands; it also makes the Hyprland keys and keeps the user's own keys. |
@@ -58,7 +62,7 @@ Sources and licences of every picture are in [docs/images/README.md](docs/images
 | `packages/plymouth-theme/` | Builds the Plymouth theme of one theme variant. |
 | `packages/grub-theme/` | Builds the GRUB theme of one theme variant: the god's wallpaper, wordmark and motto, the menu in the look of StrixUI. |
 | `templates/machine/` | Template for `/etc/nixos` that the installer fills in. |
-| `hosts/` | A made-up machine for CI and testing: `reference`. |
+| `hosts/` | Made-up machines for CI and testing: `reference` (the desktop), `server-reference` (a host of Incus), `container-reference` (a container in it). |
 | `iso/default.nix` | The installer ISO, built on the minimal NixOS installer. |
 | `iso/live.nix` | The live session of the ISO: a slim Strix desktop, logged in at once, the graphical installer in front. |
 | `installer/` | `strix-install` (Rust): the back end of the graphical installer (`--serve`), which knows the computer, and the core that partitions, encrypts and installs from an answers file (`--core --answers FILE`). |
@@ -153,6 +157,8 @@ nix flake check                                       # fast checks, also run by
 (cd packages/theme-engine && cargo test && cargo clippy --all-targets -- -D warnings)
 nix build .#tests.theme -L                            # the theme engine in a VM, needs KVM
 nix build .#tests.install -L                          # install on an empty disk and boot it, needs KVM
+nix build .#tests.server -L                           # a server: networkd, SSH with keys only, the terminal, rollback, needs KVM
+nix build .#tests.incus -L                            # a host of Incus with a container of the distribution, needs KVM
 ```
 
 ### Releasing
