@@ -122,6 +122,8 @@ pub struct Answers {
     pub space: Option<Space>,
     pub encrypt: bool,
     pub hibernation: bool,
+    /// Clean Root: "/" new on every boot (modules/storage/impermanence.nix); off when not given
+    pub clean_root: bool,
     /// Ends the partition labels (Q6): given by the answers, else chosen at random by the core
     pub label_suffix: Option<String>,
 }
@@ -178,6 +180,7 @@ impl Answers {
             },
             encrypt: flag("encrypt")?,
             hibernation: flag("hibernation")?,
+            clean_root: json.get("cleanRoot").is_some() && flag("cleanRoot")?,
             label_suffix: text(&["labelSuffix"]).ok(),
         })
     }
@@ -252,6 +255,10 @@ pub fn render_machine_nix(
         (
             "hibernation",
             if answers.hibernation { "true" } else { "false" },
+        ),
+        (
+            "cleanRoot",
+            if answers.clean_root { "true" } else { "false" },
         ),
         ("labelSuffix", answers.label_suffix.as_deref().unwrap_or("")),
         ("stateVersion", state_version),
@@ -420,11 +427,25 @@ mod tests {
             "disk": "/dev/null", "encrypt": false, "hibernation": "false"
         }))
         .unwrap();
-        assert!(!a.encrypt && !a.hibernation);
+        assert!(!a.encrypt && !a.hibernation && !a.clean_root);
         assert_eq!(a.space, None);
         assert!(a.check("strix").is_ok());
         let missing = Answers::parse(&json!({ "hostName": "x" }));
         assert!(missing.unwrap_err().contains(".timeZone"));
+    }
+
+    #[test]
+    fn clean_root_answer() {
+        let with = |value: serde_json::Value| {
+            Answers::parse(&json!({
+                "hostName": "x", "timeZone": "Europe/Zurich", "locale": "de_CH.UTF-8",
+                "keyboard": "ch", "user": { "name": "livio", "fullName": "Livio" },
+                "disk": "/dev/vda", "encrypt": true, "hibernation": false, "cleanRoot": value
+            }))
+        };
+        assert!(with(json!(true)).unwrap().clean_root);
+        assert!(!with(json!("false")).unwrap().clean_root);
+        assert!(with(json!("maybe")).is_err());
     }
 
     #[test]
@@ -440,12 +461,15 @@ mod tests {
         assert!(out.contains("swapSize = \"17G\";"));
         assert!(out.contains("encrypt = true;"));
         assert!(out.contains("wholeDisk = true;"));
+        assert!(out.contains("strix.impermanence.enable = false;"));
         a.space = Some(Space {
             start: 2048,
             end: 99999,
         });
+        a.clean_root = true;
         let next_to = render_machine_nix(&template, &a, "17G", "26.11").unwrap();
         assert!(next_to.contains("wholeDisk = false;"));
+        assert!(next_to.contains("strix.impermanence.enable = true;"));
         assert!(out.contains("system.stateVersion = \"26.11\";"));
         let without_name: String = out.lines().filter(|l| !l.contains("description")).collect();
         assert!(placeholder_left(&without_name).is_none());

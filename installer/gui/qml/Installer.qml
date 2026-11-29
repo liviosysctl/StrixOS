@@ -77,6 +77,7 @@ Item {
     property string passphrase: ""
     property string passphrase2: ""
     property bool hibernation: false
+    property bool cleanRoot: false
     property bool erase: false
 
     readonly property var disk: diskIndex >= 0 && diskIndex < facts.disks.length ? facts.disks[diskIndex] : null
@@ -165,7 +166,8 @@ Item {
         const answers = {
             hostName: hostName, timeZone: timeZone, locale: locale, keyboard: keyboard,
             user: { name: userName, fullName: fullName },
-            disk: disk.stablePath, encrypt: encrypt, hibernation: hibernationFits && hibernation
+            disk: disk.stablePath, encrypt: encrypt, hibernation: hibernationFits && hibernation,
+            cleanRoot: cleanRoot
         }
         // A partition or free space, by its sectors; without it the whole disk
         if (space) answers.space = { start: space.start, end: space.end }
@@ -590,7 +592,7 @@ Item {
                 }
             }
 
-            // 4: encryption and hibernation
+            // 4: encryption, hibernation and a clean root
             Column {
                 visible: root.page === 4
                 width: parent.width
@@ -636,6 +638,20 @@ Item {
                     textStyle: "caption"
                     color: Theme.textFaint
                     text: root.hibernationFits ? root.tf("h_hibernate_cost", root.facts.ramGib + 1) : root.t("g_no_hibernation")
+                }
+                Item { width: 1; height: Theme.space2 }
+                Switch {
+                    text: root.t("q_clean_root")
+                    checked: root.cleanRoot
+                    onToggled: root.cleanRoot = checked
+                }
+                Label {
+                    x: 44
+                    width: parent.width - 44
+                    wrapMode: Text.WordWrap
+                    textStyle: "caption"
+                    color: Theme.textFaint
+                    text: root.tf("h_clean_root_cost", root.facts.name)
                 }
             }
 
@@ -707,7 +723,8 @@ Item {
                             : root.space ? [root.short(root.space.path), root.size(root.space.bytes), root.space.label].filter(x => x !== "").join(", ")
                             : root.short(root.disk.path) + ", " + root.gib(root.disk.bytes) + " GiB, " + root.disk.model],
                         [root.t("l_encryption"), root.encrypt ? root.t("v_on") : root.t("v_off")],
-                        [root.t("l_hibernation"), root.hibernationFits && root.hibernation ? root.t("v_on") : root.t("v_off")]
+                        [root.t("l_hibernation"), root.hibernationFits && root.hibernation ? root.t("v_on") : root.t("v_off")],
+                        [root.t("l_clean_root"), root.cleanRoot ? root.t("v_on") : root.t("v_off")]
                     ]
                 }
                 Row {

@@ -28,6 +28,9 @@
     labelSuffix = "@labelSuffix@";
   };
 
+  # Clean Root: "/" starts empty at every boot, only what is kept in /persist survives
+  @distroId@.impermanence.enable = @cleanRoot@;
+
   # Release the machine was installed with. Never change it, not even after updates.
   system.stateVersion = "@stateVersion@";
 }
