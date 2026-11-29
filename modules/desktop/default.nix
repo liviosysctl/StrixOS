@@ -27,6 +27,7 @@ in
     ./ghostty.nix
     ./browser.nix
     ./default-apps.nix
+    ./deploy.nix
   ];
 
   options.${id}.desktop = {

@@ -1,0 +1,18 @@
+[package]
+name = "deploy"
+version = "0.8.0"
+edition = "2024"
+description = "Deploys servers: builds a system, copies it over SSH and switches to it, going back by itself unless the deploying machine reaches the server again"
+license = "MIT"
+publish = false
+
+# One program under two names: <id>-deploy on the machine that deploys, <id>-activate on the
+# server. The name it is started by says which and what the distribution is called
+# (packages/deploy/default.nix).
+[[bin]]
+name = "deploy"
+path = "src/main.rs"
+
+[profile.release]
+lto = true
+codegen-units = 1
