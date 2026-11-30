@@ -2,6 +2,27 @@
 
 All notable changes to this project. Versions follow [Semantic Versioning](https://semver.org); entries are generated from [Conventional Commits](https://www.conventionalcommits.org) with git-cliff.
 
+## v0.9.0 — 2026-11-30
+
+Clean Root, a root that is new on every boot, and a server profile for the homelab.
+
+### Added
+- Add strix-deploy and strix-activate with rollback
+- Add Secure Boot, TPM unlock and SSH unlock in initrd
+- Run Incus on a ZFS pool with VLAN profiles
+- Add mkServer with bare-metal, container and vm targets
+- Add Clean Root, a root that is new on every boot
+- Offer Clean Root
+
+### Changed
+- Make offline sources and NetworkManager optional
+- Make the tools and Neovim's language servers optional
+- Make the terminal of the desktop optional
+- Keep servers lean when idle and efficient under load
+
+### Fixed
+- Cut long track titles at their end
+
 ## v0.8.0 — 2026-11-26
 
 The look of design version 2 with dark and light for every god, a fuller desktop around Hyprland, and an installer that puts Strix next to Windows.
