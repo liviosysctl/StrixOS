@@ -129,6 +129,13 @@ key=$(jq -r --arg id "${CONFIG_ATTR:-}" '.nodes.root.inputs[$id] // empty' "$loc
 if [ -n "$key" ]; then
   read -r kind owner repo ref < <(jq -r --arg key "$key" \
     '.nodes[$key].original | [.type, .owner, .repo, .ref] | map(. // "-") | join(" ")' "$lock") || true
+  # The branch flake.nix names counts: after its url changed (stable to main), flake.lock still
+  # names the old one until the next update
+  declared=$(nix eval --raw --impure --expr "(import $config_dir/flake.nix).inputs.$CONFIG_ATTR.url" \
+    2>/dev/null || true)
+  if [[ $declared =~ ^github:([^/]+)/([^/?]+)/([^/?]+)$ ]]; then
+    kind=github owner=${BASH_REMATCH[1]} repo=${BASH_REMATCH[2]} ref=${BASH_REMATCH[3]}
+  fi
   if [ "${kind:-}" = github ] && [ "${ref:--}" != - ]; then
     rev=$(git ls-remote "https://github.com/$owner/$repo" "refs/heads/$ref" "refs/tags/$ref" 2>/dev/null \
       | head -n 1 | cut -f 1 || true)
