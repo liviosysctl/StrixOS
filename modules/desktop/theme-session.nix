@@ -131,8 +131,9 @@ in
         SESSION_HOOK = "${sessionHook}";
         PKEXEC = "/run/wrappers/bin/pkexec";
         THEME_COMMAND = themeCommand;
-        # Shown instead of the god while Desktop 0 is in front (shell/qml/Desks.qml)
-        GUEST_THEME = "${../../themes/aperture}";
+        # Shown instead of the god while Desktop 0 is in front (shell/qml/Desks.qml): the theme of
+        # the design system of that desktop
+        GUEST_THEME = "${distroFlake.inputs.strix-aperture}/design-system/themes/aperture";
         # The prompt's configuration, written again in the colors of the god (modules/apps/prompt.nix)
         PROMPT_BASE = "${../../shell/starship.toml}";
         # The shape and the settings of Zen: the file of ${branding.name}, then the user's own

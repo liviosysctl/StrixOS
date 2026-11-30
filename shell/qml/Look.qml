@@ -1,8 +1,8 @@
 // Where the shell puts its parts in the theme shown: the layout the theme engine writes into
 // tokens.json from the layout.toml of the theme (packages/theme-engine/src/layout.rs). The gods
-// have none, so the bar is on top; the guest theme of Desktop 0 moves it to the left as a rail,
-// cuts the corners and opens Search beside the rail. The arrangements are provisional until the
-// design system names them.
+// have none, so the bar is on top; the guest theme of Desktop 0 moves it to the left as a rail of
+// single pieces and opens Search beside the rail. The shape of the layout (round or cut) is the
+// windows' alone: the theme engine writes it for Hyprland.
 //
 // The bar does not jump: `aside` runs from 0 (on top) to 1 (at the left), first the top bar lifts
 // away (topGone), then the rail comes in (railIn). Everything that stands by the bar follows it.
@@ -11,20 +11,20 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Strix
+import Aperture
 
 Singleton {
     id: root
 
     property string bar: "top"
-    property string shape: "round"
     property string search: "middle"
 
     readonly property bool side: bar === "left"
-    readonly property bool cut: shape === "cut"
     readonly property bool searchSide: search === "side"
 
-    /// What the rail takes from the left of the screen, with its margin
-    readonly property int rail: 48 + Theme.space2
+    /// What the rail takes from the left of the screen: the first column of cells of Desktop 0,
+    /// so the plates of that desktop begin where the windows do
+    readonly property int rail: Ap.cell
 
     property real aside: side ? 1 : 0
     Behavior on aside {
@@ -48,7 +48,6 @@ Singleton {
             let layout = {}
             try { layout = JSON.parse(text()).layout || {} } catch (e) {}
             root.bar = layout.bar === "left" ? "left" : "top"
-            root.shape = layout.shape === "cut" ? "cut" : "round"
             root.search = layout.search === "side" ? "side" : "middle"
         }
     }

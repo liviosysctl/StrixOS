@@ -3,7 +3,7 @@
 //!
 //! ```toml
 //! bar = "left"      # "top" (the default) or "left": the bar as a rail down the side
-//! shape = "cut"     # "round" (the default) or "cut": cut corners, windows without rounding
+//! shape = "cut"     # "round" (the default) or "cut": windows without rounding
 //! search = "side"   # "middle" (the default) or "side": Search beside the rail
 //! ```
 //!

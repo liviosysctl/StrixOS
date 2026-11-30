@@ -13,6 +13,13 @@
       url = "github:liviosysctl/StrixUI";
       flake = false;
     };
+    # The design system of Desktop 0, the desktop of the assistant: its guest theme, the QML
+    # module (import Aperture) and its typeface. Only data, so not read as a flake. Moves with
+    # every update (update.yml).
+    strix-aperture = {
+      url = "github:liviosysctl/strix-aperture";
+      flake = false;
+    };
     # Which package holds a command, looked up without building the index on the machine: it
     # is built every week upstream. Behind `, command` (comma) and the hint for a command that
     # is not installed.
@@ -49,6 +56,7 @@
       nixpkgs,
       disko,
       strixui,
+      strix-aperture,
       impermanence,
       ...
     }:
@@ -260,7 +268,10 @@
         secure-boot-key = pkgs.callPackage ./packages/secure-boot-key { };
 
         # The design system: QML module, wallpapers, fonts
-        ui = pkgs.callPackage ./packages/ui { src = strixui; };
+        ui = pkgs.callPackage ./packages/ui {
+          src = strixui;
+          aperture = strix-aperture;
+        };
 
         # The search service, with the system menu and the command files (10-search in the plan)
         search = pkgs.callPackage ./packages/search { };

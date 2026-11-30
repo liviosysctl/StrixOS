@@ -19,7 +19,7 @@ The themes of Strix are the eight Roman gods of the design system [StrixUI](http
 
 ## The guest theme of Desktop 0
 
-`aperture/` here is no theme of the catalog: it is in no picker and no cycle, and it cannot be `set`. The session shows it as its guest while Desktop 0 is in front, the desktop left of the first one that is kept for the assistant (`shell/qml/Desks.qml`), and goes back to the god when another desktop comes to the front; the clock of the gods stands still meanwhile. It is provisional, pale panels with a blue and an orange, until the design system ApertureUI is built for the shell, and it brings a layout of its own (`aperture/layout.toml`): the bar lifts away and comes back as a rail at the left, Search opens beside it, corners are cut. The session takes it from `GUEST_THEME` (`modules/desktop/theme-session.nix`).
+Aperture is no theme of the catalog: it is in no picker and no cycle, and it cannot be `set`. The session shows it as its guest while Desktop 0 is in front, the desktop left of the first one that is kept for the assistant (`shell/qml/Desks.qml`), and goes back to the god when another desktop comes to the front; the clock of the gods stands still meanwhile. It is the theme of the design system of that desktop, [strix-aperture](https://github.com/liviosysctl/strix-aperture), and comes in as the flake input `strix-aperture` (`design-system/themes/aperture/`), like the gods from StrixUI: a wall of pale panels, a blue and an orange, light only. It brings a layout of its own (`layout.toml`): the bar lifts away and comes back as a rail of single pieces at the left, and Search opens beside it. The same input brings the QML module the shell draws that desktop with (`import Aperture`) and its typeface, Archivo. The session takes the theme from `GUEST_THEME` (`modules/desktop/theme-session.nix`).
 
 ## Switching
 
@@ -118,7 +118,7 @@ themes/<id>/wallpaper.toml # with the picture: caption, credit, licence ("public
 themes/<id>/layout.toml    # optional: where the shell puts its parts, see below
 ```
 
-A theme may arrange the shell its own way with a `layout.toml`: `bar = "left"` stands the bar on end as a rail down the left side (`"top"` is the default), `shape = "cut"` cuts corners and takes the rounding from the windows (`"round"`), `search = "side"` opens Search beside the rail (`"middle"`). It is data like the colours, never code: every other key or value fails `repos check`. The arrangements are provisional, made for the guest theme of Desktop 0, and the design system will name them for good.
+A theme may arrange the shell its own way with a `layout.toml`: `bar = "left"` stands the bar on end as a rail down the left side (`"top"` is the default), `shape = "cut"` takes the rounding from the windows (`"round"`), `search = "side"` opens Search beside the rail (`"middle"`). It is data like the colours, never code: every other key or value fails `repos check`. The arrangements are provisional, made for the guest theme of Desktop 0, and the design system will name them for good.
 
 A theme from a repository may leave out anything below `format`, `name`, `description`, `default-variant` and its variant ids: every color, the terminal, a variant's name and appearance, and the picture. What it leaves out is the default theme's (Saturnus): `strix-theme complete` fills it in while the system is built, so the bar, the terminal and every other part always have a value. The checks run on the finished theme. The smallest theme is `[variants.dark.colors]` with `accent = "#984742"`.
 
