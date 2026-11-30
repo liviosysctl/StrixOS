@@ -2,7 +2,6 @@
 // commits, newest first) and the way to install it. The bar shows its mark only while
 // strix-update-check has found one.
 import QtQuick
-import Quickshell
 import Strix
 
 QuickPanel {
@@ -52,9 +51,8 @@ QuickPanel {
         text: "Update now"
         onClicked: {
             root.done()
-            // In its own scope, so it outlives the restart of the shell that ends the update
-            Quickshell.execDetached(["uwsm", "app", "--", "ghostty", "--title=Update", "--wait-after-command=true", "-e", "sh", "-c",
-                "sudo strix-update; systemctl --user start strix-update-check.service"])
+            // The password in the shell's own window, then the terminal with the update
+            Updater.start()
         }
     }
 }
