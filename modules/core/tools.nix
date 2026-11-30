@@ -57,6 +57,8 @@ let
     ];
     extraEnv = {
       REBUILD = lib.getExe rebuild;
+      UPDATE_UNIT = "${branding.id}-update.service";
+      UPDATE_CHECK_UNIT = "${branding.id}-update-check.service";
     }
     # The shell of the desktop is restarted and asked whether it works; if not, the update goes back.
     # A server has no desktop module, so no such option.
@@ -124,6 +126,20 @@ in
       generations
       doctor
     ];
+
+    # The update the shell starts (the bar, Settings): polkit asks for the password in the
+    # shell's own window first, then this runs as root, and a terminal shows it with
+    # `<id>-update --watch`. The switch it does never restarts it, and closing the terminal or
+    # the restart of the shell at its end does not stop it.
+    systemd.services."${branding.id}-update" = lib.mkIf config.${branding.id}.tools.enable {
+      description = "Update ${branding.name}";
+      restartIfChanged = false;
+      environment = config.nix.envVars // config.networking.proxy.envVars // { HOME = "/root"; };
+      serviceConfig = {
+        Type = "oneshot";
+        ExecStart = lib.getExe update;
+      };
+    };
 
     # Reachable for tests: nix build .#nixosConfigurations.<name>.config.system.build.distroTools.apps
     system.build.distroTools = {

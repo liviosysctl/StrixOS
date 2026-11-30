@@ -2,12 +2,51 @@
 # every connected theme repository, and switch to it.
 #   --themes [REPO]  only the theme repositories, or the one named (address or
 #                    name), as "Update now" in Settings › Themes
+#   --watch SINCE    not as root: the update the shell started as a service
+#                    (<name>-update.service, after the password in its own window)
+#                    since SINCE (seconds since 1970), shown as it runs, in the
+#                    terminal the shell opens; ends with the update's exit status
 # If the build fails, the old flake.lock stays, and with it the old version. The same when the
 # desktop does not come up with the new version: the system goes back by itself (exit 7).
 # At the end it says whether there is new firmware (fwupd).
 # A theme repository that fails keeps its commit and never stops the update.
 usage() {
-  echo "Usage: $(basename "$0") [--themes [REPO]]"
+  echo "Usage: $(basename "$0") [--themes [REPO] | --watch SINCE]"
+}
+
+# The service is running from the moment it leaves inactive until it is inactive or failed again
+service_running() {
+  case $(systemctl show -P ActiveState "$UPDATE_UNIT") in
+    activating | active | deactivating | reloading) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# The service was started at SINCE or later
+service_started() {
+  local left
+  left=$(systemctl show -P InactiveExitTimestamp --timestamp=unix "$UPDATE_UNIT")
+  [ -n "$left" ] && [ "${left#@}" -ge "$1" ]
+}
+
+watch_service() {
+  local since=$1 follower status
+  journalctl --follow --output=cat --since "@$since" --unit "$UPDATE_UNIT" &
+  follower=$!
+  for _ in $(seq 50); do
+    service_started "$since" && break
+    sleep 0.2
+  done
+  while service_running; do
+    sleep 1
+  done
+  # The last lines reach the journal a moment after the service ends
+  sleep 1
+  kill "$follower" 2>/dev/null || true
+  wait "$follower" 2>/dev/null || true
+  status=$(systemctl show -P ExecMainStatus "$UPDATE_UNIT")
+  systemctl --user start "$UPDATE_CHECK_UNIT" 2>/dev/null || true
+  exit "${status:-1}"
 }
 
 themes_only=false
@@ -17,6 +56,13 @@ case "${1:-}" in
   --themes)
     themes_only=true
     only="${2:-}"
+    ;;
+  --watch)
+    [[ ${2:-} =~ ^[0-9]+$ ]] || {
+      usage >&2
+      exit 64
+    }
+    watch_service "$2"
     ;;
   -h | --help)
     usage

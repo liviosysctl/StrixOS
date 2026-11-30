@@ -356,8 +356,8 @@ Scope {
                             SettingRow {
                                 width: parent.width
                                 title: "Update"
-                                text: "Fetch the newest release and every theme repository"
-                                Button { text: "Update now"; onClicked: root.asRoot("sudo strix-update") }
+                                text: "Fetch the newest version and every theme repository"
+                                Button { text: "Update now"; onClicked: Updater.start() }
                             }
                         }
                     }
