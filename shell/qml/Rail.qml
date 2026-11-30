@@ -1,17 +1,18 @@
-// The bar as a rail down the left side, in a theme whose layout puts it there (Look): what the
-// top bar has, stood on end on one plate with cut corners. From the top: the mark of Desktop 0,
-// Search, the desktops; in the middle the time; at the foot the state of the machine, the
-// messages and the way out. Its buttons open the same quick panels as the top bar's, beside the
-// rail instead of under it (Bar). It comes in from the left after the top bar has lifted away,
-// its parts one after the other.
+// The bar down the left side, in a theme whose layout puts it there (Look): single pieces that
+// stand on the wall one by one, each a small clear plate of the design system of Desktop 0
+// (Aperture: Piece, PieceKey). What belongs together shares a piece. From the top: the mark of
+// Desktop 0 with Search, the desktops as dots; in the middle the time; at the foot the state of
+// the machine, the messages and the way out. Its buttons open the same quick panels as the top
+// bar's, beside the rail instead of under it (Bar). The pieces come in from the left after the
+// top bar has lifted away, one after the other.
 //
-// Provisional, like the layout: the tray, the keyboard layout and the microphone's mark have no
-// place on it yet.
+// The tray, the keyboard layout and the microphone's mark have no place on it yet.
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
 import Strix
+import Aperture
 
 PanelWindow {
     id: rail
@@ -43,56 +44,49 @@ PanelWindow {
 
     SystemClock { id: clock; precision: SystemClock.Minutes }
 
-    // One button of the rail: a symbol, under it a figure if there is one. Open, it carries the
-    // stroke of the rail at its left.
-    component Key: Item {
+    // One piece of the rail, in the colours of the theme shown. Later ones come in later, from
+    // the top down and from the foot up.
+    component Part: Piece {
+        id: part
+        property int turn: 0
+        readonly property real shown: Look.turn(Look.railIn, turn)
+        x: (rail.width - width) / 2
+        glass: Theme.surfaceRaised
+        edge: Theme.surfaceRaised
+        opacity: shown
+        transform: Translate { x: -40 * (1 - part.shown) }
+    }
+
+    // One button of a piece: a symbol, under it a figure if there is one
+    component Key: PieceKey {
         id: key
         property string iconName
         property string figure
-        property bool open: false
+        /// What it stands for is on, and there is nothing to report
         property bool on: false
         property bool faint: false
-        /// Its place from the top or the foot: later ones come in later
-        property int turn: 0
-        signal clicked()
 
-        readonly property real shown: Look.turn(Look.railIn, turn)
-        width: parent ? parent.width : 0
-        height: 36 + (label.visible ? label.height : 0)
-        opacity: shown
-        transform: Translate { x: -Theme.space5 * (1 - key.shown) }
+        pressable: true
+        lit: Theme.surfaceRaised
+        openFill: Theme.accentSoft
+        rule: Theme.border
 
-        Rectangle {
-            anchors.fill: parent
-            color: hover.hovered || key.open ? Theme.accentSoft : "transparent"
-            Behavior on color { ColorAnimation { duration: Theme.durFast } }
+        Column {
+            spacing: 1
+            Icon {
+                anchors.horizontalCenter: parent.horizontalCenter
+                name: key.iconName
+                color: key.on ? Theme.accentText : key.faint ? Theme.textFaint : key.hovered || key.open ? Theme.text : Theme.textMuted
+                hovered: key.hovered
+            }
+            Text {
+                visible: key.figure !== ""
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: key.figure
+                color: Theme.textMuted
+                font { family: Theme.mono; pixelSize: 9 }
+            }
         }
-        Rectangle {
-            width: 3
-            height: key.open ? parent.height : 0
-            anchors.verticalCenter: parent.verticalCenter
-            color: Theme.focus
-            Behavior on height { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSpring } }
-        }
-        Icon {
-            y: 10
-            anchors.horizontalCenter: parent.horizontalCenter
-            name: key.iconName
-            color: key.on ? Theme.accentText : key.faint ? Theme.textFaint : hover.hovered || key.open ? Theme.text : Theme.textMuted
-            hovered: hover.hovered
-        }
-        Text {
-            id: label
-            visible: key.figure !== ""
-            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 2 }
-            text: key.figure
-            color: Theme.textMuted
-            font { family: Theme.mono; pixelSize: 10 }
-        }
-        HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-        TapHandler { id: press; onTapped: key.clicked() }
-        scale: press.pressed ? 0.94 : 1
-        Behavior on scale { NumberAnimation { duration: Theme.durInstant } }
     }
 
     Item {
@@ -100,142 +94,101 @@ PanelWindow {
         focus: true
         Keys.onPressed: event => Popups.key(event)
 
-        // The plate: one margin from the edge of the screen, in from the left
-        Cut {
-            id: plate
-            x: Theme.space2 - Look.rail * (1 - Look.railIn)
+        Column {
             y: Theme.space2
-            width: Look.rail - Theme.space2
-            height: parent.height - 2 * Theme.space2
-            corner: 12
-            fill: Theme.surface
-            line: Theme.border
-            opacity: Look.railIn
+            width: parent.width
+            spacing: Theme.space2
 
-            // The stroke of the theme runs down the plate as it arrives
-            Rectangle {
-                x: parent.width - 2
-                y: plate.corner
-                width: 2
-                height: (parent.height - 3 * plate.corner) * Look.railIn
-                color: Theme.focus
-                opacity: 0.6
-            }
-
-            Column {
-                id: head
-                y: plate.corner
-                width: parent.width
-                spacing: Theme.space1
-
-                // Desktop 0: a ring around a core, a point circling it while it is in front
-                Item {
-                    id: zero
-                    width: parent.width
-                    height: 40
-                    readonly property real shown: Look.turn(Look.railIn, 0)
-                    opacity: shown
-                    scale: 0.6 + 0.4 * shown
-                    Rectangle {
-                        anchors.centerIn: parent
-                        width: 22
-                        height: 22
-                        radius: 11
-                        color: "transparent"
-                        border { width: 2; color: Desks.onZero ? Theme.accent : Theme.textMuted }
-                        Rectangle { anchors.centerIn: parent; width: Desks.onZero ? 8 : 3; height: width; radius: width / 2; color: Desks.onZero ? Theme.accent : Theme.textMuted
-                            Behavior on width { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSpring } } }
-                        Item {
-                            anchors.fill: parent
-                            visible: Desks.onZero
-                            RotationAnimator on rotation { running: Desks.onZero && rail.visible && !Theme.reducedMotion; from: 0; to: 360; duration: 4 * Theme.durLoop; loops: Animation.Infinite }
-                            Rectangle { x: parent.width / 2 - 2.5; y: -4; width: 5; height: 5; radius: 2.5; color: Theme.focus }
-                        }
-                    }
-                    HoverHandler { cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: Desks.goZero() }
+            // Desktop 0 and Search
+            Part {
+                turn: 0
+                PieceKey {
+                    pressable: true
+                    lit: Theme.surfaceRaised
+                    rule: Theme.border
+                    onClicked: Desks.goZero()
+                    Mark { tone: Desks.onZero ? "accent" : ""; size: 16 }
                 }
                 Key {
-                    turn: 1
                     iconName: "search"
                     onClicked: { Popups.close(); Quickshell.execDetached(["qs", "-c", "strix", "ipc", "call", "search", "toggle"]) }
                 }
-                Item { width: 1; height: Theme.space2 }
-
-                // The desktops from the first one on, as short bars: the wheel goes through them
-                Column {
+            }
+            // The desktops from the first one on, as dots: the one in front is a pill, the wheel goes through them
+            Part {
+                turn: 1
+                PieceKey {
                     id: desks
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    spacing: 6
+                    rule: Theme.border
                     readonly property int count: Math.max(5, ...Hyprland.workspaces.values.map(w => Desks.number(w.id)))
                     readonly property int current: Desks.number(Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : Desks.workspace(1))
-                    Repeater {
-                        model: desks.count
-                        Item {
-                            id: desk
-                            required property int index
-                            readonly property int number: index + 1
-                            readonly property bool here: desks.current === number
-                            readonly property bool used: Hyprland.workspaces.values.some(w => Desks.number(w.id) === desk.number && w.toplevels.values.length > 0)
-                            readonly property real shown: Look.turn(Look.railIn, 2 + index * 0.5)
-                            width: 24
-                            height: 8
-                            opacity: shown
-                            Rectangle {
-                                anchors.centerIn: parent
-                                width: desk.here ? 22 : hover.hovered ? 16 : 10
-                                height: 4
-                                color: desk.here ? Theme.accent : desk.used ? Theme.textMuted : Theme.border
-                                Behavior on width { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSpring } }
-                                Behavior on color { ColorAnimation { duration: Theme.durFast } }
+                    onWheeled: delta => {
+                        const to = current + (delta > 0 ? -1 : 1)
+                        if (to === 0) Desks.goZero()
+                        else if (to >= 1 && to <= count) Desks.go(to)
+                    }
+                    Column {
+                        Repeater {
+                            model: desks.count
+                            Item {
+                                id: desk
+                                required property int index
+                                readonly property int number: index + 1
+                                readonly property bool here: desks.current === number
+                                readonly property bool used: Hyprland.workspaces.values.some(w => Desks.number(w.id) === desk.number && w.toplevels.values.length > 0)
+                                width: 26
+                                height: dot.height + 7
+                                Rectangle {
+                                    id: dot
+                                    anchors.centerIn: parent
+                                    width: 5
+                                    height: desk.here ? 18 : 5
+                                    radius: 2.5
+                                    color: desk.here ? Theme.accent : desk.used || hover.hovered ? Theme.borderStrong : Theme.border
+                                    Behavior on height { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut } }
+                                    Behavior on color { ColorAnimation { duration: Theme.durBase } }
+                                }
+                                HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
+                                TapHandler { onTapped: Desks.go(desk.number) }
                             }
-                            HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { onTapped: Desks.go(desk.number) }
                         }
                     }
                 }
             }
-            WheelHandler {
-                acceptedDevices: PointerDevice.Mouse
-                onWheel: event => {
-                    const to = desks.current + (event.angleDelta.y > 0 ? -1 : 1)
-                    if (event.angleDelta.y === 0) return
-                    if (to === 0) Desks.goZero()
-                    else if (to >= 1 && to <= desks.count) Desks.go(to)
-                }
-            }
+        }
 
-            // The time, the hour over the minute; a click shows the month beside it
-            Item {
+        // The time, the hour over the minute; a click shows the month beside it
+        Part {
+            turn: 2
+            anchors.verticalCenter: parent.verticalCenter
+            PieceKey {
                 id: time
-                anchors.centerIn: parent
-                width: parent.width
-                height: digits.height + Theme.space3
-                readonly property bool open: Popups.shows("calendar", rail.screenName)
-                readonly property real shown: Look.turn(Look.railIn, 4)
-                opacity: shown
-                scale: 0.8 + 0.2 * shown
-                Rectangle { anchors.fill: parent; color: timeHover.hovered || time.open ? Theme.accentSoft : "transparent" }
-                Column {
-                    id: digits
-                    anchors.centerIn: parent
-                    Text { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(clock.date, "HH"); color: Theme.text; font { family: Theme.mono; pixelSize: 20; weight: Font.DemiBold } }
-                    Rectangle { anchors.horizontalCenter: parent.horizontalCenter; width: 14; height: 2; color: Theme.focus }
-                    Text { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(clock.date, "mm"); color: Theme.textMuted; font { family: Theme.mono; pixelSize: 20 } }
+                pressable: true
+                lit: Theme.surfaceRaised
+                openFill: Theme.accentSoft
+                open: Popups.shows("calendar", rail.screenName)
+                onClicked: Popups.toggle("calendar", rail.screenName)
+                Text {
+                    text: Qt.formatDateTime(clock.date, "HH") + "\n" + Qt.formatDateTime(clock.date, "mm")
+                    color: Theme.text
+                    horizontalAlignment: Text.AlignHCenter
+                    lineHeight: 14
+                    lineHeightMode: Text.FixedHeight
+                    font { family: Theme.mono; pixelSize: 12; weight: Font.Medium }
                 }
-                HoverHandler { id: timeHover; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: Popups.toggle("calendar", rail.screenName) }
             }
+        }
 
-            Column {
-                id: foot
-                anchors { bottom: parent.bottom; bottomMargin: plate.corner }
-                width: parent.width
-                spacing: Theme.space1
+        Column {
+            anchors { bottom: parent.bottom; bottomMargin: Theme.space2 }
+            width: parent.width
+            spacing: Theme.space2
 
+            Part {
+                turn: 3
+                visible: hub.recording || hub.updateReady
                 // While a recording runs: a click stops it
                 Key {
-                    turn: 7
                     visible: hub.recording
                     iconName: "video"
                     on: true
@@ -244,16 +197,18 @@ PanelWindow {
                 }
                 Key {
                     id: update
-                    turn: 6
                     visible: hub.updateReady
                     iconName: "download"
                     on: true
                     open: rail.dropHere === "update"
                     onClicked: Popups.toggle("update", rail.screenName)
                 }
+            }
+            // The state of the machine
+            Part {
+                turn: 2
                 Key {
                     id: wifi
-                    turn: 5
                     iconName: "wifi"
                     faint: hub.network === "Offline"
                     open: rail.dropHere === "wifi"
@@ -261,7 +216,6 @@ PanelWindow {
                 }
                 Key {
                     id: bluetooth
-                    turn: 4
                     visible: hub.adapter !== null
                     iconName: "bluetooth"
                     figure: hub.btConnected > 0 ? String(hub.btConnected) : ""
@@ -271,45 +225,47 @@ PanelWindow {
                 }
                 Key {
                     id: sound
-                    turn: 3
                     iconName: hub.muted ? "volume-x" : "volume-2"
-                    figure: hub.muted ? "" : String(Math.round(hub.volume * 100))
                     faint: hub.muted
                     open: rail.dropHere === "sound"
                     onClicked: Popups.toggle("sound", rail.screenName)
                     // Scrolling turns the volume in steps of 5 %
-                    WheelHandler {
-                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                        onWheel: event => {
-                            if (!hub.sink || !hub.sink.audio) return
-                            const step = event.angleDelta.y > 0 ? 0.05 : event.angleDelta.y < 0 ? -0.05 : 0
-                            hub.sink.audio.muted = false
-                            hub.sink.audio.volume = Math.max(0, Math.min(1, hub.sink.audio.volume + step))
-                        }
+                    onWheeled: delta => {
+                        if (!hub.sink || !hub.sink.audio) return
+                        hub.sink.audio.muted = false
+                        hub.sink.audio.volume = Math.max(0, Math.min(1, hub.sink.audio.volume + (delta > 0 ? 0.05 : -0.05)))
                     }
                 }
                 Key {
                     id: power
-                    turn: 2
                     visible: hub.hasBattery
                     iconName: hub.charging ? "battery-charging" : "battery-medium"
                     figure: String(Math.round(hub.charge * 100))
                     open: rail.dropHere === "power"
                     onClicked: Popups.toggle("power", rail.screenName)
                 }
-                Key {
+            }
+            // The messages and the way out stand closer together
+            Column {
+                width: parent.width
+                spacing: Theme.space1
+                Part {
                     turn: 1
-                    iconName: "bell"
-                    figure: Notifs.count > 0 ? String(Notifs.count) : ""
-                    open: Popups.shows("notifications", rail.screenName)
-                    onClicked: Popups.toggle("notifications", rail.screenName)
+                    Key {
+                        iconName: "bell"
+                        figure: Notifs.count > 0 ? String(Notifs.count) : ""
+                        open: Popups.shows("notifications", rail.screenName)
+                        onClicked: Popups.toggle("notifications", rail.screenName)
+                    }
                 }
-                Key {
-                    id: session
+                Part {
                     turn: 0
-                    iconName: "power"
-                    open: rail.dropHere === "session"
-                    onClicked: Popups.toggle("session", rail.screenName)
+                    Key {
+                        id: session
+                        iconName: "power"
+                        open: rail.dropHere === "session"
+                        onClicked: Popups.toggle("session", rail.screenName)
+                    }
                 }
             }
         }

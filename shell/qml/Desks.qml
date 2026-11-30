@@ -3,8 +3,8 @@
 // workspaces from 2 (shell/hypr/hyprland.lua). Everything in the shell that names a desktop asks
 // here for the workspace.
 //
-// While Desktop 0 is in front, the session shows its guest theme (Aperture, for now provisional)
-// instead of the god: terminal, apps and the shell follow, as with every change of theme. The
+// While Desktop 0 is in front, the session shows its guest theme (Aperture, the design system of
+// that desktop) instead of the god: terminal, apps and the shell follow, as with every change of theme. The
 // wallpaper makes room for the desktop itself (DeskZero).
 pragma Singleton
 import QtQuick

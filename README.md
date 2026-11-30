@@ -96,7 +96,7 @@ Sources and licences of every picture are in [docs/images/README.md](docs/images
 | Super L | Light or dark: the other variant of the theme, kept for every god after it |
 | Super O | The overview: every workspace with its windows; drag a window onto another workspace |
 | Super Drag, Super RightDrag | Move or resize a window with the mouse; Super and the wheel go through the workspaces |
-| Three fingers, the wheel on the bar, or Super and the wheel, left from the first desktop | Desktop 0, the desktop kept for the assistant: the whole theme changes to a provisional Aperture while it is in front, and with it the layout: the bar becomes a rail at the left, Search opens beside it. No key of its own; a mark left of the dots in the bar leads there too |
+| Three fingers, the wheel on the bar, or Super and the wheel, left from the first desktop | Desktop 0, the desktop kept for the assistant: the whole theme changes to Aperture while it is in front, and with it the layout: the bar becomes a rail of single pieces at the left, Search opens beside it, and on a wall of pale panels stand the plates of the assistant, for now examples. No key of its own; a mark left of the dots in the bar leads there too |
 
 SSH is on: `ssh <user>@<address>` with the user's password. Root cannot log in. To turn it off, add `services.openssh.enable = false;` to `machine.nix` and rebuild.
 
