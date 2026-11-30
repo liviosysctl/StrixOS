@@ -1,6 +1,6 @@
 [package]
 name = "persist"
-version = "0.8.0"
+version = "0.9.0"
 edition = "2024"
 description = "Keeps a machine with a fresh root on every boot: makes the new root in the initrd, keeps the password for the next boot, and lists what a reboot would take"
 license = "MIT"

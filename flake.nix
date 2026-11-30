@@ -55,7 +55,7 @@
     let
       # The version of the distribution. A release commit changes it here and in every
       # Cargo.toml together (CONTRIBUTING.md).
-      version = "0.8.0";
+      version = "0.9.0";
 
       # Where installed machines get updates from. Machines installed from a
       # release ISO follow ref (stable, moved by the release workflow). The dev
