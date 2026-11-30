@@ -2,6 +2,11 @@
 // the new engraving grows as a circle from the middle of the screen (motion.md); while something
 // covers the desktop (the lock screen, the theme picker) it changes at once. The clock of the
 // desktop stands on it (DesktopClock).
+//
+// Left of the first desktop lies Desktop 0 (Desks, DeskZero). When a screen shows it, the picture
+// of the god glides out to the right and the desktop of the assistant in from the left, at the
+// pace and on the curve Hyprland glides the windows (shell/hypr/hyprland.lua), so the desktop
+// seems to go on to the left. The guest theme of that desktop has no picture: the god's stays.
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -47,39 +52,62 @@ Variants {
             reveal.play(Qt.point(width / 2, height / 2), picture)
         }
 
-        onWantedChanged: change(wanted)
+        onWantedChanged: if (!Desks.onZero) change(wanted)
 
-        Image {
-            id: base
-            anchors.fill: parent
-            fillMode: Image.PreserveAspectCrop
-            sourceSize: window.pixels
-            asynchronous: true
-            Component.onCompleted: source = window.wanted
-            // The grown circle covers everything until the picture below shows the same
-            onStatusChanged: if (status === Image.Ready && source.toString() === reveal.source.toString() && !reveal.busy) reveal.clear()
+        /// This screen shows Desktop 0, and how far the picture has made room for it (0 to 1)
+        readonly property bool zero: Desks.zeroOn(modelData)
+        property real aside: zero ? 1 : 0
+        Behavior on aside {
+            // "workspaces" and its curve "wind" of Hyprland
+            NumberAnimation { duration: Theme.reducedMotion ? 1 : 500; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0.9, 0.1, 1, 1, 1] }
         }
 
-        CircleReveal {
-            id: reveal
-            anchors.fill: parent
-            z: 1
-            sourceSize: window.pixels
-            onFinished: {
-                base.source = reveal.source
-                if (base.status === Image.Ready) reveal.clear()
-                if (window.next.toString() !== "") {
-                    const picture = window.next
-                    window.next = ""
-                    window.change(picture)
+        Item {
+            id: god
+            x: window.aside * window.width
+            width: window.width
+            height: window.height
+
+            Image {
+                id: base
+                anchors.fill: parent
+                fillMode: Image.PreserveAspectCrop
+                sourceSize: window.pixels
+                asynchronous: true
+                Component.onCompleted: source = window.wanted
+                // The grown circle covers everything until the picture below shows the same
+                onStatusChanged: if (status === Image.Ready && source.toString() === reveal.source.toString() && !reveal.busy) reveal.clear()
+            }
+
+            CircleReveal {
+                id: reveal
+                anchors.fill: parent
+                z: 1
+                sourceSize: window.pixels
+                onFinished: {
+                    base.source = reveal.source
+                    if (base.status === Image.Ready) reveal.clear()
+                    if (window.next.toString() !== "") {
+                        const picture = window.next
+                        window.next = ""
+                        window.change(picture)
+                    }
                 }
+            }
+
+            // Over the picture, under the circle of a new one, which takes it along
+            DesktopClock {
+                anchors.fill: parent
+                screen: window.modelData
             }
         }
 
-        // Over the picture, under the circle of a new one, which takes it along
-        DesktopClock {
-            anchors.fill: parent
-            screen: window.modelData
+        DeskZero {
+            x: (window.aside - 1) * window.width
+            width: window.width
+            height: window.height
+            visible: window.aside > 0
+            active: window.zero
         }
     }
 }

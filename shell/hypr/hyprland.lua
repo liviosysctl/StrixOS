@@ -81,6 +81,17 @@ end
 -- On a touchpad, three fingers sideways go to the workspace beside
 hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
 
+-- Desktop 0, the desktop of the assistant, lies left of the first one: it is Hyprland's
+-- workspace 1 and always there, and the desktops people count from 1 are the workspaces from 2
+-- (the keys in bindings.lua and the shell add the one). So going left from the first desktop
+-- (three fingers, the wheel on the bar, Super and the wheel) glides there like to any other,
+-- and no key of its own leads to it. A session starts on the first desktop: a new screen
+-- shows the lowest free workspace, which is Desktop 0, so the start moves on by one.
+hl.workspace_rule({ workspace = "1", persistent = true })
+hl.on("hyprland.start", function()
+    hl.dispatch(hl.dsp.focus({ workspace = "r+1" }))
+end)
+
 hl.curve("wind", { type = "bezier", points = { { 0.05, 0.9 }, { 0.1, 1.0 } } })
 hl.curve("win-in", { type = "bezier", points = { { 0.1, 1.0 }, { 0.1, 1.0 } } })
 hl.curve("win-out", { type = "bezier", points = { { 0.3, -0.1 }, { 0, 1 } } })

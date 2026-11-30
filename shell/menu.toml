@@ -582,7 +582,7 @@ title = "Go to workspace"
 group = "Workspaces"
 target = "Workspace"
 keys = "Super 1–0"
-hypr = "hl.dsp.focus({ workspace = {number} })"
+hypr = "hl.dsp.focus({ workspace = {number} + 1 })"
 
 [[binding]]
 id = "move-window-there"
@@ -590,7 +590,7 @@ title = "Move window there"
 group = "Workspaces"
 target = "Workspace"
 keys = "Super Shift 1–0"
-hypr = "hl.dsp.window.move({ workspace = {number} })"
+hypr = "hl.dsp.window.move({ workspace = {number} + 1 })"
 
 [[binding]]
 id = "scroll-workspaces"
