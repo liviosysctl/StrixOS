@@ -18,7 +18,7 @@
 //! {"id": 4, "method": "keep", "params": {"keep": true}}
 //! {"id": 5, "method": "next"}
 //! {"id": 6, "method": "variant", "params": {"variant": "light"}}  light or dark, for every theme
-//! {"id": 7, "method": "effect", "params": {"effect": false}}  the hatching of the terminal
+//! {"id": 7, "method": "effect", "params": {"effect": false}}  the marbling of the terminal
 //! {"event": "changed", "data": <state>}                after every change
 //! ```
 
@@ -148,7 +148,7 @@ pub struct Session {
     /// The variant the user asked for (light or dark): every theme that has it is shown in it
     pub wish: Option<String>,
     pub cycle: Cycle,
-    /// The effect of the terminal (the hatching behind the text) is on
+    /// The effect of the terminal (the marbling behind the text) is on
     pub effect: bool,
 }
 
