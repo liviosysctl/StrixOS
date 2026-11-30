@@ -7,6 +7,8 @@
 //! The colour comes from Ghostty itself (iCursorColor is the accent of every theme), so one
 //! shader serves all of them. It stays in Rust as text, like the style sheets of Zen.
 
+use crate::color::Rgb;
+
 /// The shader. Ghostty hands over the terminal premultiplied; the padding of the window in its
 /// corner is always background, so a pixel is background where it equals that corner.
 pub const GHOSTTY: &str = r#"// The marbling of the theme behind the text, written by the theme engine.
@@ -62,6 +64,53 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
 }
 "#;
 
+/// The selection, as see-through as the terminal behind it. Ghostty draws a selected cell fully
+/// opaque whatever `background-opacity` says, and hands its colour to no shader, so the theme's
+/// colour is written in: where exactly that colour shows fully opaque, the alpha drops to the
+/// terminal's own plus a little, so the selection still reads. It is matched as written and
+/// linearised, as Ghostty may blend in either. The text in the selection keeps its colour and
+/// stays opaque. This shader runs whether the effect is on or off, after it.
+pub fn selection(color: Rgb) -> String {
+    let channel = |c: u8| f64::from(c) / 255.0;
+    format!(
+        r#"// The selection as see-through as the terminal, written by the theme engine.
+
+// The colour of the selection, as the theme writes it
+const vec3 SELECTION = vec3({:.4}, {:.4}, {:.4});
+// How much more the selection covers than the background of the terminal
+const float COVER = 0.15;
+
+vec3 linear(vec3 c) {{
+    return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
+}}
+
+void mainImage(out vec4 fragColor, in vec2 fragCoord) {{
+    vec2 uv = fragCoord / iResolution.xy;
+    vec4 term = texture(iChannel0, uv);
+    vec4 ground = texture(iChannel0, vec2(1.5) / iResolution.xy);
+
+    // 1 where the selection's own colour shows, fully opaque: not its text, not the background
+    float apart = min(distance(term.rgb, SELECTION), distance(term.rgb, linear(SELECTION)));
+    float selected = (1.0 - smoothstep(0.01, 0.04, apart)) * step(0.995, term.a);
+
+    float alpha = min(1.0, ground.a + COVER);
+    fragColor = mix(term, vec4(term.rgb * alpha, alpha), selected);
+}}
+"#,
+        channel(color.r),
+        channel(color.g),
+        channel(color.b),
+    )
+}
+
+/// The line of the Ghostty config for the selection shader in `path`
+pub fn selection_lines(path: &std::path::Path) -> String {
+    format!(
+        "# The selection, see-through like the terminal\ncustom-shader = {}\n",
+        path.display()
+    )
+}
+
 /// The lines of the Ghostty config that turn the effect on, with the shader in `path`. It moves
 /// only in the window that has the focus.
 pub fn ghostty_lines(path: &std::path::Path) -> String {
@@ -80,6 +129,21 @@ mod tests {
         assert!(GHOSTTY.contains("void mainImage(out vec4 fragColor, in vec2 fragCoord)"));
         assert!(GHOSTTY.contains("iCursorColor"));
         assert!(!GHOSTTY.contains('#'));
+    }
+
+    #[test]
+    fn the_selection_shader_carries_the_colour_of_the_theme() {
+        let text = selection(Rgb::new(0x3a, 0x3a, 0x3a));
+        assert!(text.contains("void mainImage(out vec4 fragColor, in vec2 fragCoord)"));
+        assert!(text.contains("const vec3 SELECTION = vec3(0.2275, 0.2275, 0.2275);"));
+        assert!(!text.contains('#'));
+        assert_eq!(
+            selection_lines(std::path::Path::new(
+                "/run/user/1000/strix/theme/ghostty-selection.glsl"
+            )),
+            "# The selection, see-through like the terminal\n\
+             custom-shader = /run/user/1000/strix/theme/ghostty-selection.glsl\n"
+        );
     }
 
     #[test]

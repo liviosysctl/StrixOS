@@ -484,7 +484,7 @@ fn read_state(file: &Path) -> (bool, Option<String>, bool) {
 }
 
 /// tokens.json, hyprland.lua, ghostty (with the effect of the terminal, ghostty.glsl, when
-/// `effect`), btop.theme, the GTK and Zen files, mpv.conf, lazygit.yml, the palettes of Qt
+/// `effect`, and the see-through selection, ghostty-selection.glsl), btop.theme, the GTK and Zen files, mpv.conf, lazygit.yml, the palettes of Qt
 /// (qt6.conf, qt5.conf), shell.sh and, with the prompt's configuration `prompt`, starship.toml
 /// for one theme; tokens.json last, so whoever watches it finds the others already new
 pub fn write_output(
@@ -500,13 +500,20 @@ pub fn write_output(
         .map_err(|e| e.to_string())?
         + "\n";
     let shader = dir.join("ghostty.glsl");
+    let selection = dir.join("ghostty-selection.glsl");
     let mut ghostty = adapters::ghostty(theme, variant);
+    // Ghostty runs its shaders in this order: the effect, then the selection on top
     if effect {
         ghostty.push_str(&shader::ghostty_lines(&shader));
     }
+    ghostty.push_str(&shader::selection_lines(&selection));
     let files = [
         ("hyprland.lua", adapters::hyprland(theme, variant)),
         ("ghostty.glsl", shader::GHOSTTY.to_string()),
+        (
+            "ghostty-selection.glsl",
+            shader::selection(variant.terminal.selection),
+        ),
         ("ghostty", ghostty),
         ("btop.theme", adapters::btop(theme, variant)),
         ("gtk3.css", adapters::gtk3(theme, variant)),
@@ -915,11 +922,16 @@ mod tests {
         session
             .handle("effect", &json!({ "effect": false }))
             .unwrap();
-        assert!(
-            !fs::read_to_string(dir.join("ghostty"))
-                .unwrap()
-                .contains("custom-shader")
-        );
+        let ghostty = fs::read_to_string(dir.join("ghostty")).unwrap();
+        assert!(!ghostty.contains(&format!(
+            "custom-shader = {}",
+            dir.join("ghostty.glsl").display()
+        )));
+        // The selection stays see-through without the effect
+        assert!(ghostty.contains(&format!(
+            "custom-shader = {}",
+            dir.join("ghostty-selection.glsl").display()
+        )));
         // The god stays and so does the time until the next one
         assert_eq!(session.theme, "saturnus");
         assert!(session.cycle.remaining() <= remaining);
