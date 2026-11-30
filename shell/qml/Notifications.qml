@@ -21,7 +21,8 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     anchors { top: true; right: true }
     // Up to the edge of the screen, so a message that slides in or out is not cut off before it
-    margins.top: Theme.barHeight + Theme.space2
+    // Under the bar, or at the top of the screen when the bar stands at the left (Look)
+    margins.top: Math.round(Look.top) + Theme.space2
     implicitWidth: 320 + Theme.space2
     implicitHeight: Math.max(1, column.implicitHeight)
     color: "transparent"

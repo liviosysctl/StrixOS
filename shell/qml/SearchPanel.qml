@@ -8,6 +8,9 @@
 // in at its left and the page takes the place of the results. The browser (Zen) is asked for the
 // page at the same moment; when the panel stands where a window stands and the browser has one,
 // the panel gives way to it.
+//
+// In a theme whose layout opens Search at the side (Look), the panel stands at the top beside the
+// rail and comes in from the left, with the stroke of the theme down its edge.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -183,18 +186,31 @@ Scope {
             inset: Theme.space2 * (1 - root.grown)
             opacity: presence.shown
             scale: 0.97 + 0.03 * presence.shown
-            transformOrigin: Item.Top
-            transform: Translate { y: -Theme.space2 * (1 - presence.shown) }
+            transformOrigin: Look.searchSide ? Item.Left : Item.Top
+            transform: Translate {
+                x: Look.searchSide ? -Theme.space7 * (1 - presence.shown) : 0
+                y: Look.searchSide ? 0 : -Theme.space2 * (1 - presence.shown)
+            }
             // The search: 640 wide, near the top. The browser: where a tiled window stands, a
             // gap of two steps from the bar and the edges of the screen
             readonly property int gap: 2 * Theme.space1
             /// The strip of the browser's tabs and the height of its rows
             readonly property int side: 264
             readonly property int row: Theme.control + Theme.space2 - Theme.lineBold
-            x: root.mix((parent.width - 640) / 2, gap)
-            y: root.mix(parent.height * 0.14, Theme.barHeight + gap)
-            width: root.mix(640, parent.width - 2 * gap)
-            height: root.mix(column.implicitHeight + 2 * Theme.space2, parent.height - Theme.barHeight - 2 * gap)
+            x: root.mix(Look.searchSide ? Look.left + gap : (parent.width - 640) / 2, Look.left + gap)
+            y: root.mix(Look.searchSide ? Look.top + gap : parent.height * 0.14, Look.top + gap)
+            width: root.mix(Look.searchSide ? 560 : 640, parent.width - Look.left - 2 * gap)
+            height: root.mix(column.implicitHeight + 2 * Theme.space2, parent.height - Look.top - 2 * gap)
+
+            // At the side: the stroke of the theme grows down the edge as the panel comes in
+            Rectangle {
+                visible: Look.searchSide
+                z: 1
+                y: Theme.space2
+                width: 3
+                height: (parent.height - 2 * Theme.space2) * presence.shown * (1 - root.grown)
+                color: Theme.focus
+            }
 
             MouseArea { anchors.fill: parent }
 

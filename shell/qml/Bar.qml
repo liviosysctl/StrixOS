@@ -10,6 +10,10 @@
 // SoundPanel, PowerPanel, SessionPanel) with what is needed most and the way to Settings. Which
 // one is open, and what folds it back, is in Popups.
 // Super Shift Space hides it (ipc: bar toggle, bar open <panel>, bar close).
+//
+// In a theme whose layout puts the bar at the left (Look), it lifts away, its three groups one
+// after the other, and the rail comes in (Rail). The quick panels and the month then stand
+// beside the rail, by the button that opened them.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -42,6 +46,24 @@ Scope {
     readonly property string drop: ["update", "wifi", "bluetooth", "sound", "power", "session"].indexOf(Popups.current) >= 0 ? Popups.current : ""
     // Hidden, the bar takes what hangs from it along
     onShownChanged: if (!shown && Popups.current !== "media") Popups.close()
+
+    /// The rail of every screen that has one, by the name of the screen
+    property var rails: ({})
+    function railCame(screen, rail) {
+        const all = Object.assign({}, root.rails)
+        all[screen] = rail
+        root.rails = all
+    }
+    function railLeft(screen) {
+        const all = Object.assign({}, root.rails)
+        delete all[screen]
+        root.rails = all
+    }
+    // What hangs from the bar does not travel with it: it folds back when the bar moves
+    Connections {
+        target: Look
+        function onSideChanged() { Popups.close() }
+    }
 
     /// A share as a figure of two places: a figure space in front of a single digit keeps the
     /// button as wide as it was
@@ -199,8 +221,18 @@ Scope {
             WlrLayershell.namespace: "strix-bar"
             anchors { top: true; left: true; right: true }
             implicitHeight: Theme.barHeight
-            exclusiveZone: Theme.barHeight
+            exclusiveZone: Math.round(Look.top)
             color: "transparent"
+            // Lifted away, it takes no click from what lies under it
+            mask: Region {
+                width: bar.width
+                height: Look.side ? 0 : bar.height
+            }
+
+            /// The rail of this screen while the bar is at the left, else null
+            readonly property var rail: Look.side ? root.rails[modelData.name] || null : null
+            /// How far a group of the bar has lifted away (0 to 1); later groups follow
+            function lifted(turn) { return Math.max(0, Math.min(1, Look.topGone * 1.5 - turn * 0.25)) }
 
             // Everything that is seen. The keys the bar gets while something hangs from it go to
             // Popups from here, whichever button has the focus
@@ -222,6 +254,8 @@ Scope {
                 Row {
                     anchors { left: parent.left; leftMargin: Theme.space2; bottom: parent.bottom }
                     spacing: Theme.space1
+                    opacity: 1 - bar.lifted(0)
+                    transform: Translate { y: -Theme.barHeight * bar.lifted(0) }
 
                     ChipGroup {
                         Chip {
@@ -251,25 +285,41 @@ Scope {
                     }
                 }
 
+                // The desktops from the first one on; on Desktop 0 none of them is lit
                 Workspaces {
+                    id: desks
                     anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
-                    count: Math.max(5, ...Hyprland.workspaces.values.map(w => w.id > 0 ? w.id : 0))
-                    current: (Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1) - 1
-                    used: Hyprland.workspaces.values.filter(w => w.id > 0).map(w => w.id - 1)
-                    onActivated: index => Hyprland.dispatch("hl.dsp.focus({ workspace = " + (index + 1) + " })")
-                    // The wheel goes to the workspace before or after
+                    opacity: 1 - bar.lifted(1)
+                    transform: Translate { y: -Theme.barHeight * bar.lifted(1) }
+                    count: Math.max(5, ...Hyprland.workspaces.values.map(w => Desks.number(w.id)))
+                    current: Desks.number(Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : Desks.workspace(1)) - 1
+                    used: Hyprland.workspaces.values.filter(w => Desks.number(w.id) > 0).map(w => Desks.number(w.id) - 1)
+                    onActivated: index => Desks.go(index + 1)
+                    // The wheel goes to the desktop before or after; before the first lies Desktop 0
                     WheelHandler {
                         acceptedDevices: PointerDevice.Mouse
                         onWheel: event => {
                             const to = parent.current + (event.angleDelta.y > 0 ? -1 : 1)
-                            if (event.angleDelta.y !== 0 && to >= 0 && to < parent.count) parent.activated(to)
+                            if (event.angleDelta.y === 0) return
+                            if (to === -1) Desks.goZero()
+                            else if (to >= 0 && to < parent.count) parent.activated(to)
                         }
                     }
+                }
+                // Desktop 0 has its own mark left of them
+                ZeroMark {
+                    anchors { right: desks.left; rightMargin: Theme.space2; verticalCenter: desks.verticalCenter }
+                    active: Desks.onZero
+                    onClicked: Desks.goZero()
+                    opacity: 1 - bar.lifted(1)
+                    transform: Translate { y: -Theme.barHeight * bar.lifted(1) }
                 }
 
                 Row {
                     anchors { right: parent.right; rightMargin: Theme.space2; bottom: parent.bottom }
                     spacing: Theme.space1
+                    opacity: 1 - bar.lifted(2)
+                    transform: Translate { y: -Theme.barHeight * bar.lifted(2) }
 
                     // The state of the machine
                     ChipGroup {
@@ -428,16 +478,17 @@ Scope {
             // The calendar under the clock, folded back like a quick panel
             readonly property bool calendarHere: Popups.shows("calendar", bar.modelData.name)
             HyprlandFocusGrab {
-                windows: [bar, calendarWindow]
+                windows: bar.rail ? [bar, calendarWindow, bar.rail] : [bar, calendarWindow]
                 active: bar.calendarHere
                 onCleared: if (bar.calendarHere) Popups.close()
             }
             PopupWindow {
                 id: calendarWindow
                 visible: root.shown && calendarPresence.present
-                anchor.window: bar
-                anchor.rect.x: clockButton.mapToItem(null, 0, 0).x
-                anchor.rect.y: bar.height
+                // Under the clock of the bar, or beside the time of the rail
+                anchor.window: bar.rail || bar
+                anchor.rect.x: bar.rail ? Look.rail : clockButton.mapToItem(null, 0, 0).x
+                anchor.rect.y: bar.rail ? bar.rail.spot("calendar") - Theme.space2 : bar.height
                 implicitWidth: month.width + 2 * Theme.space3
                 implicitHeight: month.height + 2 * Theme.space3 + Theme.space2
                 color: "transparent"
@@ -452,7 +503,10 @@ Scope {
                     // The month stands one step and a half inside, its arrows near the corner
                     inset: Theme.space3
                     opacity: calendarPresence.shown
-                    transform: Translate { y: -Theme.space2 * (1 - calendarPresence.shown) }
+                    transform: Translate {
+                        x: bar.rail ? -Theme.space2 * (1 - calendarPresence.shown) : 0
+                        y: bar.rail ? 0 : -Theme.space2 * (1 - calendarPresence.shown)
+                    }
                     focus: true
                     Keys.onPressed: event => Popups.key(event)
                     Calendar {
@@ -471,7 +525,7 @@ Scope {
             onDropHereChanged: if (dropHere !== "") dropShowing = dropHere
 
             HyprlandFocusGrab {
-                windows: [bar, dropWindow]
+                windows: bar.rail ? [bar, dropWindow, bar.rail] : [bar, dropWindow]
                 active: bar.dropHere !== ""
                 onCleared: if (bar.dropHere !== "") Popups.close()
             }
@@ -480,7 +534,7 @@ Scope {
             // open, a click outside them and the bar folds them back like a quick panel
             readonly property bool messagesHere: Popups.shows("notifications", bar.modelData.name)
             HyprlandFocusGrab {
-                windows: [bar, root.messages]
+                windows: bar.rail ? [bar, root.messages, bar.rail] : [bar, root.messages]
                 active: bar.messagesHere
                 onCleared: if (bar.messagesHere) Popups.close()
             }
@@ -491,11 +545,14 @@ Scope {
                 readonly property Item body: ({ update: updateDrop, wifi: wifiDrop, bluetooth: btDrop, sound: soundDrop, power: powerDrop, session: sessionDrop })[bar.dropShowing] || sessionDrop
 
                 visible: root.shown && dropPresence.present
-                anchor.window: bar
-                // Under its button, its right edge at the button's right edge, inside the screen
-                anchor.rect.x: Math.max(Theme.space2, Math.min(bar.width - width - Theme.space2,
+                // Under its button, its right edge at the button's right edge, inside the screen;
+                // with the rail beside its button there, no lower than the screen has room
+                anchor.window: bar.rail || bar
+                anchor.rect.x: bar.rail ? Look.rail : Math.max(Theme.space2, Math.min(bar.width - width - Theme.space2,
                     source.mapToItem(null, source.width, 0).x - width))
-                anchor.rect.y: bar.height
+                anchor.rect.y: bar.rail
+                    ? Math.max(0, Math.min(bar.rail.height - height - Theme.space2, bar.rail.spot(bar.dropShowing) - Theme.space2))
+                    : bar.height
                 implicitWidth: body.width
                 implicitHeight: body.height + Theme.space2
                 color: "transparent"
@@ -507,7 +564,10 @@ Scope {
                     opacity: dropPresence.shown
                     focus: true
                     Keys.onPressed: event => Popups.key(event)
-                    transform: Translate { y: -Theme.space2 * (1 - dropPresence.shown) }
+                    transform: Translate {
+                        x: bar.rail ? -Theme.space2 * (1 - dropPresence.shown) : 0
+                        y: bar.rail ? 0 : -Theme.space2 * (1 - dropPresence.shown)
+                    }
 
                     UpdatePanel {
                         id: updateDrop
@@ -554,5 +614,11 @@ Scope {
                 }
             }
         }
+    }
+
+    // The rail of every screen, for a layout with the bar at the left
+    Variants {
+        model: Quickshell.screens
+        Rail { hub: root }
     }
 }

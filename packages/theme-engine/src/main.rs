@@ -8,6 +8,7 @@ mod browser;
 mod color;
 mod cursor;
 mod draw;
+mod layout;
 mod owl;
 mod repos;
 mod session;
@@ -78,12 +79,12 @@ The theme of a desktop session (a user service):
                           god every CYCLE_PERIOD unless kept, on SESSION_SOCKET
   session call METHOD [JSON]
                           One call to it: state, preview, set, keep, next, variant,
-                          effect
+                          effect, visit
 
 Environment: THEMES_DIR, STATE_DIR, RUNTIME_DIR, DEFAULT_THEME, PLYMOUTH_PREFIX,
 PLYMOUTH_BASE_CONF, PLYMOUTH_THEMES, PLYMOUTH_CONF, EFI_VARIABLE, EFIVARS_DIR,
 CONSOLE_DEVICE, REPOS_FILE, BUILTIN_THEMES, GIT, THEME_REPOS_ALLOW_LOCAL (tests),
-SESSION_DIR, SESSION_STATE, SESSION_SOCKET, CYCLE_PERIOD, SESSION_HOOK, PKEXEC, PROMPT_BASE,
+SESSION_DIR, SESSION_STATE, SESSION_SOCKET, CYCLE_PERIOD, SESSION_HOOK, PKEXEC, GUEST_THEME, PROMPT_BASE,
 THEME_COMMAND.
 ";
 
@@ -1057,6 +1058,7 @@ fn session_settings(config: &Config) -> Result<session::Settings, String> {
         selection_file: config.state_dir.as_ref().map(|d| d.join("selection")),
         default_theme: Config::require(&config.default_theme, "DEFAULT_THEME")?.clone(),
         cycle: builtin_ids(config)?,
+        guest: text("GUEST_THEME").map(PathBuf::from),
         repos_file: config.repos_file.clone(),
         dir: PathBuf::from(need("SESSION_DIR")?),
         state_file: PathBuf::from(need("SESSION_STATE")?),

@@ -28,7 +28,12 @@ use std::time::{Duration, Instant};
 /// The only layout there is so far
 pub const LAYOUT: i64 = 1;
 /// A theme folder holds exactly these files: data, never code
-pub const THEME_FILES: [&str; 3] = ["theme.toml", "wallpaper.jpg", "wallpaper.toml"];
+pub const THEME_FILES: [&str; 4] = [
+    "theme.toml",
+    "wallpaper.jpg",
+    "wallpaper.toml",
+    "layout.toml",
+];
 pub const LICENCES: [&str; 2] = ["public domain", "CC0"];
 pub const WALLPAPER_SIZE: (u32, u32) = (2560, 1440);
 pub const MAX_WALLPAPER: u64 = 4 * 1024 * 1024;
@@ -147,9 +152,13 @@ impl Store {
             fs::create_dir(&fresh).map_err(|e| denied(&fresh, e))?;
             set_mode(&fresh, 0o755)?;
             for name in THEME_FILES {
+                let from = checkout.join("themes").join(id).join(name);
+                // A theme need not arrange the shell its own way
+                if name == "layout.toml" && !from.exists() {
+                    continue;
+                }
                 let to = fresh.join(name);
-                fs::copy(checkout.join("themes").join(id).join(name), &to)
-                    .map_err(|e| format!("cannot copy {name} of {id}: {e}"))?;
+                fs::copy(from, &to).map_err(|e| format!("cannot copy {name} of {id}: {e}"))?;
                 set_mode(&to, 0o644)?;
             }
             let had = target.exists();
@@ -505,10 +514,11 @@ pub fn check(
                     .collect()
             })
             .unwrap_or_default();
-        // theme.toml always; the picture and its credits together or not at all
+        // theme.toml always; the picture and its credits together or not at all; a layout if
+        // the theme arranges the shell its own way
         let picture = files.contains("wallpaper.jpg") || files.contains("wallpaper.toml");
         for need in THEME_FILES {
-            let needed = need == "theme.toml" || picture;
+            let needed = need == "theme.toml" || (picture && need != "layout.toml");
             if !files.contains(need) {
                 if needed {
                     fails.push(format!("{at}: {need} is missing"));
@@ -540,6 +550,14 @@ pub fn check(
         }
         if files.contains("wallpaper.toml") && regular(&folder.join("wallpaper.toml")).is_ok() {
             check_wallpaper_toml(&folder.join("wallpaper.toml"), &at, &mut fails);
+        }
+        if files.contains("layout.toml")
+            && regular(&folder.join("layout.toml")).is_ok()
+            && let Err(errors) = fs::read_to_string(folder.join("layout.toml"))
+                .map_err(|e| vec![e.to_string()])
+                .and_then(|text| crate::layout::parse(&text))
+        {
+            fails.extend(errors.into_iter().map(|e| format!("{at}/layout.toml: {e}")));
         }
         if files.contains("theme.toml")
             && regular(&folder.join("theme.toml")).is_ok()

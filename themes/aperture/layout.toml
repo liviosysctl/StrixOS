@@ -1,0 +1,6 @@
+# Where the shell puts its parts while this theme is shown (packages/theme-engine/src/layout.rs).
+# Provisional, like the theme: the bar becomes a rail down the left side, corners are cut and
+# Search opens beside the rail.
+bar = "left"
+shape = "cut"
+search = "side"

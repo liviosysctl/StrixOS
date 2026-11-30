@@ -4,7 +4,10 @@
 //! machine, with the boot splash and the EFI variable. On top of it the session
 //! changes its own theme every period (10 minutes) to another god, unless the
 //! theme is kept (Q14: only the runtime theme moves; Q15: only the themes of the
-//! distribution take part). The session writes its colors into its own folder
+//! distribution take part). A guest theme (`GUEST_THEME`, a theme folder outside the catalog)
+//! is shown instead for as long as a client says it is visited: the shell does on the desktop
+//! left of the first one, which has a look of its own. The god underneath stays the session's
+//! theme and its clock stands still meanwhile. The session writes its colors into its own folder
 //! (`SESSION_DIR`, in `$XDG_RUNTIME_DIR`): tokens.json for the shell, and the
 //! files of Hyprland and Ghostty, then runs `SESSION_HOOK` so they reload.
 //!
@@ -19,6 +22,7 @@
 //! {"id": 5, "method": "next"}
 //! {"id": 6, "method": "variant", "params": {"variant": "light"}}  light or dark, for every theme
 //! {"id": 7, "method": "effect", "params": {"effect": false}}  the marbling of the terminal
+//! {"id": 8, "method": "visit", "params": {"visit": true}}     the guest theme while true
 //! {"event": "changed", "data": <state>}                after every change
 //! ```
 
@@ -26,7 +30,7 @@ use crate::adapters;
 use crate::browser::Browser;
 use crate::shader;
 use crate::system;
-use crate::theme::{Catalog, Selection, Theme, Variant};
+use crate::theme::{self, Catalog, Selection, Theme, Variant};
 use serde_json::{Value, json};
 use std::fs;
 use std::io::{self, BufRead, BufReader, Read, Write};
@@ -118,6 +122,9 @@ pub struct Settings {
     pub default_theme: String,
     /// The ids of the themes that take part in the cycle: the gods
     pub cycle: Vec<String>,
+    /// The folder of the guest theme (GUEST_THEME): no part of the catalog, so it is in no
+    /// picker and no cycle
+    pub guest: Option<PathBuf>,
     /// themes.json of the theme repositories: the themes of those with `cycle` on join the gods.
     /// Read anew at every change, so Settings switches it without a restart.
     pub repos_file: Option<PathBuf>,
@@ -150,6 +157,10 @@ pub struct Session {
     pub cycle: Cycle,
     /// The effect of the terminal (the marbling behind the text) is on
     pub effect: bool,
+    /// The guest theme, if it could be read
+    pub guest: Option<Theme>,
+    /// The guest theme is shown instead of the session's own
+    pub visiting: bool,
 }
 
 impl Session {
@@ -157,6 +168,16 @@ impl Session {
         let catalog = Catalog::load(&settings.themes_dir)?;
         let (kept, wish, effect) = read_state(&settings.state_file);
         let cycle = Cycle::new(settings.period, kept);
+        let guest = settings
+            .guest
+            .as_ref()
+            .and_then(|dir| match theme::load(dir) {
+                Ok(theme) => Some(theme),
+                Err(errors) => {
+                    eprintln!("guest theme {}: {}", dir.display(), errors.join("; "));
+                    None
+                }
+            });
         let mut session = Session {
             settings,
             catalog,
@@ -166,6 +187,8 @@ impl Session {
             wish,
             cycle,
             effect,
+            guest,
+            visiting: false,
         };
         let system = session.system_choice();
         session.adopt(&system)?;
@@ -196,9 +219,37 @@ impl Session {
         self.catalog.resolve(&Selection::parse(text)?)
     }
 
-    /// Shows `text` (theme or theme:variant) in this session and starts a new period
+    /// Shows `text` (theme or theme:variant) in this session and starts a new period. While the
+    /// guest is visited the session only remembers it: the guest stays on the screen.
     pub fn show(&mut self, text: &str) -> Result<(), String> {
         let (theme, variant) = self.resolve(text)?;
+        let (theme_id, variant_id) = (theme.id.clone(), variant.id.clone());
+        self.theme = theme_id;
+        self.variant = variant_id;
+        self.cycle.restart();
+        self.write()
+    }
+
+    /// What is on the screen: the guest while it is visited, in the variant the user asked for
+    /// if it has that one, else the session's own theme
+    fn shown(&self) -> Result<(&Theme, &Variant), String> {
+        if self.visiting
+            && let Some(guest) = &self.guest
+        {
+            let variant = self
+                .wish
+                .as_deref()
+                .and_then(|wish| guest.variant(wish))
+                .or_else(|| guest.variant(&guest.default_variant))
+                .ok_or("the guest theme has no variant")?;
+            return Ok((guest, variant));
+        }
+        self.resolve(&format!("{}:{}", self.theme, self.variant))
+    }
+
+    /// Writes the files of what is shown and lets Hyprland and the terminal read them
+    fn write(&self) -> Result<(), String> {
+        let (theme, variant) = self.shown()?;
         write_output(
             &self.settings.dir,
             theme,
@@ -207,12 +258,20 @@ impl Session {
             &self.settings.browser,
             self.effect,
         )?;
-        let (theme_id, variant_id) = (theme.id.clone(), variant.id.clone());
-        self.theme = theme_id;
-        self.variant = variant_id;
-        self.cycle.restart();
         self.run_hook();
         Ok(())
+    }
+
+    /// The guest theme on the screen or off it again, without starting a new period
+    pub fn visit(&mut self, on: bool) -> Result<(), String> {
+        if self.guest.is_none() {
+            return Err("there is no guest theme (GUEST_THEME)".into());
+        }
+        if self.visiting == on {
+            return Ok(());
+        }
+        self.visiting = on;
+        self.write()
     }
 
     /// `text` in the variant the user asked for, where its theme has that variant
@@ -271,7 +330,8 @@ impl Session {
         dt: Duration,
         pick: &mut impl FnMut(usize) -> usize,
     ) -> Result<bool, String> {
-        if !self.cycle.tick(dt) {
+        // The clock of the gods stands still while the guest is visited
+        if self.visiting || !self.cycle.tick(dt) {
             return Ok(false);
         }
         self.next(pick)
@@ -314,17 +374,7 @@ impl Session {
     pub fn set_effect(&mut self, on: bool) -> Result<(), String> {
         self.effect = on;
         self.store()?;
-        let (theme, variant) = self.resolve(&format!("{}:{}", self.theme, self.variant))?;
-        write_output(
-            &self.settings.dir,
-            theme,
-            variant,
-            self.settings.prompt.as_deref(),
-            &self.settings.browser,
-            self.effect,
-        )?;
-        self.run_hook();
-        Ok(())
+        self.write()
     }
 
     /// Writes what the session remembers: the keep flag, the variant the user asked for and
@@ -417,6 +467,8 @@ impl Session {
             "system": self.system,
             "keep": self.cycle.kept,
             "effect": self.effect,
+            "guest": self.guest.as_ref().map(|g| g.id.as_str()),
+            "visiting": self.visiting,
             "remaining": self.cycle.remaining().as_secs(),
             "period": self.cycle.period.as_secs(),
             "themes": themes,
@@ -460,6 +512,15 @@ impl Session {
                     .ok_or("effect needs effect (true or false)")?;
                 self.set_effect(on)?;
                 true
+            }
+            "visit" => {
+                let on = params
+                    .get("visit")
+                    .and_then(Value::as_bool)
+                    .ok_or("visit needs visit (true or false)")?;
+                let before = self.visiting;
+                self.visit(on)?;
+                before != self.visiting
             }
             "next" => self.next(&mut random_below)?,
             "version" => return Ok((json!(env!("CARGO_PKG_VERSION")), false)),
@@ -779,6 +840,7 @@ mod tests {
             selection_file: Some(base.join("selection")),
             default_theme: "saturnus".into(),
             cycle: vec!["apollo".into(), "janus".into(), "saturnus".into()],
+            guest: None,
             repos_file: Some(base.join("repos/themes.json")),
             dir: base.join("session"),
             state_file: base.join("state/theme-session.json"),
@@ -939,6 +1001,60 @@ mod tests {
         // A new session reads it
         assert!(!Session::new(settings(&base)).unwrap().effect);
         assert!(session.handle("effect", &json!({})).is_err());
+    }
+
+    #[test]
+    fn the_guest_is_shown_while_visited_and_the_god_comes_back() {
+        let base = scratch("guest");
+        let mut s = settings(&base);
+        themes(&base.join("guest"), &["chamber"]);
+        s.guest = Some(base.join("guest/chamber"));
+        let mut session = Session::new(s).unwrap();
+        let dir = session.settings.dir.clone();
+        let shown = |dir: &Path| -> Value {
+            serde_json::from_str(&fs::read_to_string(dir.join("tokens.json")).unwrap()).unwrap()
+        };
+        assert_eq!(session.state()["guest"], "chamber");
+        assert_eq!(session.state()["visiting"], false);
+        // The guest is in no picker and no cycle
+        assert!(session.catalog.theme("chamber").is_none());
+
+        let (state, changed) = session.handle("visit", &json!({ "visit": true })).unwrap();
+        assert!(changed);
+        assert_eq!(state["visiting"], true);
+        assert_eq!(state["theme"], "saturnus");
+        assert_eq!(shown(&dir)["theme"], "chamber");
+        // Asked twice, nothing changes
+        assert!(
+            !session
+                .handle("visit", &json!({ "visit": true }))
+                .unwrap()
+                .1
+        );
+
+        // The clock of the gods stands still, and a god chosen meanwhile waits underneath
+        assert!(!session.tick(Duration::from_secs(6000), &mut first).unwrap());
+        session
+            .handle("preview", &json!({ "theme": "janus" }))
+            .unwrap();
+        assert_eq!(shown(&dir)["theme"], "chamber");
+        session
+            .handle("effect", &json!({ "effect": false }))
+            .unwrap();
+        assert_eq!(shown(&dir)["theme"], "chamber");
+
+        session.handle("visit", &json!({ "visit": false })).unwrap();
+        assert_eq!(shown(&dir)["theme"], "janus");
+        assert!(session.handle("visit", &json!({})).is_err());
+    }
+
+    #[test]
+    fn without_a_guest_there_is_nothing_to_visit() {
+        let base = scratch("no-guest");
+        let mut session = Session::new(settings(&base)).unwrap();
+        assert_eq!(session.state()["guest"], Value::Null);
+        assert!(session.handle("visit", &json!({ "visit": true })).is_err());
+        assert!(!session.visiting);
     }
 
     #[test]

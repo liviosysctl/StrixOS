@@ -25,6 +25,8 @@ pub fn tokens(theme: &Theme, variant: &Variant) -> Value {
     json!({
         "format": FORMAT,
         "plate": plate,
+        // Where the shell puts its parts (layout.toml of the theme, else the default)
+        "layout": crate::layout::load(&theme.dir).json(),
         "theme": theme.id,
         "name": theme.name,
         "description": theme.description,
@@ -58,17 +60,23 @@ fn bare(color: Rgb) -> String {
 
 /// hyprland.lua: the window borders and the background behind everything, as Hyprland's Lua
 /// configuration requires it. The active border is `border-active` of the design system (the
-/// accent quietened), else the accent; the inactive one `border`.
+/// accent quietened), else the accent; the inactive one `border`. A theme whose layout cuts the
+/// corners has windows without rounding.
 pub fn hyprland(theme: &Theme, variant: &Variant) -> String {
     let active = extra_or(variant, "border-active", "accent");
     let inactive = variant.color("border");
     let background = variant.color("background");
+    let shape = if crate::layout::load(&theme.dir).cut() {
+        "hl.config({ decoration = { rounding = 0 } })\n"
+    } else {
+        ""
+    };
     format!(
         "-- The colors of {name} ({id}:{variant_id}), written by the theme engine.\n\
          hl.config({{\n\
          \x20   general = {{ col = {{ active_border = \"rgb({active})\", inactive_border = \"rgb({inactive})\" }} }},\n\
          \x20   misc = {{ background_color = 0x{background} }},\n\
-         }})\n",
+         }})\n{shape}",
         name = theme.name,
         id = theme.id,
         variant_id = variant.id,
@@ -894,6 +902,25 @@ mod tests {
             "{shell}"
         );
         assert!(!shell.contains('"'));
+    }
+
+    #[test]
+    fn a_cut_layout_reaches_the_shell_and_the_windows() {
+        let mut theme = good();
+        let variant = theme.variant("dark").unwrap().clone();
+        assert_eq!(tokens(&theme, &variant)["layout"]["bar"], "top");
+        assert!(!hyprland(&theme, &variant).contains("rounding"));
+        let dir = std::env::temp_dir().join(format!("cut-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("layout.toml"), "bar = \"left\"\nshape = \"cut\"\n").unwrap();
+        theme.dir = dir.clone();
+        let shown = tokens(&theme, &variant);
+        assert_eq!(shown["layout"]["bar"], "left");
+        assert_eq!(shown["layout"]["search"], "middle");
+        assert!(
+            hyprland(&theme, &variant).ends_with("hl.config({ decoration = { rounding = 0 } })\n")
+        );
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
