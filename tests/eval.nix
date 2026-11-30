@@ -487,8 +487,8 @@ in
     assert !lib.hasInfix "secure-boot" cfg.boot.loader.grub.extraInstallCommands;
     ok "secure-boot-off";
 
-  # GRUB: as the fallback path, Windows found by os-prober, the menu hidden
-  # unless another system is there, drawn in the selected theme (one GRUB
+  # GRUB: as the fallback path, the other systems found by boot-menu (not
+  # os-prober) after its own entries, the menu hidden unless another system is there, drawn in the selected theme (one GRUB
   # theme per variant, the default one also on the ISO)
   grub =
     let
@@ -497,10 +497,12 @@ in
       install = grub.extraInstallCommands;
     in
     assert grub.enable && grub.efiSupport && grub.efiInstallAsRemovable;
-    assert grub.useOSProber;
+    assert !grub.useOSProber;
+    assert lib.hasInfix "source $prefix/${branding.id}/others.cfg" grub.extraEntries;
+    assert !grub.extraEntriesBeforeNixOS;
     assert grub.timeoutStyle == "hidden";
     assert !cfg.boot.loader.systemd-boot.enable;
-    assert lib.hasInfix "${branding.id}-grub-menu" install;
+    assert lib.hasInfix "/bin/boot-menu --esp /boot --dir /boot/grub/${branding.id}" install;
     assert lib.hasInfix "${branding.id}-grub-theme" install;
     # The theme comes first, the signature last: sign may not miss a file written after it
     assert lib.hasSuffix "${branding.id}-secure-boot sign\n" install;
