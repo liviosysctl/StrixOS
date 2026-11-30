@@ -58,13 +58,15 @@
       version = "0.9.0";
 
       # Where installed machines get updates from. Machines installed from a
-      # release ISO follow ref (stable, moved by the release workflow). The dev
-      # ISO from every push follows devRef, so test machines get fixes before
-      # a release. The branch m245-poc (school proof of concept) follows itself.
+      # release ISO follow ref, the dev ISO from every push follows devRef.
+      # For now both are main, so every machine gets every commit, not only
+      # releases; set ref back to "stable" (moved by the release workflow) to
+      # have release installs wait for releases again. The branch m245-poc
+      # (school proof of concept) follows itself.
       upstream = {
         owner = "liviosysctl";
         repo = "strixos";
-        ref = "stable";
+        ref = "main";
         devRef = "main";
       };
 
@@ -228,7 +230,7 @@
         iso = iso.config.system.build.isoImage;
 
         # For testing: faster compression (the ISO gets slightly larger), and
-        # machines installed from it follow devRef instead of stable
+        # machines installed from it follow devRef
         iso-dev =
           (iso.extendModules {
             modules = [
@@ -239,7 +241,7 @@
             ];
           }).config.system.build.isoImage;
 
-        # Installed machines follow stable (release ISO) or devRef (dev ISO)
+        # Installed machines follow ref (release ISO) or devRef (dev ISO)
         installer = mkInstaller upstream.ref;
         installer-dev = mkInstaller upstream.devRef;
 

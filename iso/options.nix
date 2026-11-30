@@ -9,8 +9,8 @@ in
     type = lib.types.bool;
     default = false;
     description = ''
-      Dev ISO: machines installed from it follow the development branch
-      (upstream.devRef in flake.nix) instead of stable.
+      Dev ISO: machines installed from it follow upstream.devRef in flake.nix
+      instead of upstream.ref.
     '';
   };
 }
