@@ -113,7 +113,7 @@ nix build .#iso -L        # release compression
 ls -lh result/iso/
 ```
 
-Machines installed from `iso` follow the branch `stable`, which only moves when a release is published. Machines installed from `iso-dev` follow `main` and get every fix with `strix-update`. CI builds an `iso-dev` on every push to `main` (Actions, the run, "Artifacts").
+For now machines installed from `iso` and from `iso-dev` both follow `main` and get every commit with `strix-update`. Set `upstream.ref` in `flake.nix` back to `stable`, which only moves when a release is published, to have release installs wait for releases again. CI builds an `iso-dev` on every push to `main` (Actions, the run, "Artifacts").
 
 The ISO starts into a slim Strix desktop with the installer's window in front. Closing the window only hides it: the card in the middle of the desktop, or Search ("Install"), opens it again.
 
