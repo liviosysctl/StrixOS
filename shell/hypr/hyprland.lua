@@ -51,6 +51,8 @@ hl.config({
     animations = { enabled = true },
     dwindle = { preserve_split = true },
     input = {
+        -- The number block types numbers from the start
+        numlock_by_default = true,
         follow_mouse = 1,
         touchpad = { natural_scroll = true },
     },
