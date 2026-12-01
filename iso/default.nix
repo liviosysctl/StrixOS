@@ -71,13 +71,8 @@ in
     serviceConfig.Type = "oneshot";
   };
 
-  # Secure Boot: GRUB with an SBAT section and the CVE fixes it claims, so
-  # shim accepts it once the ISO is signed (packages/grub-sb, sign-iso). The
-  # ISO from nix build is unsigned and boots with Secure Boot off; CI signs it.
   nixpkgs.overlays = [
     (final: prev: {
-      grub2_efi = distroFlake.packages.${system}.grub-sb;
-
       # The ISO stays under 2 GiB with the live desktop by leaving out firmware no PC this
       # installer runs on needs: the SoCs of ARM laptops and phones (qcom), switches and
       # data-centre network cards. Every Wi-Fi, Bluetooth, GPU and sound firmware stays; the
@@ -128,8 +123,6 @@ in
       if config.${branding.id}.iso.dev then "installer-dev" else "installer"
     }
     distroFlake.inputs.disko.packages.${system}.disko
-    # mokutil --sb-state, --list-enrolled: what shim trusts on this machine
-    pkgs.mokutil
   ];
 
   # Hint on the console after autologin

@@ -1,6 +1,6 @@
 # The boot loader: GRUB on the ESP (mounted at /boot), as the firmware's
-# fallback EFI/BOOT/BOOTX64.EFI (behind shim when Secure Boot is on, see
-# secure-boot.nix).
+# fallback EFI/BOOT/BOOTX64.EFI. It is not signed: the machine starts it with
+# Secure Boot off.
 #
 # The menu stays hidden: GRUB waits a moment for Esc, F4 or Shift and starts
 # the system. When there is another system on the machine, on an ESP of its
@@ -60,7 +60,7 @@ in
       efiSupport = true;
       device = "nodev";
       # EFI/BOOT/BOOTX64.EFI, the path every firmware starts without a boot entry.
-      # The installer adds a boot entry for that path (<id>-secure-boot boot-entry).
+      # The installer adds a boot entry for that path (installer/src/boot_entry.rs).
       efiInstallAsRemovable = true;
       # The other systems come from packages/boot-menu, after the entries of this one
       useOSProber = false;
@@ -77,8 +77,7 @@ in
       font = null;
       splashImage = null;
       # grub.cfg lies on the ESP GRUB was started from, and so do the kernels: no search by
-      # UUID. A search probes every disk, and for each it cannot read GRUB tries to load a file
-      # system module, which Secure Boot forbids ("prohibited by secure boot policy").
+      # UUID, which probes every disk at every start.
       fsIdentifier = "provided";
       gfxmodeEfi = "1920x1080,auto";
       extraConfig = ''

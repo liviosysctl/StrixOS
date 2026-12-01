@@ -7,7 +7,7 @@
 //! (`<id>-install --core`), with the answers and the secrets in files only it and root can read.
 //!
 //! ```text
-//! facts                the computer: memory, disks with their partitions, Secure Boot
+//! facts                the computer: memory, disks with their partitions
 //! timezones            the time zones of tzdata
 //! network              {online}: whether cache.nixos.org answers
 //! wifi.list            the Wi-Fi networks NetworkManager sees
@@ -18,7 +18,7 @@
 //!
 //! event step {n, total}                      a step started
 //! event line {text}                          a line of its output
-//! event done {ok, error, mokCode, mokFromDisk}
+//! event done {ok, error}
 //! ```
 
 use crate::core::{self, STEPS};
@@ -55,10 +55,6 @@ struct State {
     total: usize,
     lines: Vec<String>,
     error: String,
-    #[serde(rename = "mokCode")]
-    mok_code: String,
-    #[serde(rename = "mokFromDisk")]
-    mok_from_disk: bool,
 }
 
 impl Default for State {
@@ -69,8 +65,6 @@ impl Default for State {
             total: STEPS.len(),
             lines: Vec::new(),
             error: String::new(),
-            mok_code: String::new(),
-            mok_from_disk: false,
         }
     }
 }
@@ -315,7 +309,7 @@ impl Service {
                 let mut s = lock(&self.state);
                 s.phase = if ok { "done" } else { "failed" }.into();
                 s.error = error.clone();
-                json!({ "ok": ok, "error": error, "mokCode": s.mok_code, "mokFromDisk": s.mok_from_disk })
+                json!({ "ok": ok, "error": error })
             };
             broadcast(&self.clients, "done", data);
         };
@@ -352,13 +346,6 @@ impl Service {
                     s.total = total;
                 }
                 broadcast(&self.clients, "step", json!({ "n": n, "total": total }));
-                continue;
-            }
-            if let Some(rest) = text.strip_prefix("MOK ") {
-                let mut parts = rest.split_whitespace();
-                let mut s = lock(&self.state);
-                s.mok_code = parts.next().filter(|c| *c != "-").unwrap_or("").to_string();
-                s.mok_from_disk = parts.next() == Some("1");
                 continue;
             }
             if let Some(rest) = text.strip_prefix("Error: ") {

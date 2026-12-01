@@ -257,16 +257,6 @@
         theme-engine = themes.engine;
         themes = themes.dir;
 
-        # Secure Boot (main only): shim and MokManager signed by Microsoft and
-        # Debian, GRUB with an SBAT section for the ISO, the script that signs
-        # the ISO (CI, key from a secret), and the one that makes that key
-        shim = pkgs.callPackage ./packages/shim { };
-        grub-sb = pkgs.callPackage ./packages/grub-sb {
-          homepage = "https://github.com/${upstream.owner}/${upstream.repo}";
-        };
-        sign-iso = pkgs.callPackage ./packages/sign-iso { inherit (self.packages.${system}) shim; };
-        secure-boot-key = pkgs.callPackage ./packages/secure-boot-key { };
-
         # The design system: QML module, wallpapers, fonts
         ui = pkgs.callPackage ./packages/ui {
           src = strixui;
@@ -343,10 +333,7 @@
         server = import ./tests/server-vm.nix { inherit self pkgs; };
         # A host of Incus: pool, network, profile and a container of the distribution
         incus = import ./tests/incus-vm.nix { inherit self pkgs; };
-      }
-      # Secure Boot with OVMF: the signed ISO, an installed machine
-      # (nix build .#tests.secure-boot-iso -L, .#tests.secure-boot -L)
-      // import ./tests/secure-boot.nix { inherit self pkgs; };
+      };
 
       # `nix develop`, or direnv (.envrc): what working on the distribution needs
       devShells.${system}.default = pkgs.mkShell {

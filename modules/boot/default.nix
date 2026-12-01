@@ -1,8 +1,7 @@
-# Starting the machine: the boot loader, the splash, Secure Boot.
+# Starting the machine: the boot loader and the splash.
 {
   imports = [
     ./loader.nix
     ./splash.nix
-    ./secure-boot.nix
   ];
 }

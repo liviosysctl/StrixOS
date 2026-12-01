@@ -15,7 +15,7 @@ QtObject {
     function call(method, params, done) {
         const answers = {
             facts: { name: "Strix", id: "strix", version: "0.5.0", ramGib: 16, minRamGib: 4, minFreeGib: 48,
-                     uefi: true, secureBoot: true, laptop: true,
+                     uefi: true, laptop: true,
                      disks: [ { path: "/dev/nvme0n1", stablePath: "/dev/disk/by-id/nvme-Samsung_990", bytes: 512110190592, model: "Samsung SSD 990 PRO", transport: "nvme",
                                 // Windows 11 after C: was shrunk and D: made in the space
                                 spaces: [ part("nvme0n1p1", 2048, 206847, "vfat", "", "esp"),

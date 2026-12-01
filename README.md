@@ -120,13 +120,13 @@ For now machines installed from `iso` and from `iso-dev` both follow `main` and 
 
 The ISO starts into a slim Strix desktop with the installer's window in front. Closing the window only hides it: the card in the middle of the desktop, or Search ("Install"), opens it again.
 
-The ISO boots on UEFI. Release ISOs are signed and also boot with Secure Boot on: the first start shows MokManager once, choose "Enroll key from disk" and `strix.cer` from the stick ([secure-boot/README.md](secure-boot/README.md)). An ISO from `nix build` is unsigned and needs Secure Boot off. Write it to a USB stick as a raw image (`dd`), not by copying files onto a FAT32 stick.
+The ISO boots on UEFI with Secure Boot off: nothing on it or on the installed system is signed, so switch Secure Boot off in the firmware first. Write it to a USB stick as a raw image (`dd`), not by copying files onto a FAT32 stick.
 
 Commit and push before building a release ISO. Only an ISO from a clean tree with a `flake.lock` pins the installed system to its own commit; from a dirty tree the installer locks during the install and needs the network for it.
 
 ## Installing
 
-Boot the ISO: the installer's window opens by itself. Language and keyboard, the network (Wi-Fi right there if there is no cable), time zone, disk, encryption, hibernation and Clean Root, you and the computer, a summary; it only starts after you tick what will be erased. The window shows each step, and at the end the code for Secure Boot when it is on.
+Boot the ISO: the installer's window opens by itself. Language and keyboard, the network (Wi-Fi right there if there is no cable), time zone, disk, encryption, hibernation and Clean Root, you and the computer, a summary; it only starts after you tick what will be erased. The window shows each step.
 
 Strix takes the whole disk, or one partition or free space on it, next to Windows: shrink C: in Windows first (Disk Management), leave the space free or make it a D:, then pick that in the installer. Only the chosen partition is deleted; Strix makes its own ESP and system partition there, and Windows keeps its own ESP. Windows itself, its ESP, recovery and reserved partitions, BitLocker volumes and anything in use show in the list but cannot be picked. GRUB finds Windows and shows its menu for a few seconds at every start.
 
@@ -135,7 +135,7 @@ The window speaks German, French, Italian and English. Underneath it runs `strix
 Without a screen, over SSH (set a password with `passwd`, find the address with `ip -4 addr`, connect with `ssh nixos@<address>`), the core runs on its own. The answers are the window's, the password goes into `/run/strix-install/user.pass` and, with encryption, the passphrase into `/tmp/strix-luks.key`:
 
 ```sh
-sudo strix-install --facts                  # the disks with their partitions, memory, Secure Boot
+sudo strix-install --facts                  # the disks with their partitions, memory
 sudo strix-install --core --answers answers.json
 ```
 

@@ -445,32 +445,6 @@ in
     withApps ./fixtures/apps-unfree-unmarked.json
   );
 
-  # Secure Boot (main): the machine signs after every boot loader install and
-  # lets the installer make the boot entry for shim; the ISO's GRUB has the
-  # SBAT section shim asks for. The boot chain itself: tests/secure-boot.nix
-  secure-boot =
-    let
-      cfg = reference.config;
-      isoPkgs = configs."${branding.id}-iso".pkgs;
-    in
-    assert cfg.${branding.id}.secureBoot.enable;
-    assert lib.hasInfix "${branding.id}-secure-boot sign" cfg.boot.loader.grub.extraInstallCommands;
-    assert !cfg.boot.loader.efi.canTouchEfiVariables;
-    assert lib.any (p: (p.pname or "") == "mokutil") cfg.environment.systemPackages;
-    assert isoPkgs.grub2_efi ? sbat;
-    assert lib.hasInfix "grub,7," (builtins.readFile isoPkgs.grub2_efi.sbat);
-    assert lib.any (p: (p.pname or "") == "mokutil") iso.environment.systemPackages;
-    ok "secure-boot";
-
-  # Turned off, nothing of it is left in the boot loader install
-  secure-boot-off =
-    let
-      cfg =
-        (reference.extendModules { modules = [ { ${branding.id}.secureBoot.enable = false; } ]; }).config;
-    in
-    assert !lib.hasInfix "secure-boot" cfg.boot.loader.grub.extraInstallCommands;
-    ok "secure-boot-off";
-
   # GRUB: as the fallback path, the other systems found by boot-menu (not
   # os-prober) after its own entries, the menu hidden unless another system is there, drawn in the selected theme (one GRUB
   # theme per variant, the default one also on the ISO)
@@ -488,8 +462,8 @@ in
     assert !cfg.boot.loader.systemd-boot.enable;
     assert lib.hasInfix "/bin/boot-menu --esp /boot --dir /boot/grub/${branding.id}" install;
     assert lib.hasInfix "${branding.id}-grub-theme" install;
-    # The theme comes first, the signature last: sign may not miss a file written after it
-    assert lib.hasSuffix "${branding.id}-secure-boot sign\n" install;
+    # The installer makes the boot entry, NixOS writes none
+    assert !cfg.boot.loader.efi.canTouchEfiVariables;
     # No picture of NixOS before a video mode is set, no search that probes every disk
     assert grub.splashImage == null && grub.fsIdentifier == "provided";
     assert lib.hasInfix "theme/theme.txt" grub.extraConfig;

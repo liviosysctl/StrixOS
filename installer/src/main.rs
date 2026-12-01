@@ -5,7 +5,7 @@
 //!                                  install without asking (as root): the graphical installer
 //!                                  and the automated test
 //! <id>-install --facts             the computer as JSON (memory, disks and, as root, their
-//!                                  partitions, Secure Boot)
+//!                                  partitions)
 //! <id>-install --serve             the back end of the graphical installer on $SOCKET
 //! <id>-install --version
 //! ```
@@ -13,6 +13,7 @@
 //! Without --secrets the password is read from /run/<id>-install/user.pass and, with
 //! encryption, the passphrase from /tmp/<id>-luks.key. The answers file holds no secrets.
 
+mod boot_entry;
 mod checks;
 mod core;
 mod facts;

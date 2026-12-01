@@ -71,7 +71,7 @@ One sentence on what this release is about.
 - The Nix dev shell activates the commit-message check: it points Git's hooks at `dev commit-msg` (`packages/dev`)
 - `git-cliff --bumped-version` shows the next version, `git-cliff --unreleased --bump` previews the next changelog entry
 - `nix develop` (or direnv, which reads `.envrc`) gives the tools below
-- `nix fmt` formats everything (`treefmt.nix`: nixfmt, rustfmt, StyLua, shfmt); the checks `format` and `lint` (deadnix, statix) refuse a push that is not formatted or has dead code
+- `nix fmt` formats everything (`treefmt.nix`: nixfmt, rustfmt, StyLua); the checks `format` and `lint` (deadnix, statix) refuse a push that is not formatted or has dead code
 - `dev system-drv [REF]` prints the system a commit builds; the same line for two commits means a change that only moved code still builds the same system
 - `nix flake check -L` runs every check of a push, `nix build .#iso` builds the installer ISO, `nix build .#tests.<name> -L` boots the virtual machines of a test (theme, desktop, live, install)
 

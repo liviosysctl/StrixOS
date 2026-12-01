@@ -38,7 +38,7 @@ Item {
 
     // ---------------------------------------------------------------- the computer
 
-    property var facts: ({ name: "Strix", id: "strix", version: "", ramGib: 0, minFreeGib: 48, secureBoot: false, laptop: false, disks: [] })
+    property var facts: ({ name: "Strix", id: "strix", version: "", ramGib: 0, minFreeGib: 48, laptop: false, disks: [] })
     property bool online: false
     property var zones: []
     property var networks: []
@@ -158,8 +158,6 @@ Item {
     property var lines: []
     property bool ok: false
     property string error: ""
-    property string mokCode: ""
-    property bool mokFromDisk: false
     property bool showLog: false
 
     function install() {
@@ -190,8 +188,6 @@ Item {
             root.total = s.total
             root.lines = s.lines
             root.error = s.error
-            root.mokCode = s.mokCode
-            root.mokFromDisk = s.mokFromDisk
             root.ok = s.phase === "done"
             root.page = s.phase === "installing" ? root.summary + 1 : root.summary + 2
         })
@@ -218,8 +214,6 @@ Item {
             else if (name === "done") {
                 root.ok = data.ok
                 root.error = data.error
-                root.mokCode = data.mokCode
-                root.mokFromDisk = data.mokFromDisk
                 root.page = root.summary + 2
             }
         }
@@ -325,7 +319,6 @@ Item {
             width: parent.width - 2 * Theme.space4
             model: [
                 ["RAM", root.facts.ramGib + " GiB"],
-                ["Secure Boot", root.facts.secureBoot ? root.t("v_on") : root.t("v_off")],
                 [root.t("s_network"), root.online ? "online" : "offline"]
             ]
         }
@@ -727,13 +720,6 @@ Item {
                         [root.t("l_clean_root"), root.cleanRoot ? root.t("v_on") : root.t("v_off")]
                     ]
                 }
-                Row {
-                    visible: root.facts.secureBoot
-                    width: parent.width
-                    spacing: Theme.space2
-                    Icon { id: sbIcon; name: "lock"; color: Theme.info; y: 2 }
-                    Label { width: parent.width - sbIcon.width - parent.spacing; wrapMode: Text.WordWrap; text: root.tf("g_secure_boot", root.facts.name); color: Theme.textMuted }
-                }
                 Column {
                     spacing: Theme.space3
                     // Free space: nothing is deleted, but the partition table is written
@@ -798,25 +784,6 @@ Item {
                     spacing: Theme.space3
                     Label { width: parent.width; wrapMode: Text.WordWrap; color: Theme.text; text: root.t("d_remove") }
                     Label { visible: root.encrypt; width: parent.width; wrapMode: Text.WordWrap; color: Theme.textMuted; text: root.t("d_passphrase") }
-                    Column {
-                        visible: root.mokCode !== "" || root.mokFromDisk
-                        width: parent.width
-                        spacing: Theme.space2
-                        Item { width: 1; height: Theme.space2 }
-                        Label { width: parent.width; wrapMode: Text.WordWrap; color: Theme.text; text: root.t("d_mok") }
-                        Label {
-                            width: parent.width
-                            wrapMode: Text.WordWrap
-                            color: Theme.textMuted
-                            text: root.mokCode !== "" ? root.t("d_mok_steps") : root.tf("d_mok_disk", root.facts.id)
-                        }
-                        Row {
-                            visible: root.mokCode !== ""
-                            spacing: Theme.space3
-                            Label { text: root.t("d_mok_code"); color: Theme.textMuted; anchors.baseline: code.baseline }
-                            Label { id: code; text: root.mokCode; font.family: Theme.mono; font.pixelSize: 40; font.weight: Font.Light; color: Theme.accentText }
-                        }
-                    }
                 }
 
                 // Failed: the error is under the heading; the disk may be half written
