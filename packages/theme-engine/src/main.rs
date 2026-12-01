@@ -6,6 +6,7 @@
 mod adapters;
 mod browser;
 mod color;
+mod completion;
 mod cursor;
 mod draw;
 mod layout;
@@ -29,12 +30,16 @@ Usage: {name} <command>
 
   list                    Themes and their variants, the current one marked
   list --names            Everything `set` takes, one per line with a tab and a
-                          description, for shell completion
+                          description
   current                 The current theme, as <theme>:<variant>
   show [THEME]            Colors of a theme as JSON (default: the current one)
   status                  Whether every part of the system shows the current theme
   set THEME               Switch to THEME (<theme> or <theme>:<variant>), needs root
   apply                   Apply the stored theme again, needs root (runs at boot)
+
+Tab completion:
+  completion SHELL        What bash, zsh or fish loads to complete this command
+  candidates SHELL ...    What fits at the cursor, asked by those lines
 
 Build and boot:
   check DIR [--default THEME]
@@ -210,6 +215,11 @@ fn main() -> ExitCode {
         ["status"] => status(&config),
         ["set", selection] => set(&config, selection),
         ["apply"] => apply_stored(&config),
+        ["completion", shell] => completion::hook(&name, shell).map(|text| {
+            print!("{text}");
+            true
+        }),
+        ["candidates", shell, typed @ ..] => candidates(&config, shell, typed),
         ["check", dir] => check(Path::new(dir), None),
         ["check", dir, "--default", selection] => check(Path::new(dir), Some(selection)),
         ["render", kind, selection] => render(&config, kind, selection, None),
@@ -308,6 +318,20 @@ fn list(config: &Config) -> Result<bool, String> {
 fn list_names(config: &Config) -> Result<bool, String> {
     let catalog = config.catalog()?;
     for line in adapters::names(&catalog.themes) {
+        println!("{line}");
+    }
+    Ok(true)
+}
+
+/// What fits at the cursor, one per line. Without a themes folder there are no themes to offer.
+fn candidates(config: &Config, shell: &str, typed: &[&str]) -> Result<bool, String> {
+    let themes = || {
+        config
+            .catalog()
+            .map(|catalog| adapters::names(&catalog.themes))
+            .unwrap_or_default()
+    };
+    for line in completion::candidates(shell, typed, themes)? {
         println!("{line}");
     }
     Ok(true)

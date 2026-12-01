@@ -53,6 +53,8 @@ Sources and licences of every picture are in [docs/images/README.md](docs/images
 | `packages/theme-engine/` | The theme engine in Rust: reads and checks themes, switches them at runtime, fetches and checks theme repositories, writes the colours for Hyprland, Ghostty and GTK, the effect of the terminal, and the pointer of every god. |
 | `packages/search/`, `modules/desktop/search.nix` | The search service behind Search and the cheat sheet: apps, the actions of `menu.toml`, every row of Settings, commands; it also makes the Hyprland keys and keeps the user's own keys. |
 | `packages/desk/` | The commands of the desktop in Rust: `strix-capture` (screenshots, recordings, the colour picker), `strix-idle` (what happens when nobody is at the machine), `strix-monitor` (btop in the colors of the theme), for Settings `strix-defaults` (which app opens what), `strix-storage` (what the disk holds) and `strix-printers`, and `strix-automount` (sticks and cards mount by themselves). |
+| `packages/tools/`, `modules/core/tools.nix` | The tools around `/etc/nixos` in Rust, one program under five names: `strix-rebuild`, `strix-update`, `strix-apps`, `strix-generations` and `strix-doctor`. |
+| `packages/dev/` | The commands for working on the distribution in Rust (`dev` in the dev shell): the commit-message hook, the system a commit builds, the pages of the installer as pictures, the release files of an ISO, the check of the tab completion. |
 | `packages/ui/`, `modules/desktop/ui.nix` | The design system of StrixUI on the machine: the QML module for Quickshell, the wallpapers, the fonts. |
 | `modules/desktop/` | The desktop, one file per part (`hyprland.nix`, `login.nix`, `shell.nix`, `look.nix`, `theme-session.nix`, `power.nix`, `files.nix` and so on): Hyprland as a UWSM session, the login of Strix under greetd (or tuigreet), PipeWire, the apps of the cheat sheet, the shell as a user service, hypridle, and the session's theme service: another god every 10 minutes unless kept, Hyprland, Ghostty, the folders and the pointer follow. |
 | `shell/hypr/hyprland.lua` | The Hyprland configuration (Lua, Hyprland 0.55 and later): measures and motion of StrixUI; it requires `machine.lua`, `theme.lua` and `bindings.lua`, which Nix and the theme engine write. |
@@ -174,7 +176,7 @@ reboot
 nix develop
 ```
 
-The dev shell activates the commit hook and has the Rust tools for the theme engine. Commit and release rules are in [CONTRIBUTING.md](CONTRIBUTING.md).
+The dev shell activates the commit hook and has the Rust tools for the crates and `dev`, the commands for working on the distribution (`dev help`). Commit and release rules are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ```sh
 nix flake check                                       # fast checks, also run by CI on every push

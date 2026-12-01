@@ -68,14 +68,14 @@ One sentence on what this release is about.
 
 ## Tooling
 
-- `git config core.hooksPath .githooks` once per clone activates the commit-message check (the Nix dev shell does this automatically)
+- The Nix dev shell activates the commit-message check: it points Git's hooks at `dev commit-msg` (`packages/dev`)
 - `git-cliff --bumped-version` shows the next version, `git-cliff --unreleased --bump` previews the next changelog entry
 - `nix develop` (or direnv, which reads `.envrc`) gives the tools below
 - `nix fmt` formats everything (`treefmt.nix`: nixfmt, rustfmt, StyLua, shfmt); the checks `format` and `lint` (deadnix, statix) refuse a push that is not formatted or has dead code
-- `tests/system-drv.sh` prints the system a commit builds; the same line for two commits means a change that only moved code still builds the same system
+- `dev system-drv [REF]` prints the system a commit builds; the same line for two commits means a change that only moved code still builds the same system
 - `nix flake check -L` runs every check of a push, `nix build .#iso` builds the installer ISO, `nix build .#tests.<name> -L` boots the virtual machines of a test (theme, desktop, live, install)
 
 ## Where code goes
 
 - `modules/<area>/<part>.nix`, one part per file, listed in the `default.nix` of its folder; nothing is imported by itself
-- A file that passes 250 lines is split; scripts, Lua and QML are files under `shell/` or next to their package, not strings in Nix
+- A file that passes 250 lines is split; Lua and QML are files under `shell/` or next to their package, not strings in Nix

@@ -1,5 +1,5 @@
 # The tools around /etc/nixos: rebuild, update (with the theme repositories), apps, generations,
-# and doctor, which looks the system over.
+# and doctor, which looks the system over: one program in Rust (packages/tools) under five names.
 # The names come from branding.nix (e.g. strix-rebuild).
 {
   config,
@@ -17,23 +17,40 @@ let
     LOCK_FILE = "/run/${branding.id}/rebuild.lock";
   };
 
+  tools = pkgs.callPackage ../../packages/tools { };
+
+  # <id>-<name>: the program under the name of one tool, with what that tool reads from its
+  # environment and the programs it starts in its PATH
   tool =
     {
       name,
       runtimeInputs,
       extraEnv ? { },
-      excludeShellChecks ? [ ],
     }:
-    pkgs.writeShellApplication {
-      inherit excludeShellChecks;
-      name = "${branding.id}-${name}";
-      runtimeInputs = runtimeInputs ++ [
-        pkgs.coreutils
-        pkgs.util-linux
-      ];
-      runtimeEnv = env // extraEnv;
-      text = builtins.readFile ./tools/common.sh + builtins.readFile ./tools/${name}.sh;
-    };
+    pkgs.runCommand "${branding.id}-${name}"
+      {
+        nativeBuildInputs = [ pkgs.makeBinaryWrapper ];
+        meta.mainProgram = "${branding.id}-${name}";
+      }
+      ''
+        # The program reads its tool and the distribution's id from its name
+        makeBinaryWrapper ${lib.getExe tools} $out/bin/${branding.id}-${name} \
+          --inherit-argv0 \
+          --prefix PATH : ${
+            lib.makeBinPath (
+              runtimeInputs
+              ++ [
+                pkgs.coreutils
+                pkgs.util-linux
+              ]
+            )
+          } \
+          ${lib.concatStringsSep " " (
+            lib.mapAttrsToList (variable: value: "--set ${variable} ${lib.escapeShellArg value}") (
+              env // extraEnv
+            )
+          )}
+      '';
 
   rebuild = tool {
     name = "rebuild";
@@ -50,8 +67,6 @@ let
     name = "update";
     runtimeInputs = [
       config.nix.package
-      pkgs.diffutils
-      pkgs.jq
       pkgs.systemd
       pkgs.gitMinimal
     ];
@@ -83,31 +98,22 @@ let
       config.system.build.nixos-rebuild
       pkgs.dix
     ];
-    # It has nothing to do with /etc/nixos: config_dir of the shared start stays unused
-    excludeShellChecks = [ "SC2034" ];
   };
 
   doctor = tool {
     name = "doctor";
     runtimeInputs = [
       pkgs.systemd
-      pkgs.jq
       pkgs.gitMinimal
       pkgs.curl
-      pkgs.gawk
-      pkgs.gnused
       pkgs.gnutar
       pkgs.gzip
     ];
-    extraEnv.ID = branding.id;
   };
 
   apps = tool {
     name = "apps";
-    runtimeInputs = [
-      config.nix.package
-      pkgs.jq
-    ];
+    runtimeInputs = [ config.nix.package ];
     extraEnv.REBUILD = lib.getExe rebuild;
   };
 in

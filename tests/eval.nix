@@ -356,14 +356,13 @@ in
       {
         nativeBuildInputs = with pkgs; [
           bash
-          coreutils
           zsh
           fish
         ];
       }
       ''
         export HOME=$TMPDIR
-        bash ${./completion.sh} ${
+        ${lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.dev} completion ${
           reference.config.${branding.id}.theme.package
         } ${branding.id}-theme | tee $out
       '';
@@ -398,25 +397,10 @@ in
     assert lib.length names == 2 * lib.length gods + 1;
     cfg.system.build.themes;
 
-  # strix-update with the theme repositories: when it fetches, when it rebuilds,
-  # that a theme repository never stops an update; --themes alone
-  update-tool =
-    pkgs.runCommand "check-update-tool"
-      {
-        nativeBuildInputs = with pkgs; [
-          bash
-          coreutils
-          util-linux
-          diffutils
-          jq
-        ];
-      }
-      ''
-        bash ${./update.sh} ${../modules/core/tools/common.sh} ${../modules/core/tools/update.sh} | tee $out
-      '';
-
-  # The update tool itself passes shellcheck (writeShellApplication runs it)
-  update-tool-build = reference.config.system.build.distroTools.update;
+  # strix-update with the theme repositories: when it fetches, when it rebuilds, that a theme
+  # repository never stops an update; --themes alone. The unit tests of the tools run while they
+  # are built (packages/tools)
+  update-tool = reference.config.system.build.distroTools.update;
 
   # A default theme that does not exist stops the build
   theme-default-unknown = mustFail "theme-default-unknown" (toplevelWith {

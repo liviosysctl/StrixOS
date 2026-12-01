@@ -2,7 +2,7 @@
 // Steps on the left, one question per page on the right, Back and Next below. It only asks; the
 // back end (`strix-install --serve`, through `backend`) knows the computer and installs.
 //
-// Plain QtQuick and the Strix module, so a test can load it without Quickshell (test/preview.sh).
+// Plain QtQuick and the Strix module, so a test can load it without Quickshell (`dev preview`, packages/dev).
 // Texts.js comes from the build (installer/gui/default.nix) or the test.
 //   backend.call(method, params, done)   and the signal backend.event(name, data)
 import QtQuick

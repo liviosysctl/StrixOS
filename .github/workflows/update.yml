@@ -7,6 +7,8 @@
 #   cargo update (packages/search)        the crates of the search service
 #   cargo update (packages/desk)          the crates of the commands of the desktop
 #   cargo update (installer)              the crates of the installer
+#   cargo update (packages/tools)         the crates of the tools around /etc/nixos
+#   cargo update (packages/dev)           the crates of the commands for working on the distribution
 #
 # The update is committed locally first (the install test needs a committed
 # tree for the machine lock), then nix flake check and the install test run.
@@ -71,6 +73,8 @@ jobs:
           (cd packages/search && cargo update 2>&1) | tee -a update.log
           (cd packages/desk && cargo update 2>&1) | tee -a update.log
           (cd installer && cargo update 2>&1) | tee -a update.log
+          (cd packages/tools && cargo update 2>&1) | tee -a update.log
+          (cd packages/dev && cargo update 2>&1) | tee -a update.log
           if git diff --quiet; then
             echo "Everything is already up to date."
             echo "changed=false" >> "$GITHUB_OUTPUT"
