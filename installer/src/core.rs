@@ -6,12 +6,12 @@
 //! ```text
 //! [3/9] Checking the configuration before touching the disk   a step starts
 //! Error: The disk is smaller than 32 GiB.                    why it stopped
-//! MOK 4711 0                                                  the Secure Boot code, or "-"
 //! ```
 //!
 //! Secrets never go into the answers file. They come from a secrets file of the front end
 //! (deleted after reading), or from the password and passphrase files the test writes.
 
+use crate::boot_entry;
 use crate::checks::{self, Answers, MIN_DISK_BYTES, MIN_RAM_GIB};
 use crate::facts;
 use crate::layout::{self, Plan};
@@ -256,15 +256,6 @@ fn unused_label_suffix(id: &str) -> String {
         suffix = label_suffix();
     }
     suffix
-}
-
-/// A random code from 1000 to 9999, for MokManager
-fn mok_code() -> u16 {
-    let mut b = [0u8; 2];
-    if let Ok(mut f) = File::open("/dev/urandom") {
-        let _ = f.read_exact(&mut b);
-    }
-    1000 + (u16::from_le_bytes(b) % 9000)
 }
 
 /// Copies every file of the template except its README and machine.nix, so this works on
@@ -581,10 +572,17 @@ fn steps(job: &mut Install, opts: &Options) -> Result<(), String> {
     let _ = fs::set_permissions(&kept, fs::Permissions::from_mode(0o600));
 
     job.step(9);
-    let (code, from_disk) = secure_boot(job)?;
+    // Without an entry the firmware starts the fallback path, where GRUB is too: next to
+    // Windows that is not the first thing it starts
+    if let Err(reason) = boot_entry::make(&env.name, &by_partlabel(&labels[0])) {
+        job.log.line(&format!(
+            "No boot entry for {} ({reason}), the firmware will start the fallback path EFI/BOOT/BOOTX64.EFI.",
+            env.name
+        ));
+    }
     if answers.clean_root {
-        // The first boot starts from an empty root: the configuration, the user map, the Secure
-        // Boot key and the time zone have to be in /persist by then
+        // The first boot starts from an empty root: the configuration, the user map and the
+        // time zone have to be in /persist by then
         let args = in_target(&format!("{}-persist keep-all", env.id));
         job.run("nixos-enter", &args.each_ref().map(String::as_str))
             .map_err(|_| "Keeping the system for Clean Root failed.".to_string())?;
@@ -593,12 +591,6 @@ fn steps(job: &mut Install, opts: &Options) -> Result<(), String> {
     if opts.unmount {
         job.release_disk();
     }
-    // For the graphical installer: what its done screen shows
-    job.log.line(&format!(
-        "MOK {} {}",
-        code.map(|c| c.to_string()).unwrap_or_else(|| "-".into()),
-        u8::from(from_disk)
-    ));
     Ok(())
 }
 
@@ -654,46 +646,6 @@ fn in_target(command: &str) -> [String; 4] {
     ]
 }
 
-/// Only machines with modules/boot/secure-boot.nix have this tool. It points a firmware boot entry at
-/// shim and, with Secure Boot on, asks MokManager to enroll the machine's key at the next start.
-fn secure_boot(job: &mut Install) -> Result<(Option<u16>, bool), String> {
-    let tool = format!("{}-secure-boot", job.env.id);
-    let present = Command::new("nixos-enter")
-        .args(in_target(&format!("command -v {tool}")))
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .map(|s| s.success())
-        .unwrap_or(false);
-    if !present {
-        return Ok((None, false));
-    }
-    let args = in_target(&format!("{tool} boot-entry"));
-    if job
-        .run("nixos-enter", &args.each_ref().map(String::as_str))
-        .is_err()
-    {
-        job.log
-            .line("No boot entry for shim, the firmware will start the fallback path EFI/BOOT/BOOTX64.EFI.");
-    }
-    if !facts::secure_boot() {
-        return Ok((None, false));
-    }
-    let code = mok_code();
-    let args = in_target(&format!("{tool} enroll --code {code}"));
-    if job
-        .run("nixos-enter", &args.each_ref().map(String::as_str))
-        .is_ok()
-    {
-        Ok((Some(code), false))
-    } else {
-        job.log.line(
-            "Could not ask MokManager to enroll the key, it can still be enrolled from disk.",
-        );
-        Ok((None, true))
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -721,13 +673,6 @@ mod tests {
             0o600
         );
         fs::remove_dir_all(&dir).unwrap();
-    }
-
-    #[test]
-    fn mok_codes() {
-        for _ in 0..50 {
-            assert!((1000..=9999).contains(&mok_code()));
-        }
     }
 
     #[test]

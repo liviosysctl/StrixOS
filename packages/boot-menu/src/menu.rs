@@ -1,8 +1,7 @@
 //! The GRUB text for the other systems. Each entry finds its ESP without a search over every
-//! disk where it can: on the disk GRUB was started from, the partition number is enough. A
-//! search reads every partition, and for each one it cannot read GRUB tries to load a file
-//! system module, which Secure Boot forbids (modules/boot/loader.nix). An ESP on another disk
-//! is found by the UUID of its file system all the same.
+//! disk where it can: on the disk GRUB was started from, the partition number is enough, and a
+//! search would read every partition of every disk (modules/boot/loader.nix). An ESP on another
+//! disk is found by the UUID of its file system all the same.
 
 /// How the disk of an ESP is partitioned, as GRUB names its partitions
 #[derive(Clone, Copy, Debug, PartialEq)]

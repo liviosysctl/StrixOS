@@ -120,7 +120,7 @@ in
             "/etc/nixos" # the machine's configuration
             "/var/lib/nixos" # the numbers of users and groups
             "/var/lib/systemd" # timers, random seed, backlight, rfkill
-            "/var/lib/${id}" # theme, Secure Boot keys of the machine, the store index
+            "/var/lib/${id}" # theme, the store index
             "/var/lib/NetworkManager"
             "/etc/NetworkManager/system-connections" # Wi-Fi passwords
             "/var/lib/bluetooth" # paired devices

@@ -168,10 +168,6 @@ pub fn disk_spaces(device: &str) -> Option<(Table, Vec<Space>)> {
     Some((table, list))
 }
 
-/// The firmware variable that says whether Secure Boot is on
-const SECURE_BOOT_VAR: &str =
-    "/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c";
-
 pub fn ram_kib() -> u64 {
     fs::read_to_string("/proc/meminfo")
         .ok()
@@ -191,13 +187,6 @@ pub fn ram_gib() -> u64 {
 
 pub fn uefi() -> bool {
     Path::new("/sys/firmware/efi/efivars").is_dir()
-}
-
-/// Secure Boot is on when the variable's first byte after its 4 attribute bytes is 1
-pub fn secure_boot() -> bool {
-    fs::read(SECURE_BOOT_VAR)
-        .map(|bytes| bytes.get(4) == Some(&1))
-        .unwrap_or(false)
 }
 
 pub fn laptop() -> bool {
@@ -365,7 +354,7 @@ pub fn facts(name: &str, id: &str, version: &str) -> Value {
     serde_json::json!({
         "name": name, "id": id, "version": version,
         "ramGib": ram_gib(), "minRamGib": MIN_RAM_GIB, "minFreeGib": MIN_FREE_GIB,
-        "uefi": uefi(), "secureBoot": secure_boot(), "laptop": laptop(),
+        "uefi": uefi(), "laptop": laptop(),
         "disks": disks,
     })
 }

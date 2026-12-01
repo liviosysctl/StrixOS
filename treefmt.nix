@@ -1,5 +1,5 @@
 # One formatter for the whole repository: `nix fmt` rewrites, the check `format` (CI) refuses what
-# is not formatted. Nix by nixfmt, Rust by rustfmt, Lua by StyLua, shell by shfmt.
+# is not formatted. Nix by nixfmt, Rust by rustfmt, Lua by StyLua.
 { pkgs, ... }:
 
 {
@@ -7,7 +7,6 @@
     pkgs.nixfmt
     pkgs.rustfmt
     pkgs.stylua
-    pkgs.shfmt
   ];
 
   settings = {
@@ -38,19 +37,6 @@
         includes = [ "*.lua" ];
         # The files of Neovim hold @placeholders@ until the build fills them: not Lua yet
         excludes = [ "shell/nvim/*" ];
-      };
-      shell = {
-        command = "shfmt";
-        options = [
-          "--write"
-          "--indent"
-          "2"
-          "--case-indent"
-          "--binary-next-line"
-          "--language-dialect"
-          "bash"
-        ];
-        includes = [ "*.sh" ];
       };
     };
   };

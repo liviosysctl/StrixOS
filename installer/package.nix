@@ -9,6 +9,7 @@
   cryptsetup,
   curl,
   disko,
+  efibootmgr,
   gptfdisk,
   networkmanager,
   nix,
@@ -62,6 +63,8 @@ rustPlatform.buildRustPackage {
           cryptsetup
           curl
           disko
+          # The boot entry of the new system
+          efibootmgr
           # sgdisk: the two partitions next to Windows
           gptfdisk
           nix
