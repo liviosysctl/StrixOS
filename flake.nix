@@ -285,6 +285,10 @@
           pkgs.nixos-anywhere
         ];
 
+        # Working on the distribution: the commit-message hook, the system a commit builds, the
+        # release files of an ISO: nix run .#dev -- help
+        dev = pkgs.callPackage ./packages/dev { };
+
         machine-template = machineTemplate upstream.ref;
 
         # What CI pushes to the binary cache (modules/core/cache.nix): everything
@@ -356,14 +360,16 @@
           # Builds that show what they do, and what differs between two systems
           pkgs.nix-output-monitor
           pkgs.dix
-          # The theme engine, the search service, the installer
+          # The theme engine, the search service, the installer, the tools
           pkgs.cargo
           pkgs.rustc
           pkgs.clippy
           pkgs.rustfmt
+          # The commands of packages/dev, among them the commit-message hook
+          self.packages.${system}.dev
         ];
         shellHook = ''
-          git config core.hooksPath .githooks
+          git config core.hooksPath ${self.packages.${system}.dev}/share/git-hooks
           git config blame.ignoreRevsFile .git-blame-ignore-revs
         '';
       };

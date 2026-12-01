@@ -1,0 +1,20 @@
+[package]
+name = "dev"
+version = "0.9.0"
+edition = "2024"
+description = "The commands for working on the distribution: the commit-message check, the system a commit builds, the pages of the installer as pictures, the release files of an ISO, and the check of the tab completion"
+license = "MIT"
+publish = false
+
+# Started as `commit-msg` (the Git hook, packages/dev/default.nix) it is that command.
+[[bin]]
+name = "dev"
+path = "src/main.rs"
+
+[dependencies]
+libc = "0.2"
+sha2 = "0.11"
+
+[profile.release]
+lto = true
+codegen-units = 1

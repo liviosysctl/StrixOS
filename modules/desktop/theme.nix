@@ -113,15 +113,11 @@ let
     EFI_VARIABLE = efiVariable;
   };
 
-  # The command for people, with the settings of this system and tab
-  # completion for bash, zsh and fish
+  # The command for people, with the settings of this system and tab completion for bash, zsh
+  # and fish: the command itself prints what each shell loads to ask it (`completion SHELL`)
   command =
     let
       name = "${branding.id}-theme";
-      completions = ../../packages/theme-engine/completions;
-      fill = "--subst-var-by command ${name} --subst-var-by function ${
-        lib.replaceStrings [ "-" ] [ "_" ] name
-      }";
     in
     pkgs.runCommand name
       {
@@ -137,9 +133,9 @@ let
           } \
           --set-default REPOS_FILE /etc/nixos/themes.json
         mkdir -p $out/share/bash-completion/completions $out/share/zsh/site-functions $out/share/fish/vendor_completions.d
-        substitute ${completions}/theme.bash $out/share/bash-completion/completions/${name} ${fill}
-        substitute ${completions}/theme.zsh $out/share/zsh/site-functions/_${name} ${fill}
-        substitute ${completions}/theme.fish $out/share/fish/vendor_completions.d/${name}.fish ${fill}
+        $out/bin/${name} completion bash > $out/share/bash-completion/completions/${name}
+        $out/bin/${name} completion zsh > $out/share/zsh/site-functions/_${name}
+        $out/bin/${name} completion fish > $out/share/fish/vendor_completions.d/${name}.fish
       '';
 
   # The GRUB menu follows the theme too: every variant's GRUB theme, by

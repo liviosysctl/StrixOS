@@ -1,4 +1,4 @@
-// The installer with the mock back end, for preview.sh: shows each page, saves it as a PNG in the
+// The installer with the mock back end, for `dev preview`: shows each page, saves it as a PNG in the
 // folder Out.js names, then quits.
 import QtQuick
 import Strix

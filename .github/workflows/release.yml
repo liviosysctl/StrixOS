@@ -104,7 +104,7 @@ jobs:
         run: ./.github/scripts/sign-iso.sh result/iso/*.iso signed
 
       - name: Split and checksum
-        run: ./.github/scripts/package-iso.sh "${{ steps.sign.outputs.iso }}" out/
+        run: nix run .#dev -- package-iso "${{ steps.sign.outputs.iso }}" out/
 
       - name: Attach to the release
         if: github.event_name == 'push'
