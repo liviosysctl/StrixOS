@@ -20,7 +20,7 @@ Column {
 
     spacing: Theme.space2
 
-    function refresh() { search.call("hotkeys", {}, r => page.rows = (r || []).filter(h => !h.scope)) }
+    function refresh() { search.call("hotkeys", {}, r => page.rows = (r || []).filter(h => !h.scope && !h.submap)) }
     onActiveChanged: if (active) refresh()
 
     function done(own) {

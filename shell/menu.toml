@@ -743,3 +743,54 @@ target = "Music and video"
 keys = "Previous"
 run = ["playerctl", "previous"]
 locked = true
+
+# ------------------------------------------------------------------ Desktop 0
+# Keys of Desktop 0 only (submap "aperture", which the shell enters while it is in front): Super,
+# Alt and a key, so they never take one of the rest. Hyprland hands each to the shell as a global
+# shortcut; the shell shows the key on the desk and does `desk` (packages/search/src/bindings.rs).
+# The assistant adds its own beside these (`strix-search aperture add`).
+
+[[binding]]
+id = "desk-ask"
+title = "Ask GLaDOS"
+group = "Desktop 0"
+target = "GLaDOS"
+keys = "Super Alt Space"
+submap = "aperture"
+desk = "ask"
+
+[[binding]]
+id = "desk-open"
+title = "Open a plate"
+group = "Desktop 0"
+target = "Plate"
+keys = "Super Alt 1–9"
+submap = "aperture"
+desk = "open {number}"
+
+[[binding]]
+id = "desk-back"
+title = "Back to the desk"
+group = "Desktop 0"
+target = "Plate"
+keys = "Super Alt Escape"
+submap = "aperture"
+desk = "back"
+
+[[binding]]
+id = "desk-question"
+title = "Open the waiting question"
+group = "Desktop 0"
+target = "GLaDOS"
+keys = "Super Alt Return"
+submap = "aperture"
+desk = "question"
+
+[[binding]]
+id = "desk-replay"
+title = "Lights on again"
+group = "Desktop 0"
+target = "Desk"
+keys = "Super Alt R"
+submap = "aperture"
+desk = "replay"

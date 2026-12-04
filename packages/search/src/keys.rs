@@ -18,7 +18,7 @@ pub fn load(dir: &Path) -> Own {
 }
 
 /// The combination each binding has with the own keys applied, None when it is off
-fn effective(bound: &[Bound], own: &Own) -> Vec<(String, Option<String>)> {
+pub fn effective(bound: &[Bound], own: &Own) -> Vec<(String, Option<String>)> {
     bound
         .iter()
         .map(|b| {
@@ -52,7 +52,7 @@ pub fn lua(bound: &[Bound], own: &Own) -> String {
     out
 }
 
-fn write(dir: &Path, name: &str, text: &str) -> Result<(), String> {
+pub fn write(dir: &Path, name: &str, text: &str) -> Result<(), String> {
     fs::create_dir_all(dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
     let path = dir.join(name);
     let tmp = dir.join(format!(".{name}.{}.tmp", std::process::id()));
@@ -66,6 +66,9 @@ pub fn set(bound: &[Bound], dir: &Path, id: &str, keys: Option<&str>) -> Result<
     let combos = bound.iter().filter(|b| b.id == id).count();
     if combos == 0 {
         return Err(format!("there is no key \"{id}\" to change"));
+    }
+    if bound.iter().any(|b| b.id == id && b.submap.is_some()) {
+        return Err("a key of Desktop 0 stays as it is".into());
     }
     if combos > 1 {
         return Err(format!(
@@ -139,8 +142,7 @@ mod tests {
             combo: combo.into(),
             dispatcher: format!("hl.dsp.exec_cmd(\"{id}\")"),
             description: id.replace('-', " "),
-            repeat: false,
-            locked: false,
+            ..Bound::default()
         }
     }
 
@@ -235,6 +237,8 @@ mod tests {
             keys: "Super Return".into(),
             target: "Ghostty".into(),
             scope: None,
+            submap: None,
+            by: None,
             changed: false,
         }];
         let own: Own = [("terminal".to_string(), "Super T".to_string())].into();

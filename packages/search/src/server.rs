@@ -145,11 +145,41 @@ impl State {
                 Some(menu) => crate::bindings::hotkeys(menu).map(|mut rows| {
                     if let Some(dir) = &self.cfg.keys_dir {
                         crate::keys::apply(&mut rows, &crate::keys::load(dir));
+                        rows.extend(crate::aperture::hotkeys(&crate::aperture::load(dir)));
                     }
                     json!(rows)
                 }),
                 None => Ok(json!([])),
             },
+            // The keys of Desktop 0, for the shell: the global shortcuts it takes and what each does
+            "desk_keys" => {
+                let mut keys: Vec<crate::bindings::DeskKey> = match &self.cfg.menu {
+                    Some(menu) => crate::bindings::read(menu, &self.cfg.id)?
+                        .into_iter()
+                        .filter_map(|b| b.desk)
+                        .collect(),
+                    None => Vec::new(),
+                };
+                if let Some(dir) = &self.cfg.keys_dir {
+                    keys.extend(crate::aperture::desk_keys(&crate::aperture::load(dir)));
+                }
+                Ok(json!({ "appid": self.cfg.id, "keys": keys }))
+            }
+            "aperture_add" | "aperture_remove" => {
+                let (Some(menu), Some(dir)) = (&self.cfg.menu, &self.cfg.keys_dir) else {
+                    return Err("no menu or no config folder: keys cannot be added here".into());
+                };
+                let list = if method == "aperture_add" {
+                    let key: crate::aperture::Key = serde_json::from_value(params.clone())
+                        .map_err(|e| format!("a key of Desktop 0: {e}"))?;
+                    let system = crate::bindings::read(menu, &self.cfg.id)?;
+                    crate::aperture::add(&system, &crate::keys::load(dir), dir, &self.cfg.id, key)?
+                } else {
+                    let id = params.get("id").and_then(Value::as_str).ok_or("needs id")?;
+                    crate::aperture::remove(dir, &self.cfg.id, id)?
+                };
+                Ok(json!(list))
+            }
             "set_key" | "reset_key" => {
                 let (Some(menu), Some(dir)) = (&self.cfg.menu, &self.cfg.keys_dir) else {
                     return Err("no menu or no config folder: keys cannot be changed here".into());
@@ -165,7 +195,12 @@ impl State {
                 } else {
                     None
                 };
-                let bound = crate::bindings::read(menu, &self.cfg.id)?;
+                // The keys the assistant added to Desktop 0 take their combinations too
+                let mut bound = crate::bindings::read(menu, &self.cfg.id)?;
+                bound.extend(crate::aperture::bound(
+                    &crate::aperture::load(dir),
+                    &self.cfg.id,
+                ));
                 crate::keys::set(&bound, dir, id, keys).map(|own| json!(own))
             }
             "reload" => {

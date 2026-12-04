@@ -18,11 +18,20 @@
 //! scope) or `hypr` (a Hyprland Lua dispatcher such as `hl.dsp.window.close()`, a list with one
 //! per key for the last two forms, `{key}` replaced). `{number}` is the number a digit key
 //! stands for, with 0 as 10: Super 0 is the tenth workspace.
+//!
+//!
+//! A binding with `submap = "aperture"` is a key of Desktop 0 only: Hyprland binds it inside the
+//! submap of that name, which the shell enters while Desktop 0 is in front, and every other key
+//! is bound for every submap (hyprland.lua). It holds Super and Alt, so it never takes a key
+//! that is typed and never one of the rest of the system, and instead of run or hypr it has
+//! `desk`, what Desktop 0 does: ask, open {number}, back, question, replay. Hyprland hands it
+//! to the shell as a global shortcut (`hl.dsp.global("<id>:<name>")`), which shows the key and
+//! does it. The assistant adds keys of its own the same way (aperture.rs).
 
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::sources::read_toml;
 
@@ -74,7 +83,14 @@ pub struct Binding {
     /// Works on the lock screen too (volume, brightness)
     #[serde(default)]
     pub locked: bool,
+    /// Only on Desktop 0: "aperture"
+    pub submap: Option<String>,
+    /// What Desktop 0 does, for a key of its submap: "ask", "open {number}", "back", ...
+    pub desk: Option<String>,
 }
+
+/// The submap of Desktop 0, which the shell enters while it is in front
+pub const APERTURE: &str = "aperture";
 
 #[derive(Deserialize, Clone)]
 #[serde(untagged)]
@@ -84,7 +100,7 @@ pub enum Hypr {
 }
 
 /// One bound key combination
-#[derive(Debug, PartialEq, Clone)]
+#[derive(Debug, PartialEq, Clone, Default)]
 pub struct Bound {
     pub id: String,
     /// "SUPER + SHIFT + RETURN"
@@ -94,6 +110,44 @@ pub struct Bound {
     pub description: String,
     pub repeat: bool,
     pub locked: bool,
+    /// Bound inside this submap only (Desktop 0)
+    pub submap: Option<String>,
+    /// The key as the cheat sheet writes it ("Super Alt 3")
+    pub shown: String,
+    /// For a key of Desktop 0: the name of its global shortcut and what the desk does
+    pub desk: Option<DeskKey>,
+}
+
+/// A key of Desktop 0 as the shell takes it: Hyprland passes it on as the global shortcut
+/// `<distro>:<name>`, and the shell shows `keys` and does `act` (with `arg`), or runs `run`
+#[derive(Debug, PartialEq, Clone, Default, Serialize)]
+pub struct DeskKey {
+    pub name: String,
+    pub keys: String,
+    pub title: String,
+    /// ask, open, back, question, replay, run
+    pub act: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub arg: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub run: Vec<String>,
+    /// Who made it: the assistant for the keys it added, none for those of the system
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
+}
+
+/// What a key of Desktop 0 may do; `run` only for the keys of the assistant (aperture.rs)
+pub const DESK_ACTS: [&str; 5] = ["ask", "open", "back", "question", "replay"];
+
+/// The dispatcher of a key of Desktop 0: its global shortcut
+pub fn global(distro: &str, name: &str) -> String {
+    format!("hl.dsp.global({})", lua_string(&format!("{distro}:{name}")))
+}
+
+/// Holds Super and Alt: every key of Desktop 0 does, so none can be one of the rest
+pub fn is_desk_combo(combo: &str) -> bool {
+    let mods: Vec<&str> = combo.split(" + ").collect();
+    mods.contains(&"SUPER") && mods.contains(&"ALT")
 }
 
 const MODIFIERS: [(&str, &str); 4] = [
@@ -300,6 +354,9 @@ pub fn read(path: &Path, distro: &str) -> Result<Vec<Bound>, String> {
                 description: a.title.clone(),
                 repeat: false,
                 locked: false,
+                submap: None,
+                shown: keys.clone(),
+                desk: None,
             }),
             (Some(_), true) => {
                 problems.push(format!("{at}: a key cannot start a terminal action yet"))
@@ -318,6 +375,13 @@ pub fn read(path: &Path, distro: &str) -> Result<Vec<Bound>, String> {
                 continue;
             }
         };
+        if b.submap.is_some() || b.desk.is_some() {
+            match desk_binding(b, &mods, &list, distro) {
+                Ok(mut bound) => out.append(&mut bound),
+                Err(e) => problems.push(format!("{at}: {e}")),
+            }
+            continue;
+        }
         let dispatchers: Vec<String> = match (&b.run, &b.hypr) {
             (Some(argv), None) if list.len() == 1 => vec![exec(&fill(argv))],
             (Some(_), None) => {
@@ -359,6 +423,9 @@ pub fn read(path: &Path, distro: &str) -> Result<Vec<Bound>, String> {
                 description: b.title.clone(),
                 repeat: b.repeat,
                 locked: b.locked,
+                submap: None,
+                shown: shown_key(&b.keys, key),
+                desk: None,
             });
         }
     }
@@ -388,6 +455,12 @@ pub struct Hotkey {
     /// Only inside one view, e.g. "picker"
     #[serde(skip_serializing_if = "Option::is_none")]
     pub scope: Option<String>,
+    /// Only on Desktop 0 ("aperture"): it cannot be changed in Settings
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub submap: Option<String>,
+    /// Who added it: a key of Desktop 0 the assistant or the person made
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
     /// Changed in Settings › Hotkeys
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub changed: bool,
@@ -404,6 +477,8 @@ const SHEET_ORDER: [&str; 8] = [
     "Clipboard",
     "System",
 ];
+/// The keys of Desktop 0 come last, after every other group
+pub const DESK_GROUP: &str = "Desktop 0";
 
 /// Every key as the cheat sheet shows it: actions under the top group of the menu they sit in,
 /// bindings under their own group, written as in the file ("Super 1–9" stays one row).
@@ -441,6 +516,8 @@ pub fn hotkeys(path: &Path) -> Result<Vec<Hotkey>, String> {
                 title: a.title.clone(),
                 keys,
                 scope: a.scope.clone(),
+                submap: None,
+                by: None,
                 changed: false,
             })
         })
@@ -451,10 +528,15 @@ pub fn hotkeys(path: &Path) -> Result<Vec<Hotkey>, String> {
             keys: b.keys.clone(),
             target: b.target.clone().unwrap_or_default(),
             scope: None,
+            submap: b.submap.clone(),
+            by: None,
             changed: false,
         }))
         .collect();
     let rank = |g: &str| {
+        if g == DESK_GROUP {
+            return SHEET_ORDER.len() + 1;
+        }
         SHEET_ORDER
             .iter()
             .position(|o| *o == g)
@@ -464,16 +546,124 @@ pub fn hotkeys(path: &Path) -> Result<Vec<Hotkey>, String> {
     Ok(rows)
 }
 
-/// The Lua file Hyprland requires
+/// The Lua file Hyprland requires: the keys of everywhere, then those of Desktop 0 in its submap
 pub fn lua(bound: &[Bound]) -> String {
     let mut out = String::from(
         "-- The keybindings, made by `strix-search bindings` from menu.toml. Do not edit:\n\
          -- change menu.toml, or add your own in strix.desktop.extraConfig.\n\n",
     );
-    for b in bound {
+    for b in bound.iter().filter(|b| b.submap.is_none()) {
         out.push_str(&bind_line(b, &b.combo));
     }
+    out.push_str(&submap_block(bound));
     out
+}
+
+/// The keys of Desktop 0 among `bound`, inside its submap; nothing without any
+pub fn submap_block(bound: &[Bound]) -> String {
+    let inner: String = bound
+        .iter()
+        .filter(|b| b.submap.as_deref() == Some(APERTURE))
+        .map(|b| format!("    {}", bind_line(b, &b.combo)))
+        .collect();
+    if inner.is_empty() {
+        return String::new();
+    }
+    format!(
+        "\n-- Desktop 0 only: the shell enters this submap while it is in front\nhl.define_submap({}, function()\n{inner}end)\n",
+        lua_string(APERTURE)
+    )
+}
+
+/// One `[[binding]]` of Desktop 0: a global shortcut for each of its keys
+fn desk_binding(
+    b: &Binding,
+    mods: &str,
+    list: &[String],
+    distro: &str,
+) -> Result<Vec<Bound>, String> {
+    if b.submap.as_deref() != Some(APERTURE) {
+        return Err(format!(
+            "desk needs submap = \"{APERTURE}\", the only submap"
+        ));
+    }
+    if b.run.is_some() || b.hypr.is_some() {
+        return Err("a key of Desktop 0 has desk, not run or hypr".into());
+    }
+    let Some(desk) = &b.desk else {
+        return Err("a key of Desktop 0 needs desk".into());
+    };
+    let mut words = desk.split_whitespace();
+    let act = words.next().unwrap_or_default();
+    let arg = words.collect::<Vec<_>>().join(" ");
+    if !DESK_ACTS.contains(&act) {
+        return Err(format!("desk \"{desk}\": one of {}", DESK_ACTS.join(", ")));
+    }
+    let mut out = Vec::new();
+    for key in list {
+        let combo = combo(mods, key);
+        if !is_desk_combo(&combo) {
+            return Err("a key of Desktop 0 holds Super and Alt".into());
+        }
+        if is_mouse(&combo) {
+            return Err("a key of Desktop 0 is a key, no mouse button".into());
+        }
+        let name = if list.len() == 1 {
+            b.id.clone()
+        } else {
+            format!("{}-{key}", b.id)
+        };
+        out.push(Bound {
+            id: b.id.clone(),
+            combo,
+            dispatcher: global(distro, &name),
+            description: b.title.clone(),
+            repeat: false,
+            locked: false,
+            submap: Some(APERTURE.into()),
+            shown: shown_key(&b.keys, key),
+            desk: Some(DeskKey {
+                name,
+                keys: shown_key(&b.keys, key),
+                title: b.title.clone(),
+                act: act.into(),
+                arg: fill_key(&arg, key),
+                run: Vec::new(),
+                by: None,
+            }),
+        });
+    }
+    Ok(out)
+}
+
+/// The key as the cheat sheet writes it, for one of the keys a short form stands for:
+/// "Super Alt 1–9" and key 3 give "Super Alt 3"
+pub fn shown_key(written: &str, key: &str) -> String {
+    let words: Vec<&str> = written.split_whitespace().collect();
+    let mods: Vec<&str> = words
+        .iter()
+        .copied()
+        .take_while(|w| MODIFIERS.iter().any(|(m, _)| m == w))
+        .collect();
+    let rest = &words[mods.len()..];
+    let one = match rest {
+        [single] if key_name(single).as_deref() == Some(key) => single.to_string(),
+        _ => match key {
+            "left" | "right" | "up" | "down" => {
+                let mut c = key.chars();
+                c.next()
+                    .map(|f| f.to_uppercase().collect::<String>() + c.as_str())
+                    .unwrap_or_default()
+            }
+            "mouse_down" => "Wheel down".into(),
+            "mouse_up" => "Wheel up".into(),
+            other => other.to_string(),
+        },
+    };
+    mods.into_iter()
+        .chain(std::iter::once(one.as_str()))
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// One `hl.bind` of a binding, on `combo`
@@ -806,10 +996,92 @@ run = ["x"]
             description: "Louder".into(),
             repeat: true,
             locked: true,
+            ..Bound::default()
         }]);
         assert!(
             text.contains("{ description = \"Louder\", locked = true, repeating = true }"),
             "{text}"
         );
+    }
+
+    #[test]
+    fn keys_of_desktop_zero() {
+        let p = file(
+            r#"
+[[binding]]
+id = "desk-open"
+title = "Open plate"
+group = "Desktop 0"
+target = "Plate"
+keys = "Super Alt 1–9"
+submap = "aperture"
+desk = "open {number}"
+
+[[binding]]
+id = "desk-ask"
+title = "Ask GLaDOS"
+group = "Desktop 0"
+target = "GLaDOS"
+keys = "Super Alt Space"
+submap = "aperture"
+desk = "ask"
+
+[[binding]]
+id = "terminal"
+title = "Terminal"
+group = "Apps"
+keys = "Super Return"
+run = ["ghostty"]
+"#,
+        );
+        let bound = read(&p, "strix").unwrap();
+        assert_eq!(bound.len(), 11);
+        let three = &bound[2];
+        assert_eq!(three.combo, "SUPER + ALT + 3");
+        assert_eq!(three.dispatcher, "hl.dsp.global(\"strix:desk-open-3\")");
+        let desk = three.desk.as_ref().unwrap();
+        assert_eq!(
+            (desk.keys.as_str(), desk.act.as_str(), desk.arg.as_str()),
+            ("Super Alt 3", "open", "3")
+        );
+        assert_eq!(bound[9].desk.as_ref().unwrap().keys, "Super Alt Space");
+
+        let text = lua(&bound);
+        let (everywhere, desk0) = text
+            .split_once("hl.define_submap(\"aperture\", function()")
+            .expect("a submap");
+        assert!(everywhere.contains("hl.bind(\"SUPER + Return\""), "{text}");
+        assert!(!everywhere.contains("ALT + 3"), "{text}");
+        assert!(
+            desk0
+                .contains("    hl.bind(\"SUPER + ALT + space\", hl.dsp.global(\"strix:desk-ask\")"),
+            "{text}"
+        );
+        assert!(desk0.trim_end().ends_with("end)"), "{text}");
+
+        let rows = hotkeys(&p).unwrap();
+        assert_eq!(rows.last().unwrap().group, "Desktop 0");
+        assert_eq!(rows.last().unwrap().submap.as_deref(), Some("aperture"));
+        assert_eq!(rows[0].submap, None);
+    }
+
+    #[test]
+    fn desktop_zero_refuses() {
+        for (keys, desk, extra, problem) in [
+            ("Super 4", "ask", "", "Super and Alt"),
+            ("Super Alt 4", "dance", "", "one of ask"),
+            ("Super Alt 4", "ask", "run = [\"x\"]", "not run or hypr"),
+            ("Super Alt Drag", "ask", "", "no mouse"),
+        ] {
+            let p = file(&format!(
+                "[[binding]]\nid = \"d\"\ntitle = \"D\"\ngroup = \"Desktop 0\"\nkeys = \"{keys}\"\nsubmap = \"aperture\"\ndesk = \"{desk}\"\n{extra}\n"
+            ));
+            let e = read(&p, "strix").unwrap_err();
+            assert!(e.contains(problem), "{keys} {desk}: {e}");
+        }
+        let p = file(
+            "[[binding]]\nid = \"d\"\ntitle = \"D\"\ngroup = \"G\"\nkeys = \"Super Alt 4\"\nsubmap = \"other\"\ndesk = \"ask\"\n",
+        );
+        assert!(read(&p, "strix").unwrap_err().contains("only submap"));
     }
 }
