@@ -147,11 +147,11 @@
     "strix-aperture": {
       "flake": false,
       "locked": {
-        "lastModified": 1796384713,
-        "narHash": "sha256-y/APmAQIB7pgXtyLCYN5Ww6/nfGeHJBgMDXw5mt6dmQ=",
+        "lastModified": 1796387129,
+        "narHash": "sha256-NWoxwb2M6+FH0XwAoDlNoGXZ3Ishg/vUacYjdvhyDkI=",
         "owner": "liviosysctl",
         "repo": "strix-aperture",
-        "rev": "67c6e024366d6aad97de62cc2691ad88450d1998",
+        "rev": "bc5c7d38e34bc31e129b1c78b8fd543ea39669da",
         "type": "github"
       },
       "original": {
@@ -163,11 +163,11 @@
     "strixui": {
       "flake": false,
       "locked": {
-        "lastModified": 1796384719,
-        "narHash": "sha256-ZCxAmcVr9VLAElLPMgwtUEe9yhep2k4vNf8SqCgCFgA=",
+        "lastModified": 1796387125,
+        "narHash": "sha256-0eBilMv+9rpA2zdvAf/2OhgYkb9CXSqbkg495r/3fJw=",
         "owner": "liviosysctl",
         "repo": "StrixUI",
-        "rev": "5038a202c4815eb3942f4547d170afd2040f437a",
+        "rev": "afafd911f9fe4a10f5d5c08a2232efb1ac86cebd",
         "type": "github"
       },
       "original": {
