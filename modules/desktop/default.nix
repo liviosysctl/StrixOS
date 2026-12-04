@@ -11,6 +11,7 @@ in
   imports = [
     ./ui.nix
     ./search.nix
+    ./link.nix
     ./theme.nix
     ./theme-session.nix
     ./hyprland.nix
