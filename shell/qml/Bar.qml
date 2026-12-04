@@ -7,7 +7,8 @@
 // Middle: the workspaces of Hyprland. Right: the network, Bluetooth, the volume (scrolling turns
 // it), the battery when there is one, the bell with its count and power. Network, Bluetooth,
 // volume, battery and power drop a quick panel under their symbol (WifiPanel, BluetoothPanel,
-// SoundPanel, PowerPanel, SessionPanel) with what is needed most and the way to Settings. Which
+// SoundPanel, PowerPanel, SessionPanel) with what is needed most and the way to Settings; so does
+// the phone, once one is paired (PhonePanel, its battery beside the symbol). Which
 // one is open, and what folds it back, is in Popups.
 // Super Shift Space hides it (ipc: bar toggle, bar open <panel>, bar close).
 //
@@ -36,14 +37,14 @@ Scope {
         target: "bar"
         function toggle(): void { root.shown = !root.shown }
         function open(panel: string): void {
-            Popups.show(["wifi", "bluetooth", "sound", "power", "session"].indexOf(panel) >= 0 || (panel === "update" && root.updateReady) ? panel : "session", Popups.here())
+            Popups.show(["wifi", "bluetooth", "phone", "sound", "power", "session"].indexOf(panel) >= 0 || (panel === "update" && root.updateReady) ? panel : "session", Popups.here())
         }
         function close(): void { Popups.close() }
         function isOpen(): string { return root.drop }
     }
 
-    /// The quick panel under a symbol: "", "update", "wifi", "bluetooth", "sound", "power" or "session"
-    readonly property string drop: ["update", "wifi", "bluetooth", "sound", "power", "session"].indexOf(Popups.current) >= 0 ? Popups.current : ""
+    /// The quick panel under a symbol: "", "update", "wifi", "bluetooth", "phone", "sound", "power" or "session"
+    readonly property string drop: ["update", "wifi", "bluetooth", "phone", "sound", "power", "session"].indexOf(Popups.current) >= 0 ? Popups.current : ""
     // Hidden, the bar takes what hangs from it along
     onShownChanged: if (!shown && Popups.current !== "media") Popups.close()
 
@@ -361,6 +362,17 @@ Scope {
                             onClicked: Popups.toggle("bluetooth", bar.modelData.name)
                         }
                         Chip {
+                            id: phone
+                            plate: false
+                            visible: PhoneLink.devices.length > 0
+                            iconName: "smartphone"
+                            text: PhoneLink.phone && PhoneLink.phone.battery !== null && PhoneLink.phone.battery !== undefined
+                                ? PhoneLink.phone.battery + "%" : ""
+                            faint: PhoneLink.phone === null
+                            open: bar.dropHere === "phone"
+                            onClicked: Popups.toggle("phone", bar.modelData.name)
+                        }
+                        Chip {
                             id: vol
                             plate: false
                             iconName: root.muted ? "volume-x" : "volume-2"
@@ -562,8 +574,8 @@ Scope {
 
             PopupWindow {
                 id: dropWindow
-                readonly property Item source: ({ update: upd, wifi: net, bluetooth: bt, sound: vol, power: bat, session: powerButton })[bar.dropShowing] || powerButton
-                readonly property Item body: ({ update: updateDrop, wifi: wifiDrop, bluetooth: btDrop, sound: soundDrop, power: powerDrop, session: sessionDrop })[bar.dropShowing] || sessionDrop
+                readonly property Item source: ({ update: upd, wifi: net, bluetooth: bt, phone: phone, sound: vol, power: bat, session: powerButton })[bar.dropShowing] || powerButton
+                readonly property Item body: ({ update: updateDrop, wifi: wifiDrop, bluetooth: btDrop, phone: phoneDrop, sound: soundDrop, power: powerDrop, session: sessionDrop })[bar.dropShowing] || sessionDrop
 
                 visible: root.shown && dropPresence.present
                 // Under its button, its right edge at the button's right edge, inside the screen;
@@ -615,6 +627,12 @@ Scope {
                         id: btDrop
                         y: Theme.space2
                         visible: bar.dropShowing === "bluetooth"
+                        onSettings: page => root.settings(page)
+                    }
+                    PhonePanel {
+                        id: phoneDrop
+                        y: Theme.space2
+                        visible: bar.dropShowing === "phone"
                         onSettings: page => root.settings(page)
                     }
                     SoundPanel {

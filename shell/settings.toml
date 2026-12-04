@@ -22,6 +22,12 @@ symbol = "bluetooth"
 words = ["headphones", "pair", "devices"]
 
 [[page]]
+id = "phone"
+title = "Phone"
+symbol = "smartphone"
+words = ["phone", "android", "pair", "send", "clipboard", "files", "remote", "touchpad"]
+
+[[page]]
 id = "sound"
 title = "Sound"
 symbol = "volume-2"
