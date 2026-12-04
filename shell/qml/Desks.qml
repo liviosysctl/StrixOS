@@ -43,7 +43,19 @@ Singleton {
 
     /// The guest theme follows a moment later: a session passes Desktop 0 as it starts, and a
     /// quick way across it should not turn every app twice. The keys follow at once.
-    onAtZeroChanged: { settle.restart(); root.submap() }
+    onAtZeroChanged: { settle.restart(); root.submap(); if (root.atZero) root.wake() }
+
+    /// Nobody has moved the pointer or pressed a key on Desktop 0 for a while: what moves there on
+    /// its own (the breath of the lens, the running marks, the ring of ZeroMark) ends its round and
+    /// holds still. A screen with anything moving is drawn again every frame, all of it, and
+    /// Hyprland blurs behind the bar again each time: for a desk nobody uses, that is all waste.
+    property bool resting: false
+    /// Someone uses Desktop 0: it moves again, and rests some seconds after the last time
+    function wake() {
+        if (root.resting) root.resting = false
+        rest.restart()
+    }
+    Timer { id: rest; interval: 10000; onTriggered: root.resting = true }
 
     function submap() { Hyprland.dispatch("hl.dsp.submap(\"" + (root.atZero ? "aperture" : "reset") + "\")") }
 

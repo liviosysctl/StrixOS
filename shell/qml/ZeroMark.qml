@@ -36,7 +36,9 @@ Chip {
             opacity: root.active ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
             RotationAnimator on rotation {
-                running: root.active && !Theme.reducedMotion
+                // Not while the desk rests (Desks): the ring stops where it began
+                running: root.active && !Theme.reducedMotion && !Desks.resting
+                alwaysRunToEnd: true
                 from: 0
                 to: 360
                 duration: 4 * Theme.durLoop

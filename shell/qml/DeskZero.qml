@@ -90,7 +90,10 @@ Item {
 
     Connections {
         target: Desks
-        function onPressed(key) { if (root.active) root.act(key) }
+        function onPressed(key) {
+            Desks.wake()
+            if (root.active) root.act(key)
+        }
         function onAdded(key) {
             added.key = key
             added.visible = true
@@ -102,8 +105,16 @@ Item {
     SystemClock { id: clock; precision: SystemClock.Minutes }
     readonly property int hour: clock.date.getHours()
 
-    // The design system of this desktop moves as little as the rest of the shell does
+    // The design system of this desktop moves as little as the rest of the shell does, and only
+    // while someone uses it (Desks.resting): not while the assistant is asked or thinks
     Binding { target: Ap; property: "reducedMotion"; value: Theme.reducedMotion }
+    Binding { target: Ap; property: "resting"; value: Desks.resting && !root.typing && !ask.thinking }
+    // The pointer on the desk and every key of it wake it
+    Connections {
+        target: desk.pointer
+        function onXChanged() { Desks.wake() }
+        function onYChanged() { Desks.wake() }
+    }
 
     onActiveChanged: {
         if (active) desk.arrive()
@@ -272,6 +283,7 @@ Item {
                 onAccepted: { thinking = true; thought.restart() }
                 onDismissed: root.asking = false
                 onTypingChanged: if (!typing) root.asking = false
+                onTextChanged: Desks.wake()
                 Timer { id: thought; interval: 2400; onTriggered: { ask.thinking = false; ask.text = ""; root.asking = false } }
             }
         }
