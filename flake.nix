@@ -267,6 +267,9 @@
         search = pkgs.callPackage ./packages/search { };
         desk = pkgs.callPackage ./packages/desk { };
 
+        # The link to the phone (the Strix app on Android): its protocol and the desktop's service
+        link = pkgs.callPackage ./packages/link { };
+
         # Deploying servers, also from a machine that does not run the distribution:
         # nix run github:liviosysctl/strixos#deploy -- switch HOST --target root@ADDRESS
         deploy = (pkgs.callPackage ./packages/deploy { }).command "deploy" [
@@ -290,6 +293,7 @@
             installer-dev
             theme-engine
             search
+            link
             ui
             deploy
             ;

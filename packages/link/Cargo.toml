@@ -1,0 +1,58 @@
+[package]
+name = "link"
+version = "0.10.0"
+edition = "2024"
+description = "The link between the desktop and the phone: pairing, files, clipboard, links, media, input and power"
+license = "MIT"
+publish = false
+
+# The library is the protocol both ends speak; the Android app takes it from here with
+# default-features = false. The service on the desktop is the binary, installed under the
+# distro's name by packages/link/default.nix.
+[lib]
+name = "link"
+path = "src/lib.rs"
+
+[[bin]]
+name = "link"
+path = "src/service/main.rs"
+required-features = ["service"]
+
+[features]
+default = ["service"]
+service = [
+  "dep:hostname",
+  "dep:if-addrs",
+  "dep:qrcode",
+  "dep:wayland-client",
+  "dep:wayland-protocols-misc",
+  "dep:wayland-protocols-wlr",
+]
+
+[dependencies]
+data-encoding = "2"
+libc = "0.2"
+mdns-sd = "0.22"
+quinn = { version = "0.11", default-features = false, features = ["rustls-ring", "runtime-tokio", "log"] }
+rand = "0.10"
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "logging"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "fs", "sync", "time", "process", "signal"] }
+
+hostname = { version = "0.4", optional = true }
+if-addrs = { version = "0.15", optional = true }
+qrcode = { version = "0.15", default-features = false, optional = true }
+wayland-client = { version = "0.31", optional = true }
+wayland-protocols-misc = { version = "0.3", features = ["client"], optional = true }
+wayland-protocols-wlr = { version = "0.3", features = ["client"], optional = true }
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+lto = true
+codegen-units = 1

@@ -1,0 +1,635 @@
+//! The service: listens for the phone, keeps the paired devices, and answers the shell.
+
+use std::collections::HashMap;
+use std::process::ExitCode;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant, SystemTime};
+
+use link::{
+    Brand, Endpoint, Event, Fingerprint, Hello, Identity, Incoming, IncomingFile, Invite, Kind,
+    Media, Message, Session, Verdict, control, discovery,
+};
+use serde_json::{Value, json};
+
+use crate::clipboard::Clipboard;
+use crate::input::{Action, Input};
+use crate::store::Store;
+use crate::{media, net, paths, system};
+
+/// How long a pairing code on the screen stays valid.
+const INVITE_TTL: Duration = Duration::from_secs(300);
+
+struct Phone {
+    session: Arc<Session>,
+    battery: Option<(u8, bool)>,
+    since: Instant,
+}
+
+pub struct Daemon {
+    brand: Brand,
+    hello: Hello,
+    fingerprint: Fingerprint,
+    port: u16,
+    store: Mutex<Store>,
+    invite: Mutex<Option<(Invite, Instant)>>,
+    phones: Mutex<HashMap<Fingerprint, Phone>>,
+    events: control::Events,
+    clipboard: Clipboard,
+    input: Input,
+    media: Mutex<Option<Media>>,
+    art: Mutex<Option<(String, String)>>,
+    theme: Mutex<Option<Value>>,
+    transfers: AtomicU64,
+}
+
+pub async fn run() -> ExitCode {
+    let brand = Brand::new(&paths::id());
+    let state = paths::state();
+    let identity = match Identity::load_or_create(&state.join("identity.json")) {
+        Ok(identity) => identity,
+        Err(e) => {
+            eprintln!("no key: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let endpoint = match Endpoint::server(identity, brand.clone(), link::PORT) {
+        Ok(endpoint) => endpoint,
+        Err(e) => {
+            eprintln!("cannot listen on port {}: {e}", link::PORT);
+            return ExitCode::FAILURE;
+        }
+    };
+    let port = endpoint.port().unwrap_or(link::PORT);
+    let fingerprint = endpoint.fingerprint();
+    let name = net::host_name();
+    let _announcement = discovery::Announcement::start(&brand, fingerprint, &name, port)
+        .map_err(|e| eprintln!("not announced on the network: {e}"))
+        .ok();
+    let daemon = Arc::new(Daemon {
+        hello: Hello {
+            name,
+            kind: Kind::Desktop,
+            version: env!("CARGO_PKG_VERSION").into(),
+            protocol: link::PROTOCOL,
+            pair: None,
+            wake: net::wake(),
+        },
+        brand,
+        fingerprint,
+        port,
+        store: Mutex::new(Store::load(state.join("devices.json"))),
+        invite: Mutex::new(None),
+        phones: Mutex::new(HashMap::new()),
+        events: control::Events::default(),
+        clipboard: Clipboard::default(),
+        input: Input::start(),
+        media: Mutex::new(None),
+        art: Mutex::new(None),
+        theme: Mutex::new(None),
+        transfers: AtomicU64::new(1),
+    });
+    let listener = match control::bind_path(&paths::socket()) {
+        Ok(listener) => listener,
+        Err(e) => {
+            eprintln!("cannot open {}: {e}", paths::socket().display());
+            return ExitCode::FAILURE;
+        }
+    };
+    tokio::spawn(control::serve(
+        listener,
+        daemon.events.clone(),
+        daemon.clone(),
+    ));
+    let _watcher = Clipboard::watch();
+    tokio::spawn(daemon.clone().follow_media());
+    tokio::spawn(daemon.clone().follow_theme());
+
+    let Ok(mut term) = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+    else {
+        return ExitCode::FAILURE;
+    };
+    loop {
+        tokio::select! {
+            incoming = endpoint.incoming() => match incoming {
+                Some(incoming) => { tokio::spawn(daemon.clone().connection(incoming)); }
+                None => break,
+            },
+            _ = term.recv() => break,
+            _ = tokio::signal::ctrl_c() => break,
+        }
+    }
+    endpoint.close();
+    let _ = std::fs::remove_file(paths::socket());
+    ExitCode::SUCCESS
+}
+
+impl Daemon {
+    fn valid_invite(&self) -> Option<Invite> {
+        let mut invite = self.invite.lock().ok()?;
+        match &*invite {
+            Some((current, made)) if made.elapsed() < INVITE_TTL => Some(current.clone()),
+            Some(_) => {
+                *invite = None;
+                None
+            }
+            None => None,
+        }
+    }
+
+    async fn connection(self: Arc<Self>, incoming: Incoming) {
+        let (conn, fingerprint) = match Endpoint::accept(incoming).await {
+            Ok(accepted) => accepted,
+            Err(e) => return eprintln!("a connection failed: {e}"),
+        };
+        let known = self
+            .store
+            .lock()
+            .is_ok_and(|s| s.get(&fingerprint).is_some());
+        let invite = self.valid_invite();
+        let mut paired = false;
+        let result = link::accept(conn, fingerprint, self.hello.clone(), |peer| {
+            if known {
+                return Verdict::Known;
+            }
+            match (&invite, peer.pair.as_deref()) {
+                (Some(invite), Some(token)) if invite.accepts(token) => {
+                    paired = true;
+                    Verdict::Paired
+                }
+                (_, Some(_)) => Verdict::Refused("the pairing code is no longer valid".into()),
+                _ => Verdict::Refused("this phone is not paired with the desktop".into()),
+            }
+        })
+        .await;
+        let (session, mut events) = match result {
+            Ok(opened) => opened,
+            Err(e) => return eprintln!("{} refused: {e}", fingerprint.short()),
+        };
+        let name = session.peer.name.clone();
+        if let Ok(mut store) = self.store.lock() {
+            if paired {
+                store.add(fingerprint, &name);
+            } else {
+                store.rename(&fingerprint, &name);
+            }
+        }
+        if paired {
+            if let Ok(mut invite) = self.invite.lock() {
+                *invite = None;
+            }
+            self.events.emit("paired", json!({ "name": name }));
+            system::notify(
+                "Phone paired",
+                &format!("{name} is now paired with this desktop."),
+                "phone",
+                &[],
+                |_| {},
+            );
+        }
+        let session = Arc::new(session);
+        let replaced = self.phones.lock().ok().and_then(|mut phones| {
+            phones.insert(
+                fingerprint,
+                Phone {
+                    session: session.clone(),
+                    battery: None,
+                    since: Instant::now(),
+                },
+            )
+        });
+        if let Some(old) = replaced {
+            old.session.close("replaced");
+        }
+        self.emit_status();
+        self.greet(&session).await;
+
+        while let Ok(event) = events.next().await {
+            match event {
+                Event::Message(message) => self.message(&session, fingerprint, message).await,
+                Event::File(file) => {
+                    tokio::spawn(self.clone().receive(session.clone(), file));
+                }
+            }
+        }
+        if let Ok(mut phones) = self.phones.lock()
+            && phones
+                .get(&fingerprint)
+                .is_some_and(|p| Arc::ptr_eq(&p.session, &session))
+        {
+            phones.remove(&fingerprint);
+        }
+        self.emit_status();
+    }
+
+    /// What a phone needs to know right after connecting.
+    async fn greet(&self, session: &Session) {
+        let theme = self.theme.lock().ok().and_then(|t| t.clone());
+        if let Some(tokens) = theme {
+            let _ = session.send(&Message::Theme { tokens }).await;
+        }
+        let current = self.media.lock().ok().and_then(|m| m.clone());
+        let art = self.art.lock().ok().and_then(|a| a.clone());
+        if let (Some(media), Some((id, data))) = (&current, art)
+            && media.art.as_deref() == Some(id.as_str())
+        {
+            let _ = session.send(&Message::MediaArt { id, data }).await;
+        }
+        let _ = session.send(&Message::Media { media: current }).await;
+        let (level, muted) = media::volume().await;
+        let _ = session.send(&Message::Volume { level, muted }).await;
+    }
+
+    async fn message(&self, session: &Arc<Session>, fingerprint: Fingerprint, message: Message) {
+        match message {
+            Message::Battery { level, charging } => {
+                if let Ok(mut phones) = self.phones.lock()
+                    && let Some(phone) = phones.get_mut(&fingerprint)
+                {
+                    phone.battery = Some((level, charging));
+                }
+                self.emit_status();
+            }
+            Message::Clipboard { text } => self.clipboard.set(&text).await,
+            Message::Text { text } => {
+                self.clipboard.set(&text).await;
+                let title = format!("Text from {}, copied", session.peer.name);
+                system::notify(&title, &text, "edit-paste", &[], |_| {});
+            }
+            Message::Open { url } => {
+                if !system::open(&url) {
+                    eprintln!("not opened: {url}");
+                }
+            }
+            Message::Power { action } => system::power(action),
+            Message::MediaControl { control } => {
+                media::control(control).await;
+                if matches!(
+                    control,
+                    link::MediaControl::Volume { .. } | link::MediaControl::Mute
+                ) {
+                    let (level, muted) = media::volume().await;
+                    self.to_phones(&Message::Volume { level, muted }).await;
+                }
+            }
+            Message::Pointer { dx, dy } => self.input.send(Action::Pointer { dx, dy }),
+            Message::Scroll { dx, dy } => self.input.send(Action::Scroll { dx, dy }),
+            Message::Button { button, pressed } => {
+                self.input.send(Action::Button { button, pressed })
+            }
+            Message::Type { text } => self.input.send(Action::Type(text)),
+            Message::Key { key, modifiers } => self.input.send(Action::Key { key, modifiers }),
+            Message::Received { id } => {
+                self.events.emit(
+                    "transfer",
+                    json!({ "direction": "out", "peer_id": id, "state": "delivered" }),
+                );
+            }
+            _ => {}
+        }
+    }
+
+    async fn receive(self: Arc<Self>, session: Arc<Session>, file: IncomingFile) {
+        let id = self.transfers.fetch_add(1, Ordering::Relaxed);
+        let name = file.header.safe_name();
+        let size = file.header.size;
+        let events = self.events.clone();
+        let mut last = Instant::now();
+        let progress_name = name.clone();
+        let progress = move |done: u64| {
+            if last.elapsed() >= Duration::from_millis(200) || done == size {
+                last = Instant::now();
+                events.emit(
+                    "transfer",
+                    json!({ "id": id, "direction": "in", "name": progress_name, "done": done, "size": size, "state": "running" }),
+                );
+            }
+        };
+        match link::receive::save(file, &paths::downloads(), progress).await {
+            Ok((header, path)) => {
+                let _ = session.send(&Message::Received { id: header.id }).await;
+                let shown = path
+                    .file_name()
+                    .map_or(name.clone(), |n| n.to_string_lossy().into_owned());
+                self.events.emit(
+                    "transfer",
+                    json!({ "id": id, "direction": "in", "name": shown, "path": path, "size": size, "state": "done" }),
+                );
+                let folder = path
+                    .parent()
+                    .map(|p| p.display().to_string())
+                    .unwrap_or_default();
+                let file_path = path.display().to_string();
+                system::notify(
+                    &shown,
+                    &format!("from {}", session.peer.name),
+                    "document-save",
+                    &[("open", "Open"), ("folder", "Show in folder")],
+                    move |key| match key.as_str() {
+                        "open" => system::spawn("xdg-open", &[&file_path]),
+                        "folder" => system::spawn("xdg-open", &[&folder]),
+                        _ => {}
+                    },
+                );
+            }
+            Err(e) => {
+                self.events.emit(
+                    "transfer",
+                    json!({ "id": id, "direction": "in", "name": name, "state": "failed", "error": e.to_string() }),
+                );
+            }
+        }
+    }
+
+    /// The phone that connected last.
+    fn phone(&self) -> Option<Arc<Session>> {
+        let phones = self.phones.lock().ok()?;
+        phones
+            .values()
+            .max_by_key(|p| p.since)
+            .map(|p| p.session.clone())
+    }
+
+    async fn to_phones(&self, message: &Message) {
+        let sessions: Vec<Arc<Session>> = self
+            .phones
+            .lock()
+            .map(|p| p.values().map(|p| p.session.clone()).collect())
+            .unwrap_or_default();
+        for session in sessions {
+            let _ = session.send(message).await;
+        }
+    }
+
+    fn status(&self) -> Value {
+        let phones = self.phones.lock();
+        let devices: Vec<Value> = self
+            .store
+            .lock()
+            .map(|store| {
+                store
+                    .devices()
+                    .iter()
+                    .map(|device| {
+                        let live = phones
+                            .as_ref()
+                            .ok()
+                            .and_then(|p| p.get(&device.fingerprint));
+                        let address = live.map(|p| p.session.address());
+                        let via = address.map(|a| {
+                            if link::is_tailnet(&a.ip()) {
+                                "tailnet"
+                            } else {
+                                "home"
+                            }
+                        });
+                        json!({
+                            "fingerprint": device.fingerprint.encode(),
+                            "short": device.fingerprint.short(),
+                            "name": device.name,
+                            "connected": live.is_some(),
+                            "battery": live.and_then(|p| p.battery).map(|b| b.0),
+                            "charging": live.and_then(|p| p.battery).is_some_and(|b| b.1),
+                            "address": address.map(|a| a.to_string()),
+                            "via": via,
+                        })
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let pairing = self.invite.lock().ok().and_then(|i| {
+            i.as_ref().map(|(invite, made)| {
+                let uri = invite.uri(&self.brand);
+                json!({
+                    "uri": uri,
+                    "rows": qr_rows(&uri),
+                    "expires_in": INVITE_TTL.saturating_sub(made.elapsed()).as_secs(),
+                })
+            })
+        });
+        json!({
+            "name": self.hello.name,
+            "fingerprint": self.fingerprint.short(),
+            "devices": devices,
+            "pairing": pairing,
+        })
+    }
+
+    fn emit_status(&self) {
+        self.events.emit("status", self.status());
+    }
+
+    fn pair_start(&self) -> Value {
+        let invite = Invite::new(self.fingerprint, net::addresses(self.port));
+        if let Ok(mut current) = self.invite.lock() {
+            *current = Some((invite, Instant::now()));
+        }
+        self.emit_status();
+        self.status()["pairing"].clone()
+    }
+
+    async fn send_files(&self, paths: Vec<String>) -> Result<Value, String> {
+        let session = self.phone().ok_or("no phone is connected")?;
+        let mut count = 0;
+        for path in paths {
+            let meta = tokio::fs::metadata(&path)
+                .await
+                .map_err(|e| format!("{path}: {e}"))?;
+            if !meta.is_file() {
+                return Err(format!("{path} is not a file"));
+            }
+            let file = tokio::fs::File::open(&path)
+                .await
+                .map_err(|e| format!("{path}: {e}"))?;
+            let name = std::path::Path::new(&path)
+                .file_name()
+                .map_or_else(|| "file".into(), |n| n.to_string_lossy().into_owned());
+            let id = self.transfers.fetch_add(1, Ordering::Relaxed);
+            let (session, events, size) = (session.clone(), self.events.clone(), meta.len());
+            count += 1;
+            tokio::spawn(async move {
+                let progress_events = events.clone();
+                let progress_name = name.clone();
+                let mut last = Instant::now();
+                let result = session
+                    .send_file(&name, size, None, file, move |done| {
+                        if last.elapsed() >= Duration::from_millis(200) || done == size {
+                            last = Instant::now();
+                            progress_events.emit(
+                                "transfer",
+                                json!({ "id": id, "direction": "out", "name": progress_name, "done": done, "size": size, "state": "running" }),
+                            );
+                        }
+                    })
+                    .await;
+                let state = match result {
+                    Ok(peer_id) => {
+                        json!({ "id": id, "peer_id": peer_id, "direction": "out", "name": name, "size": size, "state": "sent" })
+                    }
+                    Err(e) => {
+                        json!({ "id": id, "direction": "out", "name": name, "state": "failed", "error": e.to_string() })
+                    }
+                };
+                events.emit("transfer", state);
+            });
+        }
+        Ok(json!({ "sending": count }))
+    }
+
+    async fn follow_media(self: Arc<Self>) {
+        loop {
+            if let Some(mut follow) = media::Follow::start() {
+                while let Some(state) = follow.next().await {
+                    self.set_media(state).await;
+                }
+            }
+            tokio::time::sleep(Duration::from_secs(10)).await;
+        }
+    }
+
+    async fn set_media(&self, state: Option<Media>) {
+        if let Some(id) = state.as_ref().and_then(|m| m.art.clone()) {
+            let cached = self
+                .art
+                .lock()
+                .ok()
+                .and_then(|a| a.as_ref().map(|(i, _)| i.clone()));
+            if cached.as_deref() != Some(id.as_str())
+                && let Some(url) = media::art_url().await
+                && let Some(data) = media::art(&url).await
+            {
+                if let Ok(mut art) = self.art.lock() {
+                    *art = Some((id.clone(), data.clone()));
+                }
+                self.to_phones(&Message::MediaArt { id, data }).await;
+            }
+        }
+        if let Ok(mut current) = self.media.lock() {
+            *current = state.clone();
+        }
+        self.to_phones(&Message::Media { media: state }).await;
+    }
+
+    /// Hands the theme engine's colours to the phones whenever the god changes.
+    async fn follow_theme(self: Arc<Self>) {
+        let path = paths::theme();
+        let mut seen: Option<SystemTime> = None;
+        loop {
+            let modified = tokio::fs::metadata(&path)
+                .await
+                .and_then(|m| m.modified())
+                .ok();
+            if modified.is_some() && modified != seen {
+                seen = modified;
+                let tokens = tokio::fs::read_to_string(&path)
+                    .await
+                    .ok()
+                    .and_then(|text| serde_json::from_str::<Value>(&text).ok());
+                if let Some(tokens) = tokens {
+                    if let Ok(mut theme) = self.theme.lock() {
+                        *theme = Some(tokens.clone());
+                    }
+                    self.to_phones(&Message::Theme { tokens }).await;
+                }
+            }
+            tokio::time::sleep(Duration::from_secs(3)).await;
+        }
+    }
+}
+
+impl control::Handler for Daemon {
+    async fn call(&self, method: String, params: Value) -> Result<Value, String> {
+        let text = |key: &str| params.get(key).and_then(Value::as_str).map(str::to_owned);
+        match method.as_str() {
+            "status" => Ok(self.status()),
+            "pair.start" => Ok(self.pair_start()),
+            "pair.stop" => {
+                if let Ok(mut invite) = self.invite.lock() {
+                    *invite = None;
+                }
+                self.emit_status();
+                Ok(Value::Null)
+            }
+            "forget" => {
+                let fingerprint = text("fingerprint")
+                    .and_then(|f| Fingerprint::decode(&f))
+                    .ok_or("which device?")?;
+                let removed = self.store.lock().is_ok_and(|mut s| s.remove(&fingerprint));
+                let live = self
+                    .phones
+                    .lock()
+                    .ok()
+                    .and_then(|mut p| p.remove(&fingerprint));
+                if let Some(phone) = live {
+                    phone.session.close("forgotten");
+                }
+                self.emit_status();
+                Ok(json!(removed))
+            }
+            "ring" => {
+                self.to_phones(&Message::Ring).await;
+                Ok(Value::Null)
+            }
+            "ring.stop" => {
+                self.to_phones(&Message::RingStop).await;
+                Ok(Value::Null)
+            }
+            "send.files" => {
+                let paths: Vec<String> = params
+                    .get("paths")
+                    .and_then(Value::as_array)
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(Value::as_str)
+                            .map(str::to_owned)
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                self.send_files(paths).await
+            }
+            "send.clipboard" => {
+                let text = Clipboard::current()
+                    .await
+                    .ok_or("the clipboard holds no text")?;
+                self.phone().ok_or("no phone is connected")?;
+                self.to_phones(&Message::Clipboard { text }).await;
+                Ok(Value::Null)
+            }
+            "send.text" => {
+                let text = text("text").ok_or("no text")?;
+                self.to_phones(&Message::Text { text }).await;
+                Ok(Value::Null)
+            }
+            "send.url" => {
+                let url = text("url").ok_or("no link")?;
+                self.to_phones(&Message::Open { url }).await;
+                Ok(Value::Null)
+            }
+            "clipboard.changed" => {
+                if let Some(text) = text("text")
+                    && let Some(text) = self.clipboard.changed(text).await
+                {
+                    self.to_phones(&Message::Clipboard { text }).await;
+                }
+                Ok(Value::Null)
+            }
+            other => Err(format!("unknown call {other}")),
+        }
+    }
+}
+
+/// The QR code of `text` as rows of 0 and 1, drawn by the shell in the theme's colours.
+fn qr_rows(text: &str) -> Vec<String> {
+    let Ok(code) = qrcode::QrCode::new(text.as_bytes()) else {
+        return Vec::new();
+    };
+    let width = code.width();
+    code.to_colors()
+        .chunks(width)
+        .map(|row| {
+            row.iter()
+                .map(|c| if *c == qrcode::Color::Dark { '1' } else { '0' })
+                .collect()
+        })
+        .collect()
+}

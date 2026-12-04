@@ -1,0 +1,52 @@
+//! Where the service keeps things. The distro's id comes from LINK_ID, set by the package
+//! (branding.nix), so the name lives in one place.
+
+use std::path::PathBuf;
+
+pub fn id() -> String {
+    std::env::var("LINK_ID").unwrap_or_else(|_| "strix".into())
+}
+
+pub fn program() -> String {
+    format!("{}-link", id())
+}
+
+fn home() -> PathBuf {
+    std::env::var_os("HOME").map_or_else(|| PathBuf::from("/"), PathBuf::from)
+}
+
+/// $XDG_STATE_HOME/<id>/link: the key of this desktop and the paired phones.
+pub fn state() -> PathBuf {
+    let base = std::env::var_os("XDG_STATE_HOME")
+        .map_or_else(|| home().join(".local/state"), PathBuf::from);
+    base.join(id()).join("link")
+}
+
+/// $XDG_RUNTIME_DIR/<id>/link.sock
+pub fn socket() -> PathBuf {
+    let base = std::env::var_os("XDG_RUNTIME_DIR").map_or_else(std::env::temp_dir, PathBuf::from);
+    base.join(id()).join("link.sock")
+}
+
+/// The theme engine's tokens.json.
+pub fn theme() -> PathBuf {
+    PathBuf::from(format!("/run/{}/theme/tokens.json", id()))
+}
+
+/// The download folder of the user (xdg-user-dirs), ~/Downloads without one.
+pub fn downloads() -> PathBuf {
+    let home = home();
+    let config =
+        std::env::var_os("XDG_CONFIG_HOME").map_or_else(|| home.join(".config"), PathBuf::from);
+    if let Ok(text) = std::fs::read_to_string(config.join("user-dirs.dirs")) {
+        for line in text.lines() {
+            if let Some(value) = line.trim().strip_prefix("XDG_DOWNLOAD_DIR=") {
+                let value = value
+                    .trim_matches('"')
+                    .replace("$HOME", &home.display().to_string());
+                return PathBuf::from(value);
+            }
+        }
+    }
+    home.join("Downloads")
+}
