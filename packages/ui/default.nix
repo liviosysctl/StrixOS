@@ -51,7 +51,9 @@ stdenvNoCC.mkDerivation {
 
   doInstallCheck = true;
   installCheckPhase = ''
-    for file in qml/Strix/qmldir qml/Strix/Theme.qml qml/Strix/Shell/qmldir qml/Aperture/qmldir qml/Aperture/Ap.qml assets/Wallpapers/saturnus.jpg; do
+    # The shaders of the motion (the cut of an engraving, the dots) are compiled in the design
+    # systems and come along as they are
+    for file in qml/Strix/qmldir qml/Strix/Theme.qml qml/Strix/Shell/qmldir qml/Strix/engrave.frag.qsb qml/Aperture/qmldir qml/Aperture/Ap.qml qml/Aperture/dots.frag.qsb assets/Wallpapers/saturnus.jpg; do
       test -s $out/share/${branding.id}-ui/$file || { echo "missing: $file"; exit 1; }
     done
     test "$(ls $out/share/fonts/truetype/*.ttf | wc -l)" -ge 6
