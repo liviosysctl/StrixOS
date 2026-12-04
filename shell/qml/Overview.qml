@@ -113,7 +113,6 @@ Scope {
                 columns: win.columns
                 spacing: Theme.space4
                 opacity: presence.shown
-                scale: 0.96 + 0.04 * presence.shown
 
                 Repeater {
                     model: root.count
@@ -129,6 +128,33 @@ Scope {
                         width: win.cardW
                         height: win.cardH + Theme.space5
 
+                        // The workspaces come in a wave from the one that is shown, each when it
+                        // reaches it (motion.md); the one under the pointer rises toward it
+                        property real come: 1
+                        opacity: come
+                        scale: 0.92 + 0.08 * come
+                        transform: Translate { y: lift.dy + Theme.space3 * (1 - card.come) }
+                        SequentialAnimation {
+                            id: coming
+                            PropertyAction { target: card; property: "come"; value: 0 }
+                            PauseAnimation { id: wait }
+                            NumberAnimation { target: card; property: "come"; to: 1; duration: Theme.durSlow; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+                        }
+                        function arrive() {
+                            if (!presence.open || Theme.reducedMotion) return
+                            const from = root.monitor && root.monitor.activeWorkspace ? Desks.number(root.monitor.activeWorkspace.id) - 1 : 0
+                            const dx = (card.index % win.columns - from % win.columns) * (win.cardW + Theme.space4)
+                            const dy = (Math.floor(card.index / win.columns) - Math.floor(from / win.columns)) * (win.cardH + Theme.space5 + Theme.space4)
+                            wait.duration = Math.hypot(dx, dy) / Theme.wave
+                            coming.restart()
+                        }
+                        Connections {
+                            target: presence
+                            function onOpenChanged() { card.arrive() }
+                        }
+                        // Made as it opens: the change of `open` has passed already
+                        Component.onCompleted: card.arrive()
+
                         // The plate: the god's picture, dim, as the desktop of this workspace
                         Rectangle {
                             id: plate
@@ -140,6 +166,7 @@ Scope {
                             border.color: root.dragOver === card.number ? Theme.accent : hover.hovered || card.marked ? Theme.borderStrong : Theme.border
                             clip: true
                             Behavior on border.color { ColorAnimation { duration: Theme.durFast } }
+                            Lift { id: lift; kind: "lift"; active: card.come === 1 }
 
                             Image {
                                 anchors.fill: parent

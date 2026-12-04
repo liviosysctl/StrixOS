@@ -83,6 +83,13 @@ Scope {
         MouseArea { anchors.fill: parent; onClicked: root.open = false }
 
         Surface {
+            id: cards
+            // The windows are cut in from the middle, like an engraving; what stands on it follows the pointer
+            stage: true
+            Connections {
+                target: presence
+                function onOpenChanged() { if (presence.open) cards.engraveFrom(0.5, 0.5) }
+            }
             anchors.centerIn: parent
             width: Math.min(parent.width - 2 * Theme.space6, 520)
             height: rows.implicitHeight + 2 * Theme.space2

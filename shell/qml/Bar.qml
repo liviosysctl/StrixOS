@@ -234,9 +234,10 @@ Scope {
             /// How far a group of the bar has lifted away (0 to 1); later groups follow
             function lifted(turn) { return Math.max(0, Math.min(1, Look.topGone * 1.5 - turn * 0.25)) }
 
-            // Everything that is seen. The keys the bar gets while something hangs from it go to
-            // Popups from here, whichever button has the focus
-            Item {
+            // Everything that is seen, on one stage: the buttons lean toward the pointer and a press
+            // runs across the bar (StrixUI, motion.md). The keys the bar gets while something hangs
+            // from it go to Popups from here, whichever button has the focus
+            Stage {
                 anchors.fill: parent
                 focus: true
                 Keys.onPressed: event => Popups.key(event)
@@ -494,9 +495,18 @@ Scope {
                 color: "transparent"
 
                 Presence { id: calendarPresence; open: bar.calendarHere }
+                // The month is cut in from the clock that opened it
+                Connections {
+                    target: calendarPresence
+                    function onOpenChanged() {
+                        if (calendarPresence.open) monthPlate.engrave(bar.rail ? 0 : clockButton.width / 2, bar.rail ? Theme.control / 2 : 0)
+                    }
+                }
 
                 Surface {
+                    id: monthPlate
                     y: Theme.space2
+                    stage: true
                     width: parent.width
                     height: parent.height - Theme.space2
                     elevation: "panel"
@@ -522,7 +532,18 @@ Scope {
             readonly property string dropHere: Popups.screen === bar.modelData.name ? root.drop : ""
             /// What the popup shows; stays while it folds back
             property string dropShowing: "wifi"
-            onDropHereChanged: if (dropHere !== "") dropShowing = dropHere
+            /// Another panel while one is open: the panel turns over to it like a card; else it is
+            /// cut in from its button like an engraving
+            onDropHereChanged: {
+                if (dropHere === "") return
+                if (dropPresence.shown > 0.5 && dropShowing !== dropHere) {
+                    const next = dropHere
+                    dropTurn.over(() => bar.dropShowing = next)
+                } else {
+                    dropShowing = dropHere
+                    dropCut.play(bar.rail ? 0 : dropWindow.body.width - dropWindow.source.width / 2, bar.rail ? Theme.control / 2 : 0)
+                }
+            }
 
             HyprlandFocusGrab {
                 windows: bar.rail ? [bar, dropWindow, bar.rail] : [bar, dropWindow]
@@ -559,15 +580,22 @@ Scope {
 
                 Presence { id: dropPresence; open: bar.dropHere !== "" }
 
-                Item {
+                Stage {
+                    id: dropStage
                     anchors.fill: parent
                     opacity: dropPresence.shown
                     focus: true
                     Keys.onPressed: event => Popups.key(event)
-                    transform: Translate {
+                    transform: [dropTurn.scaling, dropShift]
+                    Translate {
+                        id: dropShift
                         x: bar.rail ? -Theme.space2 * (1 - dropPresence.shown) : 0
                         y: bar.rail ? 0 : -Theme.space2 * (1 - dropPresence.shown)
                     }
+                    layer.enabled: dropCut.running
+                    layer.effect: dropCut.effect
+                    Engrave { id: dropCut; hold: Theme.durFast }
+                    Turn { id: dropTurn; target: dropStage; apply: false }
 
                     UpdatePanel {
                         id: updateDrop

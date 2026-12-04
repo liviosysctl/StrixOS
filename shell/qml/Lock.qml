@@ -114,8 +114,9 @@ Scope {
             id: surface
             color: Theme.background
 
-            // Unlocking: everything grows a little and fades, then the session comes back
-            Item {
+            // Unlocking: everything grows a little and fades, then the session comes back. The
+            // stage of the lock: its buttons lean toward the pointer
+            Stage {
                 id: scene
                 anchors.fill: parent
                 opacity: root.leaving ? 0 : 1
@@ -139,10 +140,18 @@ Scope {
                     NumberAnimation on scale { from: 1.04; to: 1; duration: Theme.durReveal; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
                 }
 
+                // Beside the column, which would lay it out
+                Engrave { id: columnCut; target: column; duration: Theme.durReveal + Theme.durSlow }
+
                 Column {
+                    id: column
                     anchors { left: parent.left; leftMargin: Theme.space8 * 2; verticalCenter: parent.verticalCenter }
                     spacing: Theme.space3
                     width: 320
+                    // The column is cut in from the owl like an engraving while its parts arrive
+                    layer.enabled: columnCut.running
+                    layer.effect: columnCut.effect
+                    Component.onCompleted: columnCut.play(64, 64)
 
                     // The owl of the god shown, which blinks now and then and at a wrong password
                     Owl {

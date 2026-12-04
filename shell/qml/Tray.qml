@@ -61,6 +61,13 @@ Chip {
         QsMenuOpener { id: opener; menu: root.shownMenu }
 
         Surface {
+            id: trayPlate
+            // Cut in from the tray symbol it hangs from, like an engraving; what stands on it follows the pointer
+            stage: true
+            Connections {
+                target: presence
+                function onOpenChanged() { if (presence.open) trayPlate.engraveFrom(1, 0) }
+            }
             y: Theme.space2
             width: parent.width
             height: parent.height - Theme.space2

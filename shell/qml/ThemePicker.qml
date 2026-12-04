@@ -203,7 +203,8 @@ Scope {
             }
         }
 
-        Item {
+        // The stage of the picker: what stands on it follows the pointer, a press runs across it
+        Stage {
             id: scene
             anchors.fill: parent
             opacity: presence.shown
@@ -335,9 +336,24 @@ Scope {
                             id: plateRepeater
                             model: root.themes
                             SlantCard {
+                                id: slant
                                 required property var modelData
                                 required property int index
                                 anchors.verticalCenter: parent.verticalCenter
+                                // The plates rise into place in a wave that runs out from the chosen one
+                                property real come: 1
+                                opacity: come
+                                transform: Translate { y: Theme.space5 * (1 - slant.come) }
+                                SequentialAnimation {
+                                    id: coming
+                                    PropertyAction { target: slant; property: "come"; value: 0 }
+                                    PauseAnimation { duration: Math.abs(slant.index - root.selected) * plates.step / Theme.wave }
+                                    NumberAnimation { target: slant; property: "come"; to: 1; duration: Theme.durSlow; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+                                }
+                                Connections {
+                                    target: presence
+                                    function onOpenChanged() { if (presence.open && !Theme.reducedMotion) coming.restart() }
+                                }
                                 source: presence.present ? root.picture(modelData) : ""
                                 name: modelData.name
                                 accent: modelData.accent || Theme.accent
@@ -355,10 +371,17 @@ Scope {
                 // What belongs to the choice stands on one plate under the carousel: dark or
                 // light, keeping the theme, and the keys
                 Surface {
+                    id: footPlate
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: Math.min(parent.width - 2 * Theme.space6, 640)
                     height: foot.implicitHeight + 2 * Theme.space3
                     elevation: "panel"
+                    // Cut in from its top, where the plates stand, once they have risen
+                    stage: true
+                    Connections {
+                        target: presence
+                        function onOpenChanged() { if (presence.open) footPlate.engraveFrom(0.5, 0) }
+                    }
                     // Dark or light and the switch stand one step and a half inside
                     inset: Theme.space3
 
