@@ -23,8 +23,9 @@ Singleton {
     /// The number of the desktop on this workspace: 0 for Desktop 0, below for what is none
     function number(workspace) { return workspace - root.zero }
 
-    /// Desktop 0 is the one in front
-    readonly property bool onZero: !!Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.id === root.zero
+    /// Desktop 0 is the one in front. Not named onZero: beside the property `zero` QML would read
+    /// that as the handler of a signal and leave the property unset.
+    readonly property bool atZero: !!Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.id === root.zero
     /// Desktop 0 is what this screen shows
     function zeroOn(screen) {
         const monitor = Hyprland.monitorFor(screen)
@@ -36,18 +37,23 @@ Singleton {
 
     /// The guest theme follows a moment later: a session passes Desktop 0 as it starts, and a
     /// quick way across it should not turn every app twice
-    onOnZeroChanged: settle.restart()
+    onAtZeroChanged: settle.restart()
     Timer {
         id: settle
         interval: 120
-        onTriggered: session.call("visit", { visit: root.onZero }, () => {})
+        onTriggered: session.call("visit", { visit: root.atZero }, () => {})
     }
 
     Backend {
         id: session
         service: "theme"
-        // The session's service is not there yet: ask again, for half a minute
-        onFailed: (method, message) => { if (method === "visit" && message === "not connected" && again.left > 0) again.restart() }
+        // The session's service is not there yet: ask again, for half a minute. What it refuses
+        // goes to the journal.
+        onFailed: (method, message) => {
+            if (method !== "visit") return
+            if (message !== "not connected") console.warn("Desktop 0: the guest theme does not follow: " + message)
+            else if (again.left > 0) again.restart()
+        }
     }
     Timer {
         id: again

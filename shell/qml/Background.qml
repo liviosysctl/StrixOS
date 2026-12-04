@@ -52,7 +52,7 @@ Variants {
             reveal.play(Qt.point(width / 2, height / 2), picture)
         }
 
-        onWantedChanged: if (!Desks.onZero) change(wanted)
+        onWantedChanged: if (!Desks.atZero) change(wanted)
 
         /// This screen shows Desktop 0, and how far the picture has made room for it (0 to 1)
         readonly property bool zero: Desks.zeroOn(modelData)

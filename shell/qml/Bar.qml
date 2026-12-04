@@ -309,7 +309,7 @@ Scope {
                 // Desktop 0 has its own mark left of them
                 ZeroMark {
                     anchors { right: desks.left; rightMargin: Theme.space2; verticalCenter: desks.verticalCenter }
-                    active: Desks.onZero
+                    active: Desks.atZero
                     onClicked: Desks.goZero()
                     opacity: 1 - bar.lifted(1)
                     transform: Translate { y: -Theme.barHeight * bar.lifted(1) }

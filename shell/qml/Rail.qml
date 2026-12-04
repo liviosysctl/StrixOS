@@ -107,7 +107,7 @@ PanelWindow {
                     lit: Theme.surfaceRaised
                     rule: Theme.border
                     onClicked: Desks.goZero()
-                    Mark { tone: Desks.onZero ? "accent" : ""; size: 16 }
+                    Mark { tone: Desks.atZero ? "accent" : ""; size: 16 }
                 }
                 Key {
                     iconName: "search"
