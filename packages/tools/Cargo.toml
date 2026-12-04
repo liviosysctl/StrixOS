@@ -1,6 +1,6 @@
 [package]
 name = "tools"
-version = "0.9.0"
+version = "0.10.0"
 edition = "2024"
 description = "The tools around /etc/nixos: rebuild, update, apps, generations, and doctor, which looks the system over"
 license = "MIT"

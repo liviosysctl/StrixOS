@@ -2,6 +2,34 @@
 
 All notable changes to this project. Versions follow [Semantic Versioning](https://semver.org); entries are generated from [Conventional Commits](https://www.conventionalcommits.org) with git-cliff.
 
+## v0.10.0 — 2026-12-04
+
+The animation update: the whole shell follows the pointer and cuts its panels in like engravings, and Desktop 0 gets keys of its own.
+
+### Added
+- Turn the number block on from the start
+- Add Desktop 0 in a provisional Aperture with a rail
+- Show the facility of Desktop 0 as a wall of signs
+- Give Desktop 0 keys that the assistant can extend
+- Let the shell follow the pointer and cut panels in
+
+### Changed
+- Replace the terminal hatching with a quiet marbling
+- Change release installs to follow main instead of stable
+- Make the terminal selection see-through
+- Change the update to ask for the password in a window
+- Replace the provisional Aperture with its design system
+
+### Fixed
+- Show Windows and other installs in the GRUB menu
+- Follow the branch flake.nix names, not flake.lock's
+- Show the guest theme while Desktop 0 is in front
+
+### Breaking
+- Remove Secure Boot with shim and MokManager — the ISO and installed machines only start with Secure
+Boot off. On a machine installed before, switch Secure Boot off in the
+firmware and run `sudo strix-rebuild switch --install-bootloader` once.
+
 ## v0.9.0 — 2026-11-30
 
 Clean Root, a root that is new on every boot, and a server profile for the homelab.
