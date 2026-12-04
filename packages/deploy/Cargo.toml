@@ -1,6 +1,6 @@
 [package]
 name = "deploy"
-version = "0.9.0"
+version = "0.10.0"
 edition = "2024"
 description = "Deploys servers: builds a system, copies it over SSH and switches to it, going back by itself unless the deploying machine reaches the server again"
 license = "MIT"
