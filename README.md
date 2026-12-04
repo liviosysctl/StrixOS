@@ -98,7 +98,9 @@ Sources and licences of every picture are in [docs/images/README.md](docs/images
 | Super L | Light or dark: the other variant of the theme, kept for every god after it |
 | Super O | The overview: every workspace with its windows; drag a window onto another workspace |
 | Super Drag, Super RightDrag | Move or resize a window with the mouse; Super and the wheel go through the workspaces |
-| Three fingers, the wheel on the bar, or Super and the wheel, left from the first desktop | Desktop 0, the desktop kept for the assistant: the whole theme changes to Aperture while it is in front, and with it the layout: the bar becomes a rail of single pieces at the left, Search opens beside it, and on a wall of pale panels stand the plates of the assistant, for now examples. No key of its own; a mark left of the dots in the bar leads there too |
+| Three fingers, the wheel on the bar, or Super and the wheel, left from the first desktop | Desktop 0, the desktop kept for the assistant: the whole theme changes to Aperture while it is in front, and with it the layout: the bar becomes a rail of single pieces at the left, Search opens beside it, and on a wall of pale panels stand the plates of the assistant, for now examples. No key leads there; a mark left of the dots in the bar does too |
+| Super Alt and a key, on Desktop 0 | The keys of Desktop 0 only: Space asks GLaDOS, 1 to 9 opens the plate with that number, Escape goes back to the desk, Return opens the waiting question, R lets everything arrive again. Each shows itself for a moment at the foot of the desk |
+| `strix-search aperture add ID KEYS TITLE --ask TEXT\|--open N\|--run WORD...`, `aperture list`, `aperture remove ID` | Keys the assistant adds to Desktop 0 (Super Alt and a key, none taken twice); Desktop 0 says what came, with Undo |
 
 SSH is on: `ssh <user>@<address>` with the user's password. Root cannot log in. To turn it off, add `services.openssh.enable = false;` to `machine.nix` and rebuild.
 

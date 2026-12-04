@@ -12,6 +12,12 @@
 // When the desktop comes to the front, everything on it arrives in turn (Desk.arrive): the
 // lights flicker on, the lens opens, the greeting writes itself, the plates rise one after the
 // other, the smoked glass slips in last.
+//
+// The keys of this desktop (Super Alt and a key, Desks) come here: the key stands on the desk for
+// a moment (Chord) and does what it says. Super Alt Space gives the field the keyboard, Super Alt
+// and a number opens the plate with that number or points at it, Super Alt Escape closes it,
+// Super Alt Return opens the waiting question, Super Alt R lets everything arrive again. A key
+// the assistant added says so, with a way back.
 import QtQuick
 import Quickshell
 import Strix
@@ -22,6 +28,76 @@ Item {
 
     /// This screen shows Desktop 0
     property bool active: false
+    /// The field has the keyboard: the screen's layer takes it (Background)
+    readonly property bool typing: root.active && (ask.typing || root.asking)
+    property bool asking: false
+
+    readonly property var numbered: [todos, today, facility]
+
+    function act(key) {
+        switch (key.act) {
+        case "ask":
+            chord.show(key.keys, key.title)
+            askPlate.nudge()
+            root.asking = true
+            ask.take()
+            if (key.arg !== "") {
+                ask.text = key.arg
+                ask.accepted(key.arg)
+            }
+            break
+        case "open": {
+            const plate = root.numbered[parseInt(key.arg) - 1]
+            if (!plate) {
+                chord.show(key.keys, "No plate " + (key.arg.length < 2 ? "0" : "") + key.arg, true)
+                break
+            }
+            chord.show(key.keys, plate.expandable ? "Open " + plate.title : plate.title)
+            if (plate.expandable) plate.open = true
+            else {
+                if (desk.openPlate) desk.openPlate.open = false
+                plate.nudge()
+            }
+            break
+        }
+        case "back":
+            if (desk.openPlate) {
+                chord.show(key.keys, key.title)
+                desk.openPlate.open = false
+            } else if (root.typing) {
+                chord.show(key.keys, key.title)
+                ask.dismissed()
+            } else {
+                chord.show(key.keys, "Nothing is open", true)
+            }
+            break
+        case "question":
+            if (question.visible && question.shown > 0) {
+                chord.show(key.keys, key.title)
+                details.open = true
+            } else {
+                chord.show(key.keys, "No question waits", true)
+            }
+            break
+        case "replay":
+            chord.show(key.keys, key.title)
+            desk.arrive()
+            break
+        default:
+            chord.show(key.keys, key.title)
+        }
+    }
+
+    Connections {
+        target: Desks
+        function onPressed(key) { if (root.active) root.act(key) }
+        function onAdded(key) {
+            added.key = key
+            added.visible = true
+            added.come()
+            leaveTimer.restart()
+        }
+    }
 
     SystemClock { id: clock; precision: SystemClock.Minutes }
     readonly property int hour: clock.date.getHours()
@@ -29,7 +105,13 @@ Item {
     // The design system of this desktop moves as little as the rest of the shell does
     Binding { target: Ap; property: "reducedMotion"; value: Theme.reducedMotion }
 
-    onActiveChanged: if (active) desk.arrive()
+    onActiveChanged: {
+        if (active) desk.arrive()
+        else {
+            root.asking = false
+            ask.release()
+        }
+    }
     Component.onCompleted: if (active) desk.arrive()
 
     Desk {
@@ -44,6 +126,7 @@ Item {
         }
 
         Plate {
+            id: todos
             cellX: 1; cellY: 2; cellW: 3; cellH: 3; turn: 0
             index: "01"; title: "To-dos"; status: "Example"
             Entry { checkable: true; checked: true; text: "Water the plants" }
@@ -55,6 +138,7 @@ Item {
             Entry { quiet: true; text: "Due this week"; end: "2"; endCode: true }
         }
         Plate {
+            id: today
             cellX: 4; cellY: 2; cellW: 3; cellH: 2; turn: 1
             index: "02"; title: "Today"; status: "Now"; tone: "accent"
             Entry { code: "13:00"; text: "Class"; end: "until 16:30"; now: true }
@@ -177,8 +261,42 @@ Item {
             }
         }
         Plate {
+            id: askPlate
             cellX: 1; cellY: 5; cellW: 6; cellH: 1; turn: 6
-            Field { width: parent.width; placeholder: "Ask GLaDOS"; symbol: "corner-down-left" }
+            Field {
+                id: ask
+                width: parent.width
+                placeholder: "Ask GLaDOS"
+                symbol: "corner-down-left"
+                // Nobody answers yet: the field thinks for a moment and gives the keyboard back
+                onAccepted: { thinking = true; thought.restart() }
+                onDismissed: root.asking = false
+                onTypingChanged: if (!typing) root.asking = false
+                Timer { id: thought; interval: 2400; onTriggered: { ask.thinking = false; ask.text = ""; root.asking = false } }
+            }
+        }
+
+        // The key that was pressed, for a moment above the field
+        Chord {
+            id: chord
+            x: (desk.width - width) / 2
+            y: desk.height - height - Ap.space5
+        }
+
+        // A key the assistant added: what it is, and the way back
+        SmokedGlass {
+            id: added
+            property var key: ({ keys: "", title: "", name: "" })
+            visible: false
+            shown: 0
+            y: Ap.space3 + (question.visible ? question.height + Ap.space3 : 0)
+            who: "GLaDOS added a key"
+            title: key.title
+            code: key.keys
+            onGone: visible = false
+            Timer { id: leaveTimer; interval: 12000; onTriggered: added.leave() }
+            Pill { text: "Undo"; onGlass: true; onClicked: { Desks.undo(added.key); added.leave() } }
+            Pill { text: "Keep"; go: true; onClicked: added.leave() }
         }
 
         SmokedGlass {

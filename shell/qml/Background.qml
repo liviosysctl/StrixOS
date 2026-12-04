@@ -26,6 +26,9 @@ Variants {
 
         WlrLayershell.layer: WlrLayer.Background
         WlrLayershell.namespace: "strix-wallpaper"
+        // Desktop 0 is typed into: on a click into its field, or at once when a key asks
+        WlrLayershell.keyboardFocus: !window.zero ? WlrKeyboardFocus.None
+            : zeroDesk.typing ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
         exclusionMode: ExclusionMode.Ignore
         anchors { top: true; bottom: true; left: true; right: true }
         color: Theme.background
@@ -103,6 +106,7 @@ Variants {
         }
 
         DeskZero {
+            id: zeroDesk
             x: (window.aside - 1) * window.width
             width: window.width
             height: window.height
