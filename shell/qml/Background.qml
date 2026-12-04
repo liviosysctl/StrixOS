@@ -70,6 +70,9 @@ Variants {
             x: window.aside * window.width
             width: window.width
             height: window.height
+            // Out of sight behind Desktop 0 it is not drawn at all: every frame of the desk would
+            // draw the whole picture again
+            visible: window.aside < 1
 
             Image {
                 id: base
