@@ -35,7 +35,7 @@ PanelWindow {
     readonly property string dropHere: Popups.screen === screenName ? hub.drop : ""
     /// Where a panel stands beside the rail: the top of the button it belongs to
     function spot(name) {
-        const item = ({ calendar: time, update: update, wifi: wifi, bluetooth: bluetooth, sound: sound, power: power, session: session })[name] || session
+        const item = ({ calendar: time, update: update, wifi: wifi, bluetooth: bluetooth, phone: phone, sound: sound, power: power, session: session })[name] || session
         return item.mapToItem(null, 0, 0).y
     }
 
@@ -222,6 +222,16 @@ PanelWindow {
                     faint: !(hub.adapter && hub.adapter.enabled)
                     open: rail.dropHere === "bluetooth"
                     onClicked: Popups.toggle("bluetooth", rail.screenName)
+                }
+                Key {
+                    id: phone
+                    visible: PhoneLink.devices.length > 0
+                    iconName: "smartphone"
+                    figure: PhoneLink.phone && PhoneLink.phone.battery !== null && PhoneLink.phone.battery !== undefined
+                        ? String(PhoneLink.phone.battery) : ""
+                    faint: PhoneLink.phone === null
+                    open: rail.dropHere === "phone"
+                    onClicked: Popups.toggle("phone", rail.screenName)
                 }
                 Key {
                     id: sound

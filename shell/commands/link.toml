@@ -1,0 +1,11 @@
+name = "{id}-link"
+description = "The link between this desktop and the phone"
+words = ["phone", "android", "send", "pair"]
+
+[[sub]]
+name = "send"
+description = "Send files to the phone"
+
+[[sub]]
+name = "pair"
+description = "Print a pairing code for the phone"

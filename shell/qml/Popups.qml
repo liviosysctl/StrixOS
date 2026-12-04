@@ -11,7 +11,7 @@ import Quickshell.Hyprland
 Singleton {
     id: root
 
-    /// "", "calendar", "update", "wifi", "bluetooth", "sound", "power", "session", "tray",
+    /// "", "calendar", "update", "wifi", "bluetooth", "phone", "sound", "power", "session", "tray",
     /// "notifications" or "media"
     property string current: ""
     /// The screen it is on
