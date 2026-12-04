@@ -73,6 +73,11 @@ Scope {
 
         Osd {
             id: osd
+            // Cut in from its symbol like an engraving each time it comes
+            Connections {
+                target: presence
+                function onOpenChanged() { if (presence.open) osd.engrave(Theme.space3 + Theme.icon / 2, osd.height / 2) }
+            }
             iconName: root.kind === "brightness" ? "sun"
                 : root.sink && root.sink.audio && root.sink.audio.muted ? "x" : "volume-2"
             value: root.kind === "brightness" ? root.brightness

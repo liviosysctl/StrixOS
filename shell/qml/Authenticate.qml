@@ -57,6 +57,13 @@ Scope {
         color: Theme.alpha(Theme.scrim, Theme.scrim.a * presence.shown)
 
         Surface {
+            id: ask
+            // The question is cut in from its middle, like an engraving; what stands on it follows the pointer
+            stage: true
+            Connections {
+                target: presence
+                function onOpenChanged() { if (presence.open) ask.engraveFrom(0.5, 0.5) }
+            }
             elevation: "panel"
             opacity: presence.shown
             scale: 0.98 + 0.02 * presence.shown

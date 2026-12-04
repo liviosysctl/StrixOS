@@ -180,6 +180,12 @@ Scope {
 
         Surface {
             id: panel
+            // Search is cut in from where it comes from: the top, or the rail at the side, like an engraving; what stands on it follows the pointer
+            stage: true
+            Connections {
+                target: presence
+                function onOpenChanged() { if (presence.open) panel.engraveFrom(Look.searchSide ? 0 : 0.5, Look.searchSide ? 0.1 : 0) }
+            }
             elevation: "panel"
             // The field and the rows stand one step inside; grown into the browser it has the
             // corners of a window

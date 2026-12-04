@@ -110,6 +110,13 @@ Scope {
         MouseArea { anchors.fill: parent; onClicked: root.open = false }
 
         Surface {
+            id: board
+            // The history is cut in from its field, like an engraving; what stands on it follows the pointer
+            stage: true
+            Connections {
+                target: presence
+                function onOpenChanged() { if (presence.open) board.engraveFrom(0.5, 0) }
+            }
             elevation: "panel"
             // The field and the rows stand one step inside: corners parallel to theirs
             inset: Theme.space2

@@ -88,6 +88,13 @@ Scope {
         MouseArea { anchors.fill: parent; onClicked: root.open = false }
 
         Surface {
+            id: sheet
+            // The sheet is cut in from the top, where it drops from, like an engraving; what stands on it follows the pointer
+            stage: true
+            Connections {
+                target: presence
+                function onOpenChanged() { if (presence.open) sheet.engraveFrom(0.5, 0) }
+            }
             elevation: "panel"
             // Opening: drops 8px into place from 97% while the scrim fades (motion.md)
             opacity: presence.shown

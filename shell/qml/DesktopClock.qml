@@ -30,7 +30,8 @@ Item {
         anchors { right: parent.right; rightMargin: Theme.space8 * 2; verticalCenter: parent.verticalCenter; verticalCenterOffset: parent.height * 0.08 }
         spacing: Theme.space1
 
-        Label {
+        // The minutes roll when they change, as every figure of Strix
+        Ticker {
             anchors.right: parent.right
             textStyle: "display"
             color: Theme.text

@@ -125,8 +125,9 @@ Scope {
             Presence { id: presence; open: win.open; duration: Theme.durSlow }
 
             // The strip the pointer has to reach: the tab at rest, the whole dock and the gap up to
-            // its panel once it is out. The dock is its child, so its symbols keep the hover.
-            Item {
+            // its panel once it is out. The dock is its child, so its symbols keep the hover. It is
+            // the stage of the dock: its symbols lean toward the pointer, a press runs along them.
+            Stage {
                 id: edge
                 anchors.bottom: parent.bottom
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -225,7 +226,14 @@ Scope {
                 x: Math.round(Math.max(0, Math.min(win.width - width, sourceX - width / 2)))
                 y: win.height - dock.openHeight - Theme.space2 - height
                 opacity: presence.shown
-                // It grows out of the title
+                // It grows out of the title and is cut in from there like an engraving
+                layer.enabled: mediaCut.running
+                layer.effect: mediaCut.effect
+                Engrave { id: mediaCut; hold: Theme.durFast }
+                Connections {
+                    target: presence
+                    function onOpenChanged() { if (presence.open) mediaCut.play(panelBox.sourceX - panelBox.x, panelBox.height) }
+                }
                 transform: Scale {
                     origin.x: panelBox.sourceX - panelBox.x
                     origin.y: panelBox.height + Theme.space2
