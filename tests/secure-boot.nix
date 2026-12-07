@@ -9,6 +9,13 @@
 #                                          booting after a new boot loader
 #                                          install, and refuses an unsigned
 #                                          GRUB
+#   nix build .#tests.boot-menu -L         on a disk like a laptop with
+#                                          Windows, what runs after a boot
+#                                          loader install puts Windows into
+#                                          the menu; the menu shows, starts
+#                                          Windows when picked and the system
+#                                          itself when left alone, with
+#                                          Secure Boot on and off
 #
 # The test key is made in the Nix store, so it is only good for tests. The
 # keys are already in shim's MOK list here; enrolling with MokManager is a
@@ -104,6 +111,69 @@ let
       "-drive if=pflash,format=raw,unit=0,readonly=on,file=${ovmf.firmware}"
       "-drive if=pflash,format=raw,unit=1,file=${vars}"
     ];
+
+  # The boot menu on a disk with Windows (boot-menu below)
+  reference = self.nixosConfigurations."${id}-reference".config;
+  grub = reference.boot.loader.grub;
+
+  # grub.cfg as install-grub.pl of NixOS lays it out, with the settings of the
+  # reference system. The kernel is not what is tested: its entry only says
+  # that it was started.
+  grubCfg = pkgs.writeText "${id}-test-grub.cfg" ''
+    if [ -s $prefix/grubenv ]; then
+      load_env
+    fi
+    if [ "''${next_entry}" ]; then
+      set default="''${next_entry}"
+      set next_entry=
+      save_env next_entry
+      set timeout=1
+      set boot_once=true
+    else
+      set default=${toString grub.default}
+      set timeout=${toString reference.boot.loader.timeout}
+    fi
+    set timeout_style=${grub.timeoutStyle}
+
+    if [ "''${grub_platform}" = "efi" ]; then
+      insmod efi_gop
+      insmod efi_uga
+    fi
+    ${grub.extraConfig}
+
+    menuentry "${branding.name}" --class ${id} --unrestricted {
+      terminal_output console
+      echo "DEFAULT-ENTRY: the system itself starts"
+      sleep 600
+    }
+
+    ${grub.extraEntries}
+    submenu "${branding.name} - All configurations" --class submenu {
+      menuentry "${branding.name} - Configuration 1" --unrestricted {
+        true
+      }
+    }
+  '';
+
+  # What grub.cfg cannot hold: the commands after every boot loader install
+  # (boot-menu, the theme, the signatures), exactly as the reference system runs them
+  installCommands = pkgs.writeText "${id}-test-install-commands" grub.extraInstallCommands;
+
+  # In place of Windows' boot manager: an EFI program that says it was
+  # started. Like the real one it has no SBAT section and a signature shim
+  # knows (here the test key in the MOK list, there Microsoft's in db).
+  windows =
+    pkgs.runCommand "${id}-test-windows" { nativeBuildInputs = [ pkgs.sbsigntool ]; }
+      ''
+        mkdir $out
+        cat > early.cfg <<'EOF'
+        echo "WINDOWS-STAND-IN: started from the ESP of Windows"
+        sleep 600
+        EOF
+        ${pkgs.grub2_efi}/bin/grub-mkimage --directory ${pkgs.grub2_efi}/lib/grub/x86_64-efi \
+          --format x86_64-efi --prefix / --config early.cfg --output unsigned.efi echo sleep
+        sbsign --key ${testKey}/key.pem --cert ${testKey}/cert.pem --output $out/bootmgfw.efi unsigned.efi
+      '';
 in
 {
   secure-boot-iso = pkgs.testers.runNixOSTest {
@@ -225,6 +295,129 @@ in
           # shim refuses it and starts MokManager instead
           machine.wait_for_console_text("Security Violation|Verification failed|MOK management")
           machine.crash()
+    '';
+  };
+
+  boot-menu = pkgs.testers.runNixOSTest {
+    name = "${id}-boot-menu";
+
+    # Only prepares the disk; the disk is then started by a firmware of its own
+    nodes.machine = {
+      virtualisation.emptyDiskImages = [ 1024 ];
+      environment.systemPackages = [
+        pkgs.gptfdisk
+        pkgs.dosfstools
+      ];
+    };
+
+    testScript = ''
+      import glob
+      import os
+      import shutil
+      import time
+
+      machine.wait_for_unit("multi-user.target")
+
+      with subtest("a disk like a laptop with Windows, the system on its own ESP"):
+          machine.succeed(
+              "sgdisk -n1:1M:+100M -t1:ef00 -c1:'EFI system partition'"
+              " -n2:0:+16M -t2:0c01 -c2:'Microsoft reserved partition'"
+              " -n3:0:+200M -t3:0700 -c3:'Basic data partition'"
+              " -n4:0:+300M -t4:ef00 -c4:'${id}-esp-9c1f'"
+              " -n5:0:0 -t5:8300 -c5:'${id}-root-9c1f' /dev/vdb",
+              "udevadm settle",
+              "mkfs.vfat -F 32 -n SYSTEM /dev/vdb1",
+              "mkfs.vfat -F 32 -n DATA /dev/vdb3",
+              "mkfs.vfat -F 32 -n ESP /dev/vdb4",
+              "mkdir -p /mnt /boot",
+              "mount /dev/vdb1 /mnt",
+              "install -D ${windows}/bootmgfw.efi /mnt/EFI/Microsoft/Boot/bootmgfw.efi",
+              "install -D /dev/null /mnt/EFI/HP/BIOSUpdate/HpBiosUpdate.efi",
+              "umount /mnt",
+              # FAT with the same file, but not an ESP: no system
+              "mount /dev/vdb3 /mnt",
+              "install -D /dev/null /mnt/EFI/Microsoft/Boot/bootmgfw.efi",
+              "umount /mnt",
+              "mount /dev/vdb4 /boot",
+              "mkdir -p /boot/EFI /boot/grub",
+              "cp ${grubCfg} /boot/grub/grub.cfg",
+          )
+
+      with subtest("after a boot loader install Windows is in the menu"):
+          # As in the chroot of the installer: no udev database, no PATH
+          print(
+              machine.succeed(
+                  "unshare -m sh -c 'mount -t tmpfs tmpfs /run/udev"
+                  " && exec env -i ${pkgs.runtimeShell} -e ${installCommands}'"
+              )
+          )
+          others = machine.succeed("cat /boot/grub/${id}/others.cfg")
+          print(others)
+          assert others.count("menuentry ") == 1, "one other system, not the data partition"
+          assert "menuentry 'Windows' --class windows {" in others
+          assert "gpt1" in others
+          assert "chainloader /EFI/Microsoft/Boot/bootmgfw.efi" in others
+          machine.succeed(
+              "grep -x 'set timeout=${toString reference.${id}.boot.menuTimeout}' /boot/grub/${id}/menu.cfg",
+              "grep -x 'set timeout_style=menu' /boot/grub/${id}/menu.cfg",
+              "grep -x '${branding.name} ${reference.system.image.version}' /boot/grub/${id}/name",
+              "test -s /boot/grub/${id}/theme/theme.txt",
+              "cmp /boot/EFI/BOOT/BOOTX64.EFI ${self.packages.${system}.shim}/share/shim/shimx64.efi",
+              "test -s /boot/EFI/BOOT/grubx64.efi",
+          )
+          print(machine.succeed("find /boot -type f | sort"))
+          machine.succeed("umount /boot", "sync")
+
+      machine.shutdown()
+      disk = glob.glob(os.path.join(str(machine.state_dir), "empty0.*"))[0]
+
+      def laptop(name, variables):
+          """The disk in a machine with a firmware of its own"""
+          own_vars = os.path.abspath(f"vars-{name}.fd")
+          shutil.copy(variables, own_vars)
+          os.chmod(own_vars, 0o644)
+          own_disk = os.path.abspath(f"disk-{name}.qcow2")
+          shutil.copy(disk, own_disk)
+          os.chmod(own_disk, 0o644)
+          return create_machine(
+              "${qemuFlags "VARS"}".replace("VARS", own_vars)
+              + f" -drive file={own_disk},format=qcow2,if=virtio",
+              name=name,
+          )
+
+      def pick_windows(laptop):
+          laptop.start()
+          laptop.wait_for_console_text("BdsDxe: starting")
+          # The menu counts down; any key stops that, and x does nothing else
+          for _ in range(45):
+              laptop.send_key("x")
+              time.sleep(1)
+          laptop.screenshot(f"menu-{laptop.name}")
+          laptop.send_key("down")
+          time.sleep(3)
+          laptop.screenshot(f"menu-{laptop.name}-windows")
+          laptop.send_key("ret")
+          laptop.wait_for_console_text("WINDOWS-STAND-IN", timeout=300)
+          laptop.crash()
+
+      on = "${
+        variables "boot-menu" [
+          "${../secure-boot}/${id}.crt"
+          "${testKey}/cert.pem"
+        ]
+      }"
+
+      with subtest("Secure Boot on: the menu shows, Windows starts when picked"):
+          pick_windows(laptop("secure", on))
+
+      with subtest("Secure Boot on: left alone, the system itself starts"):
+          alone = laptop("alone", on)
+          alone.start()
+          alone.wait_for_console_text("DEFAULT-ENTRY", timeout=300)
+          alone.crash()
+
+      with subtest("Secure Boot off: the menu shows, Windows starts when picked"):
+          pick_windows(laptop("open", "${ovmf.variables}"))
     '';
   };
 }
