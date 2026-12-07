@@ -21,7 +21,7 @@ fn case(with_repos: bool, themes: Option<Option<&str>>, mut stand: Stand) -> (u8
     }
     stand.lock = files.lock.clone();
     stand.repos = files.repos.clone();
-    let code = match update(&mut stand, &files, themes) {
+    let code = match update(&mut stand, &files, themes, None) {
         Ok(code) => code,
         Err(failure) => failure.code,
     };
@@ -176,8 +176,27 @@ fn an_interrupted_update_is_undone_first() {
         lock: files.lock.clone(),
         ..Stand::default()
     };
-    assert_eq!(update(&mut stand, &files, ALL).ok(), Some(0));
+    assert_eq!(update(&mut stand, &files, ALL, None).ok(), Some(0));
     assert_eq!(fs::read_to_string(&files.lock).unwrap(), "old\n");
+}
+
+#[test]
+fn a_named_commit_is_the_one_fetched_and_the_steps_are_told_in_order() {
+    let dir = Scratch::new().unwrap();
+    let files = Files {
+        lock: dir.path().join("flake.lock"),
+        repos: dir.path().join("themes.json"),
+    };
+    fs::write(&files.lock, "old\n").unwrap();
+    let mut stand = Stand {
+        lock: files.lock.clone(),
+        nix_changes: true,
+        ..Stand::default()
+    };
+    assert_eq!(update(&mut stand, &files, ALL, Some("abc")).ok(), Some(0));
+    assert_eq!(stand.asked.join(", "), "nix abc, rebuild");
+    // the build and the switch are told by the rebuild itself
+    assert_eq!(stand.stages, [Stage::Fetch, Stage::Check, Stage::Firmware]);
 }
 
 #[test]
@@ -194,12 +213,13 @@ fn the_arguments() {
         mode(&args(&["--themes", "Odd"])),
         Some(Mode::Themes(Some("Odd".into())))
     );
+    assert_eq!(mode(&args(&["--service"])), Some(Mode::Service(None)));
+    let commit = "0123456789abcdef0123456789abcdef01234567";
     assert_eq!(
-        mode(&args(&["--watch", "1764590000"])),
-        Some(Mode::Watch(1764590000))
+        mode(&args(&["--service", commit])),
+        Some(Mode::Service(Some(commit.to_string())))
     );
-    assert_eq!(mode(&args(&["--watch"])), None);
-    assert_eq!(mode(&args(&["--watch", "soon"])), None);
+    assert_eq!(mode(&args(&["--service", "main"])), None);
     assert_eq!(mode(&args(&["--help"])), Some(Mode::Help));
     assert_eq!(mode(&args(&["--nope"])), None);
 }
