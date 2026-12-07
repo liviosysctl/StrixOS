@@ -583,7 +583,13 @@ in
     systemd.user.services."${id}-welcome" = lib.mkIf (!cfg.live) {
       description = "Offer the tour after the login";
       partOf = [ "graphical-session.target" ];
-      after = [ "${id}-shell.service" ];
+      # After the target as well: a target waits for whatever it wants unless that says it comes
+      # after it. Without it the target waited for this service, this one for the shell and the
+      # shell for the target, and systemd broke the circle by not starting one of them
+      after = [
+        "graphical-session.target"
+        "${id}-shell.service"
+      ];
       wantedBy = [ "graphical-session.target" ];
       path = [ pkgs.quickshell pkgs.coreutils ];
       serviceConfig.Type = "oneshot";
