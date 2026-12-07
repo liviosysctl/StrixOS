@@ -1,6 +1,7 @@
 // Settings › Phone: the phones paired with this desktop, and pairing a new one with the QR code
 // the link service makes (packages/link). The code holds this desktop's key, a one-time token and
-// its addresses; it is drawn here in the theme's colours and is valid for five minutes.
+// its addresses; it is drawn here in the theme's colours, always dark on light, and is valid for
+// five minutes.
 import QtQuick
 import Strix
 
@@ -74,18 +75,23 @@ Column {
         }
     }
 
-    // The QR code: dark modules of the background on the colour of the text, solid, so every
-    // camera reads it in every god and variant
+    // The QR code, solid, in the colours of the text and the background of the theme. Its modules
+    // are the darker of the two in every god and variant: a reader looks for dark modules on a
+    // light ground and does not find a code drawn the other way round
     Rectangle {
+        id: sheet
         visible: page.pairing !== null
         anchors.horizontalCenter: parent.horizontalCenter
         readonly property var rows: page.pairing ? page.pairing.rows : []
         readonly property int modules: rows.length
-        readonly property real cell: modules > 0 ? Math.floor(240 / modules) : 0
+        readonly property real cell: modules > 0 ? Math.floor(320 / modules) : 0
+        function brightness(c) { return 0.299 * c.r + 0.587 * c.g + 0.114 * c.b }
+        readonly property bool lightText: brightness(Theme.text) > brightness(Theme.background)
+        readonly property color ink: lightText ? Theme.background : Theme.text
         width: modules * cell + 2 * Theme.space5
         height: width
         radius: Theme.radiusMd
-        color: Theme.text
+        color: lightText ? Theme.text : Theme.background
 
         Grid {
             id: code
@@ -98,7 +104,7 @@ Column {
                     required property string modelData
                     width: code.parent.cell
                     height: width
-                    color: modelData === "1" ? Theme.background : "transparent"
+                    color: modelData === "1" ? sheet.ink : "transparent"
                 }
             }
         }
