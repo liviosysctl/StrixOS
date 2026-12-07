@@ -9,9 +9,8 @@
 // glass opens its details and goes when it is answered. The window of the facility is a wall of
 // signs, one for every instance, with the pictograms of the networks it lives in and may reach.
 //
-// When the desktop comes to the front, everything on it arrives in turn (Desk.arrive): the
-// lights flicker on, the lens opens, the greeting writes itself, the plates rise one after the
-// other, the smoked glass slips in last.
+// When the desktop comes to the front, the wall comes forward in one wave from the rail
+// (Desk.arrive), and the greeting, the plates and the smoked glass come with it.
 //
 // The keys of this desktop (Super Alt and a key, Desks) come here: the key stands on the desk for
 // a moment (Chord) and does what it says. Super Alt Space gives the field the keyboard, Super Alt
@@ -138,7 +137,7 @@ Item {
 
         Plate {
             id: todos
-            cellX: 1; cellY: 2; cellW: 3; cellH: 3; turn: 0
+            cellX: 1; cellY: 2; cellW: 3; cellH: 3
             index: "01"; title: "To-dos"; status: "Example"
             Entry { checkable: true; checked: true; text: "Water the plants" }
             Entry { checkable: true; text: "Answer the letter" }
@@ -150,18 +149,18 @@ Item {
         }
         Plate {
             id: today
-            cellX: 4; cellY: 2; cellW: 3; cellH: 2; turn: 1
+            cellX: 4; cellY: 2; cellW: 3; cellH: 2
             index: "02"; title: "Today"; status: "Now"; tone: "accent"
             Entry { code: "13:00"; text: "Class"; end: "until 16:30"; now: true }
             Entry { code: "17:00"; text: "Laundry" }
             Entry { code: "19:30"; text: "Training" }
         }
-        Plate { cellX: 4; cellY: 4; cellW: 1; cellH: 1; turn: 2; Numeral { value: "17%"; unit: "CPU" } }
-        Plate { cellX: 5; cellY: 4; cellW: 1; cellH: 1; turn: 3; Numeral { value: "7.4"; unit: "GiB" } }
-        Plate { cellX: 6; cellY: 4; cellW: 1; cellH: 1; turn: 4; Numeral { value: "62%"; unit: "Disk" } }
+        Plate { cellX: 4; cellY: 4; cellW: 1; cellH: 1; Numeral { value: "17%"; unit: "CPU" } }
+        Plate { cellX: 5; cellY: 4; cellW: 1; cellH: 1; Numeral { value: "7.4"; unit: "GiB" } }
+        Plate { cellX: 6; cellY: 4; cellW: 1; cellH: 1; Numeral { value: "62%"; unit: "Disk" } }
         Plate {
             id: facility
-            cellX: 7; cellY: 2; cellW: 4; cellH: 3; turn: 5
+            cellX: 7; cellY: 2; cellW: 4; cellH: 3
             index: "03"; title: "Facility"; status: "Online"; tone: "success"
             note: root.instances.length + " instances in " + root.homes.length + " networks"
 
@@ -273,7 +272,7 @@ Item {
         }
         Plate {
             id: askPlate
-            cellX: 1; cellY: 5; cellW: 6; cellH: 1; turn: 6
+            cellX: 1; cellY: 5; cellW: 6; cellH: 1
             Field {
                 id: ask
                 width: parent.width

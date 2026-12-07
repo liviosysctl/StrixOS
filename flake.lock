@@ -147,11 +147,11 @@
     "strix-aperture": {
       "flake": false,
       "locked": {
-        "lastModified": 1796388335,
-        "narHash": "sha256-X9rkVG1iJwPTXccYOYJ9IJgQzmIVNoVsEr1jzx76SZ4=",
+        "lastModified": 1796629135,
+        "narHash": "sha256-/ELfrDxQRXs51VEcZqkZo9QJrTRQD4n3nUzDaDXKSMc=",
         "owner": "liviosysctl",
         "repo": "strix-aperture",
-        "rev": "ad4750905f465d8db2f8f9d75c593fad2e12815f",
+        "rev": "1d02a09aef6eccaf004830a5c09cdf3f17765ef7",
         "type": "github"
       },
       "original": {
