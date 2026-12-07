@@ -28,9 +28,13 @@ pub fn socket() -> PathBuf {
     base.join(id()).join("link.sock")
 }
 
-/// The theme engine's tokens.json.
+/// The theme engine's tokens.json: the theme of the session, which changes by itself, else the
+/// one the machine starts with.
 pub fn theme() -> PathBuf {
-    PathBuf::from(format!("/run/{}/theme/tokens.json", id()))
+    let session = std::env::var_os("XDG_RUNTIME_DIR")
+        .map(|dir| PathBuf::from(dir).join(id()).join("theme/tokens.json"))
+        .filter(|path| path.exists());
+    session.unwrap_or_else(|| PathBuf::from(format!("/run/{}/theme/tokens.json", id())))
 }
 
 /// The download folder of the user (xdg-user-dirs), ~/Downloads without one.
