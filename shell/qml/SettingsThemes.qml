@@ -98,7 +98,7 @@ Column {
     SettingRow {
         width: parent.width
         title: "Effect of the terminal"
-        text: "Fine lines in the accent behind the text, with a slow light passing over them. It moves only in the terminal that has the focus."
+        text: "Fine grey lines behind the text, folded like marbled paper and flowing slowly. It moves only in the terminal that has the focus."
         Switch {
             checked: !!(page.themeState && page.themeState.effect)
             enabled: page.themeState !== null
