@@ -37,7 +37,7 @@ Scope {
     readonly property var steps: [
         {
             title: "The bar",
-            text: "Up here: the search, the clock with the month under it, the load of the machine and what is playing. The workspaces stand in the middle. On the right the network, the sound and the battery, each opening its page in Settings, then the notifications and the power.",
+            text: "Up here: the search, the clock with the month under it, the load of the machine and what is playing. The workspaces stand in the middle. On the right the network, Bluetooth, the sound and the battery, each opening a small panel under it, then the notifications and the power, with lock, restart and shut down.",
             keys: "",
             place: "top-left",
             open: ""
