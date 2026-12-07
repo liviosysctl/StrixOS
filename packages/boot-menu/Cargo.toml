@@ -1,0 +1,14 @@
+[package]
+name = "boot-menu"
+version = "1.2.0"
+edition = "2024"
+description = "Finds the other systems on the machine on their own ESPs and writes their entries for the GRUB menu"
+license = "MIT"
+publish = false
+
+[dependencies]
+libc = "0.2"
+
+[profile.release]
+lto = true
+codegen-units = 1

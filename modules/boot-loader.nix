@@ -3,9 +3,11 @@
 # secure-boot.nix).
 #
 # The menu stays hidden: GRUB waits a moment for Esc, F4 or Shift and starts
-# the system. When it finds another system on the machine (Windows), the menu
-# shows for a few seconds at every start instead, so either can be picked
-# without holding a key.
+# the system. When there is another system on the machine, on an ESP of its
+# own (Windows, another install of the distro, another Linux), the menu shows
+# for a few seconds at every start instead, with an entry for each of them, so
+# any can be picked without holding a key. packages/boot-menu finds them after
+# every boot loader install; os-prober is not used (see there why).
 #
 # The menu is drawn in the look of StrixUI and follows the theme: theme.nix
 # copies the GRUB theme of the selected theme to /boot/grub/<id>/theme.
@@ -18,28 +20,32 @@ let
   grubDir = "${config.boot.loader.efi.efiSysMountPoint}/grub";
   ownDir = "${grubDir}/${branding.id}";
 
-  # After every install: show the menu when os-prober found another system
-  menuForOthers = pkgs.writeShellScript "${branding.id}-grub-menu" ''
-    set -eu
-    # switch-to-configuration runs this with no PATH to speak of
-    export PATH=${lib.makeBinPath [ pkgs.coreutils pkgs.gnused pkgs.gnugrep pkgs.diffutils ]}
-    cfg=${grubDir}/grub.cfg
-    menu=${ownDir}/menu.cfg
-    mkdir -p ${ownDir}
-    if sed -n '/BEGIN .*30_os-prober/,/END .*30_os-prober/p' "$cfg" | grep -q '^menuentry'; then
-      printf 'set timeout=%s\nset timeout_style=menu\n' ${toString cfg.menuTimeout} > "$menu.new"
-      if ! cmp -s "$menu.new" "$menu"; then mv "$menu.new" "$menu"; else rm "$menu.new"; fi
-    else
-      rm -f "$menu"
-    fi
-  '';
+  # After every install: the other systems on their own ESPs, and the menu shown when there is one
+  bootMenu = pkgs.callPackage ../packages/boot-menu { };
+  version = config.system.image.version;
+  name = if version == null then branding.name else "${branding.name} ${version}";
+  others = lib.escapeShellArgs [
+    (lib.getExe bootMenu)
+    "--esp"
+    config.boot.loader.efi.efiSysMountPoint
+    "--dir"
+    ownDir
+    "--id"
+    branding.id
+    "--distro"
+    branding.name
+    "--name"
+    name
+    "--timeout"
+    (toString cfg.menuTimeout)
+  ];
 in
 {
   options.${branding.id}.boot = {
     menuTimeout = lib.mkOption {
       type = lib.types.ints.positive;
       default = 5;
-      description = "Seconds the boot menu shows when another system (Windows) is on the machine.";
+      description = "Seconds the boot menu shows when another system (Windows, another install) is on the machine.";
     };
   };
 
@@ -51,8 +57,13 @@ in
       # EFI/BOOT/BOOTX64.EFI, the path every firmware starts without a boot entry.
       # The installer adds a boot entry for that path (<id>-secure-boot boot-entry).
       efiInstallAsRemovable = true;
-      # Windows and other systems on the machine get an entry
-      useOSProber = true;
+      # The other systems come from packages/boot-menu, after the entries of this one
+      useOSProber = false;
+      extraEntries = ''
+        if [ -f $prefix/${branding.id}/others.cfg ]; then
+          source $prefix/${branding.id}/others.cfg
+        fi
+      '';
       configurationLimit = 10; # a 1 GiB ESP easily holds that many
       # Esc, F4 or Shift during that second shows the menu
       timeoutStyle = "hidden";
@@ -84,7 +95,7 @@ in
         fi
       '';
       extraInstallCommands = lib.mkBefore ''
-        ${menuForOthers}
+        ${others}
       '';
     };
     boot.loader.timeout = lib.mkDefault 1;
