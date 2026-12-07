@@ -10,6 +10,7 @@
 mod clipboard;
 mod daemon;
 mod input;
+mod layout;
 mod media;
 mod net;
 mod paths;

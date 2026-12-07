@@ -27,6 +27,7 @@ service = [
   "dep:wayland-client",
   "dep:wayland-protocols-misc",
   "dep:wayland-protocols-wlr",
+  "dep:xkbcommon",
 ]
 
 [dependencies]
@@ -49,6 +50,7 @@ qrcode = { version = "0.15", default-features = false, optional = true }
 wayland-client = { version = "0.31", optional = true }
 wayland-protocols-misc = { version = "0.3", features = ["client"], optional = true }
 wayland-protocols-wlr = { version = "0.3", features = ["client"], optional = true }
+xkbcommon = { version = "0.9", default-features = false, optional = true }
 
 [dev-dependencies]
 tempfile = "3"

@@ -6,6 +6,7 @@
   lib,
   rustPlatform,
   makeWrapper,
+  libxkbcommon,
   wl-clipboard,
   playerctl,
   libnotify,
@@ -34,6 +35,8 @@ rustPlatform.buildRustPackage {
   cargoLock.lockFile = ./Cargo.lock;
 
   nativeBuildInputs = [ makeWrapper ];
+  # the layout of the desktop's keyboard, for the phone's keys (src/service/layout.rs)
+  buildInputs = [ libxkbcommon ];
 
   postInstall = ''
     mv $out/bin/link $out/bin/.${branding.id}-link
