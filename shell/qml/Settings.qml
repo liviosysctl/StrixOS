@@ -73,6 +73,8 @@ Scope {
             radius: Theme.radiusMd
             color: link.down ? Theme.surfaceSunken : link.hovered ? Theme.surfaceRaised : "transparent"
             Behavior on color { ColorAnimation { duration: Theme.durFast } }
+            // A press nearby runs past it
+            Echo { radius: parent.radius }
             FocusRing { target: link }
         }
     }
@@ -130,163 +132,178 @@ Scope {
         color: Theme.smoke(Theme.surface)
         onVisibleChanged: if (!visible) root.open = false
 
-        Row {
+        // The stage of Settings: a press runs across the page
+        Stage {
             anchors.fill: parent
 
-            // The pages; the first page has them as cards instead
-            Rectangle {
-                visible: root.page !== "home"
-                width: 220
-                height: parent.height
-                // A well in the glass of the window, as the cards are
-                color: Theme.alpha(Theme.text, 0.04)
-                Column {
-                    anchors { fill: parent; margins: Theme.space2 }
-                    spacing: Theme.space1
-                    // The title leads back to the first page
-                    Label {
-                        x: Theme.space2
-                        textStyle: "title"
-                        color: Theme.text
-                        text: "Settings"
-                        bottomPadding: Theme.space2
-                        HoverHandler { cursorShape: Qt.PointingHandCursor }
-                        TapHandler { onTapped: root.page = "home" }
-                    }
-                    // A gap parts the groups
-                    Repeater {
-                        model: root.pages
-                        Item {
-                            id: navItem
-                            required property var modelData
-                            required property int index
-                            readonly property int gap: index > 0 && root.pages[index - 1].group !== modelData.group ? Theme.space4 : 0
-                            width: parent.width
-                            height: gap + Theme.control
-                            ListRow {
-                                y: navItem.gap
+            Row {
+                anchors.fill: parent
+
+                // The pages; the first page has them as cards instead
+                Rectangle {
+                    visible: root.page !== "home"
+                    width: 220
+                    height: parent.height
+                    // A well in the glass of the window, as the cards are
+                    color: Theme.alpha(Theme.text, 0.04)
+                    Column {
+                        anchors { fill: parent; margins: Theme.space2 }
+                        spacing: Theme.space1
+                        // The title leads back to the first page
+                        Label {
+                            x: Theme.space2
+                            textStyle: "title"
+                            color: Theme.text
+                            text: "Settings"
+                            bottomPadding: Theme.space2
+                            HoverHandler { cursorShape: Qt.PointingHandCursor }
+                            TapHandler { onTapped: root.page = "home" }
+                        }
+                        // A gap parts the groups
+                        Repeater {
+                            model: root.pages
+                            Item {
+                                id: navItem
+                                required property var modelData
+                                required property int index
+                                readonly property int gap: index > 0 && root.pages[index - 1].group !== modelData.group ? Theme.space4 : 0
                                 width: parent.width
-                                text: navItem.modelData.title
-                                iconName: navItem.modelData.icon
-                                selected: root.page === navItem.modelData.id
-                                onClicked: root.page = navItem.modelData.id
+                                height: gap + Theme.control
+                                ListRow {
+                                    y: navItem.gap
+                                    width: parent.width
+                                    text: navItem.modelData.title
+                                    iconName: navItem.modelData.icon
+                                    selected: root.page === navItem.modelData.id
+                                    onClicked: root.page = navItem.modelData.id
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            Flickable {
-                width: parent.width - (root.page !== "home" ? 220 : 0)
-                height: parent.height
-                contentHeight: content.implicitHeight + 2 * Theme.space5
-                clip: true
+                Flickable {
+                    width: parent.width - (root.page !== "home" ? 220 : 0)
+                    height: parent.height
+                    contentHeight: content.implicitHeight + 2 * Theme.space5
+                    clip: true
 
-                Column {
-                    id: content
-                    x: (parent.width - width) / 2
-                    y: Theme.space5
-                    width: Math.min(parent.width - 2 * Theme.space5, root.measure)
-                    spacing: Theme.space4
+                    // Beside the page, which is a Column that would lay it out
+                    Engrave { id: pageCut; target: content; duration: Theme.durReveal }
 
-                    // ------------------------------------------------ the first page
-                    // The text stands on the line of the symbols; the ground of a page under the
-                    // pointer reaches out to the left of it
                     Column {
-                        visible: root.page === "home"
-                        width: parent.width
-                        spacing: Theme.space5
-
-                        Column {
-                            x: Theme.space3
-                            width: parent.width - Theme.space3
-                            Label { textStyle: "title"; color: Theme.text; text: "Settings" }
-                            Label {
-                                width: parent.width
-                                textStyle: "caption"
-                                color: Theme.textMuted
-                                text: root.version + ". Search finds every single setting by its name."
-                            }
+                        id: content
+                        x: (parent.width - width) / 2
+                        y: Theme.space5
+                        width: Math.min(parent.width - 2 * Theme.space5, root.measure)
+                        spacing: Theme.space4
+                        // A new page is cut in like an engraving from the side of the list
+                        layer.enabled: pageCut.running
+                        layer.effect: pageCut.effect
+                        Connections {
+                            target: root
+                            function onPageChanged() { pageCut.play(0, Theme.space6) }
                         }
 
-                        Repeater {
-                            model: root.groups
+                        // ------------------------------------------------ the first page
+                        // The text stands on the line of the symbols; the ground of a page under the
+                        // pointer reaches out to the left of it
+                        Column {
+                            visible: root.page === "home"
+                            width: parent.width
+                            spacing: Theme.space5
+
                             Column {
-                                id: group
-                                required property var modelData
-                                width: parent.width
-                                spacing: Theme.space1
-                                Label { x: Theme.space3; textStyle: "aside"; color: Theme.textMuted; text: group.modelData.title }
-                                Grid {
-                                    id: links
+                                x: Theme.space3
+                                width: parent.width - Theme.space3
+                                Label { textStyle: "title"; color: Theme.text; text: "Settings" }
+                                Label {
                                     width: parent.width
-                                    columns: 2
-                                    columnSpacing: Theme.space3
-                                    Repeater {
-                                        model: root.pages.filter(p => p.group === group.modelData.id)
-                                        PageLink {
-                                            required property var modelData
-                                            width: (links.width - links.columnSpacing) / 2
-                                            page: modelData
-                                            onClicked: root.page = modelData.id
+                                    textStyle: "caption"
+                                    color: Theme.textMuted
+                                    text: root.version + ". Search finds every single setting by its name."
+                                }
+                            }
+
+                            Repeater {
+                                model: root.groups
+                                Column {
+                                    id: group
+                                    required property var modelData
+                                    width: parent.width
+                                    spacing: Theme.space1
+                                    Label { x: Theme.space3; textStyle: "aside"; color: Theme.textMuted; text: group.modelData.title }
+                                    Grid {
+                                        id: links
+                                        width: parent.width
+                                        columns: 2
+                                        columnSpacing: Theme.space3
+                                        Repeater {
+                                            model: root.pages.filter(p => p.group === group.modelData.id)
+                                            PageLink {
+                                                required property var modelData
+                                                width: (links.width - links.columnSpacing) / 2
+                                                page: modelData
+                                                onClicked: root.page = modelData.id
+                                            }
                                         }
                                     }
                                 }
                             }
                         }
-                    }
 
-                    SettingsNetwork { visible: root.page === "network"; active: root.open && visible; width: parent.width }
-                    SettingsBluetooth { visible: root.page === "bluetooth"; active: root.open && visible; width: parent.width }
-                    SettingsSound { visible: root.page === "sound"; width: parent.width }
-                    SettingsDisplay { visible: root.page === "display"; width: parent.width }
-                    SettingsInput { visible: root.page === "input"; width: parent.width }
-                    SettingsPower { visible: root.page === "power"; active: root.open && visible; width: parent.width }
-                    SettingsHotkeys { visible: root.page === "hotkeys"; active: root.open && visible; width: parent.width }
+                        SettingsNetwork { visible: root.page === "network"; active: root.open && visible; width: parent.width }
+                        SettingsBluetooth { visible: root.page === "bluetooth"; active: root.open && visible; width: parent.width }
+                        SettingsSound { visible: root.page === "sound"; width: parent.width }
+                        SettingsDisplay { visible: root.page === "display"; width: parent.width }
+                        SettingsInput { visible: root.page === "input"; width: parent.width }
+                        SettingsPower { visible: root.page === "power"; active: root.open && visible; width: parent.width }
+                        SettingsHotkeys { visible: root.page === "hotkeys"; active: root.open && visible; width: parent.width }
 
-                    SettingsVersions {
-                        visible: root.page === "versions"
-                        active: root.open && visible
-                        width: parent.width
-                        onRun: script => root.asRoot(script)
-                    }
-
-                    // ------------------------------------------------ About
-                    Column {
-                        visible: root.page === "about"
-                        width: parent.width
-                        spacing: Theme.space2
-
-                        Label { textStyle: "title"; color: Theme.text; text: "About" }
-                        Wordmark {}
-                        SettingRow { width: parent.width; title: "Version"; text: root.version }
-                        SettingRow {
+                        SettingsVersions {
+                            visible: root.page === "versions"
+                            active: root.open && visible
                             width: parent.width
-                            title: "Update"
-                            text: "Fetch the newest version"
-                            Button { text: "Update now"; onClicked: root.asRoot("sudo strix-update") }
+                            onRun: script => root.asRoot(script)
                         }
-                        SettingRow {
+
+                        // ------------------------------------------------ About
+                        Column {
+                            visible: root.page === "about"
                             width: parent.width
-                            title: "Tour"
-                            text: "The search, the keys, the Store and Settings, opened one after the other and explained"
-                            Button {
-                                text: "Start the tour"
-                                onClicked: {
-                                    root.open = false
-                                    Quickshell.execDetached(["qs", "-c", "strix", "ipc", "call", "tour", "start"])
+                            spacing: Theme.space2
+
+                            Label { textStyle: "title"; color: Theme.text; text: "About" }
+                            Wordmark {}
+                            SettingRow { width: parent.width; title: "Version"; text: root.version }
+                            SettingRow {
+                                width: parent.width
+                                title: "Update"
+                                text: "Fetch the newest version"
+                                Button { text: "Update now"; onClicked: root.asRoot("sudo strix-update") }
+                            }
+                            SettingRow {
+                                width: parent.width
+                                title: "Tour"
+                                text: "The search, the keys, the Store and Settings, opened one after the other and explained"
+                                Button {
+                                    text: "Start the tour"
+                                    onClicked: {
+                                        root.open = false
+                                        Quickshell.execDetached(["qs", "-c", "strix", "ipc", "call", "tour", "start"])
+                                    }
                                 }
                             }
-                        }
-                        SettingRow {
-                            width: parent.width
-                            title: "Offer the tour at login"
-                            text: "Asks once after the next login whether to show it"
-                            Switch {
-                                checked: root.tourAnswer !== "done" && root.tourAnswer !== "never"
-                                onToggled: {
-                                    root.tourAnswer = checked ? "later" : "never"
-                                    tourFile.setText(root.tourAnswer + "\n")
+                            SettingRow {
+                                width: parent.width
+                                title: "Offer the tour at login"
+                                text: "Asks once after the next login whether to show it"
+                                Switch {
+                                    checked: root.tourAnswer !== "done" && root.tourAnswer !== "never"
+                                    onToggled: {
+                                        root.tourAnswer = checked ? "later" : "never"
+                                        tourFile.setText(root.tourAnswer + "\n")
+                                    }
                                 }
                             }
                         }

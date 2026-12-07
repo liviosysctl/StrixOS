@@ -1,5 +1,7 @@
 // Messages top right under the bar (Notification in StrixUI). A popup shows each new message for
 // its time; Super N opens all of them. Critical ones stay until dismissed, also when quiet.
+// A new one slides in from the edge of the screen, cut in like an engraving, and the others make
+// room; the ones already there stay where they are. One that goes folds into a line of light.
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -35,32 +37,45 @@ PanelWindow {
         }
     }
 
-    Column {
-        id: column
-        width: parent.width
-        spacing: Theme.space2
+    // Where the pointer is: a press on a message runs across the others
+    Stage {
+        anchors.fill: parent
 
-        Repeater {
-            model: win.shown
-            Notification {
-                required property var modelData
-                width: column.width
-                iconName: modelData.urgency === NotificationUrgency.Critical ? "triangle-alert" : "bell"
-                title: modelData.summary
-                body: modelData.body
-                time: modelData.appName
-                urgency: modelData.urgency === NotificationUrgency.Critical ? "critical" : "normal"
-                actions: modelData.actions.map(a => a.text)
-                onAction: index => modelData.actions[index].invoke()
-                // the panel keeps them; a popup leaves after its time, a critical one never
-                Timer {
-                    running: !Notifs.open && modelData.urgency !== NotificationUrgency.Critical
-                    interval: modelData.expireTimeout > 0 ? modelData.expireTimeout * 1000 : 6000
-                    onTriggered: win.fresh = win.fresh.filter(n => n !== modelData)
-                }
-                onDismissed: {
-                    if (Notifs.open || modelData.urgency === NotificationUrgency.Critical) modelData.dismiss()
-                    else win.fresh = win.fresh.filter(n => n !== modelData)
+        Column {
+            id: column
+            width: parent.width
+            spacing: Theme.space2
+
+            move: Transition {
+                NumberAnimation { property: "y"; duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+            }
+
+            Repeater {
+                // Only what is new is made: a message that is already shown keeps its place
+                model: ScriptModel { values: win.shown }
+                Notification {
+                    id: note
+                    required property var modelData
+                    width: column.width
+                    // It arrives from the edge of the screen, cut in from there, and goes by folding
+                    // into a line of light (Notification in StrixUI)
+                    iconName: modelData.urgency === NotificationUrgency.Critical ? "triangle-alert" : "bell"
+                    title: modelData.summary
+                    body: modelData.body
+                    time: modelData.appName
+                    urgency: modelData.urgency === NotificationUrgency.Critical ? "critical" : "normal"
+                    actions: modelData.actions.map(a => a.text)
+                    onAction: index => modelData.actions[index].invoke()
+                    // the panel keeps them; a popup leaves after its time, a critical one never
+                    Timer {
+                        running: !Notifs.open && modelData.urgency !== NotificationUrgency.Critical
+                        interval: modelData.expireTimeout > 0 ? modelData.expireTimeout * 1000 : 6000
+                        onTriggered: note.leave(() => win.fresh = win.fresh.filter(n => n !== modelData))
+                    }
+                    onDismissed: {
+                        if (Notifs.open || modelData.urgency === NotificationUrgency.Critical) note.leave(() => modelData.dismiss())
+                        else note.leave(() => win.fresh = win.fresh.filter(n => n !== modelData))
+                    }
                 }
             }
         }

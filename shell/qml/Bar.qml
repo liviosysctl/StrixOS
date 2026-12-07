@@ -139,52 +139,120 @@ Scope {
             exclusiveZone: Theme.barHeight
             color: "transparent"
 
-            // Every part of the bar is a button on smoked glass, as high as every control, two steps
-            // from the edge of the screen. Buttons that belong together share one plate, parted by
-            // hair lines (ChipGroup): fewer plates, and every plate draws a shadow
-            Row {
-                anchors { left: parent.left; leftMargin: Theme.space2; bottom: parent.bottom }
-                spacing: Theme.space1
+            // Everything that is seen, on one stage: a press runs across the bar (StrixUI,
+            // motion.md)
+            Stage {
+                anchors.fill: parent
 
-                ChipGroup {
-                    Chip {
-                        plate: false
-                        iconName: "search"
-                        onClicked: Quickshell.execDetached(["qs", "-c", "strix", "ipc", "call", "search", "toggle"])
+                // Every part of the bar is a button on smoked glass, as high as every control, two steps
+                // from the edge of the screen. Buttons that belong together share one plate, parted by
+                // hair lines (ChipGroup): fewer plates, and every plate draws a shadow
+                Row {
+                    anchors { left: parent.left; leftMargin: Theme.space2; bottom: parent.bottom }
+                    spacing: Theme.space1
+
+                    ChipGroup {
+                        Chip {
+                            plate: false
+                            iconName: "search"
+                            onClicked: Quickshell.execDetached(["qs", "-c", "strix", "ipc", "call", "search", "toggle"])
+                        }
+                        Chip {
+                            id: clockButton
+                            plate: false
+                            open: bar.calendarHere
+                            text: Qt.formatDateTime(clock.date, "ddd d MMM  HH:mm")
+                            onClicked: root.calendarOn = bar.calendarHere ? "" : bar.modelData.name
+                        }
+                        // CPU and memory are one button: the system monitor (btop, strix-monitor)
+                        Chip {
+                            id: load
+                            plate: false
+                            onClicked: Quickshell.execDetached(["strix-monitor"])
+                            Icon { name: "cpu"; color: load.symbolInk; hovered: load.hovered; anchors.verticalCenter: parent.verticalCenter }
+                            Label { textStyle: "value"; text: root.figure(root.cpu); anchors.verticalCenter: parent.verticalCenter }
+                            Icon { name: "memory-stick"; color: load.symbolInk; hovered: load.hovered; anchors.verticalCenter: parent.verticalCenter }
+                            Label { textStyle: "value"; text: root.figure(root.memory); anchors.verticalCenter: parent.verticalCenter }
+                        }
                     }
-                    Chip {
-                        id: clockButton
-                        plate: false
-                        open: bar.calendarHere
-                        text: Qt.formatDateTime(clock.date, "ddd d MMM  HH:mm")
-                        onClicked: root.calendarOn = bar.calendarHere ? "" : bar.modelData.name
-                    }
-                    // CPU and memory are one button: the system monitor (btop, strix-monitor)
-                    Chip {
-                        id: load
-                        plate: false
-                        onClicked: Quickshell.execDetached(["strix-monitor"])
-                        Icon { name: "cpu"; color: load.symbolInk; hovered: load.hovered; anchors.verticalCenter: parent.verticalCenter }
-                        Label { textStyle: "value"; text: root.figure(root.cpu); anchors.verticalCenter: parent.verticalCenter }
-                        Icon { name: "memory-stick"; color: load.symbolInk; hovered: load.hovered; anchors.verticalCenter: parent.verticalCenter }
-                        Label { textStyle: "value"; text: root.figure(root.memory); anchors.verticalCenter: parent.verticalCenter }
+                    // What is playing: the symbol pauses and plays, the title opens the player
+                    ChipGroup {
+                        visible: !!root.player
+                        Chip {
+                            plate: false
+                            iconName: root.player && root.player.isPlaying ? "pause" : "play"
+                            enabled: !!root.player && root.player.canTogglePlaying
+                            onClicked: root.player.togglePlaying()
+                        }
+                        Chip {
+                            id: playing
+                            plate: false
+                            open: bar.mediaHere
+                            text: root.short(!root.player ? "" : [root.player.trackTitle, root.player.trackArtist].filter(t => t).join("  ") || root.player.identity, 36)
+                            onClicked: root.mediaOn = bar.mediaHere ? "" : bar.modelData.name
+                        }
                     }
                 }
-                // What is playing: the symbol pauses and plays, the title opens the player
-                ChipGroup {
-                    visible: !!root.player
-                    Chip {
-                        plate: false
-                        iconName: root.player && root.player.isPlaying ? "pause" : "play"
-                        enabled: !!root.player && root.player.canTogglePlaying
-                        onClicked: root.player.togglePlaying()
+
+                Workspaces {
+                    anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
+                    count: Math.max(5, ...Hyprland.workspaces.values.map(w => w.id > 0 ? w.id : 0))
+                    current: (Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1) - 1
+                    used: Hyprland.workspaces.values.filter(w => w.id > 0).map(w => w.id - 1)
+                    onActivated: index => Hyprland.dispatch("hl.dsp.focus({ workspace = " + (index + 1) + " })")
+                }
+
+                Row {
+                    anchors { right: parent.right; rightMargin: Theme.space2; bottom: parent.bottom }
+                    spacing: Theme.space1
+
+                    // The state of the machine
+                    ChipGroup {
+                        Chip {
+                            plate: false
+                            iconName: "wifi"
+                            text: root.short(root.network, 20)
+                            faint: root.network === "Offline"
+                            onClicked: root.settings("network")
+                        }
+                        Chip {
+                            plate: false
+                            iconName: root.muted ? "volume-x" : "volume-2"
+                            text: root.muted ? "" : Math.round(root.volume * 100) + "%"
+                            faint: root.muted
+                            onClicked: root.settings("sound")
+                            // Scrolling turns the volume in steps of 5 %
+                            WheelHandler {
+                                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                                onWheel: event => {
+                                    if (!root.sink || !root.sink.audio) return
+                                    const step = event.angleDelta.y > 0 ? 0.05 : event.angleDelta.y < 0 ? -0.05 : 0
+                                    root.sink.audio.muted = false
+                                    root.sink.audio.volume = Math.max(0, Math.min(1, root.sink.audio.volume + step))
+                                }
+                            }
+                        }
+                        Chip {
+                            plate: false
+                            visible: root.hasBattery
+                            iconName: root.charging ? "battery-charging" : "battery-medium"
+                            text: Math.round(root.charge * 100) + "%"
+                            onClicked: root.settings("power")
+                        }
                     }
-                    Chip {
-                        id: playing
-                        plate: false
-                        open: bar.mediaHere
-                        text: root.short(!root.player ? "" : [root.player.trackTitle, root.player.trackArtist].filter(t => t).join("  ") || root.player.identity, 36)
-                        onClicked: root.mediaOn = bar.mediaHere ? "" : bar.modelData.name
+                    // The messages and the way out
+                    ChipGroup {
+                        Chip {
+                            plate: false
+                            iconName: "bell"
+                            text: Notifs.count > 0 ? String(Notifs.count) : ""
+                            onClicked: Quickshell.execDetached(["qs", "-c", "strix", "ipc", "call", "notifications", "toggle"])
+                        }
+                        Chip {
+                            plate: false
+                            iconName: "power"
+                            onClicked: Quickshell.execDetached(["qs", "-c", "strix", "ipc", "call", "search", "open", "menu:system"])
+                        }
                     }
                 }
             }
@@ -209,6 +277,12 @@ Scope {
                 MediaPlayer {
                     id: media
                     y: Theme.space2
+                    stage: true
+                    // It is cut in from the title that opened it, like an engraving
+                    Connections {
+                        target: bar
+                        function onMediaHereChanged() { if (bar.mediaHere) media.engrave(playing.width / 2, 0) }
+                    }
                     title: root.player ? root.player.trackTitle : ""
                     artist: root.player ? root.player.trackArtist : ""
                     cover: root.player ? root.player.trackArtUrl : ""
@@ -239,7 +313,14 @@ Scope {
                 color: "transparent"
 
                 Surface {
+                    id: monthPlate
                     y: Theme.space2
+                    stage: true
+                    // The month is cut in from the clock that opened it
+                    Connections {
+                        target: bar
+                        function onCalendarHereChanged() { if (bar.calendarHere) monthPlate.engrave(clockButton.width / 2, 0) }
+                    }
                     width: parent.width
                     height: parent.height - Theme.space2
                     elevation: "panel"
@@ -250,68 +331,6 @@ Scope {
                         x: Theme.space3
                         y: Theme.space3
                         today: clock.date
-                    }
-                }
-            }
-
-            Workspaces {
-                anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
-                count: Math.max(5, ...Hyprland.workspaces.values.map(w => w.id > 0 ? w.id : 0))
-                current: (Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1) - 1
-                used: Hyprland.workspaces.values.filter(w => w.id > 0).map(w => w.id - 1)
-                onActivated: index => Hyprland.dispatch("hl.dsp.focus({ workspace = " + (index + 1) + " })")
-            }
-
-            Row {
-                anchors { right: parent.right; rightMargin: Theme.space2; bottom: parent.bottom }
-                spacing: Theme.space1
-
-                // The state of the machine
-                ChipGroup {
-                    Chip {
-                        plate: false
-                        iconName: "wifi"
-                        text: root.short(root.network, 20)
-                        faint: root.network === "Offline"
-                        onClicked: root.settings("network")
-                    }
-                    Chip {
-                        plate: false
-                        iconName: root.muted ? "volume-x" : "volume-2"
-                        text: root.muted ? "" : Math.round(root.volume * 100) + "%"
-                        faint: root.muted
-                        onClicked: root.settings("sound")
-                        // Scrolling turns the volume in steps of 5 %
-                        WheelHandler {
-                            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                            onWheel: event => {
-                                if (!root.sink || !root.sink.audio) return
-                                const step = event.angleDelta.y > 0 ? 0.05 : event.angleDelta.y < 0 ? -0.05 : 0
-                                root.sink.audio.muted = false
-                                root.sink.audio.volume = Math.max(0, Math.min(1, root.sink.audio.volume + step))
-                            }
-                        }
-                    }
-                    Chip {
-                        plate: false
-                        visible: root.hasBattery
-                        iconName: root.charging ? "battery-charging" : "battery-medium"
-                        text: Math.round(root.charge * 100) + "%"
-                        onClicked: root.settings("power")
-                    }
-                }
-                // The messages and the way out
-                ChipGroup {
-                    Chip {
-                        plate: false
-                        iconName: "bell"
-                        text: Notifs.count > 0 ? String(Notifs.count) : ""
-                        onClicked: Quickshell.execDetached(["qs", "-c", "strix", "ipc", "call", "notifications", "toggle"])
-                    }
-                    Chip {
-                        plate: false
-                        iconName: "power"
-                        onClicked: Quickshell.execDetached(["qs", "-c", "strix", "ipc", "call", "search", "open", "menu:system"])
                     }
                 }
             }

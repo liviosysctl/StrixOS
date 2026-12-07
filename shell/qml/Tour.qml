@@ -186,6 +186,13 @@ Scope {
         Surface {
             id: card
             elevation: "pop"
+            stage: true
+            // The question and each step are cut in like an engraving, from the top of the bubble
+            Connections {
+                target: root
+                function onAskingChanged() { if (root.asking) card.engraveFrom(0.5, 0) }
+                function onStepChanged() { if (root.running) card.engraveFrom(0.5, 0) }
+            }
             width: root.asking ? 420 : 360
             height: body.implicitHeight + 2 * Theme.space4
 

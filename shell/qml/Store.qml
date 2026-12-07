@@ -247,6 +247,8 @@ Scope {
 
         HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: root.openApp(tile.pkg) }
+        // A press nearby runs past it
+        Echo { radius: parent.radius }
 
         AppIcon {
             id: tileIcon
@@ -313,6 +315,8 @@ Scope {
             anchors.fill: parent
             radius: Theme.radiusMd
             color: row.chosen || rowHover.hovered ? Theme.surfaceRaised : "transparent"
+            // A press nearby runs past it
+            Echo { radius: parent.radius }
             Rectangle {
                 visible: row.chosen
                 anchors.verticalCenter: parent.verticalCenter
@@ -391,311 +395,326 @@ Scope {
         color: Theme.smoke(Theme.surface)
         onVisibleChanged: if (!visible) root.open = false
 
-        Row {
+        // The stage of the Store: a press runs across the page and lights the apps it passes
+        Stage {
             anchors.fill: parent
 
-            // The ways through the Store: the first page, what is installed, the categories
-            Rectangle {
-                width: root.sidebar
-                height: parent.height
-                // A well in the glass of the window, as in Settings
-                color: Theme.alpha(Theme.text, 0.04)
-                Column {
-                    anchors { fill: parent; margins: Theme.space2 }
-                    spacing: Theme.space1
-                    Label {
-                        x: Theme.space2
-                        textStyle: "title"
-                        color: Theme.text
-                        text: "Store"
-                        bottomPadding: Theme.space2
-                        HoverHandler { cursorShape: Qt.PointingHandCursor }
-                        TapHandler { onTapped: root.go("home") }
-                    }
-                    ListRow {
-                        width: parent.width
-                        text: "Discover"
-                        iconName: "layout-grid"
-                        selected: !root.searching && (root.page === "home" || (root.page === "app" && root.back === "home"))
-                        onClicked: root.go("home")
-                    }
-                    ListRow {
-                        width: parent.width
-                        text: "Installed"
-                        iconName: "package"
-                        detail: root.installed.store.length > 0 ? String(root.installed.store.length) : ""
-                        selected: !root.searching && (root.page === "installed" || (root.page === "app" && root.back === "installed"))
-                        onClicked: root.go("installed")
-                    }
-                    Label {
-                        x: Theme.space2
-                        topPadding: Theme.space4
-                        bottomPadding: Theme.space1
-                        textStyle: "caption"
-                        color: Theme.textMuted
-                        text: "Categories"
-                    }
-                    Repeater {
-                        model: root.home.categories
-                        ListRow {
-                            required property var modelData
-                            width: parent.width
-                            text: modelData.name
-                            iconName: modelData.symbol
-                            selected: !root.searching && (root.page === modelData.id || (root.page === "app" && root.back === modelData.id))
-                            onClicked: root.go(modelData.id)
-                        }
-                    }
-                }
-            }
+            Row {
+                anchors.fill: parent
 
-            Item {
-                width: parent.width - root.sidebar
-                height: parent.height
-
-                SearchField {
-                    id: input
-                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space5 }
-                    placeholderText: root.home.ready && root.home.count > 0
-                        ? "Find an app among " + root.home.count.toLocaleString(Qt.locale(), "f", 0)
-                        : "Find an app"
-                    onTextChanged: {
-                        if (root.page === "app" && text !== "") root.page = root.back === "search" ? "home" : root.back
-                        searchLater.restart()
-                    }
-                    onAccepted: if (root.searching) root.openApp(root.results[root.selected])
-                    Timer { id: searchLater; interval: 150; onTriggered: if (root.searching) root.refresh() }
-                }
-
-                // ------------------------------------------------ the search
-                ListView {
-                    id: list
-                    visible: root.searching && root.page !== "app"
-                    anchors { left: parent.left; right: parent.right; top: input.bottom; bottom: log.top; leftMargin: Theme.space5; rightMargin: Theme.space5; topMargin: Theme.space3; bottomMargin: Theme.space3 }
-                    clip: true
-                    spacing: Theme.space1
-                    model: root.results
-                    currentIndex: root.selected
-                    delegate: AppRow {
-                        required property var modelData
-                        required property int index
-                        width: list.width
-                        pkg: modelData
-                        chosen: index === root.selected
-                    }
-                    Label {
-                        visible: root.searching && root.results.length === 0
-                        textStyle: "body"
-                        color: Theme.textFaint
-                        text: "Nothing in nixpkgs fits \"" + input.text.trim() + "\"."
-                    }
-                }
-
-                // ------------------------------------------------ the pages
-                Flickable {
-                    id: pages
-                    visible: !list.visible
-                    anchors { left: parent.left; right: parent.right; top: input.bottom; bottom: log.top; topMargin: Theme.space3; bottomMargin: Theme.space3 }
-                    contentHeight: content.implicitHeight + Theme.space5
-                    clip: true
-
-                    Column {
-                        id: content
-                        x: Theme.space5
-                        width: pages.width - 2 * Theme.space5
-                        spacing: Theme.space5
-
-                        Label {
-                            visible: !root.home.ready
-                            width: parent.width
-                            wrapMode: Text.WordWrap
-                            textStyle: "body"
-                            color: Theme.textMuted
-                            text: "The list of apps is still being fetched. It comes once after the installation and after each update."
-                        }
-
-                        // The first page: suggestions, then a taste of every category
-                        Column {
-                            visible: root.page === "home" && root.home.ready
-                            width: parent.width
-                            spacing: Theme.space5
-
-                            Column {
-                                width: parent.width
-                                spacing: Theme.space2
-                                Heading { title: "Suggestions"; about: "Free apps worth having" }
-                                Tiles { width: parent.width; apps: root.home.featured.filter(p => !p.installed).slice(0, 6) }
-                            }
-                            Repeater {
-                                model: root.home.categories
-                                Column {
-                                    required property var modelData
-                                    width: content.width
-                                    spacing: Theme.space2
-                                    Heading { title: modelData.name; about: modelData.about; more: modelData.apps.length > 3 ? modelData.id : "" }
-                                    Tiles { width: parent.width; apps: modelData.apps.slice(0, 3) }
-                                }
-                            }
-                        }
-
-                        // A category: all its apps
-                        Column {
-                            visible: root.category !== null
-                            width: parent.width
-                            spacing: Theme.space3
-                            Column {
-                                spacing: Theme.space1
-                                Label { textStyle: "title"; color: Theme.text; text: root.category ? root.category.name : "" }
-                                Label { textStyle: "caption"; color: Theme.textFaint; text: root.category ? root.category.about : "" }
-                            }
-                            Tiles { width: parent.width; apps: root.category ? root.category.apps : [] }
-                            Label {
-                                width: parent.width
-                                wrapMode: Text.WordWrap
-                                textStyle: "caption"
-                                color: Theme.textFaint
-                                text: "A choice. The search above finds every app in nixpkgs."
-                            }
-                        }
-
-                        // What is installed from here, then what the system brings along
-                        Column {
-                            visible: root.page === "installed"
-                            width: parent.width
-                            spacing: Theme.space2
-                            Label { textStyle: "title"; color: Theme.text; text: "Installed" }
-                            Label {
-                                visible: root.installed.store.length === 0
-                                textStyle: "body"
-                                color: Theme.textFaint
-                                text: "Nothing installed from the Store yet."
-                            }
-                            Repeater {
-                                model: root.installed.store
-                                AppRow { required property var modelData; width: content.width; pkg: modelData }
-                            }
-                            Heading { visible: root.installed.system.length > 0; title: "Built in"; about: "Comes with Strix and stays" }
-                            Repeater {
-                                model: root.installed.system
-                                AppRow { required property var modelData; width: content.width; pkg: modelData }
-                            }
-                        }
-
-                        // One package
-                        Column {
-                            visible: root.page === "app" && root.app !== null
-                            width: parent.width
-                            spacing: Theme.space4
-
-                            Button {
-                                variant: "quiet"
-                                iconName: "chevron-left"
-                                text: "Back"
-                                onClicked: root.leaveApp()
-                            }
-
-                            Row {
-                                width: parent.width
-                                spacing: Theme.space5
-                                AppIcon { size: 96; pkg: root.app }
-                                Column {
-                                    width: parent.width - 96 - Theme.space5
-                                    spacing: Theme.space2
-                                    Label { textStyle: "title-lg"; color: Theme.text; text: root.app ? root.app.name : "" }
-                                    Row {
-                                        spacing: Theme.space2
-                                        Label { textStyle: "caption"; color: Theme.textMuted; text: root.app ? root.app.version : "" }
-                                        Label { textStyle: "code"; color: Theme.textFaint; text: root.app ? root.app.attr : "" }
-                                        Marks { pkg: root.app; anchors.verticalCenter: parent.verticalCenter }
-                                    }
-                                    Row {
-                                        topPadding: Theme.space2
-                                        spacing: Theme.space2
-                                        Action { pkg: root.app; strong: true }
-                                        Button {
-                                            visible: !!root.app && !root.app.builtIn
-                                            text: "Try it in a shell"
-                                            iconName: "square-terminal"
-                                            onClicked: root.shell(root.app, false)
-                                        }
-                                        Label {
-                                            visible: !!root.app && root.app.builtIn
-                                            textStyle: "body"
-                                            color: Theme.textMuted
-                                            text: "Comes with Strix: it is part of the system and stays."
-                                        }
-                                    }
-                                }
-                            }
-
-                            Rule { width: parent.width }
-
-                            Label {
-                                width: parent.width
-                                wrapMode: Text.WordWrap
-                                textStyle: "body"
-                                color: Theme.text
-                                text: root.app ? (root.app.description || "No description in nixpkgs.") : ""
-                            }
-                            Label {
-                                visible: !!(root.app && root.app.homepage)
-                                textStyle: "body"
-                                textFormat: Text.StyledText
-                                color: Theme.textMuted
-                                linkColor: Theme.accentText
-                                text: root.app && root.app.homepage ? "<a href=\"" + root.app.homepage + "\">" + root.app.homepage + "</a>" : ""
-                                onLinkActivated: link => Qt.openUrlExternally(link)
-                                HoverHandler { cursorShape: Qt.PointingHandCursor }
-                            }
-                            Label {
-                                visible: !!(root.app && root.app.unfree)
-                                width: parent.width
-                                wrapMode: Text.WordWrap
-                                textStyle: "caption"
-                                color: Theme.textFaint
-                                text: "Not open source: its code is not public, and its licence may limit what you can do with it."
-                            }
-                        }
-                    }
-                }
-
-                // What strix-apps says while it rebuilds, in a well in the glass of the window
+                // The ways through the Store: the first page, what is installed, the categories
                 Rectangle {
-                    id: log
-                    visible: root.job !== null
-                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.space5 }
-                    height: visible ? 150 : 0
-                    radius: Theme.radiusMd
+                    width: root.sidebar
+                    height: parent.height
+                    // A well in the glass of the window, as in Settings
                     color: Theme.alpha(Theme.text, 0.04)
-                    border.color: Theme.glassEdge
-
                     Column {
-                        anchors { fill: parent; margins: Theme.space3 }
+                        anchors { fill: parent; margins: Theme.space2 }
                         spacing: Theme.space1
                         Label {
-                            textStyle: "label"
-                            color: root.error !== "" ? Theme.error : Theme.text
-                            text: root.jobText()
+                            x: Theme.space2
+                            textStyle: "title"
+                            color: Theme.text
+                            text: "Store"
+                            bottomPadding: Theme.space2
+                            HoverHandler { cursorShape: Qt.PointingHandCursor }
+                            TapHandler { onTapped: root.go("home") }
                         }
-                        ProgressBar {
-                            visible: root.busy
+                        ListRow {
                             width: parent.width
-                            indeterminate: true
+                            text: "Discover"
+                            iconName: "layout-grid"
+                            selected: !root.searching && (root.page === "home" || (root.page === "app" && root.back === "home"))
+                            onClicked: root.go("home")
                         }
-                        ListView {
-                            id: output
+                        ListRow {
                             width: parent.width
-                            height: parent.height - y
-                            clip: true
-                            model: root.lines
-                            onCountChanged: positionViewAtEnd()
-                            delegate: Label {
-                                required property string modelData
-                                width: output.width
-                                elide: Text.ElideRight
-                                textStyle: "code"
+                            text: "Installed"
+                            iconName: "package"
+                            detail: root.installed.store.length > 0 ? String(root.installed.store.length) : ""
+                            selected: !root.searching && (root.page === "installed" || (root.page === "app" && root.back === "installed"))
+                            onClicked: root.go("installed")
+                        }
+                        Label {
+                            x: Theme.space2
+                            topPadding: Theme.space4
+                            bottomPadding: Theme.space1
+                            textStyle: "caption"
+                            color: Theme.textMuted
+                            text: "Categories"
+                        }
+                        Repeater {
+                            model: root.home.categories
+                            ListRow {
+                                required property var modelData
+                                width: parent.width
+                                text: modelData.name
+                                iconName: modelData.symbol
+                                selected: !root.searching && (root.page === modelData.id || (root.page === "app" && root.back === modelData.id))
+                                onClicked: root.go(modelData.id)
+                            }
+                        }
+                    }
+                }
+
+                Item {
+                    width: parent.width - root.sidebar
+                    height: parent.height
+
+                    SearchField {
+                        id: input
+                        anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space5 }
+                        placeholderText: root.home.ready && root.home.count > 0
+                            ? "Find an app among " + root.home.count.toLocaleString(Qt.locale(), "f", 0)
+                            : "Find an app"
+                        onTextChanged: {
+                            if (root.page === "app" && text !== "") root.page = root.back === "search" ? "home" : root.back
+                            searchLater.restart()
+                        }
+                        onAccepted: if (root.searching) root.openApp(root.results[root.selected])
+                        Timer { id: searchLater; interval: 150; onTriggered: if (root.searching) root.refresh() }
+                    }
+
+                    // ------------------------------------------------ the search
+                    ListView {
+                        id: list
+                        visible: root.searching && root.page !== "app"
+                        anchors { left: parent.left; right: parent.right; top: input.bottom; bottom: log.top; leftMargin: Theme.space5; rightMargin: Theme.space5; topMargin: Theme.space3; bottomMargin: Theme.space3 }
+                        clip: true
+                        spacing: Theme.space1
+                        model: root.results
+                        currentIndex: root.selected
+                        delegate: AppRow {
+                            required property var modelData
+                            required property int index
+                            width: list.width
+                            pkg: modelData
+                            chosen: index === root.selected
+                        }
+                        Label {
+                            visible: root.searching && root.results.length === 0
+                            textStyle: "body"
+                            color: Theme.textFaint
+                            text: "Nothing in nixpkgs fits \"" + input.text.trim() + "\"."
+                        }
+                    }
+
+                    // ------------------------------------------------ the pages
+                    Flickable {
+                        id: pages
+                        visible: !list.visible
+                        anchors { left: parent.left; right: parent.right; top: input.bottom; bottom: log.top; topMargin: Theme.space3; bottomMargin: Theme.space3 }
+                        contentHeight: content.implicitHeight + Theme.space5
+                        clip: true
+
+                        // Beside the page, which is a Column that would lay it out
+                        Engrave { id: pageCut; target: content; duration: Theme.durReveal }
+
+                        Column {
+                            id: content
+                            x: Theme.space5
+                            width: pages.width - 2 * Theme.space5
+                            spacing: Theme.space5
+                            // A new page is cut in like an engraving from the side of the list
+                            layer.enabled: pageCut.running
+                            layer.effect: pageCut.effect
+                            Connections {
+                                target: root
+                                function onPageChanged() { pageCut.play(0, Theme.space6) }
+                            }
+
+                            Label {
+                                visible: !root.home.ready
+                                width: parent.width
+                                wrapMode: Text.WordWrap
+                                textStyle: "body"
                                 color: Theme.textMuted
-                                text: modelData
+                                text: "The list of apps is still being fetched. It comes once after the installation and after each update."
+                            }
+
+                            // The first page: suggestions, then a taste of every category
+                            Column {
+                                visible: root.page === "home" && root.home.ready
+                                width: parent.width
+                                spacing: Theme.space5
+
+                                Column {
+                                    width: parent.width
+                                    spacing: Theme.space2
+                                    Heading { title: "Suggestions"; about: "Free apps worth having" }
+                                    Tiles { width: parent.width; apps: root.home.featured.filter(p => !p.installed).slice(0, 6) }
+                                }
+                                Repeater {
+                                    model: root.home.categories
+                                    Column {
+                                        required property var modelData
+                                        width: content.width
+                                        spacing: Theme.space2
+                                        Heading { title: modelData.name; about: modelData.about; more: modelData.apps.length > 3 ? modelData.id : "" }
+                                        Tiles { width: parent.width; apps: modelData.apps.slice(0, 3) }
+                                    }
+                                }
+                            }
+
+                            // A category: all its apps
+                            Column {
+                                visible: root.category !== null
+                                width: parent.width
+                                spacing: Theme.space3
+                                Column {
+                                    spacing: Theme.space1
+                                    Label { textStyle: "title"; color: Theme.text; text: root.category ? root.category.name : "" }
+                                    Label { textStyle: "caption"; color: Theme.textFaint; text: root.category ? root.category.about : "" }
+                                }
+                                Tiles { width: parent.width; apps: root.category ? root.category.apps : [] }
+                                Label {
+                                    width: parent.width
+                                    wrapMode: Text.WordWrap
+                                    textStyle: "caption"
+                                    color: Theme.textFaint
+                                    text: "A choice. The search above finds every app in nixpkgs."
+                                }
+                            }
+
+                            // What is installed from here, then what the system brings along
+                            Column {
+                                visible: root.page === "installed"
+                                width: parent.width
+                                spacing: Theme.space2
+                                Label { textStyle: "title"; color: Theme.text; text: "Installed" }
+                                Label {
+                                    visible: root.installed.store.length === 0
+                                    textStyle: "body"
+                                    color: Theme.textFaint
+                                    text: "Nothing installed from the Store yet."
+                                }
+                                Repeater {
+                                    model: root.installed.store
+                                    AppRow { required property var modelData; width: content.width; pkg: modelData }
+                                }
+                                Heading { visible: root.installed.system.length > 0; title: "Built in"; about: "Comes with Strix and stays" }
+                                Repeater {
+                                    model: root.installed.system
+                                    AppRow { required property var modelData; width: content.width; pkg: modelData }
+                                }
+                            }
+
+                            // One package
+                            Column {
+                                visible: root.page === "app" && root.app !== null
+                                width: parent.width
+                                spacing: Theme.space4
+
+                                Button {
+                                    variant: "quiet"
+                                    iconName: "chevron-left"
+                                    text: "Back"
+                                    onClicked: root.leaveApp()
+                                }
+
+                                Row {
+                                    width: parent.width
+                                    spacing: Theme.space5
+                                    AppIcon { size: 96; pkg: root.app }
+                                    Column {
+                                        width: parent.width - 96 - Theme.space5
+                                        spacing: Theme.space2
+                                        Label { textStyle: "title-lg"; color: Theme.text; text: root.app ? root.app.name : "" }
+                                        Row {
+                                            spacing: Theme.space2
+                                            Label { textStyle: "caption"; color: Theme.textMuted; text: root.app ? root.app.version : "" }
+                                            Label { textStyle: "code"; color: Theme.textFaint; text: root.app ? root.app.attr : "" }
+                                            Marks { pkg: root.app; anchors.verticalCenter: parent.verticalCenter }
+                                        }
+                                        Row {
+                                            topPadding: Theme.space2
+                                            spacing: Theme.space2
+                                            Action { pkg: root.app; strong: true }
+                                            Button {
+                                                visible: !!root.app && !root.app.builtIn
+                                                text: "Try it in a shell"
+                                                iconName: "square-terminal"
+                                                onClicked: root.shell(root.app, false)
+                                            }
+                                            Label {
+                                                visible: !!root.app && root.app.builtIn
+                                                textStyle: "body"
+                                                color: Theme.textMuted
+                                                text: "Comes with Strix: it is part of the system and stays."
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Rule { width: parent.width }
+
+                                Label {
+                                    width: parent.width
+                                    wrapMode: Text.WordWrap
+                                    textStyle: "body"
+                                    color: Theme.text
+                                    text: root.app ? (root.app.description || "No description in nixpkgs.") : ""
+                                }
+                                Label {
+                                    visible: !!(root.app && root.app.homepage)
+                                    textStyle: "body"
+                                    textFormat: Text.StyledText
+                                    color: Theme.textMuted
+                                    linkColor: Theme.accentText
+                                    text: root.app && root.app.homepage ? "<a href=\"" + root.app.homepage + "\">" + root.app.homepage + "</a>" : ""
+                                    onLinkActivated: link => Qt.openUrlExternally(link)
+                                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+                                }
+                                Label {
+                                    visible: !!(root.app && root.app.unfree)
+                                    width: parent.width
+                                    wrapMode: Text.WordWrap
+                                    textStyle: "caption"
+                                    color: Theme.textFaint
+                                    text: "Not open source: its code is not public, and its licence may limit what you can do with it."
+                                }
+                            }
+                        }
+                    }
+
+                    // What strix-apps says while it rebuilds, in a well in the glass of the window
+                    Rectangle {
+                        id: log
+                        visible: root.job !== null
+                        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.space5 }
+                        height: visible ? 150 : 0
+                        radius: Theme.radiusMd
+                        color: Theme.alpha(Theme.text, 0.04)
+                        border.color: Theme.glassEdge
+
+                        Column {
+                            anchors { fill: parent; margins: Theme.space3 }
+                            spacing: Theme.space1
+                            Label {
+                                textStyle: "label"
+                                color: root.error !== "" ? Theme.error : Theme.text
+                                text: root.jobText()
+                            }
+                            ProgressBar {
+                                visible: root.busy
+                                width: parent.width
+                                indeterminate: true
+                            }
+                            ListView {
+                                id: output
+                                width: parent.width
+                                height: parent.height - y
+                                clip: true
+                                model: root.lines
+                                onCountChanged: positionViewAtEnd()
+                                delegate: Label {
+                                    required property string modelData
+                                    width: output.width
+                                    elide: Text.ElideRight
+                                    textStyle: "code"
+                                    color: Theme.textMuted
+                                    text: modelData
+                                }
                             }
                         }
                     }

@@ -187,6 +187,12 @@ Scope {
 
         Surface {
             id: panel
+            // Search is cut in from the top, where it comes from, like an engraving; a press runs across what stands on it
+            stage: true
+            Connections {
+                target: root
+                function onOpenChanged() { if (root.open) panel.engraveFrom(0.5, 0) }
+            }
             elevation: "panel"
             // The field and the rows stand one step inside; grown into the browser it has the
             // corners of a window
