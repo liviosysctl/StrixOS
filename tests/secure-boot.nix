@@ -112,8 +112,13 @@ let
       "-drive if=pflash,format=raw,unit=1,file=${vars}"
     ];
 
-  # The boot menu on a disk with Windows (boot-menu below)
-  reference = self.nixosConfigurations."${id}-reference".config;
+  # The boot menu on a disk with Windows (boot-menu below). The reference
+  # system, but a GRUB image CI has not signed yet gets the test key, which
+  # the firmware of the test knows, instead of a key made on the spot.
+  reference =
+    (self.nixosConfigurations."${id}-reference".extendModules {
+      modules = [ { ${id}.secureBoot.testKey = testKey; } ];
+    }).config;
   grub = reference.boot.loader.grub;
 
   # grub.cfg as install-grub.pl of NixOS lays it out, with the settings of the
@@ -160,18 +165,21 @@ let
   installCommands = pkgs.writeText "${id}-test-install-commands" grub.extraInstallCommands;
 
   # In place of Windows' boot manager: an EFI program that says it was
-  # started. Like the real one it has no SBAT section and a signature shim
-  # knows (here the test key in the MOK list, there Microsoft's in db).
+  # started and from where. Like the real one it has no SBAT section and a
+  # signature shim knows (here the test key in the MOK list, there
+  # Microsoft's in db), and like the real one it reads the file path of its
+  # loaded image: $cmdpath is the device and the folder taken from that
+  # path. Without the path Windows' boot manager hangs (packages/grub-sb).
   windows =
     pkgs.runCommand "${id}-test-windows" { nativeBuildInputs = [ pkgs.sbsigntool ]; }
       ''
         mkdir $out
         cat > early.cfg <<'EOF'
-        echo "WINDOWS-STAND-IN: started from the ESP of Windows"
+        echo "WINDOWS-STAND-IN: started from $cmdpath"
         sleep 600
         EOF
         ${pkgs.grub2_efi}/bin/grub-mkimage --directory ${pkgs.grub2_efi}/lib/grub/x86_64-efi \
-          --format x86_64-efi --prefix / --config early.cfg --output unsigned.efi echo sleep
+          --format x86_64-efi --prefix / --config early.cfg --output unsigned.efi echo sleep part_gpt
         sbsign --key ${testKey}/key.pem --cert ${testKey}/cert.pem --output $out/bootmgfw.efi unsigned.efi
       '';
 in
@@ -397,7 +405,10 @@ in
           time.sleep(3)
           laptop.screenshot(f"menu-{laptop.name}-windows")
           laptop.send_key("ret")
-          laptop.wait_for_console_text("WINDOWS-STAND-IN", timeout=300)
+          # From the first partition, with the path of the file it is
+          laptop.wait_for_console_text(
+              r"WINDOWS-STAND-IN: started from \(hd0,gpt1\)/EFI/Microsoft/Boot", timeout=300
+          )
           laptop.crash()
 
       on = "${
