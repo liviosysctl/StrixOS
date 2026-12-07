@@ -1,11 +1,11 @@
 //! The effect of the terminal: a custom shader for Ghostty (Shadertoy style), written beside
 //! the colours of the theme when the effect is on. A slowly flowing field, folded like marbled
-//! paper, whose contour lines show as fine lines in one toned-down colour; only on the background
-//! of the terminal, so text, the cursor and a selection keep their colours, and the window stays
-//! as translucent as it is.
+//! paper, whose contour lines show as fine grey lines; only on the background of the terminal,
+//! so text, the cursor and a selection keep their colours, and the window stays as translucent
+//! as it is.
 //!
-//! The colour comes from Ghostty itself (iCursorColor is the accent of every theme), so one
-//! shader serves all of them. It stays in Rust as text, like the style sheets of Zen.
+//! The lines are grey in every theme, not in its accent, so one shader serves all of them. It
+//! stays in Rust as text, like the style sheets of Zen.
 
 use crate::color::Rgb;
 
@@ -15,16 +15,15 @@ pub const GHOSTTY: &str = r#"// The marbling of the theme behind the text, writt
 
 // How fast the field flows, how large its folds are (larger is smaller) and how far it is turned
 // towards the middle of the window
-const float TEMPO = 3.0;
-const float SCALE = 11.0;
-const float TWIST = 2.2;
-// Contour lines across the field, and how strong a line is at most
-const float LINES = 7.0;
-const float STRENGTH = 0.24;
-// How much of the accent's colour stays; the rest is its grey
-const float COLOUR = 0.55;
+const float TEMPO = 1.5;
+const float SCALE = 8.0;
+const float TWIST = 1.2;
+// Contour lines across the field, how strong a line is, and their grey
+const float LINES = 4.0;
+const float STRENGTH = 0.11;
+const vec3 GREY = vec3(0.8);
 
-// A value from 0 to 1 that flows: the window turned towards its middle, then folded five times
+// A value from 0 to 1 that flows: the window turned towards its middle, then folded three times
 float field(vec2 fragCoord) {
     vec2 centred = (fragCoord - 0.5 * iResolution.xy) / length(iResolution.xy);
     float radius = length(centred);
@@ -32,10 +31,9 @@ float field(vec2 fragCoord) {
     float angle = atan(centred.y, centred.x) - TWIST * radius + time * 0.01;
     vec2 p = vec2(cos(angle), sin(angle)) * radius * SCALE;
     float flow = time * 0.06;
-    for (int n = 0; n < 5; n++) {
+    for (int n = 0; n < 3; n++) {
         float k = float(n);
         p += 0.7 * vec2(cos(p.y * 0.9 + flow + k * 1.9), sin(p.x * 0.8 - flow * 0.7 + k * 0.7));
-        p += 0.3 * vec2(sin(p.x * 0.55 + p.y * 0.45 + flow * 0.5), cos(p.y * 0.5 - p.x * 0.35 - flow * 0.4));
     }
     return 0.5 + 0.5 * sin(p.x * 0.75 + cos(p.y * 0.6) * 1.4);
 }
@@ -48,19 +46,13 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     // 1 on the background, 0 on text, the cursor and selections
     float background = 1.0 - smoothstep(0.015, 0.06, distance(term, ground));
 
-    // The contour lines, about a pixel wide at any size, stronger where the field is bright
-    float value = field(fragCoord);
-    float contour = value * LINES;
+    // The contour lines, about a pixel wide at any size, all equally strong
+    float contour = field(fragCoord) * LINES;
     float apart = abs(fract(contour - 0.5) - 0.5) / max(fwidth(contour), 0.0001);
     float line = 1.0 - smoothstep(0.0, 1.2, apart);
-    float bright = smoothstep(0.45, 1.0, value);
 
-    // One tone: the accent with part of its colour taken out
-    float grey = dot(iCursorColor, vec3(0.2126, 0.7152, 0.0722));
-    vec3 tone = mix(vec3(grey), iCursorColor, COLOUR);
-
-    float amount = background * line * (0.4 + 0.6 * bright) * STRENGTH;
-    fragColor = vec4(term.rgb + tone * amount * term.a, term.a);
+    float amount = background * line * STRENGTH;
+    fragColor = vec4(term.rgb + GREY * amount * term.a, term.a);
 }
 "#;
 
@@ -127,7 +119,8 @@ mod tests {
     #[test]
     fn the_shader_has_its_entry_and_no_colours_of_its_own() {
         assert!(GHOSTTY.contains("void mainImage(out vec4 fragColor, in vec2 fragCoord)"));
-        assert!(GHOSTTY.contains("iCursorColor"));
+        // Grey, not the accent of the theme
+        assert!(!GHOSTTY.contains("iCursorColor"));
         assert!(!GHOSTTY.contains('#'));
     }
 
