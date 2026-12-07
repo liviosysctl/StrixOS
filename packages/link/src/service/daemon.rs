@@ -618,9 +618,12 @@ impl control::Handler for Daemon {
     }
 }
 
-/// The QR code of `text` as rows of 0 and 1, drawn by the shell in the theme's colours.
+/// The QR code of `text` as rows of 0 and 1, drawn by the shell in the theme's colours. With the
+/// least error correction: a screen has no damage to make up for, and fewer modules are larger
+/// ones for the camera of the phone.
 fn qr_rows(text: &str) -> Vec<String> {
-    let Ok(code) = qrcode::QrCode::new(text.as_bytes()) else {
+    let Ok(code) = qrcode::QrCode::with_error_correction_level(text.as_bytes(), qrcode::EcLevel::L)
+    else {
         return Vec::new();
     };
     let width = code.width();
