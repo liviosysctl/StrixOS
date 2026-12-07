@@ -12,6 +12,7 @@
     ./theme.nix
     ./ui.nix
     ./desktop.nix
+    ./password-dialogs.nix
     ./tools.nix
     ./fastfetch.nix
     ./terminal.nix

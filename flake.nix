@@ -273,6 +273,9 @@
         # The installer on an empty disk, then the installed disk booted.
         # Needs a clean, committed tree. nix build .#tests.install -L
         install = import ./tests/install.nix { inherit self pkgs; };
+        # The password dialog is started again when polkit restarts.
+        # nix build .#tests.password-dialogs -L
+        password-dialogs = import ./tests/password-dialogs.nix { inherit pkgs; };
       }
       # Secure Boot with OVMF: the signed ISO, an installed machine
       # (nix build .#tests.secure-boot-iso -L, .#tests.secure-boot -L)
