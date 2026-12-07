@@ -1,25 +1,28 @@
 //! The phone as touchpad and keyboard: a virtual pointer (wlr-virtual-pointer-unstable-v1) and
 //! a virtual keyboard (virtual-keyboard-unstable-v1) of the compositor, no root and no uinput.
-//! The keyboard brings its own keymap holding exactly the keys that were typed, so every
-//! character arrives as it was typed, whatever the layout of the real keyboard.
+//! The keyboard has the layout of the desktop's own (layout.rs), which the compositor hands to
+//! every client of the seat.
 
-use std::collections::HashMap;
 use std::io::Write;
-use std::os::fd::{AsFd, FromRawFd, OwnedFd};
+use std::os::fd::{AsFd, AsRawFd, FromRawFd, OwnedFd};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
+use wayland_client::protocol::wl_keyboard::{self, KeymapFormat, WlKeyboard};
 use wayland_client::protocol::wl_pointer::{Axis, AxisSource, ButtonState};
 use wayland_client::protocol::wl_registry::WlRegistry;
-use wayland_client::protocol::wl_seat::WlSeat;
-use wayland_client::{Connection, Dispatch, EventQueue, Proxy, QueueHandle, delegate_noop};
+use wayland_client::protocol::wl_seat::{self, Capability, WlSeat};
+use wayland_client::{Connection, Dispatch, EventQueue, Proxy, QueueHandle, WEnum, delegate_noop};
 use wayland_protocols_misc::zwp_virtual_keyboard_v1::client::zwp_virtual_keyboard_manager_v1::ZwpVirtualKeyboardManagerV1;
 use wayland_protocols_misc::zwp_virtual_keyboard_v1::client::zwp_virtual_keyboard_v1::ZwpVirtualKeyboardV1;
 use wayland_protocols_wlr::virtual_pointer::v1::client::zwlr_virtual_pointer_manager_v1::ZwlrVirtualPointerManagerV1;
 use wayland_protocols_wlr::virtual_pointer::v1::client::zwlr_virtual_pointer_v1::ZwlrVirtualPointerV1;
+use xkbcommon::xkb;
 
 use link::{Key, Modifier, MouseButton};
+
+use crate::layout::{Layout, Stroke, keysym_of_char};
 
 pub enum Action {
     Pointer { dx: f64, dy: f64 },
@@ -70,7 +73,12 @@ fn run(rx: &mpsc::Receiver<Action>) {
     }
 }
 
-struct State;
+/// What the seat tells: whether it has a keyboard, and that keyboard's keymap when it changes.
+#[derive(Default)]
+struct State {
+    keyboard: bool,
+    keymap: Option<String>,
+}
 
 impl Dispatch<WlRegistry, GlobalListContents> for State {
     fn event(
@@ -84,7 +92,69 @@ impl Dispatch<WlRegistry, GlobalListContents> for State {
     }
 }
 
-delegate_noop!(State: ignore WlSeat);
+impl Dispatch<WlSeat, ()> for State {
+    fn event(
+        state: &mut Self,
+        _: &WlSeat,
+        event: wl_seat::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        if let wl_seat::Event::Capabilities {
+            capabilities: WEnum::Value(capabilities),
+        } = event
+        {
+            state.keyboard = capabilities.contains(Capability::Keyboard);
+        }
+    }
+}
+
+impl Dispatch<WlKeyboard, ()> for State {
+    fn event(
+        state: &mut Self,
+        _: &WlKeyboard,
+        event: wl_keyboard::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        if let wl_keyboard::Event::Keymap {
+            format: WEnum::Value(KeymapFormat::XkbV1),
+            fd,
+            size,
+        } = event
+        {
+            state.keymap = read_keymap(&fd, size as usize).or(state.keymap.take());
+        }
+    }
+}
+
+/// The text of a keymap a compositor shares: mapped privately, as the protocol asks.
+fn read_keymap(fd: &OwnedFd, size: usize) -> Option<String> {
+    if size == 0 {
+        return None;
+    }
+    let map = unsafe {
+        libc::mmap(
+            std::ptr::null_mut(),
+            size,
+            libc::PROT_READ,
+            libc::MAP_PRIVATE,
+            fd.as_raw_fd(),
+            0,
+        )
+    };
+    if map == libc::MAP_FAILED {
+        return None;
+    }
+    let bytes = unsafe { std::slice::from_raw_parts(map.cast::<u8>(), size) };
+    let text = bytes.split(|b| *b == 0).next().unwrap_or_default();
+    let text = std::str::from_utf8(text).ok().map(str::to_owned);
+    unsafe { libc::munmap(map, size) };
+    text
+}
+
 delegate_noop!(State: ZwlrVirtualPointerManagerV1);
 delegate_noop!(State: ZwlrVirtualPointerV1);
 delegate_noop!(State: ZwpVirtualKeyboardManagerV1);
@@ -95,9 +165,10 @@ type Error = Box<dyn std::error::Error>;
 struct Devices {
     conn: Connection,
     queue: EventQueue<State>,
+    state: State,
     pointer: ZwlrVirtualPointerV1,
     keyboard: ZwpVirtualKeyboardV1,
-    keymap: Keymap,
+    layout: Layout,
     start: Instant,
 }
 
@@ -110,23 +181,41 @@ impl Devices {
         let conn = Connection::connect_to_env()?;
         let (globals, mut queue) = registry_queue_init::<State>(&conn)?;
         let qh = queue.handle();
+        let mut state = State::default();
         let seat: WlSeat = globals.bind(&qh, 1..=9, ())?;
         let pointers: ZwlrVirtualPointerManagerV1 = globals.bind(&qh, 1..=2, ())?;
         let keyboards: ZwpVirtualKeyboardManagerV1 = globals.bind(&qh, 1..=1, ())?;
+        queue.roundtrip(&mut state)?;
+        // the keymap of the desktop's keyboard, before a keyboard of ours joins the seat
+        if state.keyboard {
+            seat.get_keyboard(&qh, ());
+            queue.roundtrip(&mut state)?;
+        }
+        let layout = state
+            .keymap
+            .take()
+            .and_then(Layout::new)
+            .or_else(Layout::fallback)
+            .ok_or("no keyboard layout")?;
         let pointer = pointers.create_virtual_pointer(Some(&seat), &qh, ());
         let keyboard = keyboards.create_virtual_keyboard(&seat, &qh, ());
         let mut devices = Self {
             conn,
-            queue: {
-                queue.roundtrip(&mut State)?;
-                queue
-            },
+            queue,
+            state,
             pointer,
             keyboard,
-            keymap: Keymap::default(),
+            layout,
             start: Instant::now(),
         };
         devices.upload()?;
+        // a seat that only now got a keyboard has more to tell
+        if !devices.state.keyboard {
+            devices.queue.roundtrip(&mut devices.state)?;
+            if devices.state.keyboard {
+                seat.get_keyboard(&qh, ());
+            }
+        }
         Ok(devices)
     }
 
@@ -168,45 +257,65 @@ impl Devices {
                 self.pointer.frame();
             }
             Action::Type(text) => {
+                self.follow()?;
                 for c in text.chars() {
-                    let name = match c {
-                        '\n' => "Return".to_owned(),
-                        '\t' => "Tab".to_owned(),
-                        c if c.is_control() => continue,
-                        c => keysym_of_char(c),
-                    };
-                    self.tap(&name, 0)?;
+                    if c.is_control() && c != '\n' && c != '\t' {
+                        continue;
+                    }
+                    self.tap(keysym_of_char(c), 0)?;
                 }
             }
             Action::Key { key, modifiers } => {
-                let mask = modifiers.iter().fold(0u32, |m, x| {
-                    m | match x {
-                        Modifier::Shift => 1,
-                        Modifier::Ctrl => 4,
-                        Modifier::Alt => 8,
-                        Modifier::Super => 64,
+                self.follow()?;
+                let mods = self.layout.mods;
+                let held = modifiers.iter().fold(0, |held, modifier| {
+                    held | match modifier {
+                        Modifier::Shift => mods.shift,
+                        Modifier::Ctrl => mods.ctrl,
+                        Modifier::Alt => mods.alt,
+                        Modifier::Super => mods.logo,
                     }
                 });
-                self.tap(&keysym_of_key(&key), mask)?;
+                self.tap(keysym_of_key(&key), held)?;
             }
         }
         self.conn.flush()?;
         Ok(())
     }
 
-    /// Presses and releases the key that carries `keysym`, with the modifiers in `mask` held.
-    fn tap(&mut self, keysym: &str, mask: u32) -> Result<(), Error> {
-        let (code, changed) = self.keymap.code(keysym);
+    /// Takes over the desktop's layout when it changed (another language was chosen).
+    fn follow(&mut self) -> Result<(), Error> {
+        self.queue.roundtrip(&mut self.state)?;
+        let Some(text) = self.state.keymap.take() else {
+            return Ok(());
+        };
+        if self.layout.is(&text) {
+            return Ok(());
+        }
+        if let Some(layout) = Layout::new(text) {
+            self.layout = layout;
+            self.upload()?;
+        }
+        Ok(())
+    }
+
+    /// Presses and releases the key that types `sym`, with the modifiers in `held` held too.
+    /// A character no key can take is left out.
+    fn tap(&mut self, sym: xkb::Keysym, held: u32) -> Result<(), Error> {
+        let Some((Stroke { code, mods }, changed)) = self.layout.stroke(sym) else {
+            return Ok(());
+        };
         if changed {
             self.upload()?;
         }
-        if mask != 0 {
-            self.keyboard.modifiers(mask, 0, 0, 0);
+        let mods = mods | held;
+        if mods != 0 {
+            self.keyboard.modifiers(mods, 0, 0, 0);
         }
         // the protocol counts evdev codes, eight below the codes of the keymap
         self.keyboard.key(self.time(), code - 8, 1);
         self.keyboard.key(self.time(), code - 8, 0);
-        if mask != 0 {
+        if mods != 0 {
             self.keyboard.modifiers(0, 0, 0, 0);
         }
         self.conn.flush()?;
@@ -215,7 +324,7 @@ impl Devices {
     }
 
     fn upload(&mut self) -> Result<(), Error> {
-        let text = self.keymap.text();
+        let text = self.layout.text();
         let fd = unsafe { libc::memfd_create(c"keymap".as_ptr(), libc::MFD_CLOEXEC) };
         if fd < 0 {
             return Err(std::io::Error::last_os_error().into());
@@ -227,93 +336,28 @@ impl Devices {
         let size = u32::try_from(text.len() + 1)?;
         // format 1: XKB_V1
         self.keyboard.keymap(1, file.as_fd(), size);
-        self.queue.roundtrip(&mut State)?;
+        self.queue.roundtrip(&mut self.state)?;
         Ok(())
     }
 }
 
-/// Codes 9 to 255 handed out to keysyms as they are needed.
-#[derive(Default)]
-struct Keymap {
-    codes: HashMap<String, u32>,
-}
-
-impl Keymap {
-    /// The code of `keysym` and whether the keymap had to grow for it.
-    fn code(&mut self, keysym: &str) -> (u32, bool) {
-        if let Some(code) = self.codes.get(keysym) {
-            return (*code, false);
-        }
-        if self.codes.len() >= 247 {
-            self.codes.clear();
-        }
-        let code = 9 + self.codes.len() as u32;
-        self.codes.insert(keysym.to_owned(), code);
-        (code, true)
-    }
-
-    fn text(&self) -> String {
-        let mut keys: Vec<(&String, &u32)> = self.codes.iter().collect();
-        keys.sort_by_key(|(_, code)| **code);
-        let mut codes = String::new();
-        let mut symbols = String::new();
-        for (keysym, code) in keys {
-            codes.push_str(&format!("<K{code}> = {code};\n"));
-            symbols.push_str(&format!("key <K{code}> {{ [ {keysym} ] }};\n"));
-        }
-        format!(
-            "xkb_keymap {{\n\
-             xkb_keycodes \"link\" {{ minimum = 8; maximum = 255;\n{codes}}};\n\
-             xkb_types \"link\" {{ include \"complete\" }};\n\
-             xkb_compatibility \"link\" {{ include \"complete\" }};\n\
-             xkb_symbols \"link\" {{\n{symbols}}};\n\
-             }};\n"
-        )
-    }
-}
-
-fn keysym_of_char(c: char) -> String {
-    match c {
-        ' ' => "space".into(),
-        c if c.is_ascii_alphanumeric() => c.to_string(),
-        c => format!("U{:04X}", c as u32),
-    }
-}
-
-fn keysym_of_key(key: &Key) -> String {
+fn keysym_of_key(key: &Key) -> xkb::Keysym {
     match key {
-        Key::Enter => "Return".into(),
-        Key::Backspace => "BackSpace".into(),
-        Key::Delete => "Delete".into(),
-        Key::Tab => "Tab".into(),
-        Key::Escape => "Escape".into(),
-        Key::Space => "space".into(),
-        Key::Up => "Up".into(),
-        Key::Down => "Down".into(),
-        Key::Left => "Left".into(),
-        Key::Right => "Right".into(),
-        Key::Home => "Home".into(),
-        Key::End => "End".into(),
-        Key::PageUp => "Prior".into(),
-        Key::PageDown => "Next".into(),
-        Key::F(n) => format!("F{}", (*n).clamp(1, 12)),
-        Key::Char(c) if c.is_ascii_alphanumeric() => c.to_ascii_lowercase().to_string(),
-        Key::Char(c) => keysym_of_char(*c),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn keymap_grows_and_names_unicode() {
-        let mut keymap = Keymap::default();
-        assert_eq!(keymap.code("a"), (9, true));
-        assert_eq!(keymap.code("a"), (9, false));
-        assert_eq!(keysym_of_char('ä'), "U00E4");
-        assert_eq!(keysym_of_key(&Key::Char('C')), "c");
-        let text = keymap.text();
-        assert!(text.contains("<K9> = 9;") && text.contains("key <K9> { [ a ] };"));
+        Key::Enter => xkb::Keysym::Return,
+        Key::Backspace => xkb::Keysym::BackSpace,
+        Key::Delete => xkb::Keysym::Delete,
+        Key::Tab => xkb::Keysym::Tab,
+        Key::Escape => xkb::Keysym::Escape,
+        Key::Space => xkb::Keysym::space,
+        Key::Up => xkb::Keysym::Up,
+        Key::Down => xkb::Keysym::Down,
+        Key::Left => xkb::Keysym::Left,
+        Key::Right => xkb::Keysym::Right,
+        Key::Home => xkb::Keysym::Home,
+        Key::End => xkb::Keysym::End,
+        Key::PageUp => xkb::Keysym::Page_Up,
+        Key::PageDown => xkb::Keysym::Page_Down,
+        Key::F(n) => xkb::Keysym::new(xkb::Keysym::F1.raw() + u32::from((*n).clamp(1, 12)) - 1),
+        Key::Char(c) => keysym_of_char(c.to_ascii_lowercase()),
     }
 }
