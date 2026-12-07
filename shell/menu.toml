@@ -788,7 +788,7 @@ desk = "question"
 
 [[binding]]
 id = "desk-replay"
-title = "Lights on again"
+title = "Wall forward again"
 group = "Desktop 0"
 target = "Desk"
 keys = "Super Alt R"

@@ -162,7 +162,7 @@ Singleton {
         function ask(text: string): void { root.pressed({ name: "", keys: "", title: "Ask GLaDOS", act: "ask", arg: text, run: [] }) }
         function open(plate: int): void { root.pressed({ name: "", keys: "", title: "Open a plate", act: "open", arg: String(plate), run: [] }) }
         function back(): void { root.pressed({ name: "", keys: "", title: "Back to the desk", act: "back", arg: "", run: [] }) }
-        function replay(): void { root.pressed({ name: "", keys: "", title: "Lights on again", act: "replay", arg: "", run: [] }) }
+        function replay(): void { root.pressed({ name: "", keys: "", title: "Wall forward again", act: "replay", arg: "", run: [] }) }
         function keys(): string { return JSON.stringify(root.keys) }
         /// As if the key with this name was pressed (desk-open-3, own-lights)
         function press(name: string): void {
