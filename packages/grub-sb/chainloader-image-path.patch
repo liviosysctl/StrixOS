@@ -1,0 +1,91 @@
+efi/chainloader: load an image the shim loader verified with its path
+
+Under Secure Boot with shim 16, the shim_lock verifier loads the image
+through shim's loader protocol from a buffer, without a device path, and
+the chainloader reuses that handle. shim then leaves the file path of
+the loaded image empty and installs an empty loaded image device path.
+The boot manager of Windows walks its file path to find its own folder
+and never reaches an end: the screen stays on GRUB.
+
+Drop that image and load it again through the same loader, now with the
+device path the chainloader already builds. shim verifies the buffer a
+second time and fills in the device, the file path and the loaded image
+device path, which is the state the firmware makes without Secure Boot.
+shim's unload frees the image but leaves its handle behind, so the
+handle's protocols are taken away here.
+
+The bug: upstream GRUB work item 37, shim issue 802, Debian #1137247
+(fixed there in grub2 2.14-3, "efi: set loaded image device path to
+fix Windows bootmgfw hang"). This is an own patch with the same aim.
+
+--- a/grub-core/loader/efi/chainloader.c	2026-12-07 21:53:41.482346355 +0100
++++ b/grub-core/loader/efi/chainloader.c	2026-12-07 21:57:19.375767078 +0100
+@@ -46,6 +46,47 @@
+ 
+ static grub_dl_t my_mod;
+ 
++static grub_guid_t loaded_image_guid = GRUB_EFI_LOADED_IMAGE_GUID;
++static grub_guid_t loaded_image_device_path_guid =
++  { 0xbc62157e, 0x3e33, 0x4fec,
++    { 0x99, 0x20, 0x2d, 0x3b, 0x36, 0xd7, 0x50, 0xdf }
++  };
++/* What shim's loader puts on the handle of an image it loaded */
++static grub_guid_t shim_loaded_image_guid =
++  { 0x6e6baeb8, 0x7108, 0x4179,
++    { 0x94, 0x9d, 0xa3, 0x49, 0x34, 0x15, 0xec, 0x97 }
++  };
++
++/*
++ * Unloads the image the shim loader made while it verified the file. shim
++ * frees the image but leaves the handle and its protocols behind, so those
++ * are taken away here: the image started next is then the only loaded image
++ * of this file. A firmware image handle is gone with the unload.
++ */
++static void
++drop_verified_image (grub_efi_handle_t handle)
++{
++  grub_efi_boot_services_t *b = grub_efi_system_table->boot_services;
++  void *shim_image, *loaded_image, *device_path;
++
++  shim_image = grub_efi_open_protocol (handle, &shim_loaded_image_guid,
++				       GRUB_EFI_OPEN_PROTOCOL_GET_PROTOCOL);
++  loaded_image = grub_efi_open_protocol (handle, &loaded_image_guid,
++					 GRUB_EFI_OPEN_PROTOCOL_GET_PROTOCOL);
++  device_path = grub_efi_open_protocol (handle, &loaded_image_device_path_guid,
++					GRUB_EFI_OPEN_PROTOCOL_GET_PROTOCOL);
++
++  grub_efi_unload_image (handle);
++
++  /* Only the addresses are compared, nothing is read through them. */
++  if (shim_image != NULL && loaded_image != NULL)
++    b->uninstall_multiple_protocol_interfaces (handle,
++					       &shim_loaded_image_guid, shim_image,
++					       &loaded_image_guid, loaded_image,
++					       &loaded_image_device_path_guid, device_path,
++					       NULL);
++}
++
+ static grub_err_t
+ grub_chainloader_unload (void *context)
+ {
+@@ -339,6 +380,20 @@
+ #endif
+ 
+   image_handle = grub_efi_get_last_verified_image_handle ();
++  if (image_handle != NULL && file_path != NULL)
++    {
++      /*
++       * The shim loader verified the file from a buffer, without a device
++       * path, so that image has no file path and an empty loaded image
++       * device path. An image that walks its file path, as the boot manager
++       * of Windows does, then never finds the end. Load the image again
++       * below, this time with its device path: the loader verifies it once
++       * more and fills in the device, the file path and the loaded image
++       * device path itself, as the firmware does without Secure Boot.
++       */
++      drop_verified_image (image_handle);
++      image_handle = NULL;
++    }
+   if (image_handle == NULL)
+     {
+       status = grub_efi_load_image (0, grub_efi_image_handle, file_path,

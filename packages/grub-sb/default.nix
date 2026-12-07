@@ -46,6 +46,13 @@ grub2_efi.overrideAttrs (old: {
     # Upstream commit 26beaa3b, backported to 2.14 (without the pl011 driver,
     # which 2.14 does not have).
     ./CVE-2026-97876.patch
+    # Windows from the menu under Secure Boot: with shim 16 the screen stayed
+    # on GRUB for good. The image shim had verified came without its file
+    # path, and Windows' boot manager walks that path. The chainloader now
+    # loads the image again with its path. A bug of GRUB 2.14 (work item 37
+    # upstream, fixed in Debian's 2.14-3); drop the patch once nixpkgs has a
+    # GRUB with the fix.
+    ./chainloader-image-path.patch
   ];
 
   nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ makeWrapper ];
