@@ -115,7 +115,7 @@ Scope {
             color: Theme.background
 
             // Unlocking: everything grows a little and fades, then the session comes back. The
-            // stage of the lock: its buttons lean toward the pointer
+            // stage of the lock: a press runs across its buttons
             Stage {
                 id: scene
                 anchors.fill: parent

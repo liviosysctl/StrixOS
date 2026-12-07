@@ -17,7 +17,7 @@
     # module (import Aperture) and its typeface. Only data, so not read as a flake. Moves with
     # every update (update.yml).
     strix-aperture = {
-      url = "github:liviosysctl/strix-aperture";
+      url = "github:liviosysctl/StrixUI-Assist";
       flake = false;
     };
     # Which package holds a command, looked up without building the index on the machine: it

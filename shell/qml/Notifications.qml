@@ -41,7 +41,7 @@ PanelWindow {
         }
     }
 
-    // Where the pointer is: a message under it rises toward it, a press runs across the others
+    // Where the pointer is: a press on a message runs across the others
     Stage {
         anchors.fill: parent
 

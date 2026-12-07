@@ -126,7 +126,7 @@ Scope {
 
             // The strip the pointer has to reach: the tab at rest, the whole dock and the gap up to
             // its panel once it is out. The dock is its child, so its symbols keep the hover. It is
-            // the stage of the dock: its symbols lean toward the pointer, a press runs along them.
+            // the stage of the dock: a press runs along its symbols.
             Stage {
                 id: edge
                 anchors.bottom: parent.bottom

@@ -144,7 +144,7 @@ Scope {
             color: Theme.smoke(Theme.surface)
             onVisibleChanged: if (!visible) root.open = false
 
-            // The stage of Settings: its controls lean toward the pointer, a press runs across the page
+            // The stage of Settings: a press runs across the page
             Stage {
                 anchors.fill: parent
 

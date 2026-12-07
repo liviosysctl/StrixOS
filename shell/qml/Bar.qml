@@ -235,8 +235,8 @@ Scope {
             /// How far a group of the bar has lifted away (0 to 1); later groups follow
             function lifted(turn) { return Math.max(0, Math.min(1, Look.topGone * 1.5 - turn * 0.25)) }
 
-            // Everything that is seen, on one stage: the buttons lean toward the pointer and a press
-            // runs across the bar (StrixUI, motion.md). The keys the bar gets while something hangs
+            // Everything that is seen, on one stage: a press runs across the bar (StrixUI,
+            // motion.md). The keys the bar gets while something hangs
             // from it go to Popups from here, whichever button has the focus
             Stage {
                 anchors.fill: parent
