@@ -1,6 +1,7 @@
 //! A stand-in for the machine in the tests of the update: it does what a case says and notes
 //! what was asked of it.
 
+use crate::events::Stage;
 use crate::world::World;
 use serde_json::{Value, json};
 use std::fs;
@@ -23,6 +24,8 @@ pub struct Stand {
     pub rebuild_fails: bool,
     pub desktop_fails: bool,
     pub asked: Vec<String>,
+    /// The steps it was told of
+    pub stages: Vec<Stage>,
 }
 
 impl Stand {
@@ -51,12 +54,18 @@ impl World for Stand {
         !self.theme_fails
     }
 
-    fn newest(&mut self, _lock: &Path) -> Result<Vec<String>, ()> {
-        Ok(Vec::new())
+    fn newest(&mut self, _lock: &Path, target: Option<&str>) -> Result<Vec<String>, ()> {
+        Ok(target.into_iter().map(str::to_string).collect())
     }
 
-    fn fetch(&mut self, _pin: &[String]) -> bool {
-        self.asked.push("nix".to_string());
+    fn fetch(&mut self, pin: &[String]) -> bool {
+        self.asked.push(
+            ["nix"]
+                .into_iter()
+                .chain(pin.iter().map(String::as_str))
+                .collect::<Vec<_>>()
+                .join(" "),
+        );
         if self.nix_fails {
             return false;
         }
@@ -89,4 +98,10 @@ impl World for Stand {
     fn interrupted(&self) -> bool {
         false
     }
+
+    fn stage(&mut self, stage: Stage) {
+        self.stages.push(stage);
+    }
+
+    fn say(&mut self, _text: &str) {}
 }

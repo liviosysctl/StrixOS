@@ -10,10 +10,12 @@
 mod apps;
 mod checks;
 mod doctor;
+mod events;
 mod generations;
 mod interrupt;
 mod lock;
 mod machine;
+mod nixlog;
 mod probe;
 mod rebuild;
 mod report;
@@ -21,8 +23,8 @@ mod run;
 mod scratch;
 #[cfg(test)]
 mod stand;
+mod tui;
 mod update;
-mod watch;
 mod world;
 
 use std::path::Path;

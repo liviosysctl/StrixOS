@@ -17,6 +17,9 @@ let
     LOCK_FILE = "/run/${branding.id}/rebuild.lock";
   };
 
+  # Where an update that runs as a service tells how it goes, for its interface in the terminal
+  eventsFile = "/run/${branding.id}/update.events";
+
   tools = pkgs.callPackage ../../packages/tools { };
 
   # <id>-<name>: the program under the name of one tool, with what that tool reads from its
@@ -72,7 +75,8 @@ let
     ];
     extraEnv = {
       REBUILD = lib.getExe rebuild;
-      UPDATE_UNIT = "${branding.id}-update.service";
+      GENERATIONS = lib.getExe generations;
+      EVENTS_FILE = eventsFile;
       UPDATE_CHECK_UNIT = "${branding.id}-update-check.service";
     }
     # The shell of the desktop is restarted and asked whether it works; if not, the update goes back.
@@ -133,19 +137,27 @@ in
       doctor
     ];
 
-    # The update the shell starts (the bar, Settings): polkit asks for the password in the
-    # shell's own window first, then this runs as root, and a terminal shows it with
-    # `<id>-update --watch`. The switch it does never restarts it, and closing the terminal or
-    # the restart of the shell at its end does not stop it.
-    systemd.services."${branding.id}-update" = lib.mkIf config.${branding.id}.tools.enable {
-      description = "Update ${branding.name}";
-      restartIfChanged = false;
-      environment = config.nix.envVars // config.networking.proxy.envVars // { HOME = "/root"; };
-      serviceConfig = {
-        Type = "oneshot";
-        ExecStart = lib.getExe update;
+    # The update as a service: what the interface of `<id>-update` and the shell (the bar,
+    # Settings) start, after polkit asked for the password. It runs as root and tells how it
+    # goes in ${eventsFile}, which the interface follows. The switch it does never restarts
+    # it, and closing the terminal or the restart of the shell at its end does not stop it.
+    # <id>-update@<commit> goes to that commit instead of the newest.
+    systemd.services =
+      let
+        service = target: {
+          description = "Update ${branding.name}";
+          restartIfChanged = false;
+          environment = config.nix.envVars // config.networking.proxy.envVars // { HOME = "/root"; };
+          serviceConfig = {
+            Type = "oneshot";
+            ExecStart = "${lib.getExe update} --service${target}";
+          };
+        };
+      in
+      lib.mkIf config.${branding.id}.tools.enable {
+        "${branding.id}-update" = service "";
+        "${branding.id}-update@" = service " %i";
       };
-    };
 
     # Reachable for tests: nix build .#nixosConfigurations.<name>.config.system.build.distroTools.apps
     system.build.distroTools = {

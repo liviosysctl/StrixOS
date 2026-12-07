@@ -6,6 +6,7 @@
 {
   lib,
   rustPlatform,
+  gitMinimal,
 }:
 
 let
@@ -24,6 +25,9 @@ rustPlatform.buildRustPackage {
     ];
   };
   cargoLock.lockFile = ./Cargo.lock;
+
+  # The interface of the update reads a history of commits: its test makes one
+  nativeCheckInputs = [ gitMinimal ];
 
   meta = {
     inherit (cargo.package) description;

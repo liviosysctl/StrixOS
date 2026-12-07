@@ -1,6 +1,6 @@
 # Own commands for Search: one file per command. `{id}` stands for the distro id.
 name = "{id}-update"
-description = "Fetch the latest release and every theme repository, and switch to them"
+description = "See what is new and update: the distribution and every theme repository"
 words = ["update", "upgrade", "new", "version"]
 root = true
 bare = true

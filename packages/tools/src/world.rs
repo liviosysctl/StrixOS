@@ -2,24 +2,27 @@
 //! and the firmware. Behind a trait, so the decisions of the update are tested without any of
 //! them (update_tests.rs).
 
+use crate::events::{Event, Sink, Stage};
 use crate::machine::{Machine, setting};
+use crate::nixlog;
 use crate::update::Files;
-use crate::{Failure, interrupt, lock, run};
+use crate::{Failure, Outcome, interrupt, lock, run};
 use serde_json::Value;
 use std::fs;
+use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::thread::sleep;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 pub trait World {
     /// Whether this system has themes at all (a server has no theme engine)
     fn has_themes(&self) -> bool;
     /// Fetches the theme repositories, or the one named; false when not every one could be
     fn update_themes(&mut self, only: Option<&str>) -> bool;
-    /// The commit the distribution's branch stands at, as options for `nix flake update`;
-    /// an error when GitHub cannot be reached
-    fn newest(&mut self, lock: &Path) -> Result<Vec<String>, ()>;
+    /// The commit to go to, as options for `nix flake update`: `target`, else the one the
+    /// distribution's branch stands at; an error when GitHub cannot be reached
+    fn newest(&mut self, lock: &Path, target: Option<&str>) -> Result<Vec<String>, ()>;
     /// `nix flake update` with those options
     fn fetch(&mut self, pin: &[String]) -> bool;
     fn rebuild(&mut self, args: &[&str]) -> bool;
@@ -31,6 +34,10 @@ pub trait World {
     fn firmware(&mut self);
     fn watch_interrupts(&mut self);
     fn interrupted(&self) -> bool;
+    /// The step the update is at, for whoever follows it
+    fn stage(&mut self, stage: Stage);
+    /// A line of the update itself
+    fn say(&mut self, text: &str);
 }
 
 /// The shell of the desktop: its unit, and how to ask it whether the screen is locked
@@ -49,10 +56,16 @@ pub struct System {
     fwupdmgr: Option<String>,
     /// Whose shell was started again
     restarted: Vec<String>,
+    /// Where the update tells how it goes, when it runs as a service
+    events: Option<Sink>,
 }
 
 impl System {
-    pub fn from_env(machine: Machine, files: &Files) -> Result<System, Failure> {
+    pub fn from_env(
+        machine: Machine,
+        files: &Files,
+        events: Option<Sink>,
+    ) -> Result<System, Failure> {
         // A server has no desktop module, so no shell to ask
         let desktop = setting("SHELL_UNIT").map(|unit| Desktop {
             unit,
@@ -67,12 +80,146 @@ impl System {
             desktop,
             fwupdmgr: setting("FWUPDMGR"),
             restarted: Vec::new(),
+            events,
         })
+    }
+
+    /// How the update ended, for whoever follows it
+    pub fn end(&mut self, outcome: &Outcome) {
+        let (code, message) = match outcome {
+            Ok(code) => (*code, String::new()),
+            Err(failure) => (failure.code, failure.message.clone()),
+        };
+        self.tell(Event::End { code, message });
+    }
+
+    fn tell(&mut self, event: Event) {
+        if let Some(events) = &mut self.events {
+            events.send(&event);
+        }
+    }
+
+    /// Runs a program of the update. Followed, what it prints becomes lines of the update;
+    /// else it has the terminal.
+    fn run(&mut self, mut command: Command) -> bool {
+        if self.events.is_none() {
+            return command.status().is_ok_and(|status| status.success());
+        }
+        let Some((mut child, output)) = piped(command) else {
+            return false;
+        };
+        for line in lines(output) {
+            self.say(&line);
+        }
+        child.wait().is_ok_and(|status| status.success())
+    }
+
+    /// Builds the new system where the build can be followed: nixos-rebuild then finds it
+    /// built and only has to switch to it
+    fn build(&mut self) -> bool {
+        let mut command = Command::new("nix");
+        command
+            .args([
+                "build",
+                &self.machine.system(".config.system.build.toplevel"),
+            ])
+            .args(["--no-link", "--log-format", "internal-json", "--verbose"]);
+        let Some((mut child, output)) = piped(command) else {
+            return false;
+        };
+        let mut build = nixlog::Build::default();
+        let mut told = Instant::now();
+        let mut pending = false;
+        for line in lines(output) {
+            let read = build.read(&line);
+            if let Some(line) = read.line {
+                self.tell(Event::Line(line));
+            }
+            pending |= read.moved;
+            // Nix reports many times a second
+            if pending && told.elapsed() >= Duration::from_millis(150) {
+                self.tell(Event::Progress(build.progress().clone()));
+                told = Instant::now();
+                pending = false;
+            }
+        }
+        self.tell(Event::Progress(build.progress().clone()));
+        child.wait().is_ok_and(|status| status.success())
     }
 
     fn restart_shell(unit: &str, user: &str) -> bool {
         let machine = format!("--machine={user}@.host");
         run::ok("systemctl", &[&machine, "--user", "restart", unit])
+    }
+}
+
+/// Starts a program with what it prints and complains about in one pipe
+fn piped(mut command: Command) -> Option<(std::process::Child, std::io::PipeReader)> {
+    let (output, input) = std::io::pipe().ok()?;
+    command
+        .stdin(Stdio::null())
+        .stdout(input.try_clone().ok()?)
+        .stderr(input);
+    let child = command.spawn().ok()?;
+    // `command` holds the writing ends until here: the pipe ends when the program does
+    drop(command);
+    Some((child, output))
+}
+
+fn lines(output: std::io::PipeReader) -> impl Iterator<Item = String> {
+    BufReader::new(output)
+        .split(b'\n')
+        .map_while(Result::ok)
+        .map(|line| String::from_utf8_lossy(&line).trim_end().to_string())
+}
+
+/// Where a machine gets the distribution from, and the commit it runs
+pub struct Source {
+    pub owner: String,
+    pub repo: String,
+    pub branch: String,
+    pub rev: String,
+}
+
+impl Source {
+    /// From flake.lock, with the branch flake.nix names: after its url changed (stable to
+    /// main), flake.lock still names the old one until the next update. `None` for a machine
+    /// that does not follow a branch on GitHub.
+    pub fn of(machine: &Machine, lock: &Path) -> Option<Source> {
+        let attr = &machine.attr;
+        let read = fs::read_to_string(lock).ok();
+        let locked = read.and_then(|text| serde_json::from_str::<Value>(&text).ok())?;
+        let key = locked["nodes"]["root"]["inputs"][attr].as_str()?;
+        let node = &locked["nodes"][key];
+        let text = |name: &str| {
+            node["original"][name]
+                .as_str()
+                .unwrap_or_default()
+                .to_string()
+        };
+        let mut github = node["original"]["type"] == "github";
+        let (mut owner, mut repo, mut branch) = (text("owner"), text("repo"), text("ref"));
+
+        let flake = machine.config_dir.join("flake.nix");
+        let expression = format!("(import {}).inputs.{attr}.url", flake.display());
+        let declared = run::read("nix", &["eval", "--raw", "--impure", "--expr", &expression]);
+        if let Some((o, r, b)) = github_url(&declared) {
+            github = true;
+            (owner, repo, branch) = (o.to_string(), r.to_string(), b.to_string());
+        }
+        (github && !branch.is_empty()).then(|| Source {
+            owner,
+            repo,
+            branch,
+            rev: node["locked"]["rev"]
+                .as_str()
+                .unwrap_or_default()
+                .to_string(),
+        })
+    }
+
+    pub fn url(&self) -> String {
+        format!("https://github.com/{}/{}", self.owner, self.repo)
     }
 }
 
@@ -106,72 +253,63 @@ impl World for System {
         let Some(theme) = &self.theme_command else {
             return false;
         };
-        Command::new(theme)
+        let mut command = Command::new(theme);
+        command
             .env("REPOS_FILE", &self.repos)
             .args(["repos", "update"])
-            .args(only)
-            .status()
-            .is_ok_and(|status| status.success())
+            .args(only);
+        self.run(command)
     }
 
     /// Asked from the Git server of GitHub and handed to Nix. By itself Nix asks the API of
     /// GitHub, which answers one address only 60 times an hour (a school or an office shares
     /// one), and takes its last answer for the newest when it gets none.
-    fn newest(&mut self, lock: &Path) -> Result<Vec<String>, ()> {
-        let attr = &self.machine.attr;
-        let read = fs::read_to_string(lock).ok();
-        let Some(locked) = read.and_then(|text| serde_json::from_str::<Value>(&text).ok()) else {
+    fn newest(&mut self, lock: &Path, target: Option<&str>) -> Result<Vec<String>, ()> {
+        let Some(source) = Source::of(&self.machine, lock) else {
             return Ok(Vec::new());
         };
-        let Some(key) = locked["nodes"]["root"]["inputs"][attr].as_str() else {
-            return Ok(Vec::new());
+        let rev = match target {
+            Some(rev) => rev.to_string(),
+            None => {
+                let heads = format!("refs/heads/{}", source.branch);
+                let tags = format!("refs/tags/{}", source.branch);
+                let answer = run::read("git", &["ls-remote", &source.url(), &heads, &tags]);
+                answer.split_whitespace().next().ok_or(())?.to_string()
+            }
         };
-        let original = &locked["nodes"][key]["original"];
-        let text = |name: &str| original[name].as_str().unwrap_or_default().to_string();
-        let mut github = original["type"] == "github";
-        let (mut owner, mut repo, mut branch) = (text("owner"), text("repo"), text("ref"));
-
-        // The branch flake.nix names counts: after its url changed (stable to main), flake.lock
-        // still names the old one until the next update
-        let flake = self.machine.config_dir.join("flake.nix");
-        let expression = format!("(import {}).inputs.{attr}.url", flake.display());
-        let declared = run::read("nix", &["eval", "--raw", "--impure", "--expr", &expression]);
-        if let Some((o, r, b)) = github_url(&declared) {
-            github = true;
-            (owner, repo, branch) = (o.to_string(), r.to_string(), b.to_string());
-        }
-        if !github || branch.is_empty() {
-            return Ok(Vec::new());
-        }
-
-        let url = format!("https://github.com/{owner}/{repo}");
-        let heads = format!("refs/heads/{branch}");
-        let tags = format!("refs/tags/{branch}");
-        let answer = run::read("git", &["ls-remote", &url, &heads, &tags]);
-        let rev = answer.split_whitespace().next().ok_or(())?;
+        let to = format!("github:{}/{}/{rev}", source.owner, source.repo);
+        self.tell(Event::Target {
+            from: source.rev,
+            to: rev,
+        });
         Ok(vec![
             "--override-input".to_string(),
-            attr.clone(),
-            format!("github:{owner}/{repo}/{rev}"),
+            self.machine.attr.clone(),
+            to,
         ])
     }
 
     fn fetch(&mut self, pin: &[String]) -> bool {
         // --refresh: Nix remembers for an hour what it fetched
-        Command::new("nix")
+        let mut command = Command::new("nix");
+        command
             .args(["flake", "update", "--refresh", "--flake"])
             .arg(&self.machine.config_dir)
-            .args(pin)
-            .status()
-            .is_ok_and(|status| status.success())
+            .args(pin);
+        self.run(command)
     }
 
     fn rebuild(&mut self, args: &[&str]) -> bool {
-        Command::new(&self.rebuild)
-            .args(args)
-            .env(lock::HELD, "1")
-            .status()
-            .is_ok_and(|status| status.success())
+        if self.events.is_some() && args == ["switch"] {
+            self.stage(Stage::Build);
+            if !self.build() {
+                return false;
+            }
+            self.stage(Stage::Switch);
+        }
+        let mut command = Command::new(&self.rebuild);
+        command.args(args).env(lock::HELD, "1");
+        self.run(command)
     }
 
     /// For everyone at the desktop the shell is started again, which also shows the new version
@@ -220,7 +358,7 @@ impl World for System {
             return;
         };
         if run::quiet(fwupdmgr, &["refresh"]) && run::quiet(fwupdmgr, &["get-updates"]) {
-            println!("New firmware is available: fwupdmgr update installs it.");
+            self.say("New firmware is available: fwupdmgr update installs it.");
         }
     }
 
@@ -231,11 +369,30 @@ impl World for System {
     fn interrupted(&self) -> bool {
         interrupt::pending()
     }
+
+    fn stage(&mut self, stage: Stage) {
+        self.tell(Event::Stage(stage));
+    }
+
+    fn say(&mut self, text: &str) {
+        println!("{text}");
+        self.tell(Event::Line(text.to_string()));
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::github_url;
+    use super::{github_url, lines, piped};
+    use std::process::Command;
+
+    #[test]
+    fn what_a_program_prints_and_complains_about_comes_as_lines() {
+        let mut command = Command::new("sh");
+        command.args(["-c", "echo one; echo two >&2; printf 'three\\r\\n'; exit 3"]);
+        let (mut child, output) = piped(command).unwrap();
+        assert_eq!(lines(output).collect::<Vec<_>>(), ["one", "two", "three"]);
+        assert_eq!(child.wait().unwrap().code(), Some(3));
+    }
 
     #[test]
     fn an_url_names_its_branch() {

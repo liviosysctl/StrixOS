@@ -1,26 +1,32 @@
 //! `<id>-update [--themes [REPO]]`: fetch the new version of the distro and of every connected
 //! theme repository, and switch to it.
 //!
+//! In a terminal it opens the interface (tui): what is new, the versions still installed, and
+//! the update as it runs. The update itself then runs as a service of the machine, which goes
+//! on when the terminal is closed. Without a terminal (a script) it updates right away and
+//! prints what it does.
+//!
 //!   --themes [REPO]  only the theme repositories, or the one named (address or name), as
 //!                    "Update now" in Settings › Themes
-//!   --watch SINCE    not as root: the update the shell started as a service
-//!                    (<id>-update.service, after the password in its own window) since SINCE
-//!                    (seconds since 1970), shown as it runs, in the terminal the shell opens;
-//!                    ends with the update's exit status
+//!   --service [REV]  what the service runs (<id>-update.service, <id>-update@REV.service):
+//!                    the update to the newest commit, or to REV, telling how it goes in
+//!                    EVENTS_FILE for the interface
 //!
 //! If the build fails, the old flake.lock stays, and with it the old version. The same when the
 //! desktop does not come up with the new version: the system goes back by itself (exit 7). At
 //! the end it says whether there is new firmware (fwupd). A theme repository that fails keeps
 //! its commit and never stops the update.
 
-use crate::machine::{Machine, require_root};
+use crate::events::{Sink, Stage};
+use crate::machine::{Machine, require_root, setting};
 use crate::world::{System, World};
-use crate::{Call, Failure, Outcome, help, lock, watch, wrong_call};
+use crate::{Call, Failure, Outcome, help, lock, tui, wrong_call};
 use serde_json::{Value, json};
 use std::fs;
+use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
 
-const ARGUMENTS: &str = "[--themes [REPO] | --watch SINCE]";
+const ARGUMENTS: &str = "[--themes [REPO]]";
 
 #[derive(Debug, PartialEq)]
 pub enum Mode {
@@ -28,8 +34,14 @@ pub enum Mode {
     Everything,
     /// Only the theme repositories, or the one named
     Themes(Option<String>),
-    Watch(u64),
+    /// As the service, to the newest commit or to the one named
+    Service(Option<String>),
     Help,
+}
+
+/// A commit by its full name
+pub fn is_commit(text: &str) -> bool {
+    text.len() == 40 && text.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
 pub fn mode(args: &[String]) -> Option<Mode> {
@@ -37,10 +49,10 @@ pub fn mode(args: &[String]) -> Option<Mode> {
     match args.first().map_or("", String::as_str) {
         "" => Some(Mode::Everything),
         "--themes" => Some(Mode::Themes(second.cloned())),
-        "--watch" => {
-            let since = second.filter(|arg| arg.bytes().all(|byte| byte.is_ascii_digit()))?;
-            since.parse().ok().map(Mode::Watch)
-        }
+        "--service" => match second {
+            Some(commit) if !is_commit(commit) => None,
+            commit => Some(Mode::Service(commit.cloned())),
+        },
         "-h" | "--help" => Some(Mode::Help),
         _ => None,
     }
@@ -55,28 +67,44 @@ pub struct Files {
 }
 
 impl Files {
+    pub fn of(machine: &Machine) -> Files {
+        Files {
+            lock: machine.config_dir.join("flake.lock"),
+            repos: machine.config_dir.join("themes.json"),
+        }
+    }
+
     fn saved(&self) -> PathBuf {
         PathBuf::from(format!("{}.prev", self.lock.display()))
     }
 }
 
 pub fn run(call: &Call, args: &[String]) -> Outcome {
-    let themes = match mode(args) {
-        Some(Mode::Everything) => None,
-        Some(Mode::Themes(only)) => Some(only),
-        Some(Mode::Watch(since)) => return watch::run(since),
+    let (themes, target, service) = match mode(args) {
+        Some(Mode::Everything) => {
+            if std::io::stdin().is_terminal() && std::io::stdout().is_terminal() {
+                return tui::run(call);
+            }
+            (None, None, false)
+        }
+        Some(Mode::Themes(only)) => (Some(only), None, false),
+        Some(Mode::Service(target)) => (None, target, true),
         Some(Mode::Help) => return help(call, ARGUMENTS),
         None => return wrong_call(call, ARGUMENTS),
     };
     require_root()?;
     let machine = Machine::from_env()?;
     let _lock = lock::take(&machine)?;
-    let files = Files {
-        lock: machine.config_dir.join("flake.lock"),
-        repos: machine.config_dir.join("themes.json"),
+    let files = Files::of(&machine);
+    let events = match setting("EVENTS_FILE") {
+        Some(path) if service => Some(Sink::create(Path::new(&path))?),
+        _ => None,
     };
-    let mut system = System::from_env(machine, &files)?;
-    update(&mut system, &files, themes.as_ref().map(Option::as_deref))
+    let mut system = System::from_env(machine, &files, events)?;
+    let themes = themes.as_ref().map(Option::as_deref);
+    let outcome = update(&mut system, &files, themes, target.as_deref());
+    system.end(&outcome);
+    outcome
 }
 
 /// The commits of the theme repositories, without the problem notes: only a new commit needs a
@@ -98,8 +126,14 @@ fn pins(repos: &Path) -> Option<String> {
     Some(Value::Array(pins).to_string())
 }
 
-/// `themes`: None for the whole update, else only the theme repositories (or the one named)
-pub fn update(world: &mut impl World, files: &Files, themes: Option<Option<&str>>) -> Outcome {
+/// `themes`: None for the whole update, else only the theme repositories (or the one named).
+/// `target`: the commit to go to instead of the newest.
+pub fn update(
+    world: &mut impl World,
+    files: &Files,
+    themes: Option<Option<&str>>,
+    target: Option<&str>,
+) -> Outcome {
     let themes_only = themes.is_some();
 
     // Theme repositories first; their themes come with the same rebuild
@@ -107,10 +141,11 @@ pub fn update(world: &mut impl World, files: &Files, themes: Option<Option<&str>
     let mut themes_failed = false;
     if world.has_themes() && (themes_only || files.repos.exists()) {
         let before = pins(&files.repos);
-        println!("Theme repositories:");
+        world.stage(Stage::Themes);
+        world.say("Theme repositories:");
         if !world.update_themes(themes.flatten()) {
             themes_failed = true;
-            eprintln!("Not every theme repository could be updated, those keep their commit.");
+            world.say("Not every theme repository could be updated, those keep their commit.");
         }
         themes_changed = pins(&files.repos) != before;
     } else if themes_only {
@@ -119,7 +154,7 @@ pub fn update(world: &mut impl World, files: &Files, themes: Option<Option<&str>
 
     if themes_only {
         if !themes_changed {
-            println!("The themes are already up to date.");
+            world.say("The themes are already up to date.");
         } else if !world.rebuild(&["switch"]) {
             let message = "Rebuild failed, the new themes come with the next one.";
             return Err(Failure::new(3, message));
@@ -131,10 +166,10 @@ pub fn update(world: &mut impl World, files: &Files, themes: Option<Option<&str>
     let saved = files.saved();
     if saved.exists() {
         fs::rename(&saved, &files.lock)?;
-        eprintln!(
+        world.say(&format!(
             "Restored {} from an interrupted update.",
             files.lock.display()
-        );
+        ));
     }
     fs::copy(&files.lock, &saved)?;
     world.watch_interrupts();
@@ -143,7 +178,8 @@ pub fn update(world: &mut impl World, files: &Files, themes: Option<Option<&str>
         Err(Failure::new(code, message))
     };
 
-    let Ok(pin) = world.newest(&files.lock) else {
+    world.stage(Stage::Fetch);
+    let Ok(pin) = world.newest(&files.lock, target) else {
         return back(5, "Could not reach GitHub. Check the network.");
     };
     let fetched = world.fetch(&pin);
@@ -156,7 +192,8 @@ pub fn update(world: &mut impl World, files: &Files, themes: Option<Option<&str>
 
     if !themes_changed && fs::read(&files.lock)? == fs::read(&saved)? {
         fs::remove_file(&saved)?;
-        println!("Already up to date.");
+        world.say("Already up to date.");
+        world.stage(Stage::Firmware);
         world.firmware();
         return Ok(0);
     }
@@ -169,19 +206,21 @@ pub fn update(world: &mut impl World, files: &Files, themes: Option<Option<&str>
         return back(3, "Update failed, the previous version stays active.");
     }
 
+    world.stage(Stage::Check);
     if !world.desktop_works() {
-        eprintln!(
-            "The desktop does not come up with the new version: going back to the previous one."
+        world.say(
+            "The desktop does not come up with the new version: going back to the previous one.",
         );
         fs::rename(&saved, &files.lock)?;
         if !world.rebuild(&["switch", "--rollback"]) {
-            eprintln!("Could not go back. Start the previous version from the boot menu.");
+            world.say("Could not go back. Start the previous version from the boot menu.");
         }
         world.restart_desktops();
         return Ok(7);
     }
 
     fs::remove_file(&saved)?;
+    world.stage(Stage::Firmware);
     world.firmware();
     Ok(0)
 }
