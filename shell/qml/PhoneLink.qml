@@ -1,5 +1,7 @@
 // The link to the phone as the shell sees it: the service <id>-link (packages/link) over its
 // socket (Backend "link"). The bar, its quick panel and Settings › Phone read it from here.
+// The service also hears from here what only the shell knows: whether the lock screen is up, and
+// every notification that comes; it passes those on to the phone while the screen is locked.
 pragma Singleton
 import QtQuick
 import Quickshell
@@ -15,6 +17,8 @@ Singleton {
     property var transfers: []
     /// The name of the phone that paired last, for Settings to greet it
     property string paired: ""
+    /// The lock screen is up (set by shell.qml)
+    property bool locked: false
 
     readonly property var devices: status.devices || []
     readonly property var phone: devices.find(d => d.connected) || null
@@ -27,6 +31,13 @@ Singleton {
     function startPairing() { root.paired = ""; backend.call("pair.start", {}, () => root.refresh()) }
     function stopPairing() { backend.call("pair.stop", {}) }
     function forget(fingerprint) { backend.call("forget", { fingerprint: fingerprint }) }
+    /// A notification that came; only worth a call while a phone is there to hear of it
+    function notified(app, summary, body) {
+        if (root.locked && root.phone) backend.call("notice.desktop", { app: app, summary: summary, body: body })
+    }
+
+    function tellPresence() { if (backend.connected) backend.call("presence", { locked: root.locked }) }
+    onLockedChanged: tellPresence()
 
     function updateTransfer(t) {
         const list = root.transfers.slice()
@@ -43,7 +54,7 @@ Singleton {
     Backend {
         id: backend
         service: "link"
-        onConnectedChanged: if (connected) root.refresh()
+        onConnectedChanged: if (connected) { root.refresh(); root.tellPresence() }
         onEvent: (name, data) => {
             if (name === "status") root.status = data
             else if (name === "transfer") root.updateTransfer(data)

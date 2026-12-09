@@ -30,6 +30,7 @@ Singleton {
             n.tracked = true
             root.history = [{ id: n.id, app: n.appName, summary: n.summary, body: n.body, at: Date.now() }]
                 .concat(root.history).slice(0, 40)
+            PhoneLink.notified(n.appName, n.summary, n.body)
         }
     }
 

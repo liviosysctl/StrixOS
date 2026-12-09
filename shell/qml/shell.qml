@@ -31,6 +31,7 @@ ShellRoot {
         target: lock
         function onActiveChanged() { if (lock.active) Popups.close() }
     }
+    Binding { target: PhoneLink; property: "locked"; value: lock.active }
     SearchPanel {}
     Cheatsheet {}
     Notifications { id: notifications }
