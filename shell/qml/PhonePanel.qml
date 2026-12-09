@@ -1,5 +1,7 @@
 // The phone in a quick panel: whether it is there, its battery, ring it, send it the clipboard,
-// the files on their way, and the way to Settings › Phone.
+// the files on their way, the inbox, and the way to Settings › Phone. The inbox is what the
+// phone left for this desktop, also while it was off: a click opens a link or a file and copies
+// a note; what is new counts until the panel was closed once.
 import QtQuick
 import Strix
 
@@ -7,6 +9,15 @@ QuickPanel {
     id: root
 
     readonly property var phone: PhoneLink.phone
+    readonly property var inbox: PhoneLink.inbox.items || []
+
+    onVisibleChanged: if (!visible) PhoneLink.inboxSeen()
+
+    /// "now", "12 min", "3 h", "2 d": how long ago, from seconds since 1970
+    function ago(at) {
+        const minutes = Math.max(0, Math.round((Date.now() / 1000 - at) / 60))
+        return minutes < 1 ? "now" : minutes < 60 ? minutes + " min" : minutes < 1440 ? Math.round(minutes / 60) + " h" : Math.round(minutes / 1440) + " d"
+    }
 
     title: "Phone"
     corner: Label {
@@ -56,6 +67,49 @@ QuickPanel {
                 : modelData.state === "sent" ? "Sent"
                 : modelData.state === "failed" ? "Failed" : ""
         }
+    }
+    Label {
+        visible: root.inbox.length > 0
+        x: Theme.space2
+        height: Theme.control
+        verticalAlignment: Text.AlignVCenter
+        textStyle: "heading"
+        color: Theme.textMuted
+        text: "Inbox"
+    }
+    Repeater {
+        model: root.inbox.slice(0, 6)
+        Item {
+            id: entry
+            required property var modelData
+            width: parent.width
+            height: Theme.control
+            ListRow {
+                anchors.left: parent.left
+                anchors.right: remove.left
+                iconName: entry.modelData.kind === "link" ? "globe" : entry.modelData.kind === "file" ? "file" : "type"
+                text: entry.modelData.text
+                detail: root.ago(entry.modelData.at)
+                selected: entry.modelData.new
+                onClicked: PhoneLink.inboxUse(entry.modelData)
+            }
+            IconButton {
+                id: remove
+                anchors.right: parent.right
+                width: Theme.control
+                height: Theme.control
+                iconName: "x"
+                onClicked: PhoneLink.inboxRemove(entry.modelData.id)
+            }
+        }
+    }
+    ListRow {
+        visible: root.inbox.length > 6
+        width: parent.width
+        iconName: "trash-2"
+        text: "Clear the inbox"
+        detail: root.inbox.length + " items"
+        onClicked: PhoneLink.inboxClear()
     }
     ListRow { width: parent.width; iconName: "settings"; text: "Phone settings"; onClicked: root.settings("phone") }
 }

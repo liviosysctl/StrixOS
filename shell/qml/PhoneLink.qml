@@ -17,6 +17,8 @@ Singleton {
     property var transfers: []
     /// The name of the phone that paired last, for Settings to greet it
     property string paired: ""
+    /// The inbox: what the phone left for this desktop, newest first, and how many are new
+    property var inbox: ({ items: [], unread: 0 })
     /// The lock screen is up (set by shell.qml)
     property bool locked: false
     /// The phone switched staying awake (the cup of the bar follows)
@@ -33,6 +35,11 @@ Singleton {
     function startPairing() { root.paired = ""; backend.call("pair.start", {}, () => root.refresh()) }
     function stopPairing() { backend.call("pair.stop", {}) }
     function forget(fingerprint) { backend.call("forget", { fingerprint: fingerprint }) }
+    /// An item of the inbox: a link or a file opens, a note is copied
+    function inboxUse(item) { backend.call(item.kind === "text" ? "inbox.copy" : "inbox.open", { id: item.id }) }
+    function inboxRemove(id) { backend.call("inbox.remove", { id: id }) }
+    function inboxClear() { backend.call("inbox.clear", {}) }
+    function inboxSeen() { if (root.inbox.unread > 0) backend.call("inbox.seen", {}) }
     /// A notification that came; only worth a call while a phone is there to hear of it
     function notified(app, summary, body) {
         if (root.locked && root.phone) backend.call("notice.desktop", { app: app, summary: summary, body: body })
@@ -56,12 +63,17 @@ Singleton {
     Backend {
         id: backend
         service: "link"
-        onConnectedChanged: if (connected) { root.refresh(); root.tellPresence() }
+        onConnectedChanged: if (connected) {
+            root.refresh()
+            root.tellPresence()
+            backend.call("inbox", {}, result => root.inbox = result)
+        }
         onEvent: (name, data) => {
             if (name === "status") root.status = data
             else if (name === "transfer") root.updateTransfer(data)
             else if (name === "paired") root.paired = data.name
             else if (name === "awake") root.awakeSet(data.on)
+            else if (name === "inbox") root.inbox = data
         }
         onFailed: (method, message) => console.warn("Strix: link " + method + ": " + message)
     }
