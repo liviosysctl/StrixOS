@@ -98,7 +98,8 @@ in
 
   # The link to the phone: its service in the session, the two units the phone may start and
   # nothing else in the rule of polkit, sshd telling it of logins without standing in their way,
-  # and zsh telling it of commands that ran long. Without `update`, the units and the rule go.
+  # zsh telling it of commands that ran long, and the macro keys the distro ships. Without
+  # `update`, the units and the rule go.
   phone-link =
     let
       cfg = reference.config;
@@ -115,6 +116,7 @@ in
     assert !(lib.hasInfix "${id}-link-(update" without.security.polkit.extraConfig);
     assert hook.control == "optional" && lib.last hook.args == "ssh-login";
     assert lib.hasInfix "${id}-link done" cfg.programs.zsh.interactiveShellInit;
+    assert cfg.environment.etc ? "xdg/${id}/macros.toml";
     ok "phone-link";
 
   # Over SSH from Ghostty or kitty, TERM must be known on both systems

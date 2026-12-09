@@ -1,0 +1,189 @@
+# The macro keys of the phone (the Strix app, Remote › Macros): a grid of keys that changes with
+# the window in front. This is what the distro ships, installed as /etc/xdg/{id}/macros.toml; a
+# file of the same name in ~/.config/{id}/ takes its place, and a change shows at once.
+#
+# A key: title, symbol (a name of the design system's icons), and exactly one of
+#   keys  a key stroke as on the cheat sheet, modifiers first: "Ctrl Shift T", "Alt Left", "F11"
+#   run   a command line; {id} stands for the distro id
+#   hypr  a Hyprland Lua dispatcher: "hl.dsp.window.close()"
+# With app, the key shows only while a window of that app is in front; the text is looked for in
+# the window's class, whatever the case. The keys of the app come first on the phone.
+
+[[key]]
+title = "Search"
+symbol = "search"
+keys = "Super Space"
+
+[[key]]
+title = "Terminal"
+symbol = "square-terminal"
+run = "ghostty"
+
+[[key]]
+title = "Browser"
+symbol = "globe"
+run = "{id}-defaults run browser"
+
+[[key]]
+title = "Files"
+symbol = "folder"
+run = "nautilus --new-window"
+
+[[key]]
+title = "Screenshot"
+symbol = "scan"
+run = "{id}-capture region"
+
+[[key]]
+title = "Overview"
+symbol = "layout-grid"
+run = "qs -c {id} ipc call overview toggle"
+
+[[key]]
+title = "Desk left"
+symbol = "chevron-left"
+hypr = 'hl.dsp.focus({ workspace = "r-1" })'
+
+[[key]]
+title = "Desk right"
+symbol = "chevron-right"
+hypr = 'hl.dsp.focus({ workspace = "r+1" })'
+
+[[key]]
+title = "Fullscreen"
+symbol = "monitor"
+hypr = "hl.dsp.window.fullscreen()"
+
+[[key]]
+title = "Float"
+symbol = "app-window"
+hypr = 'hl.dsp.window.float({ action = "toggle" })'
+
+[[key]]
+title = "Close"
+symbol = "x"
+hypr = "hl.dsp.window.close()"
+
+# mpv
+[[key]]
+app = "mpv"
+title = "Pause"
+symbol = "pause"
+keys = "Space"
+
+[[key]]
+app = "mpv"
+title = "Back"
+symbol = "skip-back"
+keys = "Left"
+
+[[key]]
+app = "mpv"
+title = "Forward"
+symbol = "skip-forward"
+keys = "Right"
+
+[[key]]
+app = "mpv"
+title = "Subtitles"
+symbol = "type"
+keys = "V"
+
+[[key]]
+app = "mpv"
+title = "Mute"
+symbol = "volume-x"
+keys = "M"
+
+[[key]]
+app = "mpv"
+title = "Full"
+symbol = "monitor"
+keys = "F"
+
+# Zen
+[[key]]
+app = "zen"
+title = "New tab"
+symbol = "plus"
+keys = "Ctrl T"
+
+[[key]]
+app = "zen"
+title = "Close tab"
+symbol = "x"
+keys = "Ctrl W"
+
+[[key]]
+app = "zen"
+title = "Reopen"
+symbol = "undo-2"
+keys = "Ctrl Shift T"
+
+[[key]]
+app = "zen"
+title = "Tab left"
+symbol = "chevron-left"
+keys = "Ctrl Shift Tab"
+
+[[key]]
+app = "zen"
+title = "Tab right"
+symbol = "chevron-right"
+keys = "Ctrl Tab"
+
+[[key]]
+app = "zen"
+title = "Reload"
+symbol = "refresh-cw"
+keys = "Ctrl R"
+
+# Ghostty
+[[key]]
+app = "ghostty"
+title = "New tab"
+symbol = "plus"
+keys = "Ctrl Shift T"
+
+[[key]]
+app = "ghostty"
+title = "Copy"
+symbol = "copy"
+keys = "Ctrl Shift C"
+
+[[key]]
+app = "ghostty"
+title = "Paste"
+symbol = "clipboard"
+keys = "Ctrl Shift V"
+
+[[key]]
+app = "ghostty"
+title = "Clear"
+symbol = "minus"
+keys = "Ctrl L"
+
+[[key]]
+app = "ghostty"
+title = "Stop"
+symbol = "square"
+keys = "Ctrl C"
+
+# Files
+[[key]]
+app = "nautilus"
+title = "Back"
+symbol = "chevron-left"
+keys = "Alt Left"
+
+[[key]]
+app = "nautilus"
+title = "Up"
+symbol = "arrow-up"
+keys = "Alt Up"
+
+[[key]]
+app = "nautilus"
+title = "New folder"
+symbol = "folder"
+keys = "Ctrl Shift N"

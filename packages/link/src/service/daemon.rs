@@ -1,6 +1,7 @@
 //! The service: listens for the phone, keeps the paired devices, and answers the shell.
 
 mod tell;
+mod watch;
 
 use std::collections::HashMap;
 use std::process::ExitCode;
@@ -10,13 +11,14 @@ use std::time::{Duration, Instant, SystemTime};
 
 use link::{
     Brand, Endpoint, Event, Fingerprint, Hello, Identity, Incoming, IncomingFile, Invite, Kind,
-    Media, Message, Session, UpdateState, Verdict, control, discovery,
+    Media, Message, Session, Topic, UpdateState, Verdict, control, discovery,
 };
 use serde_json::{Value, json};
 use tokio::sync::Notify;
 
 use crate::clipboard::Clipboard;
 use crate::input::{Action, Input};
+use crate::macros::Book;
 use crate::store::Store;
 use crate::{media, net, paths, system};
 
@@ -27,6 +29,8 @@ struct Phone {
     session: Arc<Session>,
     battery: Option<(u8, bool)>,
     since: Instant,
+    /// What it watches, and when it last said so (watch.rs).
+    watching: HashMap<Topic, Instant>,
 }
 
 pub struct Daemon {
@@ -50,6 +54,10 @@ pub struct Daemon {
     notices: AtomicU64,
     /// Rung when a phone connects or asks for the update: what follows the update looks again.
     arrived: Notify,
+    /// Rung when a phone begins to watch the monitor, or the desks or macro keys.
+    watched_monitor: Notify,
+    watched_desks: Notify,
+    macros: Mutex<Book>,
 }
 
 pub async fn run() -> ExitCode {
@@ -102,6 +110,9 @@ pub async fn run() -> ExitCode {
         update: Mutex::new(None),
         notices: AtomicU64::new(1),
         arrived: Notify::new(),
+        watched_monitor: Notify::new(),
+        watched_desks: Notify::new(),
+        macros: Mutex::new(Book::default()),
     });
     let listener = match control::bind_path(&paths::socket()) {
         Ok(listener) => listener,
@@ -119,6 +130,9 @@ pub async fn run() -> ExitCode {
     tokio::spawn(daemon.clone().follow_media());
     tokio::spawn(daemon.clone().follow_theme());
     tokio::spawn(daemon.clone().follow_update());
+    tokio::spawn(daemon.clone().follow_monitor());
+    tokio::spawn(daemon.clone().follow_desks());
+    tokio::spawn(daemon.clone().guard());
 
     let Ok(mut term) = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
     else {
@@ -210,6 +224,7 @@ impl Daemon {
                     session: session.clone(),
                     battery: None,
                     since: Instant::now(),
+                    watching: HashMap::new(),
                 },
             )
         });
@@ -260,6 +275,10 @@ impl Daemon {
         {
             let _ = session.send(&Message::Update { state }).await;
         }
+        if session.peer.supports("power") {
+            let on = system::awake(&paths::id(), None).await;
+            let _ = session.send(&Message::Awake { on: Some(on) }).await;
+        }
     }
 
     async fn message(&self, session: &Arc<Session>, fingerprint: Fingerprint, message: Message) {
@@ -302,6 +321,11 @@ impl Daemon {
             Message::Type { text } => self.input.send(Action::Type(text)),
             Message::Key { key, modifiers } => self.input.send(Action::Key { key, modifiers }),
             Message::UpdateControl { control } => self.update_control(control).await,
+            Message::Subscribe { topic, on } => self.subscribe(fingerprint, topic, on),
+            Message::Kill { pid, started } => self.end_process(pid, started),
+            Message::DeskControl { control } => self.desk_control(&control),
+            Message::Macro { id } => self.macro_key(&id),
+            Message::Awake { on } => self.awake(on).await,
             Message::Received { id } => {
                 self.events.emit(
                     "transfer",

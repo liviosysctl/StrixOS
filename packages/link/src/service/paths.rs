@@ -28,6 +28,18 @@ pub fn socket() -> PathBuf {
     base.join(id()).join("link.sock")
 }
 
+/// $XDG_CONFIG_HOME/<id>: what the owner set up for the distro's own programs.
+pub fn config() -> PathBuf {
+    let base =
+        std::env::var_os("XDG_CONFIG_HOME").map_or_else(|| home().join(".config"), PathBuf::from);
+    base.join(id())
+}
+
+/// /etc/xdg/<id>: what the distro ships for them.
+pub fn shipped() -> PathBuf {
+    PathBuf::from("/etc/xdg").join(id())
+}
+
 /// The sockets of every user whose link runs, with the user's id: what a tool of the machine
 /// (sshd) tells goes to all of them.
 pub fn sockets() -> Vec<(u32, PathBuf)> {

@@ -11,10 +11,14 @@
 
 mod clipboard;
 mod daemon;
+mod desks;
 mod focus;
+mod hypr;
 mod input;
 mod layout;
+mod macros;
 mod media;
+mod monitor;
 mod net;
 mod paths;
 mod store;
