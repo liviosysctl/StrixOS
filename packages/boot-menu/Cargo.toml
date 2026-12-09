@@ -1,6 +1,6 @@
 [package]
 name = "boot-menu"
-version = "0.10.0"
+version = "0.11.0"
 edition = "2024"
 description = "Finds the other systems on the machine on their own ESPs and writes their entries for the GRUB menu"
 license = "MIT"

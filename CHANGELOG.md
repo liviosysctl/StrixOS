@@ -2,6 +2,28 @@
 
 All notable changes to this project. Versions follow [Semantic Versioning](https://semver.org); entries are generated from [Conventional Commits](https://www.conventionalcommits.org) with git-cliff.
 
+## v0.11.0 — 2026-12-09
+
+The phone update: the desktop pairs with the Strix app, updates get an interface of their own in the terminal, and Desktop 0 arrives in one wave.
+
+### Added
+- Connect the desktop to the Strix app on the phone
+- Show the phone in the bar and in Settings
+- Open an interface in the terminal
+
+### Changed
+- Skip the hidden picture behind Desktop 0
+- Let Desktop 0 rest while nobody uses it
+- Change the arrival of Desktop 0 to one wave of the wall
+- Update the design systems, hover now answers in place
+- Change the terminal effect to calmer grey lines
+
+### Fixed
+- Start the shell again when the session begins
+- Draw the pairing code dark on light, larger and coarser
+- Type on the layout of the desktop's keyboard
+- Give the phone the theme of the session
+
 ## v0.10.0 — 2026-12-04
 
 The animation update: the whole shell follows the pointer and cuts its panels in like engravings, and Desktop 0 gets keys of its own.
