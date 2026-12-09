@@ -10,10 +10,13 @@
 //! Started from Files as a script ("Send to phone"), it sends the selected files.
 
 mod clipboard;
+mod clips;
 mod daemon;
 mod desks;
+mod find;
 mod focus;
 mod hypr;
+mod inbox;
 mod input;
 mod layout;
 mod macros;

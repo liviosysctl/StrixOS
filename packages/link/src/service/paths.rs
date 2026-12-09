@@ -22,6 +22,13 @@ pub fn state() -> PathBuf {
     base.join(id()).join("link")
 }
 
+/// $XDG_DATA_HOME/<id>/link: what the owner keeps, as the inbox.
+pub fn data() -> PathBuf {
+    let base = std::env::var_os("XDG_DATA_HOME")
+        .map_or_else(|| home().join(".local/share"), PathBuf::from);
+    base.join(id()).join("link")
+}
+
 /// $XDG_RUNTIME_DIR/<id>/link.sock
 pub fn socket() -> PathBuf {
     let base = std::env::var_os("XDG_RUNTIME_DIR").map_or_else(std::env::temp_dir, PathBuf::from);

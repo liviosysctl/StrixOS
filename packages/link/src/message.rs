@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use crate::exchange::{Clip, FoundFile};
 use crate::update::{UpdateControl, UpdateState};
 use crate::watch::{Desk, DeskControl, Macros, Stats, Topic};
 
@@ -142,6 +143,47 @@ pub enum Message {
     /// it, or ask with `None`. Desktop: how it is.
     Awake {
         on: Option<bool>,
+    },
+
+    /// Phone: a text or a link for the inbox of the desktop, with the phone's number for it
+    /// (feature "inbox"). The phone keeps it until the desktop says `Kept`, so it also arrives
+    /// when it was written while the desktop was off.
+    Note {
+        id: u64,
+        text: String,
+    },
+    /// Desktop: the inbox keeps the note or the file with this number of the phone.
+    Kept {
+        id: u64,
+    },
+
+    /// Phone: ask for the clipboard history (feature "clips").
+    ClipsAsk,
+    /// Desktop: its clipboard history, newest first.
+    Clips {
+        clips: Vec<Clip>,
+    },
+    /// Phone: take an entry: a text comes as `Clipboard`, a picture as a file.
+    ClipTake {
+        id: String,
+    },
+
+    /// Phone: look for files in the home folder whose names hold these words (feature "files").
+    Find {
+        id: u64,
+        query: String,
+    },
+    /// Desktop: what the search with this id found, last written first.
+    Found {
+        id: u64,
+        files: Vec<FoundFile>,
+    },
+    /// Phone: open a found file on the desktop, or have it sent to the phone.
+    FileOpen {
+        path: String,
+    },
+    FileSend {
+        path: String,
     },
 
     /// What a newer version of the other end says and this one does not know yet; it is skipped.
@@ -306,6 +348,10 @@ pub struct FileHeader {
     pub size: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mime: Option<String>,
+    /// Phone: the file is for the inbox of the desktop, with the phone's number for it; the
+    /// desktop answers `Kept` with that number instead of `Received`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inbox: Option<u64>,
 }
 
 impl FileHeader {
