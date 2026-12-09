@@ -19,6 +19,8 @@ Singleton {
     property string paired: ""
     /// The lock screen is up (set by shell.qml)
     property bool locked: false
+    /// The phone switched staying awake (the cup of the bar follows)
+    signal awakeSet(bool on)
 
     readonly property var devices: status.devices || []
     readonly property var phone: devices.find(d => d.connected) || null
@@ -59,6 +61,7 @@ Singleton {
             if (name === "status") root.status = data
             else if (name === "transfer") root.updateTransfer(data)
             else if (name === "paired") root.paired = data.name
+            else if (name === "awake") root.awakeSet(data.on)
         }
         onFailed: (method, message) => console.warn("Strix: link " + method + ": " + message)
     }
