@@ -96,6 +96,27 @@ in
     assert iso.services.openssh.enable;
     ok "ssh-on";
 
+  # The link to the phone: its service in the session, the two units the phone may start and
+  # nothing else in the rule of polkit, sshd telling it of logins without standing in their way,
+  # and zsh telling it of commands that ran long. Without `update`, the units and the rule go.
+  phone-link =
+    let
+      cfg = reference.config;
+      inherit (branding) id;
+      without = (reference.extendModules { modules = [ { ${id}.link.update = false; } ]; }).config;
+      hook = cfg.security.pam.services.sshd.rules.session."${id}-link";
+    in
+    assert cfg.systemd.user.services ? "${id}-link";
+    assert lib.hasSuffix "--service" cfg.systemd.services."${id}-link-update".serviceConfig.ExecStart;
+    assert lib.hasSuffix "switch %i"
+      cfg.systemd.services."${id}-link-generation@".serviceConfig.ExecStart;
+    assert lib.hasInfix "${id}-link-(update|generation@[0-9]+)" cfg.security.polkit.extraConfig;
+    assert !(without.systemd.services ? "${id}-link-update");
+    assert !(lib.hasInfix "${id}-link-(update" without.security.polkit.extraConfig);
+    assert hook.control == "optional" && lib.last hook.args == "ssh-login";
+    assert lib.hasInfix "${id}-link done" cfg.programs.zsh.interactiveShellInit;
+    ok "phone-link";
+
   # Over SSH from Ghostty or kitty, TERM must be known on both systems
   terminfo-ghostty-kitty =
     let

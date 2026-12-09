@@ -13,6 +13,7 @@ fn hello(name: &str, kind: Kind, pair: Option<String>) -> Hello {
         protocol: link::PROTOCOL,
         pair,
         wake: None,
+        features: link::features(),
     }
 }
 

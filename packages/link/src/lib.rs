@@ -21,6 +21,7 @@ mod pairing;
 pub mod receive;
 mod session;
 mod tls;
+mod update;
 pub mod wake;
 mod wire;
 
@@ -29,13 +30,24 @@ pub use endpoint::{Endpoint, Incoming};
 pub use error::{Error, Result};
 pub use identity::{Fingerprint, Identity, write_private};
 pub use message::{
-    FileHeader, Hello, Key, Kind, Media, MediaControl, Message, Modifier, MouseButton, Power, Wake,
+    FileHeader, Hello, Key, Kind, Media, MediaControl, Message, Modifier, MouseButton, Notice,
+    NoticeKind, Power, Wake,
 };
 pub use pairing::Invite;
 pub use session::{Event, Events, IncomingFile, Session, Verdict, accept, open};
+pub use update::{Generation, UpdateControl, UpdateEnd, UpdateRun, UpdateState};
 
 /// Version of the protocol; both ends must speak the same one.
 pub const PROTOCOL: u32 = 1;
+
+/// What both ends of this version understand beyond the first one; each says so in its hello.
+/// "notices": notifications of the desktop on the phone. "update": the distribution's update.
+pub const FEATURES: [&str; 2] = ["notices", "update"];
+
+/// [`FEATURES`] as a hello carries them.
+pub fn features() -> Vec<String> {
+    FEATURES.iter().map(|f| (*f).to_owned()).collect()
+}
 
 /// UDP port the desktop listens on.
 pub const PORT: u16 = 47474;

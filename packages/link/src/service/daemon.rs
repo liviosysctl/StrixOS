@@ -1,16 +1,19 @@
 //! The service: listens for the phone, keeps the paired devices, and answers the shell.
 
+mod tell;
+
 use std::collections::HashMap;
 use std::process::ExitCode;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
 use link::{
     Brand, Endpoint, Event, Fingerprint, Hello, Identity, Incoming, IncomingFile, Invite, Kind,
-    Media, Message, Session, Verdict, control, discovery,
+    Media, Message, Session, UpdateState, Verdict, control, discovery,
 };
 use serde_json::{Value, json};
+use tokio::sync::Notify;
 
 use crate::clipboard::Clipboard;
 use crate::input::{Action, Input};
@@ -41,6 +44,12 @@ pub struct Daemon {
     art: Mutex<Option<(String, String)>>,
     theme: Mutex<Option<Value>>,
     transfers: AtomicU64,
+    /// The lock screen is up, as the shell says.
+    locked: AtomicBool,
+    update: Mutex<Option<UpdateState>>,
+    notices: AtomicU64,
+    /// Rung when a phone connects or asks for the update: what follows the update looks again.
+    arrived: Notify,
 }
 
 pub async fn run() -> ExitCode {
@@ -74,6 +83,7 @@ pub async fn run() -> ExitCode {
             protocol: link::PROTOCOL,
             pair: None,
             wake: net::wake(),
+            features: link::features(),
         },
         brand,
         fingerprint,
@@ -88,6 +98,10 @@ pub async fn run() -> ExitCode {
         art: Mutex::new(None),
         theme: Mutex::new(None),
         transfers: AtomicU64::new(1),
+        locked: AtomicBool::new(false),
+        update: Mutex::new(None),
+        notices: AtomicU64::new(1),
+        arrived: Notify::new(),
     });
     let listener = match control::bind_path(&paths::socket()) {
         Ok(listener) => listener,
@@ -104,6 +118,7 @@ pub async fn run() -> ExitCode {
     let _watcher = Clipboard::watch();
     tokio::spawn(daemon.clone().follow_media());
     tokio::spawn(daemon.clone().follow_theme());
+    tokio::spawn(daemon.clone().follow_update());
 
     let Ok(mut term) = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
     else {
@@ -203,6 +218,7 @@ impl Daemon {
         }
         self.emit_status();
         self.greet(&session).await;
+        self.arrived.notify_one();
 
         while let Ok(event) = events.next().await {
             match event {
@@ -238,6 +254,12 @@ impl Daemon {
         let _ = session.send(&Message::Media { media: current }).await;
         let (level, muted) = media::volume().await;
         let _ = session.send(&Message::Volume { level, muted }).await;
+        let update = self.update.lock().ok().and_then(|u| u.clone());
+        if let Some(state) = update
+            && session.peer.supports("update")
+        {
+            let _ = session.send(&Message::Update { state }).await;
+        }
     }
 
     async fn message(&self, session: &Arc<Session>, fingerprint: Fingerprint, message: Message) {
@@ -279,6 +301,7 @@ impl Daemon {
             }
             Message::Type { text } => self.input.send(Action::Type(text)),
             Message::Key { key, modifiers } => self.input.send(Action::Key { key, modifiers }),
+            Message::UpdateControl { control } => self.update_control(control).await,
             Message::Received { id } => {
                 self.events.emit(
                     "transfer",
@@ -613,6 +636,15 @@ impl control::Handler for Daemon {
                 }
                 Ok(Value::Null)
             }
+            "presence" => {
+                let locked = params.get("locked").and_then(Value::as_bool);
+                self.locked
+                    .store(locked.unwrap_or(false), Ordering::Relaxed);
+                Ok(Value::Null)
+            }
+            "notice.command" => Ok(json!(self.command_ended(&params).await)),
+            "notice.desktop" => Ok(json!(self.desktop_notified(&params).await)),
+            "notice.login" => Ok(json!(self.logged_in(&params).await)),
             other => Err(format!("unknown call {other}")),
         }
     }
