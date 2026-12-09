@@ -27,6 +27,7 @@ Column {
             + "controls what plays, works as touchpad and keyboard, and locks or wakes the desktop. "
             + "It hears when a long command in a terminal ends, of notifications while the screen is locked "
             + "and of logins over SSH, and it follows and starts the update. "
+            + "It shows how busy the desktop is, its desks and windows, and macro keys for the window in front. "
             + "The two talk directly, at home and over Tailscale."
     }
 

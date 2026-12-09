@@ -135,7 +135,7 @@ Scope {
 
     // Staying awake (strix-idle awake): nothing dims, locks or sleeps by itself. The cup of the bar
     // switches it and steams for as long. Read at the start and whenever the power panel opens:
-    // it is also switched from a terminal
+    // it is also switched from a terminal, and from the phone, which the link tells
     property bool awake: false
     Process {
         id: readAwake
@@ -148,6 +148,10 @@ Scope {
         Quickshell.execDetached(["strix-idle", "awake", on ? "on" : "off"])
     }
     onDropChanged: if (drop === "power") readAwake.running = true
+    Connections {
+        target: PhoneLink
+        function onAwakeSet(on) { root.awake = on }
+    }
 
     // CPU from /proc/stat, memory from /proc/meminfo, every two seconds
     property real cpu: 0
