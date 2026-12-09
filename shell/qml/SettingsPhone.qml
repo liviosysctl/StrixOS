@@ -28,6 +28,8 @@ Column {
             + "It hears when a long command in a terminal ends, of notifications while the screen is locked "
             + "and of logins over SSH, and it follows and starts the update. "
             + "It shows how busy the desktop is, its desks and windows, and macro keys for the window in front. "
+            + "Notes and files it leaves for this desktop wait in the inbox of the phone's panel; "
+            + "it takes entries of the clipboard history and finds, opens and fetches files of the home folder. "
             + "The two talk directly, at home and over Tailscale."
     }
 

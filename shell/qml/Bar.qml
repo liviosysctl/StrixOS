@@ -375,6 +375,13 @@ Scope {
                             faint: PhoneLink.phone === null
                             open: bar.dropHere === "phone"
                             onClicked: Popups.toggle("phone", bar.modelData.name)
+                            // What the phone left in the inbox and nobody has looked at yet
+                            Badge {
+                                anchors.verticalCenter: parent.verticalCenter
+                                visible: PhoneLink.inbox.unread > 0
+                                kind: "count"
+                                text: String(PhoneLink.inbox.unread)
+                            }
                         }
                         Chip {
                             id: vol
