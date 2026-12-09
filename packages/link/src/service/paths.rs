@@ -28,6 +28,22 @@ pub fn socket() -> PathBuf {
     base.join(id()).join("link.sock")
 }
 
+/// The sockets of every user whose link runs, with the user's id: what a tool of the machine
+/// (sshd) tells goes to all of them.
+pub fn sockets() -> Vec<(u32, PathBuf)> {
+    let Ok(users) = std::fs::read_dir("/run/user") else {
+        return Vec::new();
+    };
+    users
+        .flatten()
+        .filter_map(|entry| {
+            let uid = entry.file_name().to_str()?.parse().ok()?;
+            let socket = entry.path().join(id()).join("link.sock");
+            socket.exists().then_some((uid, socket))
+        })
+        .collect()
+}
+
 /// The theme engine's tokens.json: the theme of the session, which changes by itself, else the
 /// one the machine starts with.
 pub fn theme() -> PathBuf {

@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use crate::update::{UpdateControl, UpdateState};
+
 /// Everything the two ends say to each other on the message stream.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -91,6 +93,23 @@ pub enum Message {
     Received {
         id: u64,
     },
+
+    /// Desktop: something the phone shows as a notification (feature "notices").
+    Notice(Notice),
+
+    /// Desktop: where its distribution stands, on connect and whenever that changes (feature
+    /// "update").
+    Update {
+        state: UpdateState,
+    },
+    /// Phone: start the update, go to another installed version, or look for a newer one.
+    UpdateControl {
+        control: UpdateControl,
+    },
+
+    /// What a newer version of the other end says and this one does not know yet; it is skipped.
+    #[serde(other)]
+    Unknown,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -107,6 +126,16 @@ pub struct Hello {
     /// Desktop: how to wake it from sleep on its home network.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wake: Option<Wake>,
+    /// What this end understands beyond the first version of the protocol ([`crate::FEATURES`]);
+    /// the other end sends the messages of a feature only to an end that names it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub features: Vec<String>,
+}
+
+impl Hello {
+    pub fn supports(&self, feature: &str) -> bool {
+        self.features.iter().any(|f| f == feature)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -201,6 +230,31 @@ pub enum Modifier {
     Super,
 }
 
+/// Something that happened on the desktop while its owner was not looking at it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Notice {
+    pub id: u64,
+    pub kind: NoticeKind,
+    pub title: String,
+    pub body: String,
+    /// Where it comes from: the program that notified, or the address of who logged in.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub source: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NoticeKind {
+    /// A command in a terminal that ran for a while has ended.
+    Command,
+    /// A notification of the desktop that came while it was locked.
+    Desktop,
+    /// Somebody logged in over SSH.
+    Login,
+    /// The update of the distribution ended, or could not start.
+    Update,
+}
+
 /// Goes before the bytes of every file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FileHeader {
@@ -228,5 +282,46 @@ impl FileHeader {
         } else {
             cleaned
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_a_newer_version_says_is_skipped() {
+        let message: Message =
+            serde_json::from_str(r#"{"type": "teleport", "to": "the moon"}"#).unwrap();
+        assert_eq!(message, Message::Unknown);
+    }
+
+    #[test]
+    fn a_hello_of_the_first_version_names_no_features() {
+        let hello: Hello = serde_json::from_str(
+            r#"{"name": "phone", "kind": "phone", "version": "0.10.0", "protocol": 1}"#,
+        )
+        .unwrap();
+        assert!(!hello.supports("notices"));
+        let now = Hello {
+            features: crate::features(),
+            ..hello
+        };
+        assert!(now.supports("notices") && now.supports("update"));
+        assert!(serde_json::to_string(&now).unwrap().contains("features"));
+    }
+
+    #[test]
+    fn a_notice_keeps_its_kind_on_the_wire() {
+        let notice = Message::Notice(Notice {
+            id: 3,
+            kind: NoticeKind::Login,
+            title: "SSH login".into(),
+            body: "somebody logged in".into(),
+            source: String::new(),
+        });
+        let wire = serde_json::to_string(&notice).unwrap();
+        assert!(wire.contains(r#""type":"notice""#) && wire.contains(r#""kind":"login""#));
+        assert_eq!(serde_json::from_str::<Message>(&wire).unwrap(), notice);
     }
 }

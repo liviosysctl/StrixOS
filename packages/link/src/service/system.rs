@@ -8,6 +8,9 @@ use tokio::process::Command;
 
 use link::Power;
 
+/// The name the link's own notifications carry.
+pub const APP: &str = "Phone";
+
 /// Runs a tool and forgets it; its failure is only logged.
 pub fn spawn(program: &str, args: &[&str]) {
     let result = Command::new(program)
@@ -56,7 +59,7 @@ pub fn notify(
     actions: &[(&str, &str)],
     on_action: impl FnOnce(String) + Send + 'static,
 ) {
-    let mut args = vec!["--app-name=Phone".to_owned(), format!("--icon={icon}")];
+    let mut args = vec![format!("--app-name={APP}"), format!("--icon={icon}")];
     for (key, label) in actions {
         args.push(format!("--action={key}={label}"));
     }
