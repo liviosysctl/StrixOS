@@ -15,6 +15,7 @@ pub mod control;
 pub mod discovery;
 mod endpoint;
 mod error;
+mod exchange;
 mod identity;
 mod message;
 mod pairing;
@@ -29,6 +30,7 @@ mod wire;
 pub use brand::Brand;
 pub use endpoint::{Endpoint, Incoming};
 pub use error::{Error, Result};
+pub use exchange::{Clip, FoundFile};
 pub use identity::{Fingerprint, Identity, write_private};
 pub use message::{
     FileHeader, Hello, Key, Kind, Media, MediaControl, Message, Modifier, MouseButton, Notice,
@@ -45,8 +47,11 @@ pub const PROTOCOL: u32 = 1;
 /// What both ends of this version understand beyond the first one; each says so in its hello.
 /// "notices": notifications of the desktop on the phone. "update": the distribution's update.
 /// "monitor": how busy the desktop is, ending a process, warnings. "desks": desks and windows.
-/// "macros": the macro keys. "power": shut down, restart, stay awake.
-pub const FEATURES: [&str; 6] = ["notices", "update", "monitor", "desks", "macros", "power"];
+/// "macros": the macro keys. "power": shut down, restart, stay awake. "inbox": notes and files
+/// kept for the desktop. "clips": its clipboard history. "files": finding files in its home.
+pub const FEATURES: [&str; 9] = [
+    "notices", "update", "monitor", "desks", "macros", "power", "inbox", "clips", "files",
+];
 
 /// [`FEATURES`] as a hello carries them.
 pub fn features() -> Vec<String> {

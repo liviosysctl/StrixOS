@@ -13,6 +13,8 @@
   wireplumber,
   xdg-utils,
   systemd,
+  cliphist,
+  fd,
 }:
 
 let
@@ -51,6 +53,8 @@ rustPlatform.buildRustPackage {
           wireplumber
           xdg-utils
           systemd
+          cliphist
+          fd
         ]
       }
   '';

@@ -1,5 +1,6 @@
 //! The service: listens for the phone, keeps the paired devices, and answers the shell.
 
+mod exchange;
 mod tell;
 mod watch;
 
@@ -17,6 +18,7 @@ use serde_json::{Value, json};
 use tokio::sync::Notify;
 
 use crate::clipboard::Clipboard;
+use crate::inbox::Inbox;
 use crate::input::{Action, Input};
 use crate::macros::Book;
 use crate::store::Store;
@@ -58,6 +60,7 @@ pub struct Daemon {
     watched_monitor: Notify,
     watched_desks: Notify,
     macros: Mutex<Book>,
+    inbox: Mutex<Inbox>,
 }
 
 pub async fn run() -> ExitCode {
@@ -113,6 +116,7 @@ pub async fn run() -> ExitCode {
         watched_monitor: Notify::new(),
         watched_desks: Notify::new(),
         macros: Mutex::new(Book::default()),
+        inbox: Mutex::new(Inbox::load(paths::data().join("inbox"))),
     });
     let listener = match control::bind_path(&paths::socket()) {
         Ok(listener) => listener,
@@ -238,9 +242,17 @@ impl Daemon {
         while let Ok(event) = events.next().await {
             match event {
                 Event::Message(message) => self.message(&session, fingerprint, message).await,
-                Event::File(file) => {
-                    tokio::spawn(self.clone().receive(session.clone(), file));
-                }
+                Event::File(file) => match file.header.inbox {
+                    Some(entry) => {
+                        let (daemon, session) = (self.clone(), session.clone());
+                        tokio::spawn(async move {
+                            daemon.file_in(session, fingerprint, file, entry).await;
+                        });
+                    }
+                    None => {
+                        tokio::spawn(self.clone().receive(session.clone(), file));
+                    }
+                },
             }
         }
         if let Ok(mut phones) = self.phones.lock()
@@ -326,6 +338,12 @@ impl Daemon {
             Message::DeskControl { control } => self.desk_control(&control),
             Message::Macro { id } => self.macro_key(&id),
             Message::Awake { on } => self.awake(on).await,
+            Message::Note { id, text } => self.note_in(session, fingerprint, id, &text).await,
+            Message::ClipsAsk => self.clips_asked(session).await,
+            Message::ClipTake { id } => self.clip_taken(session, &id).await,
+            Message::Find { id, query } => self.find_asked(session, id, &query).await,
+            Message::FileOpen { path } => self.found_file(&path, false).await,
+            Message::FileSend { path } => self.found_file(&path, true).await,
             Message::Received { id } => {
                 self.events.emit(
                     "transfer",
@@ -669,6 +687,9 @@ impl control::Handler for Daemon {
             "notice.command" => Ok(json!(self.command_ended(&params).await)),
             "notice.desktop" => Ok(json!(self.desktop_notified(&params).await)),
             "notice.login" => Ok(json!(self.logged_in(&params).await)),
+            inbox if inbox == "inbox" || inbox.starts_with("inbox.") => {
+                self.inbox_call(inbox, &params).await
+            }
             other => Err(format!("unknown call {other}")),
         }
     }

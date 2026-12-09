@@ -173,6 +173,33 @@ impl Session {
         name: &str,
         size: u64,
         mime: Option<String>,
+        reader: R,
+        progress: impl FnMut(u64),
+    ) -> Result<u64> {
+        self.send_as(name, size, mime, None, reader, progress).await
+    }
+
+    /// Sends a file for the inbox of the desktop; the desktop confirms it with `Kept` and the
+    /// number `entry`, which the phone gave it.
+    pub async fn send_inbox_file<R: AsyncRead + Unpin>(
+        &self,
+        entry: u64,
+        name: &str,
+        size: u64,
+        mime: Option<String>,
+        reader: R,
+    ) -> Result<()> {
+        self.send_as(name, size, mime, Some(entry), reader, |_| {})
+            .await
+            .map(|_| ())
+    }
+
+    async fn send_as<R: AsyncRead + Unpin>(
+        &self,
+        name: &str,
+        size: u64,
+        mime: Option<String>,
+        inbox: Option<u64>,
         mut reader: R,
         mut progress: impl FnMut(u64),
     ) -> Result<u64> {
@@ -182,6 +209,7 @@ impl Session {
             name: name.to_owned(),
             size,
             mime,
+            inbox,
         };
         let mut stream = self.conn.open_uni().await?;
         wire::write(&mut stream, &header).await?;
