@@ -2,9 +2,7 @@
 //! tells on its socket, is the terminal when its process is an ancestor of this one. zsh starts
 //! `<id>-link done` from the prompt of that terminal, so the terminal is up the same line.
 
-use std::io::{Read, Write};
-use std::os::unix::net::UnixStream;
-use std::time::Duration;
+use crate::hypr;
 
 pub fn terminal_in_front() -> bool {
     front().is_some_and(|front| ancestors(std::process::id()).contains(&front))
@@ -12,14 +10,7 @@ pub fn terminal_in_front() -> bool {
 
 /// The process of the window that has the focus.
 fn front() -> Option<u32> {
-    let runtime = std::env::var("XDG_RUNTIME_DIR").ok()?;
-    let instance = std::env::var("HYPRLAND_INSTANCE_SIGNATURE").ok()?;
-    let mut stream = UnixStream::connect(format!("{runtime}/hypr/{instance}/.socket.sock")).ok()?;
-    stream.set_read_timeout(Some(Duration::from_secs(2))).ok()?;
-    stream.write_all(b"j/activewindow").ok()?;
-    let mut answer = String::new();
-    stream.read_to_string(&mut answer).ok()?;
-    let window: serde_json::Value = serde_json::from_str(&answer).ok()?;
+    let window = hypr::json("activewindow")?;
     window["pid"]
         .as_u64()
         .and_then(|pid| u32::try_from(pid).ok())

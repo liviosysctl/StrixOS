@@ -39,7 +39,7 @@ fn took(seconds: u64) -> String {
 }
 
 impl Daemon {
-    fn sessions(&self, feature: &str) -> Vec<Arc<Session>> {
+    pub(super) fn sessions(&self, feature: &str) -> Vec<Arc<Session>> {
         self.phones
             .lock()
             .map(|phones| {
@@ -52,9 +52,19 @@ impl Daemon {
             .unwrap_or_default()
     }
 
-    /// Sends a notice to every phone that shows notices; whether there was one.
-    async fn tell(&self, kind: NoticeKind, title: &str, body: &str, source: &str) -> bool {
-        let sessions = self.sessions("notices");
+    /// Sends a notice to every phone that shows its kind; whether there was one. Warnings came
+    /// with the monitor: a phone that shows notices but knows no monitor could not read one.
+    pub(super) async fn tell(
+        &self,
+        kind: NoticeKind,
+        title: &str,
+        body: &str,
+        source: &str,
+    ) -> bool {
+        let sessions = self.sessions(match kind {
+            NoticeKind::Warning => "monitor",
+            _ => "notices",
+        });
         let notice = Notice {
             id: self.notices.fetch_add(1, Ordering::Relaxed),
             kind,

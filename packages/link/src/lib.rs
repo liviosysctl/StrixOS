@@ -23,6 +23,7 @@ mod session;
 mod tls;
 mod update;
 pub mod wake;
+mod watch;
 mod wire;
 
 pub use brand::Brand;
@@ -36,13 +37,16 @@ pub use message::{
 pub use pairing::Invite;
 pub use session::{Event, Events, IncomingFile, Session, Verdict, accept, open};
 pub use update::{Generation, UpdateControl, UpdateEnd, UpdateRun, UpdateState};
+pub use watch::{Desk, DeskControl, Disk, MacroKey, Macros, Process, Stats, Topic, Window};
 
 /// Version of the protocol; both ends must speak the same one.
 pub const PROTOCOL: u32 = 1;
 
 /// What both ends of this version understand beyond the first one; each says so in its hello.
 /// "notices": notifications of the desktop on the phone. "update": the distribution's update.
-pub const FEATURES: [&str; 2] = ["notices", "update"];
+/// "monitor": how busy the desktop is, ending a process, warnings. "desks": desks and windows.
+/// "macros": the macro keys. "power": shut down, restart, stay awake.
+pub const FEATURES: [&str; 6] = ["notices", "update", "monitor", "desks", "macros", "power"];
 
 /// [`FEATURES`] as a hello carries them.
 pub fn features() -> Vec<String> {

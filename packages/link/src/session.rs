@@ -136,8 +136,11 @@ fn start(
     let (tx, messages) = mpsc::channel(64);
     tokio::spawn(async move {
         loop {
-            let next = match wire::read::<_, Message>(&mut recv).await {
-                Ok(Some(message)) => Ok(message),
+            // Read as plain JSON first: a message this version cannot make sense of (a newer
+            // field of a known one) is skipped like one it does not know, never the end of
+            // the connection
+            let next = match wire::read::<_, serde_json::Value>(&mut recv).await {
+                Ok(Some(frame)) => Ok(serde_json::from_value(frame).unwrap_or(Message::Unknown)),
                 Ok(None) => break,
                 Err(e) => Err(e),
             };

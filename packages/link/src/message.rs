@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::update::{UpdateControl, UpdateState};
+use crate::watch::{Desk, DeskControl, Macros, Stats, Topic};
 
 /// Everything the two ends say to each other on the message stream.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -107,6 +108,42 @@ pub enum Message {
         control: UpdateControl,
     },
 
+    /// Phone: watch a topic, or stop; renewed every few seconds while its view is open.
+    Subscribe {
+        topic: Topic,
+        on: bool,
+    },
+    /// Desktop: how busy it is, every two seconds to a phone that watches (feature "monitor").
+    Stats {
+        stats: Stats,
+    },
+    /// Phone: end a process, named by its pid and when it started.
+    Kill {
+        pid: u32,
+        started: u64,
+    },
+    /// Desktop: its desks and their windows, whenever they change (feature "desks").
+    Desks {
+        desks: Vec<Desk>,
+    },
+    /// Phone: bring a desk to the front, focus, close or move a window.
+    DeskControl {
+        control: DeskControl,
+    },
+    /// Desktop: the macro keys for the window in front (feature "macros").
+    Macros {
+        macros: Macros,
+    },
+    /// Phone: press a macro key.
+    Macro {
+        id: String,
+    },
+    /// Staying awake, when nothing dims, locks or sleeps by itself (feature "power"). Phone: set
+    /// it, or ask with `None`. Desktop: how it is.
+    Awake {
+        on: Option<bool>,
+    },
+
     /// What a newer version of the other end says and this one does not know yet; it is skipped.
     #[serde(other)]
     Unknown,
@@ -157,6 +194,9 @@ pub struct Wake {
 pub enum Power {
     Lock,
     Sleep,
+    /// Feature "power".
+    Shutdown,
+    Reboot,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -253,6 +293,8 @@ pub enum NoticeKind {
     Login,
     /// The update of the distribution ended, or could not start.
     Update,
+    /// The disk is almost full or the processor runs hot (feature "monitor").
+    Warning,
 }
 
 /// Goes before the bytes of every file.
@@ -294,6 +336,21 @@ mod tests {
         let message: Message =
             serde_json::from_str(r#"{"type": "teleport", "to": "the moon"}"#).unwrap();
         assert_eq!(message, Message::Unknown);
+    }
+
+    #[test]
+    fn a_window_is_named_by_its_action_on_the_wire() {
+        let close = Message::DeskControl {
+            control: DeskControl::Close {
+                window: "0x55d0".into(),
+            },
+        };
+        let wire = serde_json::to_string(&close).unwrap();
+        assert_eq!(
+            wire,
+            r#"{"type":"desk_control","control":{"action":"close","window":"0x55d0"}}"#
+        );
+        assert_eq!(serde_json::from_str::<Message>(&wire).unwrap(), close);
     }
 
     #[test]

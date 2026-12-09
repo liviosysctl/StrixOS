@@ -7,6 +7,10 @@
 # and ended while nobody looked (zsh tells the link), a notification that came while the screen
 # was locked (the shell tells it), a login over SSH (sshd tells it), and the update of the
 # distribution, which the phone follows and, with `update`, starts.
+#
+# While one of its views is open, the phone watches how busy the desktop is, its desks with their
+# windows, and the macro keys for the window in front (/etc/xdg/<id>/macros.toml, or the owner's
+# in ~/.config/<id>/). It shuts the desktop down, restarts it and keeps it awake.
 {
   config,
   lib,
@@ -142,6 +146,9 @@ in
       add-zsh-hook preexec ${id}_link_preexec
       add-zsh-hook precmd ${id}_link_precmd
     '';
+
+    # The macro keys the distro ships; a file of the same name in ~/.config/<id>/ replaces them
+    environment.etc."xdg/${id}/macros.toml".source = ../../packages/link/macros.toml;
 
     # "Send to phone" among the scripts of Files, as "Open in Ghostty" (files.nix)
     systemd.user.tmpfiles.rules = [

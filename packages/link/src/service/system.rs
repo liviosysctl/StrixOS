@@ -34,7 +34,39 @@ pub fn power(action: Power) {
     match action {
         Power::Lock => spawn("loginctl", &["lock-session"]),
         Power::Sleep => spawn("systemctl", &["suspend"]),
+        Power::Shutdown => spawn("systemctl", &["poweroff"]),
+        Power::Reboot => spawn("systemctl", &["reboot"]),
     }
+}
+
+/// Starts a command line of the owner (a macro key) in a scope of its own, as the keys of the
+/// desktop do, so it outlives the link; without uwsm it is a child of the link.
+pub fn run(command_line: &str) {
+    let scoped = Command::new("uwsm")
+        .args(["app", "--", "sh", "-c", command_line])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn();
+    match scoped {
+        Ok(mut child) => {
+            tokio::spawn(async move {
+                let _ = child.wait().await;
+            });
+        }
+        Err(_) => spawn("sh", &["-c", command_line]),
+    }
+}
+
+/// Staying awake, which `<id>-idle` keeps: nothing dims, locks or sleeps by itself.
+pub async fn awake(id: &str, set: Option<bool>) -> bool {
+    let tool = format!("{id}-idle");
+    if let Some(on) = set {
+        let state = if on { "on" } else { "off" };
+        let _ = Command::new(&tool).args(["awake", state]).status().await;
+    }
+    let state = Command::new(&tool).args(["awake", "state"]).output().await;
+    state.is_ok_and(|output| output.stdout.trim_ascii() == b"on")
 }
 
 /// Opens a link from the phone in the default browser; only the web, mail and phone numbers.
