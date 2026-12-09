@@ -1,6 +1,6 @@
 [package]
 name = "link"
-version = "0.10.0"
+version = "0.11.0"
 edition = "2024"
 description = "The link between the desktop and the phone: pairing, files, clipboard, links, media, input and power"
 license = "MIT"
