@@ -1,8 +1,6 @@
 // Settings › Account: the login of this person. The password changes in a terminal with passwd,
 // which asks for the old one first and changes the keyring with it. The name and email of Git
-// are the global ones (git config --global). The SSH key is ~/.ssh/id_ed25519: copied as it is,
-// or made in a terminal, where ssh-keygen asks for its passphrase; the agent keeps it after the
-// first use.
+// are the global ones (git config --global). SSH keys are on the page Keys (SettingsKeys.qml).
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -19,9 +17,10 @@ Column {
 
     /// A command for the terminal of Settings
     signal run(string script)
+    /// The page Keys, where the SSH keys are
+    signal keys()
 
     readonly property string user: Quickshell.env("USER") || ""
-    readonly property string keyFile: Quickshell.env("HOME") + "/.ssh/id_ed25519.pub"
 
     spacing: Theme.space2
 
@@ -29,7 +28,6 @@ Column {
         groups.running = true
         readName.running = true
         readEmail.running = true
-        key.reload()
     }
     onActiveChanged: if (active) refresh()
 
@@ -48,17 +46,6 @@ Column {
         command: ["git", "config", "--global", "user.email"]
         stdout: StdioCollector { onStreamFinished: { page.gitEmail = text.trim(); email.text = page.gitEmail } }
     }
-    property string publicKey: ""
-    FileView {
-        id: key
-        path: page.keyFile
-        printErrors: false
-        watchChanges: true
-        onFileChanged: reload()
-        onLoaded: page.publicKey = text().trim()
-        onLoadFailed: page.publicKey = ""
-    }
-
     Label { textStyle: "title"; color: Theme.text; text: "Account" }
 
     SettingRow {
@@ -116,49 +103,11 @@ Column {
     }
 
     Item { width: 1; height: Theme.space4 }
-    Label { textStyle: "subtitle"; color: Theme.text; text: "SSH key" }
-    Label {
+    SettingRow {
         width: parent.width
-        wrapMode: Text.WordWrap
-        textStyle: "caption"
-        color: Theme.textMuted
-        text: page.publicKey !== ""
-            ? "Give this line to GitHub or a server to log in without a password."
-            : "There is no key yet. One is made in a terminal, which asks for a passphrase to keep it safe."
-    }
-    Rectangle {
-        visible: page.publicKey !== ""
-        width: parent.width
-        height: keyText.implicitHeight + 2 * Theme.space3
-        radius: Theme.radiusMd
-        color: Theme.alpha(Theme.text, 0.04)
-        border.width: Theme.lineHair
-        border.color: Theme.border
-        Label {
-            id: keyText
-            x: Theme.space3
-            y: Theme.space3
-            width: parent.width - 2 * Theme.space3
-            wrapMode: Text.WrapAnywhere
-            textStyle: "caption"
-            font.family: "IBM Plex Mono"
-            color: Theme.textMuted
-            text: page.publicKey
-        }
-    }
-    Row {
-        spacing: Theme.space2
-        Button {
-            visible: page.publicKey !== ""
-            text: copied.running ? "Copied" : "Copy"
-            onClicked: { Quickshell.execDetached(["wl-copy", page.publicKey]); copied.restart() }
-            Timer { id: copied; interval: 1600 }
-        }
-        Button {
-            visible: page.publicKey === ""
-            text: "Make a key"
-            variant: "primary"
-            onClicked: page.run("ssh-keygen -t ed25519 -C \"$USER@$(hostname)\" -f ~/.ssh/id_ed25519")
-        }
+        last: true
+        title: "SSH keys"
+        text: "Made and kept on the page Keys, with their passphrases in the keyring"
+        Button { text: "Open Keys"; onClicked: page.keys() }
     }
 }

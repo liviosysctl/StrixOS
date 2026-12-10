@@ -61,7 +61,13 @@ words = ["keys", "shortcuts", "bindings", "keyboard"]
 id = "account"
 title = "Account"
 symbol = "shield"
-words = ["password", "user", "login", "git", "ssh", "key", "email"]
+words = ["password", "user", "login", "git", "email"]
+
+[[page]]
+id = "keys"
+title = "Keys"
+symbol = "lock"
+words = ["keys", "tokens", "secrets", "api key", "ssh", "keyring", "passphrase", "credentials"]
 
 [[page]]
 id = "time"
@@ -245,9 +251,9 @@ words = ["password", "passwd", "login", "keyring"]
 
 [[row]]
 id = "ssh-key"
-page = "account"
-title = "SSH key"
-description = "Copy your key or make one"
+page = "keys"
+title = "SSH keys"
+description = "Copy a key or make one"
 type = "action"
 words = ["ssh", "key", "github", "public key"]
 
