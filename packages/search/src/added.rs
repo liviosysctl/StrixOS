@@ -505,8 +505,10 @@ mod tests {
         assert!(with(&|k| k.keys = "Super 1–9".into()).contains("more than one key"));
         assert!(with(&|k| k.keys = "Super Banana".into()).contains("unknown key"));
         assert!(!dir.join("added-keys.json").exists());
+        // The number block types too
+        assert!(with(&|k| k.keys = "Num/".into()).contains("typing"));
         // Keys that type nothing may stand alone
-        for keys in ["F5", "Print", "Play", "Ctrl Q"] {
+        for keys in ["F5", "Print", "Play", "Ctrl Q", "Super Num/"] {
             add(
                 &at,
                 &[],
