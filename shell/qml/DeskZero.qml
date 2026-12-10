@@ -6,7 +6,8 @@
 // The plates are examples, nothing stands behind them yet: this is the place, the assistant
 // moves in later and then builds its own. What works already is what a plate can do: a task is
 // ticked anywhere along its line, the plate with more to show grows where it stands while the
-// others step aside, the question on smoked glass opens its details and goes when it is answered.
+// others make room, smaller where they must, and the question on smoked glass opens its details
+// as a popup over the dimmed room and goes when it is answered.
 // The larger view of the facility is a wall of signs, one for every instance, with the pictograms
 // of the networks it lives in and may reach.
 //
@@ -368,11 +369,11 @@ Item {
         Plate {
             id: details
             origin: question
-            openW: 11; openH: 6
+            openW: 12; openH: 7
             title: "Deploy to git-01"; status: "Waits for you"; tone: "go"
             note: "Three commits of server-base go to the instance below"
 
-            // Either answer closes the plate; the glass it shrinks back to then goes
+            // Either answer closes the popup; the glass it shrinks back to then goes
             function answer() {
                 open = false
                 answered.restart()
