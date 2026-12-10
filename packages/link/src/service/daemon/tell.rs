@@ -53,7 +53,8 @@ impl Daemon {
     }
 
     /// Sends a notice to every phone that shows its kind; whether there was one. Warnings came
-    /// with the monitor: a phone that shows notices but knows no monitor could not read one.
+    /// with the monitor: a phone that shows notices but knows no monitor could not read one. A
+    /// kind the owner switched off in Settings › Phone goes to none.
     pub(super) async fn tell(
         &self,
         kind: NoticeKind,
@@ -61,6 +62,9 @@ impl Daemon {
         body: &str,
         source: &str,
     ) -> bool {
+        if !self.choices.lock().is_ok_and(|c| c.allows(kind)) {
+            return false;
+        }
         let sessions = self.sessions(match kind {
             NoticeKind::Warning => "monitor",
             _ => "notices",

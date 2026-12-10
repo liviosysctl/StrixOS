@@ -23,6 +23,7 @@ mod macros;
 mod media;
 mod monitor;
 mod net;
+mod notices;
 mod paths;
 mod scan;
 mod sound;
