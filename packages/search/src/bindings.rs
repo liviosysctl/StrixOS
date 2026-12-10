@@ -4,7 +4,10 @@
 //!
 //! Keys are written as on the cheat sheet: modifiers first, then one key, separated by spaces.
 //! `Drag` and `RightDrag` are the left and the right mouse button held down (a binding of the
-//! mouse, for moving and resizing windows). Four short forms stand for several bindings:
+//! mouse, for moving and resizing windows). `Num0` to `Num9`, `Num/`, `Num*`, `Num-`, `Num+`,
+//! `Num.` and `NumEnter` are the keys of the number block, bound by their place (`code:`): what
+//! Hyprland sees of them changes with Num Lock, their place does not. Four short forms stand for
+//! several bindings:
 //!
 //! | Written | Bindings | `{key}` becomes |
 //! |---|---|---|
@@ -226,6 +229,23 @@ fn key_name(key: &str) -> Option<String> {
         // The mouse: a button held down while the pointer moves
         "Drag" => "mouse:272",
         "RightDrag" => "mouse:273",
+        // The number block by the place of each key (the keycode of xkb)
+        "Num/" => "code:106",
+        "Num*" => "code:63",
+        "Num-" => "code:82",
+        "Num+" => "code:86",
+        "Num." => "code:91",
+        "NumEnter" => "code:104",
+        "Num0" => "code:90",
+        "Num1" => "code:87",
+        "Num2" => "code:88",
+        "Num3" => "code:89",
+        "Num4" => "code:83",
+        "Num5" => "code:84",
+        "Num6" => "code:85",
+        "Num7" => "code:79",
+        "Num8" => "code:80",
+        "Num9" => "code:81",
         _ => "",
     };
     if !named.is_empty() {
@@ -778,6 +798,10 @@ mod tests {
         assert_eq!(expand("Super RightDrag").unwrap().1, ["mouse:273"]);
         assert_eq!(expand("Super .").unwrap().1, ["period"]);
         assert_eq!(expand("Super Shift Ü").unwrap().1, ["udiaeresis"]);
+        assert_eq!(expand("Super Num/").unwrap().1, ["code:106"]);
+        assert_eq!(expand("Ctrl Num7").unwrap().1, ["code:79"]);
+        assert_eq!(single_combo("Super NumEnter").unwrap(), "SUPER + code:104");
+        assert_eq!(shown_key("Super Num/", "code:106"), "Super Num/");
         assert_eq!(expand("Ctrl Alt Delete").unwrap().1, ["Delete"]);
         assert_eq!(
             expand("Print").unwrap(),
