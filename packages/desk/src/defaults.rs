@@ -104,13 +104,13 @@ pub struct App {
 }
 
 /// Where desktop entries and mimeapps.list files are, most important first
-struct Places {
+pub(crate) struct Places {
     config: Vec<PathBuf>,
-    data: Vec<PathBuf>,
+    pub(crate) data: Vec<PathBuf>,
 }
 
 impl Places {
-    fn from_env() -> Places {
+    pub(crate) fn from_env() -> Places {
         let list = |name: &str, fallback: &str| -> Vec<PathBuf> {
             std::env::var(name)
                 .ok()
@@ -147,7 +147,7 @@ impl Places {
 }
 
 /// The value of `key` in the [Desktop Entry] group of a desktop file
-fn entry_value<'a>(text: &'a str, key: &str) -> Option<&'a str> {
+pub(crate) fn entry_value<'a>(text: &'a str, key: &str) -> Option<&'a str> {
     let mut inside = false;
     for line in text.lines() {
         let line = line.trim();

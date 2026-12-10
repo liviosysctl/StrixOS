@@ -128,6 +128,17 @@ Column {
         }
     }
 
+    Label { textStyle: "heading"; color: Theme.text; text: "Starting again"; topPadding: Theme.space3 }
+    SettingRow {
+        width: parent.width
+        title: "Open the apps of the last session"
+        text: "After logging in, the apps that were open come back, each on its desktop, a terminal in its folder"
+        Switch {
+            checked: Desktop.restore
+            onToggled: Desktop.set("restore", checked)
+        }
+    }
+
     SettingRow {
         width: parent.width
         title: "Closing the lid"

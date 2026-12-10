@@ -10,6 +10,7 @@ mod idle;
 mod monitor;
 mod printers;
 mod run;
+mod session;
 mod storage;
 
 use std::path::Path;
@@ -63,6 +64,7 @@ fn main() -> ExitCode {
         "storage" => storage::run(&call, &args),
         "printers" => printers::run(&call, &args),
         "automount" => automount::run(&call, &args),
+        "session" => session::run(&call, &args),
         _ => {
             eprintln!("{program}: no such command");
             return ExitCode::from(64);
