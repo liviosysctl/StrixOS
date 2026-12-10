@@ -1,0 +1,4 @@
+# What changes from run to run and is left out of the comparison (dev shots):
+# <shot or *> x y width height   # what it is
+# The VM's screen is 1280x800 at a scale of 1.
+* 0 0 1280 48   # the bar: clock, network, battery

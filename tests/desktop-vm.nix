@@ -4,7 +4,8 @@
 # locks and takes the password, Search and the cheat sheet open, the session's theme moves on by
 # itself and stays when kept, the theme picker opens and sets the machine's theme through polkit,
 # Settings opens at a page.
-# Screenshots of each.
+# Screenshots of each; at the end they are compared with the references in shots/desktop
+# (dev shots, see shots/README.md).
 #
 #   nix build .#tests.desktop -L
 #
@@ -15,16 +16,24 @@ let
   branding = import ../branding.nix;
   inherit (branding) id;
   password = "strix-test";
+  dev = pkgs.callPackage ../packages/dev { };
+  references = ./shots/desktop;
 in
 pkgs.testers.runNixOSTest {
   name = "${id}-desktop";
 
-  node.specialArgs.distroFlake = self;
+  # The modules set nixpkgs.config (unfree apps from apps.json), so the nodes get their own pkgs
+  node.pkgsReadOnly = false;
+  node.specialArgs = {
+    distroFlake = self;
+    inherit (self.lib) version;
+  };
 
   nodes.machine =
     { ... }:
     {
       imports = [
+        ../modules/core
         ../modules/desktop/theme.nix
         ../modules/desktop/ui.nix
         ../modules/desktop/search.nix
@@ -55,8 +64,13 @@ pkgs.testers.runNixOSTest {
         overrideStrategy = "asDropin";
         serviceConfig.TimeoutStartSec = 900;
       };
-      # No change by itself during the test; "next" moves it on
-      ${id}.desktop.themeCycle = "86400s";
+      ${id} = {
+        user.name = "alice";
+        # No change by itself during the test; "next" moves it on
+        desktop.themeCycle = "86400s";
+        # Nothing in front of what the test opens
+        desktop.welcome = false;
+      };
     };
 
   extraPythonPackages = p: [ p.pillow ];
@@ -291,5 +305,14 @@ pkgs.testers.runNixOSTest {
         alice_until("qs -c ${id} ipc call lock ready | grep -qx true", timeout=120)
         machine.send_chars("${password}\n")
         alice_until("qs -c ${id} ipc call lock locked | grep -qx false", timeout=300)
+
+    with subtest("the screens look as they did"):
+        import subprocess
+        compared = subprocess.run(
+            ["${dev}/bin/dev", "shots", "compare", "${references}", str(machine.out_dir), str(machine.out_dir)],
+            capture_output=True, text=True,
+        )
+        print(compared.stdout + compared.stderr)
+        assert compared.returncode == 0, "a screen looks different than its reference: see the -diff.png files in the result"
   '';
 }
