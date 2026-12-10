@@ -1,6 +1,6 @@
-# Power: the battery and the power profiles of the bar, what closing the lid does, what happens
-# when nobody is at the machine (hypridle, with the times of Settings › Power), and the night
-# light.
+# Power: the battery and the power profiles of the bar, the charge limit of the battery, what
+# closing the lid does, what happens when nobody is at the machine (hypridle, with the times of
+# Settings › Power), and the night light.
 {
   config,
   lib,
@@ -36,6 +36,9 @@ let
       esac
     '';
   };
+
+  # The charge limit of the battery, through UPower: <id>-battery limit [on|off]
+  batteryCommand = (pkgs.callPackage ../../packages/desk { }).command "battery" [ ];
 
   # What happens when nobody is at the machine: <id>-idle, which runs hypridle with the times of
   # ~/.config/<id>/idle.json (Settings › Power), apart for power and battery, and keeps awake
@@ -87,6 +90,7 @@ in
     ++ lib.optionals (!cfg.live) [
       nightlightCommand
       idleCommand
+      batteryCommand
     ];
 
     # The night light: hyprsunset with the hours of /etc/xdg/hypr/hyprsunset.conf, or the user's
