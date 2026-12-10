@@ -11,6 +11,12 @@
 #
 # The menu is drawn in the look of StrixUI and follows the theme: theme.nix
 # copies the GRUB theme of the selected theme to /boot/grub/<id>/theme.
+#
+# Boot counting: a new version has two starts to come up (strix.boot.tries).
+# GRUB counts them down in grubenv; when they are used up it starts the last
+# version that came up instead. <id>-boot-good marks a start as one that came
+# up once the login screen runs steadily, and after GRUB went back it makes
+# that version the default again (packages/boot-menu, trial.rs and good.rs).
 {
   config,
   lib,
@@ -43,7 +49,13 @@ let
     name
     "--timeout"
     (toString cfg.menuTimeout)
+    "--tries"
+    (toString cfg.tries)
   ];
+
+  # A start came up when the login screen runs; a machine without one when it is up at all
+  graphical = config.services.greetd.enable;
+  target = if graphical then "graphical.target" else "multi-user.target";
 in
 {
   options.${branding.id}.boot = {
@@ -51,6 +63,16 @@ in
       type = lib.types.ints.positive;
       default = 5;
       description = "Seconds the boot menu shows when another system (Windows, another install) is on the machine.";
+    };
+
+    tries = lib.mkOption {
+      type = lib.types.ints.between 0 5;
+      default = 2;
+      description = ''
+        Starts a new version of the system has to come up (to reach the login screen). When
+        they are used up, GRUB starts the last version that came up instead and that becomes
+        the default again. 0 switches the counting off.
+      '';
     };
   };
 
@@ -94,6 +116,9 @@ in
           set theme=$prefix/${branding.id}/theme/theme.txt
           export theme
         fi
+        if [ -f $prefix/${branding.id}/trial.cfg ]; then
+          source $prefix/${branding.id}/trial.cfg
+        fi
         if [ -z "''${boot_once}" -a -f $prefix/${branding.id}/menu.cfg ]; then
           source $prefix/${branding.id}/menu.cfg
         fi
@@ -105,5 +130,36 @@ in
     boot.loader.timeout = lib.mkDefault 1;
     # A removable install never writes boot entries
     boot.loader.efi.canTouchEfiVariables = false;
+
+    systemd.services."${branding.id}-boot-good" = lib.mkIf (cfg.tries > 0) {
+      description = "Count this start as one that came up";
+      wantedBy = [ target ];
+      after = [ target ] ++ lib.optional graphical "display-manager.service";
+      # nix-env and switch-to-configuration when GRUB went back
+      path = [
+        config.nix.package
+        config.systemd.package
+      ];
+      unitConfig.ConditionPathExists = "${grubDir}/grub.cfg";
+      serviceConfig = {
+        Type = "oneshot";
+        ExecStart = lib.escapeShellArgs (
+          [
+            (lib.getExe bootMenu)
+            "good"
+            "--dir"
+            ownDir
+            "--id"
+            branding.id
+            "--state"
+            "/var/lib/${branding.id}/boot"
+          ]
+          ++ lib.optionals graphical [
+            "--wait"
+            "display-manager.service"
+          ]
+        );
+      };
+    };
   };
 }
