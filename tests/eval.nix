@@ -120,6 +120,21 @@ in
     assert cfg.environment.etc ? "xdg/${id}/macros.toml";
     ok "phone-link";
 
+  # The keyring is oo7, not GNOME's: it opens with the login and changes with passwd, and the
+  # agent for SSH keys is OpenSSH's. The live system has none of it.
+  keyring =
+    let
+      cfg = reference.config;
+    in
+    assert cfg.services.oo7.enable;
+    assert !cfg.services.gnome.gnome-keyring.enable;
+    assert !cfg.services.gnome.gcr-ssh-agent.enable;
+    assert cfg.security.pam.services.greetd.oo7.enable;
+    assert cfg.security.pam.services.passwd.oo7.enable;
+    assert cfg.programs.ssh.startAgent;
+    assert !iso.services.oo7.enable;
+    ok "keyring";
+
   # Over SSH from Ghostty or kitty, TERM must be known on both systems
   terminfo-ghostty-kitty =
     let
