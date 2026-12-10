@@ -81,9 +81,9 @@ in
     assert !iso.virtualisation.virtualbox.guest.enable;
     ok "iso-clean";
 
-  # SSH is on, with a password but never for root, started by systemd for each
-  # connection. On the live system it runs too (nixpkgs installer profile), logging
-  # in needs a password set with passwd.
+  # SSH is on, with keys, a password only over Tailscale, never for root, started by
+  # systemd for each connection. On the live system it runs too (nixpkgs installer
+  # profile), logging in needs a password set with passwd.
   ssh-on =
     let
       cfg = reference.config.services.openssh;
@@ -92,7 +92,8 @@ in
     assert cfg.startWhenNeeded;
     assert cfg.openFirewall;
     assert cfg.settings.PermitRootLogin == "no";
-    assert cfg.settings.PasswordAuthentication;
+    assert !cfg.settings.PasswordAuthentication;
+    assert lib.hasInfix "Match Address 100.64.0.0/10" cfg.extraConfig;
     assert iso.services.openssh.enable;
     ok "ssh-on";
 
@@ -281,12 +282,15 @@ in
       '';
 
   # The shell loads in Quickshell on a Wayland compositor (Weston without a screen): every file of
-  # shell/qml, the QML module of StrixUI, no QML error. PipeWire, Hyprland and D-Bus are missing
+  # shell/qml, the QML module of StrixUI, no QML error, also in every page of Settings, the welcome,
+  # the news and the frame times once they are opened. PipeWire, Hyprland and D-Bus are missing
   # here, their warnings are expected.
   shell =
     let
       cfg = reference.config;
       ui = cfg.${branding.id}.ui.package;
+      # The pages of Settings, as Search knows them
+      settingsPages = map (page: page.id) (lib.importTOML ../shell/settings.toml).page;
     in
     assert cfg.environment.etc ? "xdg/quickshell/${branding.id}";
     assert cfg.environment.etc ? "xdg/quickshell/${branding.id}-greeter";
@@ -315,9 +319,22 @@ in
         } $TMPDIR/xdg/quickshell/${branding.id}-greeter
         weston --backend=headless --socket=wl-check --width=1280 --height=800 > weston.log 2>&1 &
         for _ in $(seq 50); do [ -S $XDG_RUNTIME_DIR/wl-check ] && break; sleep 0.2; done
-        WAYLAND_DISPLAY=wl-check XDG_CONFIG_DIRS=$TMPDIR/xdg QT_QPA_PLATFORM=wayland \
-          QML_IMPORT_PATH=${ui}/share/${branding.id}-ui/qml \
-          timeout 20 qs -c ${branding.id} > log.txt 2>&1 || true
+        export WAYLAND_DISPLAY=wl-check XDG_CONFIG_DIRS=$TMPDIR/xdg QT_QPA_PLATFORM=wayland
+        QML_IMPORT_PATH=${ui}/share/${branding.id}-ui/qml timeout 30 qs -c ${branding.id} > log.txt 2>&1 &
+        shell=$!
+        # What is only built when it opens: every page of Settings, the welcome, the news, the
+        # frame times. Their mistakes land in the same log
+        sleep 10
+        for page in ${lib.concatStringsSep " " settingsPages}; do
+          qs -c ${branding.id} ipc call settings open "$page" "" >> calls.txt 2>&1 || true
+          sleep 0.5
+        done
+        for call in "welcome open" "news show" "frames toggle"; do
+          qs -c ${branding.id} ipc call $call >> calls.txt 2>&1 || true
+          sleep 0.5
+        done
+        wait $shell || true
+        unset WAYLAND_DISPLAY XDG_CONFIG_DIRS QT_QPA_PLATFORM
         # the login, as greetd would start it (without greetd here)
         WAYLAND_DISPLAY=wl-check XDG_CONFIG_DIRS=$TMPDIR/xdg QT_QPA_PLATFORM=wayland \
           QML_IMPORT_PATH=${ui}/share/${branding.id}-ui/qml GREETER_STATE=$TMPDIR \
@@ -490,6 +507,11 @@ in
     # No picture of NixOS before a video mode is set, no search that probes every disk
     assert grub.splashImage == null && grub.fsIdentifier == "provided";
     assert lib.hasInfix "theme/theme.txt" grub.extraConfig;
+    # Boot counting: GRUB sources the count, and a start that came up is marked as good
+    assert lib.hasInfix "source $prefix/${branding.id}/trial.cfg" grub.extraConfig;
+    assert lib.hasInfix "--tries 2" install;
+    assert lib.hasInfix " good --dir /boot/grub/${branding.id}"
+      cfg.systemd.services."${branding.id}-boot-good".serviceConfig.ExecStart;
     assert
       cfg.systemd.paths."${branding.id}-grub-theme".pathConfig.PathChanged
       == "/run/${branding.id}/theme/tokens.json";
@@ -509,6 +531,29 @@ in
       fi
       touch $out
     '';
+
+  # What the desktop keeps and brings back: backups (a timer that asks every hour, the main user
+  # may start one), the history of Settings (a path unit, nothing in memory), the apps of the
+  # last session, the sounds and the scheduler of a desktop, none of it on a server
+  desktop-extras =
+    let
+      cfg = reference.config;
+      server = configs."${branding.id}-server-reference".config;
+    in
+    assert cfg.${branding.id}.backup.enable && !server.${branding.id}.backup.enable;
+    assert cfg.systemd.timers ? "${branding.id}-backup-auto";
+    assert lib.hasSuffix "-backup run"
+      cfg.systemd.services."${branding.id}-backup".serviceConfig.ExecStart;
+    assert lib.hasInfix "${branding.id}-backup.service" cfg.security.polkit.extraConfig;
+    assert lib.elem "/home" cfg.${branding.id}.backup.paths;
+    assert cfg.systemd.user.paths ? "${branding.id}-history";
+    assert cfg.systemd.user.services ? "${branding.id}-session";
+    assert cfg.systemd.user.services ? "${branding.id}-session-restore";
+    assert lib.hasInfix "-sounds"
+      cfg.systemd.user.services."${branding.id}-shell".environment.STRIX_SOUNDS;
+    assert cfg.services.scx-loader.enable && !server.services.scx-loader.enable;
+    assert cfg.environment.etc ? "${branding.id}/changelog.md";
+    ok "desktop-extras";
 
   # The binary cache is only used once its public key is in modules/core/cache.nix
   cache =
