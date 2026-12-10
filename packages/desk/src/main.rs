@@ -1,9 +1,10 @@
 //! The commands of the desktop that the shell, Settings and the keys start. One program under
 //! several names: `<id>-capture`, `<id>-idle`, `<id>-monitor`, `<id>-defaults`, `<id>-storage`,
-//! `<id>-printers` and `<id>-automount`. The name it is started by says which command it is and
+//! `<id>-printers`, `<id>-automount`, `<id>-session`, `<id>-history` and `<id>-battery`. The name it is started by says which command it is and
 //! what the distribution is called, so nothing here knows that name.
 
 mod automount;
+mod battery;
 mod capture;
 mod defaults;
 mod history;
@@ -53,7 +54,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = args.collect();
     let Some(call) = Call::parse(&program) else {
         eprintln!(
-            "{program}: started under a name that is not <id>-capture, <id>-idle, <id>-monitor, <id>-defaults, <id>-storage, <id>-printers or <id>-automount"
+            "{program}: started under a name that is not <id>-capture, <id>-idle, <id>-monitor, <id>-defaults, <id>-storage, <id>-printers, <id>-automount, <id>-session, <id>-history or <id>-battery"
         );
         return ExitCode::from(64);
     };
@@ -67,6 +68,7 @@ fn main() -> ExitCode {
         "automount" => automount::run(&call, &args),
         "session" => session::run(&call, &args),
         "history" => history::run(&call, &args),
+        "battery" => battery::run(&call, &args),
         _ => {
             eprintln!("{program}: no such command");
             return ExitCode::from(64);

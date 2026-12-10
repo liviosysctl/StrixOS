@@ -1,6 +1,8 @@
-// Settings › Power: the battery, the power profile (power-profiles-daemon through UPower), when
-// the screen dims, locks and goes off and the machine sleeps (strix-idle, on power and on battery), what
-// closing the lid does (strix.desktop.lid in machine.nix), suspend and hibernate now.
+// Settings › Power: the battery and its charge limit (strix-battery, through UPower, where the
+// firmware has one), the power profile (power-profiles-daemon through UPower), when the screen dims,
+// locks and goes off and the machine sleeps (strix-idle, on power and on battery), the apps of the last
+// session after logging in (strix-session, Desktop.restore), what closing the lid does
+// (strix.desktop.lid in machine.nix), suspend and hibernate now.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -48,7 +50,26 @@ Column {
             onStreamFinished: { try { page.idle = JSON.parse(text) } catch (e) {} }
         }
     }
-    onActiveChanged: if (active) readIdle.running = true
+
+    /// The charge limit: { supported, on, start, end }
+    property var limit: ({ supported: false })
+    Process {
+        id: limitCommand
+        command: ["strix-battery", "limit"]
+        stdout: StdioCollector {
+            onStreamFinished: { try { page.limit = JSON.parse(text) } catch (e) {} }
+        }
+    }
+    function setLimit(on) {
+        limitCommand.command = ["strix-battery", "limit", on ? "on" : "off"]
+        limitCommand.running = true
+    }
+
+    onActiveChanged: if (active) {
+        readIdle.running = true
+        limitCommand.command = ["strix-battery", "limit"]
+        limitCommand.running = true
+    }
 
     FileView {
         path: "/etc/xdg/strix/lid"
@@ -76,6 +97,19 @@ Column {
             if (s === UPowerDeviceState.Charging) return pct + ", charging, full in " + page.duration(page.battery.timeToFull)
             if (s === UPowerDeviceState.FullyCharged) return pct + ", full"
             return pct + ", " + page.duration(page.battery.timeToEmpty) + " left"
+        }
+    }
+
+    SettingRow {
+        visible: page.hasBattery && page.limit.supported === true
+        width: parent.width
+        title: "Charge limit"
+        text: "Stops charging at " + (page.limit.end || 80) + "%"
+            + (page.limit.start ? " and starts again below " + page.limit.start + "%" : "")
+            + ". A battery that stays on the cable lasts years longer this way."
+        Switch {
+            checked: page.limit.on === true
+            onToggled: page.setLimit(checked)
         }
     }
 

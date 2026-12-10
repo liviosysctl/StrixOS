@@ -2,13 +2,14 @@
 name = "desk"
 version = "0.11.0"
 edition = "2024"
-description = "The commands of the desktop: screenshots and recordings, what happens when nobody is at the machine, the system monitor, default apps, storage, printers and drives that are plugged in"
+description = "The commands of the desktop: screenshots and recordings, what happens when nobody is at the machine, the system monitor, default apps, storage, printers, drives that are plugged in, the apps of the last session, the history of Settings and the charge limit of the battery"
 license = "MIT"
 publish = false
 
 # One program under several names, <id>-capture, <id>-idle, <id>-monitor, <id>-defaults,
-# <id>-storage, <id>-printers and <id>-automount: the name it is started by says which command
-# it is and what the distribution is called (packages/desk/default.nix).
+# <id>-storage, <id>-printers, <id>-automount, <id>-session, <id>-history and <id>-battery: the
+# name it is started by says which command it is and what the distribution is called
+# (packages/desk/default.nix).
 [[bin]]
 name = "desk"
 path = "src/main.rs"
