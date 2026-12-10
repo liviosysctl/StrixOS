@@ -1,7 +1,8 @@
 // The shell of Strix (12-desktop): wallpaper with the clock, top bar, dock, lock screen, search,
 // cheat sheet, the overview of the workspaces, notifications, the OSD, the battery warning, the
-// clipboard history, the theme picker, Settings and the password window of polkit, built from
-// the QML module of StrixUI (import Strix).
+// clipboard history, the theme picker, Settings, the password window of polkit, the welcome at the
+// first login, what an update brought, what the system did on its own (a start that went back, a
+// backup that failed) and the frame times, built from the QML module of StrixUI (import Strix).
 // The colors are the session's theme (strix-theme session), which changes every 10 minutes.
 //
 // Installed as /etc/xdg/quickshell/strix and started by the user service strix-shell:
@@ -43,6 +44,7 @@ ShellRoot {
     ThemePicker { id: picker }
     Settings { picker: picker }
     Authenticate {}
+    Welcome { picker: picker }
     News {}
     SystemWatch {}
     FrameTimes {}
