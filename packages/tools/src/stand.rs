@@ -93,6 +93,7 @@ impl World for Stand {
 
     fn restart_desktops(&mut self) {}
     fn firmware(&mut self) {}
+    fn news(&mut self, _before: &str, _after: &str) {}
     fn watch_interrupts(&mut self) {}
 
     fn interrupted(&self) -> bool {

@@ -14,7 +14,8 @@
 //!
 //! If the build fails, the old flake.lock stays, and with it the old version. The same when the
 //! desktop does not come up with the new version: the system goes back by itself (exit 7). At
-//! the end it says whether there is new firmware (fwupd). A theme repository that fails keeps
+//! the end it notes what the new version brought for the desktop (news.rs) and says whether
+//! there is new firmware (fwupd). A theme repository that fails keeps
 //! its commit and never stops the update.
 
 use crate::events::{Sink, Stage};
@@ -219,7 +220,12 @@ pub fn update(
         return Ok(7);
     }
 
+    let before = fs::read_to_string(&saved).unwrap_or_default();
     fs::remove_file(&saved)?;
+    world.news(
+        &before,
+        &fs::read_to_string(&files.lock).unwrap_or_default(),
+    );
     world.stage(Stage::Firmware);
     world.firmware();
     Ok(0)
