@@ -47,6 +47,9 @@ pub trait World {
 /// The shell of the desktop: its unit, and how to ask it whether the screen is locked
 struct Desktop {
     unit: String,
+    /// The services the shell speaks to (Search): started again with it, so it finds their new
+    /// version and not the one from before the update
+    services: Vec<String>,
     quickshell: String,
     config: String,
 }
@@ -73,6 +76,9 @@ impl System {
         // A server has no desktop module, so no shell to ask
         let desktop = setting("SHELL_UNIT").map(|unit| Desktop {
             unit,
+            services: setting("SHELL_SERVICES")
+                .map(|units| units.split_whitespace().map(String::from).collect())
+                .unwrap_or_default(),
             quickshell: setting("SHELL_QS").unwrap_or_else(|| "qs".to_string()),
             config: setting("SHELL_CONFIG").unwrap_or_default(),
         });
@@ -151,9 +157,15 @@ impl System {
         child.wait().is_ok_and(|status| status.success())
     }
 
-    fn restart_shell(unit: &str, user: &str) -> bool {
+    /// Its services first, then the shell; only the shell decides whether the desktop works
+    fn restart_shell(desktop: &Desktop, user: &str) -> bool {
         let machine = format!("--machine={user}@.host");
-        run::ok("systemctl", &[&machine, "--user", "restart", unit])
+        if !desktop.services.is_empty() {
+            let mut args = vec![machine.as_str(), "--user", "restart"];
+            args.extend(desktop.services.iter().map(String::as_str));
+            run::ok("systemctl", &args);
+        }
+        run::ok("systemctl", &[&machine, "--user", "restart", &desktop.unit])
     }
 }
 
@@ -333,7 +345,7 @@ impl World for System {
                 continue;
             }
             self.restarted.push(user.to_string());
-            if !System::restart_shell(&desktop.unit, user) {
+            if !System::restart_shell(desktop, user) {
                 return false;
             }
             let answers = (0..10).any(|_| {
@@ -350,7 +362,7 @@ impl World for System {
     fn restart_desktops(&mut self) {
         if let Some(desktop) = &self.desktop {
             for user in &self.restarted {
-                System::restart_shell(&desktop.unit, user);
+                System::restart_shell(desktop, user);
             }
         }
     }
