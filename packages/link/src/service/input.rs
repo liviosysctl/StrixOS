@@ -32,6 +32,17 @@ pub enum Action {
     Key { key: Key, modifiers: Vec<Modifier> },
 }
 
+impl From<link::touch::Touch> for Action {
+    fn from(touch: link::touch::Touch) -> Self {
+        use link::touch::Touch;
+        match touch {
+            Touch::Move { dx, dy } => Self::Pointer { dx, dy },
+            Touch::Scroll { dx, dy } => Self::Scroll { dx, dy },
+            Touch::Button { button, pressed } => Self::Button { button, pressed },
+        }
+    }
+}
+
 /// Hands actions to a thread of its own that holds the Wayland connection; it connects on the
 /// first action and again after the compositor went away.
 pub struct Input {

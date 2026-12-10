@@ -2,7 +2,7 @@
 # the installed program carries the distro's, and so does LINK_ID, which names its socket, its
 # folders and what it shows to the network. The tools it drives are on its PATH, Tesseract with
 # German and English only (all languages would be a gigabyte). The loopback tests (pairing, a
-# refused stranger, a file, a photo and sound over QUIC) run while building.
+# refused stranger, a file, a photo, sound and the touchpad over QUIC) run while building.
 {
   lib,
   rustPlatform,

@@ -12,7 +12,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use link::{
     Brand, Endpoint, Event, Fingerprint, Hello, Identity, Incoming, IncomingFile, Invite, Kind,
-    Media, Message, Session, Topic, UpdateState, Verdict, control, discovery,
+    Media, Message, Session, Topic, UpdateState, Verdict, control, discovery, touch,
 };
 use serde_json::{Value, json};
 use tokio::sync::Notify;
@@ -243,6 +243,10 @@ impl Daemon {
             old.session.close("replaced");
         }
         self.emit_status();
+        // the touchpad first: it must not wait for what greeting the phone takes
+        if session.peer.supports("touch") {
+            tokio::spawn(self.clone().touch_in(session.clone()));
+        }
         self.greet(&session).await;
         self.arrived.notify_one();
 
@@ -275,6 +279,20 @@ impl Daemon {
             phones.remove(&fingerprint);
         }
         self.emit_status();
+    }
+
+    /// The touchpad's steps as they come, past the message stream (link::touch). When the phone
+    /// goes, what its finger still held is let go.
+    async fn touch_in(self: Arc<Self>, session: Arc<Session>) {
+        let mut applied = touch::Applied::default();
+        while let Ok(datagram) = session.read_datagram().await {
+            for touch in applied.take(&datagram) {
+                self.input.send(Action::from(touch));
+            }
+        }
+        for touch in applied.release() {
+            self.input.send(Action::from(touch));
+        }
     }
 
     /// What a phone needs to know right after connecting.
