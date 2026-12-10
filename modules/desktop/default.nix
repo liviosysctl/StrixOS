@@ -29,6 +29,7 @@ in
     ./browser.nix
     ./default-apps.nix
     ./deploy.nix
+    ./session.nix
   ];
 
   options.${id}.desktop = {
