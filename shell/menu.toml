@@ -499,6 +499,8 @@ group = "Windows"
 target = "Window"
 keys = "Super W"
 hypr = "hl.dsp.window.close()"
+# On Desktop 0 with no window in front it closes the open plate instead
+desk = "close"
 
 [[binding]]
 id = "full-screen"

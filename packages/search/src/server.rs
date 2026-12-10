@@ -161,6 +161,17 @@ impl State {
                     None => Vec::new(),
                 };
                 if let Some(dir) = &self.cfg.keys_dir {
+                    // A key of everywhere the desk takes over shows the keys it has now, and
+                    // is none of the desk's while it is switched off (Settings › Hotkeys)
+                    let own = crate::keys::load(dir);
+                    keys.retain_mut(|key| match own.get(&key.name) {
+                        Some(now) if now.is_empty() => false,
+                        Some(now) => {
+                            key.keys.clone_from(now);
+                            true
+                        }
+                        None => true,
+                    });
                     keys.extend(crate::aperture::desk_keys(&crate::aperture::load(dir)));
                 }
                 Ok(json!({ "appid": self.cfg.id, "keys": keys }))
