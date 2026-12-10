@@ -45,4 +45,5 @@ ShellRoot {
     Authenticate {}
     News {}
     SystemWatch {}
+    FrameTimes {}
 }

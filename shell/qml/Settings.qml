@@ -383,6 +383,13 @@ Scope {
                                     text: "Fetch the newest version and every theme repository"
                                     Button { text: "Update now"; onClicked: Updater.start() }
                                 }
+                                SettingRow {
+                                    width: parent.width
+                                    last: true
+                                    title: "Frame times"
+                                    text: "How long each frame of the shell takes, at the bottom left, to find what stutters"
+                                    Switch { checked: Frames.shown; onToggled: Frames.shown = checked }
+                                }
                             }
                         }
                     }
