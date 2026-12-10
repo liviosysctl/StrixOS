@@ -27,6 +27,11 @@
 //! `desk`, what Desktop 0 does: ask, open {number}, back, question, replay. Hyprland hands it
 //! to the shell as a global shortcut (`hl.dsp.global("<id>:<name>")`), which shows the key and
 //! does it. The assistant adds keys of its own the same way (aperture.rs).
+//!
+//! A key of everywhere may name a `desk` beside its `hypr`: on Desktop 0 with no window in
+//! front, the desk does that instead (Super W closes the open plate where there is no window to
+//! close). Hyprland decides in the key itself and falls back to the dispatcher whenever it
+//! cannot tell.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -86,6 +91,8 @@ pub struct Binding {
     /// Only on Desktop 0: "aperture"
     pub submap: Option<String>,
     /// What Desktop 0 does, for a key of its submap: "ask", "open {number}", "back", ...
+    /// Beside `hypr`, for a key of everywhere: what the desk does instead while no window is
+    /// in front there ("close")
     pub desk: Option<String>,
 }
 
@@ -125,7 +132,7 @@ pub struct DeskKey {
     pub name: String,
     pub keys: String,
     pub title: String,
-    /// ask, open, back, question, replay, run
+    /// ask, open, back, question, replay, run; close for a key of everywhere the desk takes over
     pub act: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub arg: String,
@@ -138,6 +145,20 @@ pub struct DeskKey {
 
 /// What a key of Desktop 0 may do; `run` only for the keys of the assistant (aperture.rs)
 pub const DESK_ACTS: [&str; 5] = ["ask", "open", "back", "question", "replay"];
+
+/// What the desk may do in place of a key of everywhere, while no window is in front
+pub const FRONT_ACTS: [&str; 1] = ["close"];
+
+/// The dispatcher of a key of everywhere that Desktop 0 takes over: with no window in front and
+/// the submap of the desk active, its global shortcut; otherwise, and whenever Hyprland cannot
+/// say, the dispatcher it always had
+pub fn without_window(distro: &str, name: &str, dispatcher: &str) -> String {
+    format!(
+        "function() local ok, desk = pcall(function() return hl.get_active_window() == nil and hl.get_current_submap() == {} end) if ok and desk then hl.dispatch({}) else hl.dispatch({dispatcher}) end end",
+        lua_string(APERTURE),
+        global(distro, name)
+    )
+}
 
 /// The dispatcher of a key of Desktop 0: its global shortcut
 pub fn global(distro: &str, name: &str) -> String {
@@ -375,7 +396,7 @@ pub fn read(path: &Path, distro: &str) -> Result<Vec<Bound>, String> {
                 continue;
             }
         };
-        if b.submap.is_some() || b.desk.is_some() {
+        if b.submap.is_some() {
             match desk_binding(b, &mods, &list, distro) {
                 Ok(mut bound) => out.append(&mut bound),
                 Err(e) => problems.push(format!("{at}: {e}")),
@@ -411,21 +432,47 @@ pub fn read(path: &Path, distro: &str) -> Result<Vec<Bound>, String> {
                 continue;
             }
         };
+        // What the desk does instead while no window is in front
+        let front = match &b.desk {
+            None => None,
+            Some(act)
+                if FRONT_ACTS.contains(&act.as_str()) && b.hypr.is_some() && list.len() == 1 =>
+            {
+                Some(act)
+            }
+            Some(act) => {
+                problems.push(format!(
+                    "{at}: desk \"{act}\" beside hypr: one key, and one of {}",
+                    FRONT_ACTS.join(", ")
+                ));
+                continue;
+            }
+        };
         for (key, dispatcher) in list.iter().zip(dispatchers) {
             if !dispatcher.starts_with("hl.dsp.") {
                 problems.push(format!("{at}: hypr must be an hl.dsp dispatcher"));
                 break;
             }
+            let shown = shown_key(&b.keys, key);
             out.push(Bound {
                 id: b.id.clone(),
                 combo: combo(&mods, key),
-                dispatcher,
+                dispatcher: match front {
+                    Some(_) => without_window(distro, &b.id, &dispatcher),
+                    None => dispatcher,
+                },
                 description: b.title.clone(),
                 repeat: b.repeat,
                 locked: b.locked,
                 submap: None,
-                shown: shown_key(&b.keys, key),
-                desk: None,
+                desk: front.map(|act| DeskKey {
+                    name: b.id.clone(),
+                    keys: shown.clone(),
+                    title: b.title.clone(),
+                    act: act.clone(),
+                    ..DeskKey::default()
+                }),
+                shown,
             });
         }
     }
@@ -1083,5 +1130,48 @@ run = ["ghostty"]
             "[[binding]]\nid = \"d\"\ntitle = \"D\"\ngroup = \"G\"\nkeys = \"Super Alt 4\"\nsubmap = \"other\"\ndesk = \"ask\"\n",
         );
         assert!(read(&p, "strix").unwrap_err().contains("only submap"));
+    }
+
+    #[test]
+    fn the_desk_takes_a_key_over_without_a_window() {
+        let p = file(
+            "[[binding]]\nid = \"close-window\"\ntitle = \"Close window\"\ngroup = \"Windows\"\nkeys = \"Super W\"\nhypr = \"hl.dsp.window.close()\"\ndesk = \"close\"\n",
+        );
+        let bound = read(&p, "strix").unwrap();
+        assert_eq!(bound.len(), 1);
+        // Bound everywhere, not in the submap, so Settings can still give it other keys
+        assert_eq!(bound[0].submap, None);
+        assert_eq!(
+            bound[0].dispatcher,
+            "function() local ok, desk = pcall(function() return hl.get_active_window() == nil and hl.get_current_submap() == \"aperture\" end) if ok and desk then hl.dispatch(hl.dsp.global(\"strix:close-window\")) else hl.dispatch(hl.dsp.window.close()) end end"
+        );
+        let desk = bound[0].desk.as_ref().unwrap();
+        assert_eq!(
+            (desk.name.as_str(), desk.keys.as_str(), desk.act.as_str()),
+            ("close-window", "Super W", "close")
+        );
+        assert!(lua(&bound).contains("hl.bind(\"SUPER + W\", function() local ok, desk"));
+        assert!(!lua(&bound).contains("hl.define_submap"));
+
+        // Only beside a dispatcher, on one key, and only what the desk can do in a window's place
+        for (keys, rest, problem) in [
+            (
+                "Super W",
+                "hypr = \"hl.dsp.window.close()\"\ndesk = \"ask\"",
+                "one of close",
+            ),
+            ("Super W", "run = [\"x\"]\ndesk = \"close\"", "beside hypr"),
+            (
+                "Super 1–9",
+                "hypr = \"hl.dsp.window.close()\"\ndesk = \"close\"",
+                "one key",
+            ),
+        ] {
+            let p = file(&format!(
+                "[[binding]]\nid = \"c\"\ntitle = \"C\"\ngroup = \"G\"\nkeys = \"{keys}\"\n{rest}\n"
+            ));
+            let e = read(&p, "strix").unwrap_err();
+            assert!(e.contains(problem), "{keys} {rest}: {e}");
+        }
     }
 }

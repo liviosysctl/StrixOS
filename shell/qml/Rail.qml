@@ -44,6 +44,10 @@ PanelWindow {
 
     SystemClock { id: clock; precision: SystemClock.Minutes }
 
+    /// How far a key takes the pointer beyond its sides: from the edge of the screen to the far
+    /// side of the rail, so a throw of the pointer to the edge lands on it
+    readonly property real reach: (width - Ap.control) / 2 + 1
+
     // One piece of the rail, in the colours of the theme shown. Later ones come in later, from
     // the top down and from the foot up.
     component Part: Piece {
@@ -67,6 +71,7 @@ PanelWindow {
         property bool faint: false
 
         pressable: true
+        reach: rail.reach
         lit: Theme.surfaceRaised
         openFill: Theme.accentSoft
         rule: Theme.border
@@ -104,6 +109,7 @@ PanelWindow {
                 turn: 0
                 PieceKey {
                     pressable: true
+                    reach: rail.reach
                     lit: Theme.surfaceRaised
                     rule: Theme.border
                     onClicked: Desks.goZero()
@@ -119,6 +125,7 @@ PanelWindow {
                 turn: 1
                 PieceKey {
                     id: desks
+                    reach: rail.reach
                     rule: Theme.border
                     readonly property int count: Math.max(5, ...Hyprland.workspaces.values.map(w => Desks.number(w.id)))
                     readonly property int current: Desks.number(Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : Desks.workspace(1))
@@ -148,8 +155,14 @@ PanelWindow {
                                     Behavior on height { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut } }
                                     Behavior on color { ColorAnimation { duration: Theme.durBase } }
                                 }
-                                HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-                                TapHandler { onTapped: Desks.go(desk.number) }
+                                // A dot is small: the pointer has it across the whole rail
+                                Item {
+                                    x: -rail.reach - 1
+                                    width: parent.width + 2 * (rail.reach + 1)
+                                    height: parent.height
+                                    HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
+                                    TapHandler { onTapped: Desks.go(desk.number) }
+                                }
                             }
                         }
                     }
@@ -164,6 +177,7 @@ PanelWindow {
             PieceKey {
                 id: time
                 pressable: true
+                reach: rail.reach
                 lit: Theme.surfaceRaised
                 openFill: Theme.accentSoft
                 open: Popups.shows("calendar", rail.screenName)

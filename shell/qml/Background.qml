@@ -26,7 +26,8 @@ Variants {
 
         WlrLayershell.layer: WlrLayer.Background
         WlrLayershell.namespace: "strix-wallpaper"
-        // Desktop 0 is typed into: on a click into its field, or at once when a key asks
+        // Desktop 0 has keys of its own: while the pointer is on it and no window is, it has the
+        // keyboard like any window; typed into, it holds it until the field lets go
         WlrLayershell.keyboardFocus: !window.zero ? WlrKeyboardFocus.None
             : zeroDesk.typing ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
         exclusionMode: ExclusionMode.Ignore
