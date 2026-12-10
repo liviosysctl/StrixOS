@@ -100,6 +100,12 @@ symbol = "history"
 words = ["generations", "rollback", "go back", "previous", "undo", "update"]
 
 [[page]]
+id = "history"
+title = "History"
+symbol = "undo-2"
+words = ["history", "undo", "changes", "changed", "back", "revert", "settings"]
+
+[[page]]
 id = "about"
 title = "About"
 symbol = "info"
