@@ -8,7 +8,8 @@
 //!
 //! One bidirectional stream carries the messages ([`Message`]), one length-prefixed JSON object
 //! each; every file travels on a unidirectional stream of its own, a header first and then the
-//! bytes, so a large file never holds up the messages.
+//! bytes, so a large file never holds up the messages. Live sound from the phone's microphone
+//! takes such a stream too, with a header of its own.
 
 mod brand;
 pub mod control;
@@ -34,10 +35,12 @@ pub use exchange::{Clip, FoundFile};
 pub use identity::{Fingerprint, Identity, write_private};
 pub use message::{
     FileHeader, Hello, Key, Kind, Media, MediaControl, Message, Modifier, MouseButton, Notice,
-    NoticeKind, Power, Wake,
+    NoticeKind, Power, Sound, Wake,
 };
 pub use pairing::Invite;
-pub use session::{Event, Events, IncomingFile, Session, Verdict, accept, open};
+pub use session::{
+    Event, Events, IncomingFile, IncomingSound, Session, SoundOut, Verdict, accept, open,
+};
 pub use update::{Generation, UpdateControl, UpdateEnd, UpdateRun, UpdateState};
 pub use watch::{Desk, DeskControl, Disk, MacroKey, Macros, Process, Stats, Topic, Window};
 
@@ -49,8 +52,11 @@ pub const PROTOCOL: u32 = 1;
 /// "monitor": how busy the desktop is, ending a process, warnings. "desks": desks and windows.
 /// "macros": the macro keys. "power": shut down, restart, stay awake. "inbox": notes and files
 /// kept for the desktop. "clips": its clipboard history. "files": finding files in its home.
-pub const FEATURES: [&str; 9] = [
-    "notices", "update", "monitor", "desks", "macros", "power", "inbox", "clips", "files",
+/// "scan": the text in a photo, read onto the desktop's clipboard. "mic": the phone as the
+/// desktop's microphone.
+pub const FEATURES: [&str; 11] = [
+    "notices", "update", "monitor", "desks", "macros", "power", "inbox", "clips", "files", "scan",
+    "mic",
 ];
 
 /// [`FEATURES`] as a hello carries them.

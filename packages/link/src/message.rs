@@ -187,6 +187,13 @@ pub enum Message {
     },
 
     /// What a newer version of the other end says and this one does not know yet; it is skipped.
+    /// Desktop: the text it read in the photo with this number (`FileHeader::scan`), now on its
+    /// clipboard; empty when it found none (feature "scan").
+    Scanned {
+        id: u64,
+        text: String,
+    },
+
     #[serde(other)]
     Unknown,
 }
@@ -352,6 +359,18 @@ pub struct FileHeader {
     /// desktop answers `Kept` with that number instead of `Received`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub inbox: Option<u64>,
+    /// Phone: a photo whose text the desktop reads onto its clipboard, with the phone's number
+    /// for it; the desktop answers `Scanned` with that number instead of `Received`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scan: Option<u64>,
+}
+
+/// Live sound on a one-way stream of its own (the phone's microphone, feature "mic"): signed
+/// 16-bit samples, little-endian, the channels interleaved, until the stream ends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Sound {
+    pub rate: u32,
+    pub channels: u8,
 }
 
 impl FileHeader {

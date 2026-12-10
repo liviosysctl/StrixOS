@@ -1,8 +1,11 @@
-//! Both ends on this machine: pairing, a refused stranger, messages and a file.
+//! Both ends on this machine: pairing, a refused stranger, messages, a file, a photo to read and
+//! live sound.
 
 use std::net::{Ipv4Addr, SocketAddr};
 
-use link::{Brand, Endpoint, Event, Fingerprint, Hello, Identity, Invite, Kind, Message, Verdict};
+use link::{
+    Brand, Endpoint, Event, Fingerprint, Hello, Identity, Invite, Kind, Message, Sound, Verdict,
+};
 use tokio::sync::Mutex;
 
 fn hello(name: &str, kind: Kind, pair: Option<String>) -> Hello {
@@ -87,7 +90,7 @@ async fn pair_talk_and_send_a_file() {
         )
         .await
     });
-    let (desk_session, _desk_events) = server.unwrap();
+    let (desk_session, mut desk_events) = server.unwrap();
     let (phone_session, mut phone_events) = client.unwrap();
     assert_eq!(desk_session.peer.name, "phone");
     assert_eq!(phone_session.peer.kind, Kind::Desktop);
@@ -132,6 +135,44 @@ async fn pair_talk_and_send_a_file() {
     };
     let (_, received) = tokio::join!(sender, receiver);
     assert_eq!(received, data);
+
+    // a photo to read and live sound from the phone, each on a stream of its own
+    let photo = b"not really a jpeg".to_vec();
+    phone_session
+        .send_scan(7, "photo.jpg", photo.len() as u64, None, photo.as_slice())
+        .await
+        .unwrap();
+    match desk_events.next().await.unwrap() {
+        Event::File(file) => {
+            assert_eq!((file.header.scan, file.header.inbox), (Some(7), None));
+            let mut out = Vec::new();
+            file.save(&mut out, |_| {}).await.unwrap();
+            assert_eq!(out, photo);
+        }
+        _ => panic!("expected the photo"),
+    }
+    let sound = Sound {
+        rate: 48_000,
+        channels: 1,
+    };
+    let samples: Vec<u8> = (0..9600u32).map(|i| (i % 200) as u8).collect();
+    let mut out = phone_session.open_sound(sound).await.unwrap();
+    out.write(&samples[..4800]).await.unwrap();
+    out.write(&samples[4800..]).await.unwrap();
+    out.finish();
+    match desk_events.next().await.unwrap() {
+        Event::Sound(mut incoming) => {
+            assert_eq!(incoming.sound, sound);
+            let mut heard = Vec::new();
+            let mut buffer = [0u8; 1024];
+            while let Some(n) = incoming.read(&mut buffer).await.unwrap() {
+                heard.extend_from_slice(&buffer[..n]);
+            }
+            assert_eq!(heard, samples);
+        }
+        _ => panic!("expected sound"),
+    }
+    drop(desk_session);
 
     // second connection: known, no token needed
     phone_session.close("again");

@@ -4,7 +4,9 @@ use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::sync::{Mutex, mpsc};
 
-use crate::{Error, FileHeader, Fingerprint, Hello, Message, Result, wire};
+use serde::{Deserialize, Serialize};
+
+use crate::{Error, FileHeader, Fingerprint, Hello, Message, Result, Sound, wire};
 
 const HANDSHAKE: Duration = Duration::from_secs(8);
 const CHUNK: usize = 256 * 1024;
@@ -36,6 +38,26 @@ pub struct Events {
 pub enum Event {
     Message(Message),
     File(IncomingFile),
+    Sound(IncomingSound),
+}
+
+/// What a one-way stream starts with: live sound, or else the header of a file. Sound goes only
+/// to a peer whose hello names "mic", so an older one never sees it.
+#[derive(Serialize, Deserialize)]
+#[serde(untagged)]
+enum Opening {
+    Sound { sound: Sound },
+    File(FileHeader),
+}
+
+/// What a file is sent for, besides the Downloads of the other end.
+#[derive(Clone, Copy)]
+enum Purpose {
+    Download,
+    /// The inbox of the desktop, with the phone's number for the entry.
+    Inbox(u64),
+    /// Reading its text onto the desktop's clipboard, with the phone's number for the photo.
+    Scan(u64),
 }
 
 /// The phone's side of the handshake: says hello (with the pairing token the first time) and
@@ -176,7 +198,8 @@ impl Session {
         reader: R,
         progress: impl FnMut(u64),
     ) -> Result<u64> {
-        self.send_as(name, size, mime, None, reader, progress).await
+        self.send_as(name, size, mime, Purpose::Download, reader, progress)
+            .await
     }
 
     /// Sends a file for the inbox of the desktop; the desktop confirms it with `Kept` and the
@@ -189,9 +212,32 @@ impl Session {
         mime: Option<String>,
         reader: R,
     ) -> Result<()> {
-        self.send_as(name, size, mime, Some(entry), reader, |_| {})
+        self.send_as(name, size, mime, Purpose::Inbox(entry), reader, |_| {})
             .await
             .map(|_| ())
+    }
+
+    /// Sends a photo whose text the desktop reads onto its clipboard; it answers `Scanned` with
+    /// the number `photo`, which the phone gave it.
+    pub async fn send_scan<R: AsyncRead + Unpin>(
+        &self,
+        photo: u64,
+        name: &str,
+        size: u64,
+        mime: Option<String>,
+        reader: R,
+    ) -> Result<()> {
+        self.send_as(name, size, mime, Purpose::Scan(photo), reader, |_| {})
+            .await
+            .map(|_| ())
+    }
+
+    /// Opens a stream for live sound; what is written to it plays on the other end until it is
+    /// finished or dropped.
+    pub async fn open_sound(&self, sound: Sound) -> Result<SoundOut> {
+        let mut stream = self.conn.open_uni().await?;
+        wire::write(&mut stream, &Opening::Sound { sound }).await?;
+        Ok(SoundOut { stream })
     }
 
     async fn send_as<R: AsyncRead + Unpin>(
@@ -199,7 +245,7 @@ impl Session {
         name: &str,
         size: u64,
         mime: Option<String>,
-        inbox: Option<u64>,
+        purpose: Purpose,
         mut reader: R,
         mut progress: impl FnMut(u64),
     ) -> Result<u64> {
@@ -209,7 +255,14 @@ impl Session {
             name: name.to_owned(),
             size,
             mime,
-            inbox,
+            inbox: match purpose {
+                Purpose::Inbox(entry) => Some(entry),
+                _ => None,
+            },
+            scan: match purpose {
+                Purpose::Scan(photo) => Some(photo),
+                _ => None,
+            },
         };
         let mut stream = self.conn.open_uni().await?;
         wire::write(&mut stream, &header).await?;
@@ -253,10 +306,13 @@ impl Events {
             },
             stream = self.conn.accept_uni() => {
                 let mut stream = stream?;
-                let header = wire::read::<_, FileHeader>(&mut stream)
+                let opening = wire::read::<_, Opening>(&mut stream)
                     .await?
-                    .ok_or_else(|| Error::Protocol("a file without a header".into()))?;
-                Ok(Event::File(IncomingFile { header, stream }))
+                    .ok_or_else(|| Error::Protocol("a stream without a header".into()))?;
+                Ok(match opening {
+                    Opening::Sound { sound } => Event::Sound(IncomingSound { sound, stream }),
+                    Opening::File(header) => Event::File(IncomingFile { header, stream }),
+                })
             }
         }
     }
@@ -311,5 +367,62 @@ impl IncomingFile {
     /// Refuses the file; the sender sees its stream stopped.
     pub fn reject(mut self) {
         let _ = self.stream.stop(1u32.into());
+    }
+}
+
+/// Live sound on its way out; see [`Session::open_sound`].
+pub struct SoundOut {
+    stream: quinn::SendStream,
+}
+
+impl SoundOut {
+    /// Sends samples as [`Sound`] describes them; fails once the other end stopped listening.
+    pub async fn write(&mut self, samples: &[u8]) -> Result<()> {
+        Ok(self.stream.write_all(samples).await?)
+    }
+
+    /// Ends the sound; the other end reads it to the last sample.
+    pub fn finish(mut self) {
+        let _ = self.stream.finish();
+    }
+}
+
+/// Live sound on its way in.
+pub struct IncomingSound {
+    pub sound: Sound,
+    stream: quinn::RecvStream,
+}
+
+impl IncomingSound {
+    /// The next samples into `buffer`: how many bytes, or `None` once the sender finished.
+    pub async fn read(&mut self, buffer: &mut [u8]) -> Result<Option<usize>> {
+        self.stream
+            .read(buffer)
+            .await
+            .map_err(|e| Error::Io(std::io::Error::from(e)))
+    }
+
+    /// Stops listening; the sender's next write fails.
+    pub fn stop(mut self) {
+        let _ = self.stream.stop(2u32.into());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Opening;
+
+    #[test]
+    fn a_file_header_of_the_first_version_still_opens_a_file() {
+        let header = r#"{"id": 3, "name": "notes.txt", "size": 12}"#;
+        match serde_json::from_str::<Opening>(header).unwrap() {
+            Opening::File(file) => assert_eq!((file.id, file.scan), (3, None)),
+            Opening::Sound { .. } => panic!("a file is no sound"),
+        }
+        let sound = r#"{"sound": {"rate": 48000, "channels": 1}}"#;
+        assert!(matches!(
+            serde_json::from_str::<Opening>(sound).unwrap(),
+            Opening::Sound { .. }
+        ));
     }
 }

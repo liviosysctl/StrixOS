@@ -29,10 +29,15 @@ pub fn data() -> PathBuf {
     base.join(id()).join("link")
 }
 
+/// $XDG_RUNTIME_DIR/<id>: in memory, only for the user, gone with the session.
+pub fn runtime() -> PathBuf {
+    let base = std::env::var_os("XDG_RUNTIME_DIR").map_or_else(std::env::temp_dir, PathBuf::from);
+    base.join(id())
+}
+
 /// $XDG_RUNTIME_DIR/<id>/link.sock
 pub fn socket() -> PathBuf {
-    let base = std::env::var_os("XDG_RUNTIME_DIR").map_or_else(std::env::temp_dir, PathBuf::from);
-    base.join(id()).join("link.sock")
+    runtime().join("link.sock")
 }
 
 /// $XDG_CONFIG_HOME/<id>: what the owner set up for the distro's own programs.

@@ -1,7 +1,8 @@
 # The link to the phone, installed as <id>-link (e.g. strix-link). The crate has a neutral name;
 # the installed program carries the distro's, and so does LINK_ID, which names its socket, its
-# folders and what it shows to the network. The tools it drives are on its PATH. The loopback
-# tests (pairing, a refused stranger, a file over QUIC) run while building.
+# folders and what it shows to the network. The tools it drives are on its PATH, Tesseract with
+# German and English only (all languages would be a gigabyte). The loopback tests (pairing, a
+# refused stranger, a file, a photo and sound over QUIC) run while building.
 {
   lib,
   rustPlatform,
@@ -15,11 +16,20 @@
   systemd,
   cliphist,
   fd,
+  pipewire,
+  tesseract,
 }:
 
 let
   branding = import ../../branding.nix;
   cargo = lib.importTOML ./Cargo.toml;
+  # reads the text in photos from the phone's camera (src/service/scan.rs)
+  reader = tesseract.override {
+    enableLanguages = [
+      "deu"
+      "eng"
+    ];
+  };
 in
 rustPlatform.buildRustPackage {
   pname = "${branding.id}-link";
@@ -55,6 +65,8 @@ rustPlatform.buildRustPackage {
           systemd
           cliphist
           fd
+          pipewire
+          reader
         ]
       }
   '';
