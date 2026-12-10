@@ -23,6 +23,8 @@ Singleton {
     property bool locked: false
     /// The phone switched staying awake (the cup of the bar follows)
     signal awakeSet(bool on)
+    /// A call the service refused, with why (Settings shows it where it matters)
+    signal problem(string method, string message)
 
     readonly property var devices: status.devices || []
     readonly property var phone: devices.find(d => d.connected) || null
@@ -77,6 +79,9 @@ Singleton {
             else if (name === "awake") root.awakeSet(data.on)
             else if (name === "inbox") root.inbox = data
         }
-        onFailed: (method, message) => console.warn("Strix: link " + method + ": " + message)
+        onFailed: (method, message) => {
+            console.warn("Strix: link " + method + ": " + message)
+            root.problem(method, message)
+        }
     }
 }

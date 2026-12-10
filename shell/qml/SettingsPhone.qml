@@ -1,7 +1,7 @@
 // Settings › Phone: the phones paired with this desktop, and pairing a new one with the QR code
 // the link service makes (packages/link). The code holds this desktop's key, a one-time token and
 // its addresses; it is drawn here in the theme's colours, always dark on light, and is valid for
-// five minutes.
+// five minutes. Below it: which kinds of notice go to the phone, and its macro keys.
 import QtQuick
 import Strix
 
@@ -12,9 +12,25 @@ Column {
     spacing: Theme.space2
 
     readonly property var pairing: PhoneLink.status.pairing || null
+    /// Each kind of notice with whether it goes to the phone: { command: true, ... }
+    property var notices: ({})
+    readonly property var kinds: [
+        { kind: "command", title: "Long commands that end", text: "A command in a terminal that ran a minute or longer, while nobody looks at it" },
+        { kind: "desktop", title: "Notifications while locked", text: "What this desktop notifies while its screen is locked" },
+        { kind: "login", title: "Logins over SSH", text: "Every login over SSH, with where it came from" },
+        { kind: "update", title: "The end of an update", text: "When an update of the distribution is done or could not start" },
+        { kind: "warning", title: "Warnings", text: "A disk that is almost full, a processor that runs hot" }
+    ]
 
-    // The code goes away with the page
-    onActiveChanged: if (!active && page.pairing) PhoneLink.stopPairing()
+    // The code goes away with the page; what the service keeps is read when it comes
+    onActiveChanged: {
+        if (!active && page.pairing)
+            PhoneLink.stopPairing()
+        if (active && PhoneLink.running) {
+            PhoneLink.call("notices", {}, result => page.notices = result)
+            macros.load()
+        }
+    }
 
     Label { textStyle: "title"; color: Theme.text; text: "Phone" }
 
@@ -115,5 +131,27 @@ Column {
             }
         }
         Entrance {}
+    }
+
+    Label { textStyle: "heading"; color: Theme.text; text: "Tell the phone"; topPadding: Theme.space3 }
+
+    Repeater {
+        model: page.kinds
+        SettingRow {
+            required property var modelData
+            width: page.width
+            title: modelData.title
+            text: modelData.text
+            Switch {
+                checked: page.notices[modelData.kind] !== false
+                enabled: PhoneLink.running
+                onToggled: PhoneLink.call("notices.set", { kind: modelData.kind, on: checked }, result => page.notices = result)
+            }
+        }
+    }
+
+    PhoneMacros {
+        id: macros
+        width: parent.width
     }
 }
