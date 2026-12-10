@@ -6,6 +6,7 @@
 mod automount;
 mod capture;
 mod defaults;
+mod history;
 mod idle;
 mod monitor;
 mod printers;
@@ -65,6 +66,7 @@ fn main() -> ExitCode {
         "printers" => printers::run(&call, &args),
         "automount" => automount::run(&call, &args),
         "session" => session::run(&call, &args),
+        "history" => history::run(&call, &args),
         _ => {
             eprintln!("{program}: no such command");
             return ExitCode::from(64);

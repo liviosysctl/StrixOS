@@ -30,6 +30,7 @@ in
     ./default-apps.nix
     ./deploy.nix
     ./session.nix
+    ./history.nix
   ];
 
   options.${id}.desktop = {

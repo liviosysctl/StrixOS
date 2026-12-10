@@ -46,6 +46,7 @@ Scope {
         { id: "storage", group: "system", title: "Storage", icon: "hard-drive", about: "What the disk holds, the trash, home snapshots" },
         { id: "backup", group: "system", title: "Backup", icon: "cloud", about: "Copies away from the machine, files brought back" },
         { id: "versions", group: "system", title: "Versions", icon: "history", about: "Installed versions, what changed, going back" },
+        { id: "history", group: "system", title: "History", icon: "undo-2", about: "What was changed here, and undo" },
         { id: "about", group: "system", title: "About", icon: "info", about: "This machine and the distribution" }
     ]
     /// The widest the pages get: lines stay short enough to read and a switch stays near its words
@@ -354,6 +355,7 @@ Scope {
                                 width: parent.width
                                 onRun: script => root.asRoot(script)
                             }
+                            SettingsHistory { visible: root.page === "history"; active: root.open && visible; width: parent.width }
 
                             // ------------------------------------------------ About
                             Column {
