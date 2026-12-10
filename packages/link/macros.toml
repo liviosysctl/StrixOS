@@ -1,6 +1,7 @@
 # The macro keys of the phone (the Strix app, Remote › Macros): a grid of keys that changes with
 # the window in front. This is what the distro ships, installed as /etc/xdg/{id}/macros.toml; a
-# file of the same name in ~/.config/{id}/ takes its place, and a change shows at once.
+# file of the same name in ~/.config/{id}/ takes its place, and a change shows at once. Settings ›
+# Phone writes that file too: its first change there starts it as a copy of this one.
 #
 # A key: title, symbol (a name of the design system's icons), and exactly one of
 #   keys  a key stroke as on the cheat sheet, modifiers first: "Ctrl Shift T", "Alt Left", "F11"

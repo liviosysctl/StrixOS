@@ -10,30 +10,96 @@
 //! With `app`, a key shows only while a window of that app is in front: the text is looked for
 //! in the window's class, whatever the case ("zen" finds "zen-beta"). The phone presses a key
 //! by its place in the file; it never sends a command of its own.
+//!
+//! Settings › Phone lists the keys and writes the owner's file ([`listed`], [`save`], [`reset`]);
+//! the first change there starts it as a copy of the distro's.
 
 use std::path::PathBuf;
 use std::time::SystemTime;
 
 use link::{Key, MacroKey, Macros, Modifier};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 
 use crate::paths;
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Serialize, Deserialize)]
 struct File {
     #[serde(default)]
     key: Vec<Entry>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Entry {
+    #[serde(skip_serializing_if = "Option::is_none")]
     app: Option<String>,
     title: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
     symbol: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     keys: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     run: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     hypr: Option<String>,
+}
+
+/// A key as Settings shows and edits it: what it does is `kind` ("keys", "run" or "hypr") with
+/// its `value`; an empty `app` is every window.
+#[derive(Debug, Serialize, Deserialize)]
+struct Shown {
+    #[serde(default)]
+    app: String,
+    title: String,
+    #[serde(default)]
+    symbol: String,
+    kind: String,
+    value: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    problem: Option<String>,
+}
+
+impl From<&Entry> for Shown {
+    fn from(entry: &Entry) -> Self {
+        let (kind, value) = match (&entry.keys, &entry.run, &entry.hypr) {
+            (Some(keys), _, _) => ("keys", keys.clone()),
+            (None, Some(run), _) => ("run", run.clone()),
+            (None, None, Some(hypr)) => ("hypr", hypr.clone()),
+            (None, None, None) => ("keys", String::new()),
+        };
+        Self {
+            app: entry.app.clone().unwrap_or_default(),
+            title: entry.title.clone(),
+            symbol: entry.symbol.clone().unwrap_or_default(),
+            kind: kind.into(),
+            value,
+            problem: entry.action().err(),
+        }
+    }
+}
+
+impl Shown {
+    fn entry(self) -> Result<Entry, String> {
+        let filled = |text: String| {
+            let text = text.trim().to_owned();
+            (!text.is_empty()).then_some(text)
+        };
+        let title = self.title.trim().to_owned();
+        if title.is_empty() {
+            return Err("a key needs a title".into());
+        }
+        let value = filled(self.value);
+        let entry = Entry {
+            app: filled(self.app),
+            title,
+            symbol: filled(self.symbol),
+            keys: value.clone().filter(|_| self.kind == "keys"),
+            run: value.clone().filter(|_| self.kind == "run"),
+            hypr: value.filter(|_| self.kind == "hypr"),
+        };
+        entry.action().map(|_| entry)
+    }
 }
 
 /// What a key does.
@@ -136,12 +202,61 @@ fn parse(text: &str) -> Result<Vec<(Entry, Do)>, String> {
 
 /// The owner's file, else the distro's.
 fn file() -> Option<PathBuf> {
-    [
-        paths::config().join("macros.toml"),
-        paths::shipped().join("macros.toml"),
-    ]
-    .into_iter()
-    .find(|path| path.exists())
+    [own(), paths::shipped().join("macros.toml")]
+        .into_iter()
+        .find(|path| path.exists())
+}
+
+fn own() -> PathBuf {
+    paths::config().join("macros.toml")
+}
+
+/// The keys as Settings shows them, a wrong one with its problem, and whether they are the
+/// owner's or the distro's.
+pub fn listed() -> Result<Value, String> {
+    let keys: Vec<Shown> = match file() {
+        Some(path) => {
+            let text = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+            let file: File = toml::from_str(&text)
+                .map_err(|e| format!("{}: {}", path.display(), e.message()))?;
+            file.key.iter().map(Shown::from).collect()
+        }
+        None => Vec::new(),
+    };
+    Ok(json!({ "own": own().exists(), "keys": keys }))
+}
+
+/// Writes the owner's file with `keys` in this order; nothing is written while one is wrong.
+pub fn save(keys: Value) -> Result<Value, String> {
+    let shown: Vec<Shown> = serde_json::from_value(keys).map_err(|e| e.to_string())?;
+    let key = shown
+        .into_iter()
+        .enumerate()
+        .map(|(place, key)| key.entry().map_err(|e| format!("key {}: {e}", place + 1)))
+        .collect::<Result<Vec<_>, _>>()?;
+    let text = toml::to_string(&File { key }).map_err(|e| e.to_string())?;
+    let header = format!(
+        "# The macro keys of the phone, as Settings › Phone wrote them. What a key may hold is\n\
+         # explained in {}. A comment written here by hand is lost\n\
+         # the next time Settings saves.\n\n",
+        paths::shipped().join("macros.toml").display()
+    );
+    let path = own();
+    std::fs::create_dir_all(paths::config()).map_err(|e| e.to_string())?;
+    let fresh = path.with_extension("toml.new");
+    std::fs::write(&fresh, header + &text).map_err(|e| e.to_string())?;
+    std::fs::rename(&fresh, &path).map_err(|e| e.to_string())?;
+    listed()
+}
+
+/// Back to the distro's keys: the owner's file goes.
+pub fn reset() -> Result<Value, String> {
+    match std::fs::remove_file(own()) {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(e.to_string()),
+    }
+    listed()
 }
 
 impl Book {
@@ -280,6 +395,51 @@ mod tests {
         assert_eq!(zen.keys[2].symbol, "square");
         assert_eq!(book.keys_for("").keys.len(), 2);
         assert_eq!(book.keys_for("mpv").keys.len(), 2);
+    }
+
+    #[test]
+    fn what_settings_shows_goes_back_into_the_file_unchanged() {
+        let entries: Vec<Entry> = toml::from_str::<File>(FILE).unwrap().key;
+        let shown: Vec<Shown> = entries.iter().map(Shown::from).collect();
+        assert_eq!(shown[1].app, "zen");
+        assert_eq!(
+            (shown[1].kind.as_str(), shown[1].value.as_str()),
+            ("keys", "Ctrl Shift T")
+        );
+        assert!(shown[3].problem.is_some() && shown[0].problem.is_none());
+        let back: Vec<Entry> = shown
+            .into_iter()
+            .take(3)
+            .map(|s| s.entry().unwrap())
+            .collect();
+        let text = toml::to_string(&File { key: back }).unwrap();
+        assert_eq!(parse(&text).unwrap().len(), 3);
+        assert!(!text.contains("symbol = \"\""));
+    }
+
+    #[test]
+    fn a_wrong_key_is_not_saved() {
+        let key = |title: &str, kind: &str, value: &str| Shown {
+            app: String::new(),
+            title: title.into(),
+            symbol: String::new(),
+            kind: kind.into(),
+            value: value.into(),
+            problem: None,
+        };
+        assert!(
+            key("Reload", "keys", "Ctl R")
+                .entry()
+                .unwrap_err()
+                .contains("no key stroke")
+        );
+        assert!(key(" ", "run", "ghostty").entry().is_err());
+        assert!(key("Close", "hypr", "os.exit()").entry().is_err());
+        assert!(
+            key("Close", "hypr", "hl.dsp.window.close()")
+                .entry()
+                .is_ok()
+        );
     }
 
     #[test]

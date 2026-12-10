@@ -20,7 +20,8 @@ use tokio::sync::Notify;
 use crate::clipboard::Clipboard;
 use crate::inbox::Inbox;
 use crate::input::{Action, Input};
-use crate::macros::Book;
+use crate::macros::{self, Book};
+use crate::notices::Choices;
 use crate::store::Store;
 use crate::{media, net, paths, system};
 
@@ -63,6 +64,8 @@ pub struct Daemon {
     inbox: Mutex<Inbox>,
     /// A phone is the microphone of the desktop (exchange.rs).
     microphone: AtomicBool,
+    /// Which kinds of notice go to the phone (tell.rs)
+    choices: Mutex<Choices>,
 }
 
 pub async fn run() -> ExitCode {
@@ -120,6 +123,7 @@ pub async fn run() -> ExitCode {
         macros: Mutex::new(Book::default()),
         inbox: Mutex::new(Inbox::load(paths::data().join("inbox"))),
         microphone: AtomicBool::new(false),
+        choices: Mutex::new(Choices::load(state.join("notices.json"))),
     });
     let listener = match control::bind_path(&paths::socket()) {
         Ok(listener) => listener,
@@ -644,6 +648,21 @@ impl control::Handler for Daemon {
                 self.to_phones(&Message::Ring).await;
                 Ok(Value::Null)
             }
+            // Settings › Phone: which kinds of notice go to the phone, and the macro keys
+            "notices" => Ok(self.choices.lock().map_err(|_| "broken")?.told()),
+            "notices.set" => {
+                let kind = text("kind").ok_or("which kind?")?;
+                let on = params
+                    .get("on")
+                    .and_then(Value::as_bool)
+                    .ok_or("on or off?")?;
+                let mut choices = self.choices.lock().map_err(|_| "broken")?;
+                choices.set(&kind, on)?;
+                Ok(choices.told())
+            }
+            "macros" => macros::listed(),
+            "macros.save" => macros::save(params.get("keys").cloned().unwrap_or(Value::Null)),
+            "macros.reset" => macros::reset(),
             "ring.stop" => {
                 self.to_phones(&Message::RingStop).await;
                 Ok(Value::Null)
