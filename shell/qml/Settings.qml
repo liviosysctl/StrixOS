@@ -44,6 +44,7 @@ Scope {
         { id: "power", group: "system", title: "Power", icon: "zap", about: "When the screen dims and locks, and the lid" },
         { id: "time", group: "system", title: "Date and time", icon: "clock", about: "The time zone and the clock of the internet" },
         { id: "storage", group: "system", title: "Storage", icon: "hard-drive", about: "What the disk holds, the trash, home snapshots" },
+        { id: "backup", group: "system", title: "Backup", icon: "cloud", about: "Copies away from the machine, files brought back" },
         { id: "versions", group: "system", title: "Versions", icon: "history", about: "Installed versions, what changed, going back" },
         { id: "about", group: "system", title: "About", icon: "info", about: "This machine and the distribution" }
     ]
@@ -341,6 +342,12 @@ Scope {
                             }
                             SettingsPrinters { visible: root.page === "printers"; active: root.open && visible; width: parent.width }
 
+                            SettingsBackup {
+                                visible: root.page === "backup"
+                                active: root.open && visible
+                                width: parent.width
+                                onRun: script => root.asRoot(script)
+                            }
                             SettingsVersions {
                                 visible: root.page === "versions"
                                 active: root.open && visible

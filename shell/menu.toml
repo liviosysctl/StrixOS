@@ -346,6 +346,22 @@ symbol = "file"
 words = ["release", "notes", "changelog", "new", "news"]
 run = ["qs", "-c", "{id}", "ipc", "call", "news", "show"]
 
+[[action]]
+id = "back-up"
+title = "Back up now"
+group = "update"
+symbol = "cloud"
+words = ["backup", "back up", "copy", "restic", "save"]
+run = ["systemctl", "start", "--no-block", "{id}-backup.service"]
+
+[[action]]
+id = "restore-files"
+title = "Bring files back"
+group = "update"
+symbol = "hard-drive-download"
+words = ["restore", "backup", "lost", "deleted", "recover"]
+run = ["{id}-settings", "backup"]
+
 # ------------------------------------------------------------------ System
 
 [[action]]

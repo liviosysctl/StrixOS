@@ -1,5 +1,6 @@
 # The tools around /etc/nixos: rebuild, update (with the theme repositories), apps, generations,
-# and doctor, which looks the system over: one program in Rust (packages/tools) under five names.
+# doctor, which looks the system over, and backup (modules/storage/backup.nix): one program in
+# Rust (packages/tools) under six names.
 # The names come from branding.nix (e.g. strix-rebuild).
 {
   config,
@@ -77,9 +78,9 @@ let
       REBUILD = lib.getExe rebuild;
       GENERATIONS = lib.getExe generations;
       EVENTS_FILE = eventsFile;
-      UPDATE_CHECK_UNIT = "${branding.id}-update-check.service";
       # What an update brought, for the desktop (shell/qml/News.qml)
       NEWS_FILE = "/var/lib/${branding.id}/news.json";
+      UPDATE_CHECK_UNIT = "${branding.id}-update-check.service";
     }
     # The shell of the desktop is restarted and asked whether it works; if not, the update goes back.
     # A server has no desktop module, so no such option.
@@ -122,22 +123,50 @@ let
     runtimeInputs = [ config.nix.package ];
     extraEnv.REBUILD = lib.getExe rebuild;
   };
+
+  # Declared by modules/storage/backup.nix, which a machine without the storage modules lacks
+  backupCfg = config.${branding.id}.backup or { enable = false; };
+  backup = tool {
+    name = "backup";
+    runtimeInputs = [
+      pkgs.restic
+      pkgs.rclone
+      pkgs.openssh
+      pkgs.systemd
+    ];
+    extraEnv = {
+      BACKUP_DIR = "/var/lib/${branding.id}/backup";
+      BACKUP_PATHS = lib.concatStringsSep ":" backupCfg.paths;
+      BACKUP_EXCLUDES = "${pkgs.writeText "backup-excludes" (lib.concatLines backupCfg.exclude)}";
+      BACKUP_KEEP = lib.concatStringsSep "," (
+        lib.mapAttrsToList (every: n: "${every}=${toString n}") backupCfg.keep
+      );
+      BACKUP_INTERVAL = toString backupCfg.interval;
+      BACKUP_USER = config.${branding.id}.user.name;
+      BACKUP_UNIT = "${branding.id}-backup.service";
+      # restic keeps what it knows of the repository here; /root is gone after a start with Clean Root
+      RESTIC_CACHE_DIR = "/var/cache/${branding.id}-backup";
+    };
+  };
 in
 {
   options.${branding.id}.tools.enable = lib.mkOption {
     type = lib.types.bool;
     default = true;
-    description = "The tools around /etc/nixos (rebuild, update, apps, generations, doctor).";
+    description = "The tools around /etc/nixos (rebuild, update, apps, generations, doctor, backup).";
   };
 
   config = {
-    environment.systemPackages = lib.mkIf config.${branding.id}.tools.enable [
-      rebuild
-      update
-      apps
-      generations
-      doctor
-    ];
+    environment.systemPackages = lib.mkIf config.${branding.id}.tools.enable (
+      [
+        rebuild
+        update
+        apps
+        generations
+        doctor
+      ]
+      ++ lib.optional backupCfg.enable backup
+    );
 
     # The update as a service: what the interface of `<id>-update` and the shell (the bar,
     # Settings) start, after polkit asked for the password. It runs as root and tells how it
@@ -169,6 +198,7 @@ in
         apps
         generations
         doctor
+        backup
         ;
     };
   };

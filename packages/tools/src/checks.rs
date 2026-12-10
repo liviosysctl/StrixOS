@@ -9,26 +9,26 @@ use std::fs;
 use std::io::Write;
 
 /// Where the checks are written, and how many failed
-struct Checks<'a> {
+pub struct Checks<'a> {
     out: &'a mut dyn Write,
     failed: u32,
-    id: &'a str,
+    pub id: &'a str,
 }
 
 impl Checks<'_> {
-    fn title(&mut self, text: &str) {
+    pub fn title(&mut self, text: &str) {
         let _ = writeln!(self.out, "{text}");
     }
 
-    fn ok(&mut self, what: &str) {
+    pub fn ok(&mut self, what: &str) {
         let _ = writeln!(self.out, "  ok    {what}");
     }
 
-    fn look(&mut self, what: &str, hint: &str) {
+    pub fn look(&mut self, what: &str, hint: &str) {
         let _ = writeln!(self.out, "  look  {what}\n        {hint}");
     }
 
-    fn fail(&mut self, what: &str, hint: &str) {
+    pub fn fail(&mut self, what: &str, hint: &str) {
         let _ = writeln!(self.out, "  fail  {what}\n        {hint}");
         self.failed += 1;
     }
@@ -175,6 +175,7 @@ pub fn all(out: &mut dyn Write, id: &str, machine: &Machine) -> u32 {
     let mut checks = Checks { out, failed: 0, id };
     system(&mut checks);
     updates(&mut checks, machine);
+    crate::checks_recent::recent(&mut checks, std::path::Path::new("/var/lib"));
     if std::env::var_os("WAYLAND_DISPLAY").is_some_and(|display| !display.is_empty()) {
         desktop(&mut checks);
     }

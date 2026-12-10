@@ -44,4 +44,5 @@ ShellRoot {
     Settings { picker: picker }
     Authenticate {}
     News {}
+    SystemWatch {}
 }

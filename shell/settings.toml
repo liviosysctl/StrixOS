@@ -82,6 +82,12 @@ symbol = "hard-drive"
 words = ["disk", "space", "full", "trash", "snapshots", "free space", "clean"]
 
 [[page]]
+id = "backup"
+title = "Backup"
+symbol = "cloud"
+words = ["backup", "back up", "restore", "copy", "restic", "proton drive", "server", "disk", "lost files"]
+
+[[page]]
 id = "printers"
 title = "Printers"
 symbol = "file"
@@ -246,6 +252,22 @@ title = "Trash"
 description = "Open or empty it"
 type = "action"
 words = ["trash", "bin", "deleted", "empty"]
+
+[[row]]
+id = "backup-now"
+page = "backup"
+title = "Back up now"
+description = "A backup away from the machine, now instead of later"
+type = "action"
+words = ["backup", "back up", "now", "copy"]
+
+[[row]]
+id = "restore"
+page = "backup"
+title = "Bring files back"
+description = "A file or a folder from a backup, into Restored"
+type = "action"
+words = ["restore", "lost", "deleted", "old version", "recover"]
 
 [[row]]
 id = "version"
