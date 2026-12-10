@@ -1,5 +1,5 @@
-//! Both ends on this machine: pairing, a refused stranger, messages, a file, a photo to read and
-//! live sound.
+//! Both ends on this machine: pairing, a refused stranger, messages, a file, a photo to read,
+//! live sound, and the touchpad past a message stream that is held up.
 
 use std::net::{Ipv4Addr, SocketAddr};
 
@@ -181,6 +181,91 @@ async fn pair_talk_and_send_a_file() {
         link::open(conn, invite.fingerprint, hello("phone", Kind::Phone, None)).await
     });
     assert!(server.is_ok() && client.is_ok());
+}
+
+/// A phone paired and connected to `desktop`: the desktop's session and events, the phone's.
+async fn connected(
+    desktop: &Desktop,
+) -> (link::Session, link::Events, link::Session, link::Events) {
+    let invite = desktop.invite.clone();
+    let phone = Endpoint::client(Identity::generate().unwrap(), Brand::new("test")).unwrap();
+    let (server, client) = tokio::join!(desktop.serve_one(), async {
+        let conn = phone.connect(invite.addrs[0], invite.fingerprint).await?;
+        link::open(
+            conn,
+            invite.fingerprint,
+            hello("phone", Kind::Phone, Some(invite.token.clone())),
+        )
+        .await
+    });
+    let (desk_session, desk_events) = server.unwrap();
+    let (phone_session, phone_events) = client.unwrap();
+    (desk_session, desk_events, phone_session, phone_events)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_touchpad_passes_a_message_stream_that_is_held_up() {
+    use link::touch::{Applied, Step, Steps, Touch};
+    use std::sync::Arc;
+    use std::time::{Duration, Instant};
+
+    let desktop = Desktop::new();
+    let (desk_session, _desk_events, phone_session, _phone_events) = connected(&desktop).await;
+    assert!(desk_session.peer.supports("touch"));
+    let phone_session = Arc::new(phone_session);
+
+    // the desktop reads none of the messages: the stream fills up to its window and stays full
+    let filler = {
+        let session = phone_session.clone();
+        tokio::spawn(async move {
+            let text = Message::Text {
+                text: "x".repeat(60_000),
+            };
+            while session.send(&text).await.is_ok() {}
+        })
+    };
+    tokio::time::sleep(Duration::from_millis(100)).await;
+
+    const COUNT: usize = 300;
+    let started = Instant::now();
+    let reader = tokio::spawn(async move {
+        let mut applied = Applied::default();
+        let mut arrived = Vec::new();
+        while arrived.len() < COUNT {
+            let datagram = desk_session.read_datagram().await.unwrap();
+            for touch in applied.take(&datagram) {
+                if let Touch::Move { dx, .. } = touch {
+                    arrived.push((dx as usize, started.elapsed()));
+                }
+            }
+        }
+        arrived
+    });
+    let mut steps = Steps::default();
+    let mut sent = Vec::new();
+    for i in 1..=COUNT {
+        sent.push(started.elapsed());
+        let step = Step {
+            dx: i as f32,
+            ..Step::default()
+        };
+        phone_session.send_datagram(steps.push(step)).unwrap();
+        tokio::time::sleep(Duration::from_millis(1)).await;
+    }
+    let arrived = tokio::time::timeout(Duration::from_secs(5), reader)
+        .await
+        .expect("every step arrives while the stream is held up")
+        .unwrap();
+    filler.abort();
+
+    let order: Vec<usize> = arrived.iter().map(|(i, _)| *i).collect();
+    assert_eq!(order, (1..=COUNT).collect::<Vec<_>>());
+    let mut delays: Vec<Duration> = arrived.iter().map(|(i, at)| *at - sent[i - 1]).collect();
+    delays.sort();
+    let (median, worst) = (delays[COUNT / 2], delays[COUNT - 1]);
+    eprintln!("touch over loopback: median {median:?}, worst {worst:?}");
+    // the worst is up to the machine that builds; the median is not
+    assert!(median < Duration::from_millis(10), "median {median:?}");
 }
 
 #[tokio::test]

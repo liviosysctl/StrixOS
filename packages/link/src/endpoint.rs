@@ -122,6 +122,9 @@ fn transport() -> Arc<quinn::TransportConfig> {
     transport.max_idle_timeout(Some(
         quinn::IdleTimeout::try_from(Duration::from_secs(35)).expect("35 s is a valid timeout"),
     ));
+    // Only the touchpad sends datagrams, some 60 bytes each: this holds a good second of them
+    // while the network stalls, so the pointer catches up afterwards, but not megabytes
+    transport.datagram_send_buffer_size(16 * 1024);
     Arc::new(transport)
 }
 

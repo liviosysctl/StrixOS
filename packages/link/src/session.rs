@@ -282,6 +282,19 @@ impl Session {
         Ok(id)
     }
 
+    /// Sends a datagram (the touchpad's, see [`crate::touch`]): once, past everything that waits
+    /// on the streams, and never again if it is lost.
+    pub fn send_datagram(&self, datagram: Vec<u8>) -> Result<()> {
+        self.conn
+            .send_datagram(datagram.into())
+            .map_err(|e| Error::Protocol(e.to_string()))
+    }
+
+    /// The next datagram of the other end; an error once the connection is gone.
+    pub async fn read_datagram(&self) -> Result<bytes::Bytes> {
+        Ok(self.conn.read_datagram().await?)
+    }
+
     pub fn close(&self, reason: &str) {
         self.conn.close(0u32.into(), reason.as_bytes());
     }

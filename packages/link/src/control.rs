@@ -3,6 +3,9 @@
 //!
 //! A call: `{"id": 7, "method": "status", "params": {}}`.
 //! Its answer: `{"id": 7, "result": ...}` or `{"id": 7, "error": "..."}`.
+//! A call without an id is a notification: it has no answer, and it is done before the next line
+//! is read, so notifications keep their order. Only what is done at once may come so (the steps
+//! of the touchpad); calls run side by side.
 //! A message of the service itself: `{"event": "devices", "data": ...}`.
 //!
 //! Only processes of the same user may connect.
@@ -118,13 +121,16 @@ async fn client<H: Handler>(
         let Ok(call) = serde_json::from_str::<Value>(&line) else {
             continue;
         };
-        let id = call.get("id").cloned().unwrap_or(Value::Null);
         let method = call
             .get("method")
             .and_then(Value::as_str)
             .unwrap_or_default()
             .to_owned();
         let params = call.get("params").cloned().unwrap_or(Value::Null);
+        let Some(id) = call.get("id").cloned() else {
+            let _ = handler.call(method, params).await;
+            continue;
+        };
         let (handler, answers) = (handler.clone(), answers.clone());
         tokio::spawn(async move {
             let answer = match handler.call(method, params).await {
@@ -135,4 +141,47 @@ async fn client<H: Handler>(
         });
     }
     writer.abort();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Mutex;
+    use tokio::io::AsyncReadExt;
+
+    /// Keeps what it was called with.
+    #[derive(Default)]
+    struct Book(Mutex<Vec<String>>);
+
+    impl Handler for Book {
+        async fn call(&self, method: String, params: Value) -> Result<Value, String> {
+            self.0.lock().unwrap().push(format!("{method} {params}"));
+            Ok(Value::Null)
+        }
+    }
+
+    #[tokio::test]
+    async fn notifications_keep_their_order_and_get_no_answer() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("socket");
+        let book = Arc::new(Book::default());
+        tokio::spawn(serve(
+            bind_path(&path).unwrap(),
+            Events::default(),
+            book.clone(),
+        ));
+        let mut stream = UnixStream::connect(&path).await.unwrap();
+        let mut lines = String::new();
+        for i in 0..50 {
+            lines.push_str(&format!("{{\"method\":\"touch\",\"params\":[{i}]}}\n"));
+        }
+        lines.push_str("{\"id\":1,\"method\":\"status\"}\n");
+        stream.write_all(lines.as_bytes()).await.unwrap();
+        let mut answer = [0u8; 64];
+        let n = stream.read(&mut answer).await.unwrap();
+        assert_eq!(&answer[..n], b"{\"id\":1,\"result\":null}\n");
+        let book = book.0.lock().unwrap();
+        let expected: Vec<String> = (0..50).map(|i| format!("touch [{i}]")).collect();
+        assert_eq!(book[..50], expected[..]);
+    }
 }
