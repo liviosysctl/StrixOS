@@ -27,6 +27,8 @@ Singleton {
     readonly property var devices: status.devices || []
     readonly property var phone: devices.find(d => d.connected) || null
     readonly property bool running: backend.connected
+    /// The phone is this desktop's microphone right now (a source "Phone microphone")
+    readonly property bool microphone: status.microphone === true
 
     function call(method, params, done) { backend.call(method, params, done) }
     function refresh() { backend.call("status", {}, result => root.status = result) }

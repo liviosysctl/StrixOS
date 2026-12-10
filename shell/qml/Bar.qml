@@ -369,7 +369,8 @@ Scope {
                             id: phone
                             plate: false
                             visible: PhoneLink.devices.length > 0
-                            iconName: "smartphone"
+                            // a microphone that is live shows as one
+                            iconName: PhoneLink.microphone ? "mic" : "smartphone"
                             text: PhoneLink.phone && PhoneLink.phone.battery !== null && PhoneLink.phone.battery !== undefined
                                 ? PhoneLink.phone.battery + "%" : ""
                             faint: PhoneLink.phone === null

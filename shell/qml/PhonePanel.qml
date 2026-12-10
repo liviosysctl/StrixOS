@@ -40,6 +40,14 @@ QuickPanel {
         detail: root.phone ? (root.phone.via === "tailnet" ? "Over Tailscale" : "On this network") : ""
         selected: true
     }
+    // Live as long as the phone sends; it is ended on the phone
+    ListRow {
+        visible: PhoneLink.microphone
+        width: parent.width
+        iconName: "mic"
+        text: "The phone is the microphone"
+        detail: "Phone microphone, among the sources"
+    }
     ListRow {
         visible: root.phone !== null
         width: parent.width
