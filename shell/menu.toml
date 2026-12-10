@@ -343,8 +343,8 @@ id = "what-changed"
 title = "What changed"
 group = "update"
 symbol = "file"
-words = ["release", "notes", "changelog"]
-run = ["xdg-open", "https://github.com/liviosysctl/StrixOS/releases"]
+words = ["release", "notes", "changelog", "new", "news"]
+run = ["qs", "-c", "{id}", "ipc", "call", "news", "show"]
 
 # ------------------------------------------------------------------ System
 

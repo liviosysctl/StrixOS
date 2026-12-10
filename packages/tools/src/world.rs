@@ -4,7 +4,9 @@
 
 use crate::events::{Event, Sink, Stage};
 use crate::machine::{Machine, setting};
+use crate::news;
 use crate::nixlog;
+use crate::probe::locked;
 use crate::update::Files;
 use crate::{Failure, Outcome, interrupt, lock, run};
 use serde_json::Value;
@@ -32,6 +34,8 @@ pub trait World {
     fn restart_desktops(&mut self);
     /// Says whether there is new firmware
     fn firmware(&mut self);
+    /// Notes what the update brought, from the flake.lock before it and after it
+    fn news(&mut self, before: &str, after: &str);
     fn watch_interrupts(&mut self);
     fn interrupted(&self) -> bool;
     /// The step the update is at, for whoever follows it
@@ -353,6 +357,29 @@ impl World for System {
 
     /// New firmware for the machine and its devices (fwupd) is only announced: installing it
     /// wants a restart, which is the person's to decide
+    fn news(&mut self, before: &str, after: &str) {
+        let Some(path) = setting("NEWS_FILE") else {
+            return;
+        };
+        let attr = self.machine.attr.clone();
+        let (Some(old), Some(new)) = (locked(before, &attr), locked(after, &attr)) else {
+            return;
+        };
+        if old.3 == new.3 {
+            return;
+        }
+        let lock = self.machine.config_dir.join("flake.lock");
+        let Some(source) = Source::of(&self.machine, &lock) else {
+            return;
+        };
+        let history = crate::tui::data::history(&attr, &source);
+        let commits = news::between(&history, &source.url(), &source.branch, &old.3, &new.3);
+        let version = news::version(&fs::read_to_string("/etc/os-release").unwrap_or_default());
+        if let Err(e) = news::write(Path::new(&path), &old.3, &new.3, &version, &commits) {
+            self.say(&format!("What the update brought could not be noted: {e}"));
+        }
+    }
+
     fn firmware(&mut self) {
         let Some(fwupdmgr) = &self.fwupdmgr else {
             return;

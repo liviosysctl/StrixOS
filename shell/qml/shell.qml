@@ -43,4 +43,5 @@ ShellRoot {
     ThemePicker { id: picker }
     Settings { picker: picker }
     Authenticate {}
+    News {}
 }

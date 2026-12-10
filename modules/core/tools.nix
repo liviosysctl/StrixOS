@@ -78,6 +78,8 @@ let
       GENERATIONS = lib.getExe generations;
       EVENTS_FILE = eventsFile;
       UPDATE_CHECK_UNIT = "${branding.id}-update-check.service";
+      # What an update brought, for the desktop (shell/qml/News.qml)
+      NEWS_FILE = "/var/lib/${branding.id}/news.json";
     }
     # The shell of the desktop is restarted and asked whether it works; if not, the update goes back.
     # A server has no desktop module, so no such option.

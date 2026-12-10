@@ -24,4 +24,7 @@ in
     PRETTY_NAME = "${branding.name} ${version}";
     HOME_URL = "https://github.com/liviosysctl/strixos";
   };
+
+  # What each release brought, for the desktop's sheet after an update (shell/qml/News.qml)
+  environment.etc."${branding.id}/changelog.md".source = ../../CHANGELOG.md;
 }

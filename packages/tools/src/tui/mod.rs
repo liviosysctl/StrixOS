@@ -6,7 +6,7 @@
 //! machine it starts (and may stop), which asks for the password when it has to; going to
 //! another version is the generations tool, run in the terminal.
 
-mod data;
+pub(crate) mod data;
 mod draw;
 mod palette;
 

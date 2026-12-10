@@ -18,6 +18,7 @@ mod machine;
 mod nixlog;
 mod probe;
 mod rebuild;
+mod news;
 mod report;
 mod run;
 mod scratch;
