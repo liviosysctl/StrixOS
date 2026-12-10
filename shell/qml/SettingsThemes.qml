@@ -112,7 +112,7 @@ Column {
         text: "Time and date beside the god, and what plays with its sound as bars"
         Switch {
             checked: Desktop.clock
-            onToggled: Desktop.setClock(checked)
+            onToggled: Desktop.set("clock", checked)
         }
     }
 

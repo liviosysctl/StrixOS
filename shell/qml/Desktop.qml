@@ -1,6 +1,8 @@
-// What the desktop shows on the picture besides the god, as set in Settings › Themes, kept in
-// ~/.config/strix/desktop.json. Read by the wallpaper (Background): the clock, with what is
-// playing under it.
+// What the desktop does besides showing the god, as set in Settings, kept in
+// ~/.config/strix/desktop.json and watched, so an undo in Settings › History comes back at once:
+//   clock    date and time on the picture, with what is playing under it (Background; Themes)
+//   sounds   the sounds of the desktop (Sounds; Sound)
+//   restore  the apps of the last session open again after logging in (strix-session; Power)
 pragma Singleton
 import QtQuick
 import Quickshell
@@ -9,12 +11,13 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    /// Date and time on the picture, beside the god
     property bool clock: true
+    property bool sounds: true
+    property bool restore: true
 
-    function setClock(on) {
-        root.clock = on
-        store.setText(JSON.stringify({ clock: on }, null, 2) + "\n")
+    function set(key, on) {
+        root[key] = on
+        store.setText(JSON.stringify({ clock: root.clock, sounds: root.sounds, restore: root.restore }, null, 2) + "\n")
     }
 
     FileView {
@@ -24,7 +27,11 @@ Singleton {
         watchChanges: true
         onFileChanged: reload()
         onLoaded: {
-            try { root.clock = JSON.parse(text()).clock !== false } catch (e) { root.clock = true }
+            let read = {}
+            try { read = JSON.parse(text()) } catch (e) {}
+            root.clock = read.clock !== false
+            root.sounds = read.sounds !== false
+            root.restore = read.restore !== false
         }
     }
 }

@@ -1,7 +1,7 @@
 # The shell: Quickshell with shell/qml, installed as /etc/xdg/quickshell/<id> and started by the
 # user service <id>-shell (`qs -c <id>`); it imports the QML module of StrixUI. With it come the
-# commands it starts (settings, capture, monitor), the clipboard history and the cheat sheet at
-# the first login.
+# commands it starts (settings, capture, monitor), the clipboard history, the cheat sheet at the
+# first login and the sounds of the desktop.
 {
   config,
   lib,
@@ -74,6 +74,9 @@ let
   };
 
   qmlPath = "/run/current-system/sw/share/${id}-ui/qml";
+
+  # The sounds of the desktop, a set for each god (packages/sounds)
+  sounds = pkgs.callPackage ../../packages/sounds { };
 
   # PATH for user services that start programs: the user's profiles, the setuid wrappers, the system
   sessionPath = lib.concatStringsSep ":" [
@@ -149,6 +152,7 @@ in
         QML_IMPORT_PATH = qmlPath;
         # The owl in the colors of every theme, for the lock screen and Settings (Owl.qml)
         STRIX_LOGOS = "${config.${id}.theme.logos}";
+        STRIX_SOUNDS = "${sounds}/share/${id}-sounds";
       };
       # Theme.qml finds the wallpapers next to the module, the path must not be resolved
       restartTriggers = [
