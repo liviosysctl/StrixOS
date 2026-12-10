@@ -4,5 +4,6 @@
     ./options.nix
     ./btrfs.nix
     ./impermanence.nix
+    ./backup.nix
   ];
 }
