@@ -24,6 +24,8 @@ mod media;
 mod monitor;
 mod net;
 mod paths;
+mod scan;
+mod sound;
 mod store;
 mod system;
 mod update;

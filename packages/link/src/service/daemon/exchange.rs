@@ -1,15 +1,18 @@
 //! What goes between the two on request: notes and files for the inbox of the desktop, entries
-//! of its clipboard history, and files found in the home folder.
+//! of its clipboard history, files found in the home folder, the text in a photo of the phone's
+//! camera, and the phone's microphone.
 
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
-use link::{Fingerprint, IncomingFile, Message, Session};
-use serde_json::Value;
+use link::{Fingerprint, IncomingFile, IncomingSound, Message, Session};
+use serde_json::{Value, json};
 
 use super::Daemon;
 use crate::clips::{self, Taken};
 use crate::inbox::Kind;
-use crate::{find, system};
+use crate::sound::Microphone;
+use crate::{find, paths, scan, system};
 
 fn origin(fingerprint: Fingerprint, entry: u64) -> String {
     format!("{}:{entry}", fingerprint.encode())
@@ -123,6 +126,63 @@ impl Daemon {
         }
         self.inbox_changed();
         Ok(self.inbox.lock().map_or(Value::Null, |inbox| inbox.told()))
+    }
+
+    /// A photo whose text goes onto the clipboard. The photo stays in memory and is deleted once
+    /// it is read; the phone hears the text, or that there was none.
+    pub(super) async fn scan_in(&self, session: Arc<Session>, file: IncomingFile, photo: u64) {
+        let dir = paths::runtime().join("scan");
+        let text = match link::receive::save(file, &dir, |_| {}).await {
+            Ok((_, path)) => {
+                let text = scan::read(&path).await;
+                let _ = tokio::fs::remove_file(&path).await;
+                text
+            }
+            Err(e) => {
+                eprintln!("a photo to read did not arrive: {e}");
+                String::new()
+            }
+        };
+        if !text.is_empty() {
+            self.clipboard.set(&text).await;
+            let title = format!("Text from the camera of {}, copied", session.peer.name);
+            system::notify(&title, &text, "edit-paste", &[], |_| {});
+        }
+        let _ = session.send(&Message::Scanned { id: photo, text }).await;
+    }
+
+    /// Sound from the phone's microphone: a source of PipeWire for as long as it comes. One
+    /// phone at a time; a second one is refused while the first is heard.
+    pub(super) async fn sound_in(&self, session: Arc<Session>, mut sound: IncomingSound) {
+        if self.microphone.swap(true, Ordering::SeqCst) {
+            return sound.stop();
+        }
+        match Microphone::open(sound.sound).await {
+            Ok(mut microphone) => {
+                self.microphone_changed(Some(&session.peer.name));
+                let mut buffer = vec![0u8; 16 * 1024];
+                while let Ok(Some(n)) = sound.read(&mut buffer).await {
+                    if let Err(e) = microphone.play(&buffer[..n]).await {
+                        eprintln!("the phone's sound stopped: {e}");
+                        break;
+                    }
+                }
+                drop(microphone);
+                sound.stop();
+            }
+            Err(e) => {
+                eprintln!("no microphone from the phone: {e}");
+                sound.stop();
+            }
+        }
+        self.microphone.store(false, Ordering::SeqCst);
+        self.microphone_changed(None);
+    }
+
+    /// Tells the shell whose phone is the microphone now, or that none is.
+    fn microphone_changed(&self, phone: Option<&str>) {
+        self.events.emit("microphone", json!({ "phone": phone }));
+        self.emit_status();
     }
 
     pub(super) async fn clips_asked(&self, session: &Session) {

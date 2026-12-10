@@ -61,6 +61,8 @@ pub struct Daemon {
     watched_desks: Notify,
     macros: Mutex<Book>,
     inbox: Mutex<Inbox>,
+    /// A phone is the microphone of the desktop (exchange.rs).
+    microphone: AtomicBool,
 }
 
 pub async fn run() -> ExitCode {
@@ -117,6 +119,7 @@ pub async fn run() -> ExitCode {
         watched_desks: Notify::new(),
         macros: Mutex::new(Book::default()),
         inbox: Mutex::new(Inbox::load(paths::data().join("inbox"))),
+        microphone: AtomicBool::new(false),
     });
     let listener = match control::bind_path(&paths::socket()) {
         Ok(listener) => listener,
@@ -242,17 +245,22 @@ impl Daemon {
         while let Ok(event) = events.next().await {
             match event {
                 Event::Message(message) => self.message(&session, fingerprint, message).await,
-                Event::File(file) => match file.header.inbox {
-                    Some(entry) => {
-                        let (daemon, session) = (self.clone(), session.clone());
-                        tokio::spawn(async move {
+                Event::File(file) => {
+                    let (daemon, session) = (self.clone(), session.clone());
+                    match (file.header.inbox, file.header.scan) {
+                        (Some(entry), _) => tokio::spawn(async move {
                             daemon.file_in(session, fingerprint, file, entry).await;
-                        });
-                    }
-                    None => {
-                        tokio::spawn(self.clone().receive(session.clone(), file));
-                    }
-                },
+                        }),
+                        (None, Some(photo)) => tokio::spawn(async move {
+                            daemon.scan_in(session, file, photo).await;
+                        }),
+                        (None, None) => tokio::spawn(daemon.receive(session, file)),
+                    };
+                }
+                Event::Sound(sound) => {
+                    let (daemon, session) = (self.clone(), session.clone());
+                    tokio::spawn(async move { daemon.sound_in(session, sound).await });
+                }
             }
         }
         if let Ok(mut phones) = self.phones.lock()
@@ -477,6 +485,7 @@ impl Daemon {
             "fingerprint": self.fingerprint.short(),
             "devices": devices,
             "pairing": pairing,
+            "microphone": self.microphone.load(Ordering::SeqCst),
         })
     }
 
