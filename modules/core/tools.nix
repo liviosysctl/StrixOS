@@ -86,6 +86,8 @@ let
     # A server has no desktop module, so no such option.
     // lib.optionalAttrs (config.${branding.id}.desktop.enable or false) {
       SHELL_UNIT = "${branding.id}-shell.service";
+      # Restarted with the shell, which speaks to them: otherwise they stay at the old version
+      SHELL_SERVICES = "${branding.id}-search.service";
       SHELL_QS = lib.getExe' pkgs.quickshell "qs";
       SHELL_CONFIG = branding.id;
     }
