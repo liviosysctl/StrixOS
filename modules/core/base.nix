@@ -58,8 +58,10 @@ in
     networking.networkmanager.enable = lib.mkDefault true;
 
     # SSH is on, so the machine can be reached from another computer right
-    # after the install. Logging in needs the user's password, root cannot log
-    # in. NixOS opens port 22 in the firewall for it.
+    # after the install, with a key in ~/.ssh/authorized_keys. A password works
+    # only over Tailscale (modules/desktop/network.nix): on a café's Wi-Fi anyone
+    # could try passwords, the tailnet only lets in machines that are already
+    # yours. Root cannot log in. NixOS opens port 22 in the firewall for it.
     # Turn it off in machine.nix with:  services.openssh.enable = false;
     # systemd listens on the port and starts sshd for each connection, so nothing waits in
     # memory while nobody logs in.
@@ -68,7 +70,7 @@ in
       startWhenNeeded = lib.mkDefault true;
       settings = {
         PermitRootLogin = lib.mkDefault "no";
-        PasswordAuthentication = lib.mkDefault true;
+        PasswordAuthentication = lib.mkDefault false;
         KbdInteractiveAuthentication = lib.mkDefault false;
       };
     };

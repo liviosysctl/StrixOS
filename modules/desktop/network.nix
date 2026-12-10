@@ -61,6 +61,13 @@ in
       extraSetFlags = [ "--operator=${config.${id}.user.name}" ];
     };
 
+    # Over Tailscale the password works for SSH too (modules/core/base.nix): its addresses come
+    # only from machines in the tailnet. sshd reads Match blocks at the end of its file.
+    services.openssh.extraConfig = lib.mkIf tailscale ''
+      Match Address 100.64.0.0/10,fd7a:115c:a1e0::/48
+        PasswordAuthentication yes
+    '';
+
     # Its daemon waits in memory only while Tailscale is on: <id>-tailnet starts and stops it,
     # and at boot it comes back when it was on as the machine went down
     systemd.services.tailscaled.wantedBy = lib.mkIf tailscale (lib.mkForce [ ]);
