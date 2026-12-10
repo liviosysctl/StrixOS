@@ -1,7 +1,8 @@
 // Settings (12-desktop, step 12): a window with a first page that lists every page in three groups
-// (Personal: Themes, Hotkeys, Default apps, Account; Devices: Network, Bluetooth, Phone, Display, Sound,
-// Input, Printers; System: Power, Date and time, Storage, Backup, Versions, History, About); each page
-// but About is its own file. The pages stand in a column of a readable width in the middle of the window.
+// (Personal: Themes, Hotkeys, Default apps, Account, Keys; Devices: Network, Bluetooth, Phone,
+// Display, Sound, Input, Printers; System: Power, Date and time, Storage, Backup, Versions, History,
+// About); each page but About is its own file. The pages stand in a column of a readable width in
+// the middle of the window.
 // Opened by strix-settings [PAGE [ROW]] (ipc: settings open), from Search or the system menu.
 // What needs root runs in Ghostty with sudo (asRoot), where the progress stays readable.
 import QtQuick
@@ -36,7 +37,8 @@ Scope {
         { id: "themes", group: "personal", title: "Themes", icon: "palette", about: "The god of the session, the terminal, the clock" },
         { id: "hotkeys", group: "personal", title: "Hotkeys", icon: "keyboard", about: "Every key, and keys of your own" },
         { id: "apps", group: "personal", title: "Default apps", icon: "layout-grid", about: "Which app opens links, text, pictures, music" },
-        { id: "account", group: "personal", title: "Account", icon: "shield", about: "Your password, your name for Git, your SSH key" },
+        { id: "account", group: "personal", title: "Account", icon: "shield", about: "Your password and your name for Git" },
+        { id: "keys", group: "personal", title: "Keys", icon: "lock", about: "Tokens and SSH keys, behind your password" },
         { id: "network", group: "devices", title: "Network", icon: "wifi", about: "Wi-Fi and wired networks" },
         { id: "bluetooth", group: "devices", title: "Bluetooth", icon: "bluetooth", about: "Devices to pair and connect" },
         { id: "phone", group: "devices", title: "Phone", icon: "smartphone", about: "The Strix app: files, clipboard, media, remote" },
@@ -332,7 +334,9 @@ Scope {
                                 active: root.open && visible
                                 width: parent.width
                                 onRun: script => root.asRoot(script)
+                                onKeys: root.page = "keys"
                             }
+                            SettingsKeys { visible: root.page === "keys"; active: root.open && visible; width: parent.width }
                             SettingsTime {
                                 visible: root.page === "time"
                                 active: root.open && visible

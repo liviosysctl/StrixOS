@@ -135,6 +135,23 @@ in
     assert !iso.services.oo7.enable;
     ok "keyring";
 
+  # <id>-keys behind Settings › Keys: the program, the user service that hands the SSH agent its
+  # keys after the login, the boot service that writes the tokens for Nix, and the policy that
+  # names what the password is asked for. The live system has none of it.
+  keys =
+    let
+      cfg = reference.config;
+      inherit (branding) id;
+      keys = lib.findFirst (p: lib.getName p == "${id}-keys") null cfg.environment.systemPackages;
+    in
+    assert keys != null;
+    assert builtins.pathExists "${keys}/share/polkit-1/actions/${id}.keys.policy";
+    assert lib.hasSuffix "ssh load" cfg.systemd.user.services."${id}-keys-ssh".serviceConfig.ExecStart;
+    assert lib.hasSuffix "machine export"
+      cfg.systemd.services."${id}-keys-export".serviceConfig.ExecStart;
+    assert !(iso.systemd.services ? "${id}-keys-export");
+    ok "keys";
+
   # Over SSH from Ghostty or kitty, TERM must be known on both systems
   terminfo-ghostty-kitty =
     let

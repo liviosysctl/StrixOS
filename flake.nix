@@ -270,6 +270,9 @@
         # The link to the phone (the Strix app on Android): its protocol and the desktop's service
         link = pkgs.callPackage ./packages/link { };
 
+        # The keys of a person and of the machine, behind Settings › Keys
+        keys = pkgs.callPackage ./packages/keys { };
+
         # Deploying servers, also from a machine that does not run the distribution:
         # nix run github:liviosysctl/strixos#deploy -- switch HOST --target root@ADDRESS
         deploy = (pkgs.callPackage ./packages/deploy { }).command "deploy" [
