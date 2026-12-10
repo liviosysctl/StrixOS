@@ -59,6 +59,15 @@ impl State {
         }
     }
 
+    /// Where the hotkeys a person added are kept, in the config folder `dir`
+    fn added_place<'a>(&'a self, dir: &'a Path) -> crate::added::Place<'a> {
+        crate::added::Place {
+            dir,
+            distro: &self.cfg.id,
+            terminal: &self.cfg.terminal,
+        }
+    }
+
     /// One call, as the socket and the tests see it.
     pub fn handle(&self, method: &str, params: &Value) -> Result<Value, String> {
         let text = |k: &str| params.get(k).and_then(Value::as_str);
@@ -145,6 +154,10 @@ impl State {
                 Some(menu) => crate::bindings::hotkeys(menu).map(|mut rows| {
                     if let Some(dir) = &self.cfg.keys_dir {
                         crate::keys::apply(&mut rows, &crate::keys::load(dir));
+                        // A person's own keys after those of Strix, the keys of Desktop 0 last
+                        rows.extend(crate::added::hotkeys(&crate::added::load(dir), |k| {
+                            crate::added::target(k, &index, &self.cfg.terminal)
+                        }));
                         rows.extend(crate::aperture::hotkeys(&crate::aperture::load(dir)));
                     }
                     json!(rows)
@@ -183,7 +196,11 @@ impl State {
                 let list = if method == "aperture_add" {
                     let key: crate::aperture::Key = serde_json::from_value(params.clone())
                         .map_err(|e| format!("a key of Desktop 0: {e}"))?;
-                    let system = crate::bindings::read(menu, &self.cfg.id)?;
+                    let mut system = crate::bindings::read(menu, &self.cfg.id)?;
+                    system.extend(crate::added::bound(
+                        &crate::added::load(dir),
+                        &self.added_place(dir),
+                    ));
                     crate::aperture::add(&system, &crate::keys::load(dir), dir, &self.cfg.id, key)?
                 } else {
                     let id = params.get("id").and_then(Value::as_str).ok_or("needs id")?;
@@ -212,7 +229,45 @@ impl State {
                     &crate::aperture::load(dir),
                     &self.cfg.id,
                 ));
+                let at = self.added_place(dir);
+                if crate::added::is_added(id) {
+                    let keys =
+                        keys.ok_or("a hotkey of your own has no keys of Strix to go back to")?;
+                    let taken = crate::keys::taken(&bound, &crate::keys::load(dir));
+                    return crate::added::set_keys(&at, &taken, id, keys).map(|list| json!(list));
+                }
+                // and so do the keys a person added
+                bound.extend(crate::added::bound(&crate::added::load(dir), &at));
                 crate::keys::set(&bound, dir, id, keys).map(|own| json!(own))
+            }
+            // A hotkey of one's own: added (without keys, set_key gives them) or removed
+            "add_key" | "remove_key" => {
+                let (Some(menu), Some(dir)) = (&self.cfg.menu, &self.cfg.keys_dir) else {
+                    return Err("no menu or no config folder: hotkeys cannot be added here".into());
+                };
+                let at = self.added_place(dir);
+                if method == "remove_key" {
+                    let id = params.get("id").and_then(Value::as_str).ok_or("needs id")?;
+                    return crate::added::remove(&at, id).map(|list| json!(list));
+                }
+                let key: crate::added::Key =
+                    serde_json::from_value(params.clone()).map_err(|e| format!("a hotkey: {e}"))?;
+                // What it opens has to be something Search starts
+                if let Some(id) = key.entry.as_deref().filter(|id| !id.is_empty()) {
+                    let entry = index
+                        .get(id)
+                        .ok_or_else(|| format!("Search has nothing with the id {id}"))?;
+                    if entry.enter || run::argv(&self.cfg, entry).is_none() {
+                        return Err(format!("{} only opens inside Search", entry.title));
+                    }
+                }
+                let mut strix = crate::bindings::read(menu, &self.cfg.id)?;
+                strix.extend(crate::aperture::bound(
+                    &crate::aperture::load(dir),
+                    &self.cfg.id,
+                ));
+                let taken = crate::keys::taken(&strix, &crate::keys::load(dir));
+                crate::added::add(&at, &taken, key).map(|key| json!(key))
             }
             "reload" => {
                 drop(index);
@@ -448,7 +503,12 @@ fn cstring(p: &Path) -> Option<std::ffi::CString> {
 
 /// Sends one call to a running service and returns its result.
 pub fn call(socket: &Path, method: &str, params: Value) -> Result<Value, String> {
-    let mut s = UnixStream::connect(socket).map_err(|e| format!("{}: {e}", socket.display()))?;
+    let s = UnixStream::connect(socket).map_err(|e| format!("{}: {e}", socket.display()))?;
+    ask(s, method, params)
+}
+
+/// One call on a connection to the service
+pub fn ask(mut s: UnixStream, method: &str, params: Value) -> Result<Value, String> {
     s.set_read_timeout(Some(Duration::from_secs(10))).ok();
     writeln!(
         s,

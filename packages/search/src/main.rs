@@ -1,5 +1,6 @@
 //! One search for apps, actions, settings and commands. Installed as `<id>-search`.
 
+mod added;
 mod aperture;
 mod bindings;
 mod calc;
@@ -155,9 +156,7 @@ fn main() -> ExitCode {
             })
         }
         "activate" => match a.words.first() {
-            Some(id) => State::new(cfg)
-                .handle("activate", &json!({ "id": id, "dry_run": dry }))
-                .map(Some),
+            Some(id) => activate(cfg, id, dry),
             None => Err("activate needs an id".into()),
         },
         "run" => State::new(cfg)
@@ -233,6 +232,18 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// Starts an entry through the running service, which has read everything already: a hotkey of
+/// one's own comes this way (added.rs). Without the service it is read here first.
+fn activate(cfg: Config, id: &str, dry: bool) -> Result<Option<Value>, String> {
+    let params = json!({ "id": id, "dry_run": dry });
+    if let Some(socket) = &cfg.socket
+        && let Ok(service) = std::os::unix::net::UnixStream::connect(socket)
+    {
+        return server::ask(service, "activate", params).map(Some);
+    }
+    State::new(cfg).handle("activate", &params).map(Some)
 }
 
 /// `aperture list|add|remove`: the keys of the assistant on Desktop 0. After a change Hyprland

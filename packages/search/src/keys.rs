@@ -32,6 +32,16 @@ pub fn effective(bound: &[Bound], own: &Own) -> Vec<(String, Option<String>)> {
         .collect()
 }
 
+/// Every combination bound now with the title of what has it, the own keys applied: what a key
+/// added elsewhere (the assistant's, a person's own) may not take
+pub fn taken(bound: &[Bound], own: &Own) -> Vec<(String, String)> {
+    effective(bound, own)
+        .into_iter()
+        .zip(bound)
+        .filter_map(|((_, combo), b)| Some((b.description.clone(), combo?)))
+        .collect()
+}
+
 /// keys.lua: every changed binding unbound first, then bound again where it has keys
 pub fn lua(bound: &[Bound], own: &Own) -> String {
     let mut out = String::from(
@@ -239,6 +249,7 @@ mod tests {
             scope: None,
             submap: None,
             by: None,
+            added: false,
             changed: false,
         }];
         let own: Own = [("terminal".to_string(), "Super T".to_string())].into();

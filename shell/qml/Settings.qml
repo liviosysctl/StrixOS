@@ -19,7 +19,10 @@ Scope {
     property bool open: false
     /// "home" is the first page: every other page with a line about it
     property string page: "home"
+    /// The row it was opened at (`strix-settings PAGE ROW`, a setting from Search); a page the
+    /// person goes to by themselves has none
     property string row: ""
+    onPageChanged: root.row = ""
     /// The theme repositories, as the Themes page read them
     property var repos: []
     property string version: ""
@@ -93,6 +96,8 @@ Scope {
 
     function show(page, row) {
         root.page = root.pages.some(p => p.id === page) ? page : "home"
+        // Again at the same row is a change too: the page goes there once more
+        root.row = ""
         root.row = row || ""
         root.used = true
         root.open = true
@@ -321,7 +326,7 @@ Scope {
                             SettingsDisplay { visible: root.page === "display"; width: parent.width }
                             SettingsInput { visible: root.page === "input"; width: parent.width }
                             SettingsPower { visible: root.page === "power"; active: root.open && visible; width: parent.width }
-                            SettingsHotkeys { visible: root.page === "hotkeys"; active: root.open && visible; width: parent.width }
+                            SettingsHotkeys { visible: root.page === "hotkeys"; active: root.open && visible; row: root.row; width: parent.width }
                             SettingsAccount {
                                 visible: root.page === "account"
                                 active: root.open && visible

@@ -457,3 +457,83 @@ fn calls_over_the_socket() {
     assert_eq!(two[1]["id"], 7);
     assert!(two[1]["result"]["entries"].as_u64().unwrap() > 50);
 }
+
+#[test]
+fn hotkeys_of_ones_own() {
+    let dir = std::env::temp_dir().join(format!("search-added-keys-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut cfg = config();
+    cfg.keys_dir = Some(dir.clone());
+    let state = State::new(cfg);
+    let call = |method: &str, params: Value| state.handle(method, &params);
+
+    let files = call(
+        "add_key",
+        json!({"title": "Files", "entry": "app:org.gnome.Nautilus.desktop"}),
+    )
+    .unwrap();
+    assert_eq!(files["id"], "added-1");
+    assert!(
+        call("set_key", json!({"id": "added-1", "keys": "Super Space"}))
+            .unwrap_err()
+            .contains("already \"Search\"")
+    );
+    call("set_key", json!({"id": "added-1", "keys": "Super Shift F"})).unwrap();
+    // Taken now for the keys of Strix and the assistant as well
+    assert!(
+        call("set_key", json!({"id": "search", "keys": "Super Shift F"}))
+            .unwrap_err()
+            .contains("already \"Files\"")
+    );
+    assert!(
+        call(
+            "aperture_add",
+            json!({"id": "x", "keys": "Super Alt Q", "title": "X", "ask": "x"})
+        )
+        .is_ok()
+    );
+    assert!(
+        call("set_key", json!({"id": "added-1", "keys": "Super Alt Q"}))
+            .unwrap_err()
+            .contains("already \"X\"")
+    );
+    assert!(call("reset_key", json!({"id": "added-1"})).is_err());
+
+    call(
+        "add_key",
+        json!({"title": "Processes", "run": "btop", "terminal": true}),
+    )
+    .unwrap();
+    let rows = call("hotkeys", json!({})).unwrap();
+    let rows = rows.as_array().unwrap();
+    let mine: Vec<&Value> = rows.iter().filter(|r| r["added"] == true).collect();
+    assert_eq!(mine.len(), 2);
+    assert_eq!(mine[0]["group"], "Your hotkeys");
+    assert_eq!(mine[0]["target"], "Apps › Files");
+    assert_eq!(mine[0]["keys"], "Super Shift F");
+    assert_eq!(mine[1]["target"], "Term: btop");
+    // After every key of Strix, before those of Desktop 0
+    let at = |id: &str| rows.iter().position(|r| r["id"] == id).unwrap();
+    assert!(at("added-1") > at("search") && at("added-2") < at("own-x"));
+
+    // What only opens inside Search, or is not there, is no hotkey
+    assert!(
+        call("add_key", json!({"title": "Style", "entry": "menu:style"}))
+            .unwrap_err()
+            .contains("only opens inside Search")
+    );
+    assert!(
+        call(
+            "add_key",
+            json!({"title": "No", "entry": "app:nothing.desktop"})
+        )
+        .unwrap_err()
+        .contains("nothing with the id")
+    );
+    assert!(call("add_key", json!({"title": "No", "planet": "earth"})).is_err());
+
+    let left = call("remove_key", json!({"id": "added-1"})).unwrap();
+    assert_eq!(left.as_array().unwrap().len(), 1);
+    let lua = std::fs::read_to_string(dir.join("added-keys.lua")).unwrap();
+    assert!(!lua.contains("Nautilus"), "{lua}");
+}

@@ -96,7 +96,7 @@ Sources and licences of every picture are in [docs/images/README.md](docs/images
 | `strix-settings [PAGE [ROW]]` | Opens Settings: `themes`, `network`, `bluetooth`, `phone`, `sound`, `display`, `input`, `power`, `hotkeys`, `account`, `time`, `apps`, `storage`, `backup`, `printers`, `versions`, `history`, `about` |
 | `strix-capture region\|window\|screen\|annotate\|text\|record\|colour` | Screenshots to `~/Pictures/Screenshots` and the clipboard, one to draw on first (Satty), the text of a region into the clipboard, a recording to `~/Videos/Recordings`, the colour picker; Print and its modifiers call it |
 | Super Space | Search: apps, actions, settings and commands in one field |
-| Super K | The cheat sheet with every key; change them in Settings › Hotkeys |
+| Super K | The cheat sheet with every key; change them, or add your own, in Settings › Hotkeys |
 | Super V | The clipboard history |
 | Super G | The theme picker; K keeps the theme, otherwise another god comes every 10 minutes |
 | Super L | Light or dark: the other variant of the theme, kept for every god after it |

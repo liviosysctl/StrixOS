@@ -1,8 +1,11 @@
-// Settings › Hotkeys: every key of Strix, filtered, and changed one by one: click a key, press the
-// new combination (Esc stops, Backspace takes the key away). A key of the mouse (Drag, RightDrag)
-// takes a click with the modifiers held, in its own row. The search service keeps own keys in
-// ~/.config/strix/keys.json and writes keys.lua for Hyprland, which reloads. A key that is taken
-// is refused with what has it.
+// Settings › Hotkeys: every key of Strix in the groups of the cheat sheet, filtered, and changed
+// one by one: click a key, press the new combination (Esc stops, Backspace takes the key away).
+// A key of the mouse (Drag, RightDrag) takes a click with the modifiers held, in its own row.
+// "Add hotkey" makes one of your own: what it does (an app or an action of Search, or a command
+// line, in the terminal or not) and a name, then its keys are recorded the same way. Your own
+// stand first, under "Your hotkeys", and can be removed. The search service keeps changed keys
+// in ~/.config/strix/keys.json and added ones in added-keys.json, and writes keys.lua and
+// added-keys.lua for Hyprland, which reloads. A key that is taken is refused with what has it.
 import QtQuick
 import Quickshell
 import Strix
@@ -12,16 +15,50 @@ Column {
     id: page
 
     property bool active: false
+    /// The row Settings was opened at: "add" (Add hotkey, from Search) opens the form
+    property string row: ""
     property var rows: []
     property string filter: ""
     /// The binding that waits for its new keys
     property string recording: ""
     property string error: ""
+    /// The hotkey that was just added, lit for a moment
+    property string marked: ""
+
+    /// The form of a new hotkey is open
+    property bool adding: false
+    /// What the new one does: an app (0), an action (1) or a command line (2)
+    readonly property int kind: kinds.currentIndex
+    /// The entry of Search it opens, for an app or an action
+    property var chosen: null
+    /// What the finder found for it
+    property var found: []
+    property string formError: ""
+    readonly property bool ready: page.kind < 2 ? page.chosen !== null
+        : nameField.text.trim() !== "" && commandLine.text.trim() !== ""
+
+    readonly property var shown: page.rows.filter(h => page.filter === ""
+        || (h.title + " " + h.target + " " + h.keys + " " + h.group).toLowerCase().indexOf(page.filter) >= 0)
 
     spacing: Theme.space2
 
-    function refresh() { search.call("hotkeys", {}, r => page.rows = (r || []).filter(h => !h.scope && !h.submap)) }
-    onActiveChanged: if (active) refresh()
+    function refresh() {
+        search.call("hotkeys", {}, r => {
+            const all = (r || []).filter(h => !h.scope && !h.submap)
+            // Your own first, right under the form they come from
+            page.rows = all.filter(h => h.added).concat(all.filter(h => !h.added))
+        })
+    }
+    onActiveChanged: {
+        if (active) {
+            refresh()
+            if (row === "add") openForm()
+        } else {
+            page.adding = false
+            page.recording = ""
+        }
+    }
+    onRowChanged: if (active && row === "add") openForm()
 
     function done(own) {
         page.recording = ""
@@ -61,17 +98,209 @@ Column {
         return mods.concat([key]).join(" ")
     }
 
+    function openForm() {
+        page.recording = ""
+        page.error = ""
+        page.formError = ""
+        page.chosen = null
+        page.found = []
+        kinds.currentIndex = 0
+        nameField.text = ""
+        finder.text = ""
+        commandLine.text = ""
+        inTerminal.checked = false
+        page.adding = true
+        for (const part of [kindsIn, whatIn, belowIn, actionsIn]) part.play()
+        finder.field.forceActiveFocus()
+    }
+
+    /// Another kind: what was found or chosen for the last one goes
+    function switchKind(index) {
+        kinds.currentIndex = index
+        page.chosen = null
+        page.found = []
+        page.formError = ""
+        finder.text = ""
+        if (index < 2) finder.field.forceActiveFocus()
+        else commandLine.field.forceActiveFocus()
+    }
+
+    function find() {
+        // Typing again lets go of what was chosen
+        if (page.chosen && page.chosen.title !== finder.text) page.chosen = null
+        if (finder.text.trim() === "") {
+            page.found = []
+            return
+        }
+        search.call("query", { text: finder.text, filter: page.kind === 0 ? "app" : "action", limit: 5 },
+            r => page.found = (r && r.results) || [])
+    }
+
+    /// Takes an app or an action; the finder then holds its name
+    function choose(entry) {
+        page.chosen = entry
+        finder.text = entry.title
+    }
+
+    /// Adds the new hotkey without keys and records them on its row
+    function next() {
+        if (!page.ready) return
+        page.formError = ""
+        const key = { title: nameField.text.trim() || (page.chosen ? page.chosen.title : "") }
+        if (page.kind < 2) {
+            key.entry = page.chosen.id
+        } else {
+            key.run = commandLine.text.trim()
+            key.terminal = inTerminal.checked
+        }
+        search.call("add_key", key, added => {
+            page.adding = false
+            filterField.text = ""
+            page.marked = added.id
+            markTime.restart()
+            page.recording = added.id
+            catcher.forceActiveFocus()
+            page.refresh()
+        })
+    }
+
+    Timer { id: markTime; interval: 1600; onTriggered: page.marked = "" }
+
     Backend {
         id: search
         service: "search"
-        onFailed: (method, message) => page.error = message
+        onFailed: (method, message) => {
+            if (method === "add_key") page.formError = message
+            else page.error = message
+        }
     }
 
-    Label { textStyle: "title"; color: Theme.text; text: "Hotkeys" }
-
-    SearchField {
+    // The title, and at its right the filter and the way to a hotkey of your own
+    Item {
         width: parent.width
-        onTextChanged: page.filter = text.toLowerCase()
+        height: Math.max(pageTitle.implicitHeight, tools.height)
+        Label { id: pageTitle; anchors.verticalCenter: parent.verticalCenter; textStyle: "title"; color: Theme.text; text: "Hotkeys" }
+        Row {
+            id: tools
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Theme.space2
+            SearchField {
+                id: filterField
+                width: 220
+                placeholderText: "Filter"
+                onTextChanged: page.filter = text.toLowerCase()
+            }
+            Button {
+                iconName: "plus"
+                text: "Add hotkey"
+                // The form has the main action while it is open
+                variant: page.adding ? "default" : "primary"
+                enabled: !page.adding
+                onClicked: page.openForm()
+            }
+        }
+    }
+
+    // A new hotkey: what it does and its name. It opens downwards, its parts arrive one by one
+    Item {
+        width: parent.width
+        height: page.adding ? form.implicitHeight : 0
+        visible: height > 0
+        clip: true
+        Behavior on height { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+
+        Column {
+            id: form
+            width: parent.width
+            spacing: Theme.space2
+            topPadding: Theme.space1
+            bottomPadding: Theme.space3
+            Keys.onEscapePressed: page.adding = false
+
+            Segmented {
+                id: kinds
+                model: ["App", "Action", "Command"]
+                onActivated: index => page.switchKind(index)
+                Entrance { id: kindsIn; auto: false }
+            }
+
+            Row {
+                id: what
+                width: parent.width
+                spacing: Theme.space2
+                TextField {
+                    id: nameField
+                    width: (parent.width - parent.spacing) / 3
+                    placeholderText: page.chosen ? page.chosen.title : "Name"
+                    onAccepted: page.next()
+                }
+                SearchField {
+                    id: finder
+                    visible: page.kind < 2
+                    width: parent.width - nameField.width - parent.spacing
+                    placeholderText: page.kind === 0 ? "Find an app" : "Find an action"
+                    onTextChanged: page.find()
+                    onAccepted: if (page.found.length > 0) page.choose(page.found[0])
+                }
+                TextField {
+                    id: commandLine
+                    visible: page.kind === 2
+                    width: parent.width - nameField.width - parent.spacing
+                    placeholderText: "Command line"
+                    onAccepted: page.next()
+                }
+            }
+            Entrance { id: whatIn; target: what; auto: false; delay: Theme.stagger }
+
+            Column {
+                id: below
+                width: parent.width
+                Entrance { id: belowIn; auto: false; delay: 2 * Theme.stagger }
+
+                Repeater {
+                    model: page.kind < 2 ? page.found : []
+                    ListRow {
+                        required property var modelData
+                        width: below.width
+                        text: modelData.title
+                        iconName: Icons.path(modelData.icon || "") ? modelData.icon : modelData.kind === "app" ? "app-window" : ""
+                        // Where an action lives; every app lives under Apps
+                        detail: page.kind === 1 ? (modelData.path || []).join(" › ") : ""
+                        selected: page.chosen !== null && page.chosen.id === modelData.id
+                        onClicked: page.choose(modelData)
+                    }
+                }
+                Label {
+                    visible: page.kind < 2 && finder.text.trim() !== "" && page.found.length === 0
+                    textStyle: "caption"
+                    color: Theme.textFaint
+                    text: page.kind === 0 ? "No app by that name." : "No action by that name."
+                }
+                CheckBox {
+                    id: inTerminal
+                    visible: page.kind === 2
+                    text: "In the terminal"
+                }
+            }
+
+            Label {
+                visible: page.formError !== ""
+                width: parent.width
+                wrapMode: Text.WordWrap
+                textStyle: "caption"
+                color: Theme.error
+                text: page.formError
+            }
+
+            Row {
+                id: actions
+                spacing: Theme.space2
+                Entrance { id: actionsIn; auto: false; delay: 3 * Theme.stagger }
+                Button { variant: "quiet"; text: "Cancel"; onClicked: page.adding = false }
+                Button { variant: "primary"; text: "Next: the keys"; enabled: page.ready; onClicked: page.next() }
+            }
+        }
     }
 
     Label {
@@ -99,37 +328,62 @@ Column {
     }
 
     Repeater {
-        model: page.rows.filter(h => page.filter === ""
-            || (h.title + " " + h.target + " " + h.keys + " " + h.group).toLowerCase().indexOf(page.filter) >= 0)
-        HotkeyRow {
+        model: page.shown
+        Column {
+            id: entry
             required property var modelData
+            required property int index
             width: page.width
-            action: modelData.title
-            target: modelData.target || ""
-            keys: page.recording === modelData.id ? "" : (modelData.keys || "off")
-            recording: page.recording === modelData.id
-            tail: modelData.changed ? "reset" : ""
-            onRecord: {
-                page.error = ""
-                page.recording = modelData.id
-                catcher.forceActiveFocus()
-            }
-            onReset: search.call("reset_key", { id: modelData.id }, page.done)
 
-            // Moving and resizing with the mouse take a mouse button: held modifiers and a click
-            MouseArea {
-                anchors.fill: parent
-                enabled: page.recording === modelData.id && (modelData.keys || "").indexOf("Drag") >= 0
-                acceptedButtons: Qt.LeftButton | Qt.RightButton
-                onPressed: mouse => {
-                    const mods = []
-                    if (mouse.modifiers & Qt.MetaModifier) mods.push("Super")
-                    if (mouse.modifiers & Qt.ShiftModifier) mods.push("Shift")
-                    if (mouse.modifiers & Qt.ControlModifier) mods.push("Ctrl")
-                    if (mouse.modifiers & Qt.AltModifier) mods.push("Alt")
-                    // Without a modifier every click would move windows
-                    if (mods.length === 0) { page.error = "Hold a modifier while clicking"; return }
-                    page.setKeys(modelData.id, mods.concat([mouse.button === Qt.RightButton ? "RightDrag" : "Drag"]).join(" "))
+            // A new one of your own arrives in its place
+            Entrance { id: arrive; target: row; auto: false }
+            Component.onCompleted: if (page.marked === entry.modelData.id) arrive.play()
+
+            // The group starts with its name, as on the cheat sheet
+            Label {
+                visible: entry.index === 0 || page.shown[entry.index - 1].group !== entry.modelData.group
+                textStyle: "heading"
+                color: Theme.text
+                text: entry.modelData.group
+                topPadding: entry.index === 0 ? 0 : Theme.space3
+                bottomPadding: Theme.space1
+            }
+
+            HotkeyRow {
+                id: row
+                width: entry.width
+                action: entry.modelData.title
+                // The heading says it already: "Learn" under Learn
+                target: entry.modelData.group.toLowerCase().startsWith((entry.modelData.target || "").toLowerCase())
+                    ? "" : entry.modelData.target
+                keys: page.recording === entry.modelData.id ? "" : (entry.modelData.keys || "off")
+                recording: page.recording === entry.modelData.id
+                marked: page.marked === entry.modelData.id
+                tail: entry.modelData.added ? "remove" : entry.modelData.changed ? "reset" : ""
+                onRecord: {
+                    page.error = ""
+                    page.adding = false
+                    page.recording = entry.modelData.id
+                    catcher.forceActiveFocus()
+                }
+                onReset: search.call("reset_key", { id: entry.modelData.id }, page.done)
+                onRemove: search.call("remove_key", { id: entry.modelData.id }, page.done)
+
+                // Moving and resizing with the mouse take a mouse button: held modifiers and a click
+                MouseArea {
+                    anchors.fill: parent
+                    enabled: page.recording === entry.modelData.id && (entry.modelData.keys || "").indexOf("Drag") >= 0
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    onPressed: mouse => {
+                        const mods = []
+                        if (mouse.modifiers & Qt.MetaModifier) mods.push("Super")
+                        if (mouse.modifiers & Qt.ShiftModifier) mods.push("Shift")
+                        if (mouse.modifiers & Qt.ControlModifier) mods.push("Ctrl")
+                        if (mouse.modifiers & Qt.AltModifier) mods.push("Alt")
+                        // Without a modifier every click would move windows
+                        if (mods.length === 0) { page.error = "Hold a modifier while clicking"; return }
+                        page.setKeys(entry.modelData.id, mods.concat([mouse.button === Qt.RightButton ? "RightDrag" : "Drag"]).join(" "))
+                    }
                 }
             }
         }

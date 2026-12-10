@@ -4,9 +4,9 @@
 //! shell, which reads the same list (`desk_keys`), shows the key and does what it says.
 //!
 //! A key of the assistant holds Super and Alt like those of Desktop 0 in menu.toml, and it may not
-//! have the combination of any other key, its own, the system's or one changed in Settings. It
-//! does one thing: asks GLaDOS a question (`ask`), opens a plate (`open`), or runs a command line
-//! (`run`). The command line is a list of words, no shell.
+//! have the combination of any other key: its own, the system's, one changed in Settings or one a
+//! person added there (added.rs). It does one thing: asks GLaDOS a question (`ask`), opens a plate
+//! (`open`), or runs a command line (`run`). The command line is a list of words, no shell.
 //!
 //!   strix-search aperture add lights "Super Alt L" "Garage lights" --ask "Turn on the garage lights"
 //!   strix-search aperture remove lights
@@ -116,6 +116,7 @@ pub fn hotkeys(list: &[Key]) -> Vec<Hotkey> {
             scope: None,
             submap: Some(bindings::APERTURE.into()),
             by: Some(k.by.clone()),
+            added: false,
             changed: false,
         })
         .collect()
@@ -136,8 +137,8 @@ fn save(dir: &Path, list: &[Key], distro: &str) -> Result<(), String> {
     keys::write(dir, "aperture.lua", &lua(list, distro))
 }
 
-/// Adds a key, or replaces the one with its id. `system` are the bindings of menu.toml and
-/// `own` the keys changed in Settings: no combination may be taken twice.
+/// Adds a key, or replaces the one with its id. `system` are the bindings of menu.toml and those
+/// a person added in Settings, `own` the keys changed there: no combination may be taken twice.
 pub fn add(
     system: &[Bound],
     own: &Own,
@@ -155,24 +156,12 @@ pub fn add(
     }
     let mut list = load(dir);
     list.retain(|k| k.id != key.id);
-    let taken = keys::effective(system, own)
-        .into_iter()
-        .map(|(id, combo)| {
-            (
-                system
-                    .iter()
-                    .find(|b| b.id == id)
-                    .map(|b| b.description.clone())
-                    .unwrap_or(id),
-                combo,
-            )
-        })
-        .chain(
-            list.iter()
-                .map(|k| (k.title.clone(), bindings::single_combo(&k.keys).ok())),
-        );
+    let taken = keys::taken(system, own).into_iter().chain(
+        list.iter()
+            .filter_map(|k| Some((k.title.clone(), bindings::single_combo(&k.keys).ok()?))),
+    );
     for (title, other) in taken {
-        if other.is_some_and(|o| o.eq_ignore_ascii_case(&combo)) {
+        if other.eq_ignore_ascii_case(&combo) {
             return Err(format!("{} is already \"{title}\"", key.keys));
         }
     }

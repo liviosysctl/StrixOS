@@ -33,7 +33,7 @@ struct Group {
     reload: Reload,
 }
 
-const GROUPS: [Group; 6] = [
+const GROUPS: [Group; 7] = [
     Group {
         id: "display",
         page: "Display",
@@ -56,6 +56,12 @@ const GROUPS: [Group; 6] = [
         id: "hotkeys",
         page: "Hotkeys",
         files: &["<id>/keys.json", "<id>/keys.lua"],
+        reload: Reload::Hyprland,
+    },
+    Group {
+        id: "added-keys",
+        page: "Hotkeys",
+        files: &["<id>/added-keys.json", "<id>/added-keys.lua"],
         reload: Reload::Hyprland,
     },
     Group {
@@ -424,6 +430,9 @@ fn label(group: &str, path: &str) -> String {
 
 /// The differences between two versions of a group's first file, one line each
 fn describe(group: &str, before: &str, after: &str) -> Vec<String> {
+    if group == "added-keys" {
+        return added_keys(before, after);
+    }
     let parse = |text: &str| -> Vec<(String, Value)> {
         if group == "apps" {
             return ini(text);
@@ -461,6 +470,33 @@ fn describe(group: &str, before: &str, after: &str) -> Vec<String> {
                 shown(b.as_ref(), group)
             ));
         }
+    }
+    lines
+}
+
+/// The hotkeys a person added (a list of id, title and keys): which came, which went, and the
+/// keys of which changed
+fn added_keys(before: &str, after: &str) -> Vec<String> {
+    let parse = |text: &str| -> Vec<Value> { serde_json::from_str(text).unwrap_or_default() };
+    let (old, new) = (parse(before), parse(after));
+    let find = |list: &[Value], id: &Value| list.iter().find(|k| k["id"] == *id).cloned();
+    let title = |k: &Value| k["title"].as_str().unwrap_or_default().to_string();
+    let keys = |k: &Value| match k["keys"].as_str() {
+        Some(keys) if !keys.is_empty() => keys.to_string(),
+        _ => "none".into(),
+    };
+    let mut lines = Vec::new();
+    for k in &old {
+        match find(&new, &k["id"]) {
+            None => lines.push(format!("Removed hotkey {}", title(k))),
+            Some(now) if keys(&now) != keys(k) => {
+                lines.push(format!("{}: {} → {}", title(&now), keys(k), keys(&now)));
+            }
+            Some(_) => {}
+        }
+    }
+    for k in new.iter().filter(|k| find(&old, &k["id"]).is_none()) {
+        lines.push(format!("Added hotkey {}", title(k)));
     }
     lines
 }
@@ -508,6 +544,23 @@ mod tests {
         assert_eq!(
             describe("desktop", r#"{"clock":true}"#, r#"{"clock":false}"#),
             ["Clock on the desktop: on → off"]
+        );
+        let browser = r#"{"id":"added-1","title":"Browser","keys":"","entry":"app:zen.desktop"}"#;
+        let processes = r#"{"id":"added-2","title":"Processes","keys":"Super B","run":"btop"}"#;
+        assert_eq!(
+            describe("added-keys", "", &format!("[{browser}]")),
+            ["Added hotkey Browser"]
+        );
+        assert_eq!(
+            describe(
+                "added-keys",
+                &format!("[{browser},{processes}]"),
+                &format!(
+                    "[{}]",
+                    browser.replace(r#""keys":"""#, r#""keys":"Super Z""#)
+                )
+            ),
+            ["Browser: none → Super Z", "Removed hotkey Processes"]
         );
     }
 
