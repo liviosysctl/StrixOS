@@ -1,7 +1,7 @@
 // Settings (12-desktop, step 12): a window with a first page that lists every page in three groups
 // (Personal: Themes, Hotkeys, Default apps, Account; Devices: Network, Bluetooth, Phone, Display, Sound,
-// Input, Printers; System: Power, Date and time, Storage, Versions, About); each page but About is
-// its own file. The pages stand in a column of a readable width in the middle of the window.
+// Input, Printers; System: Power, Date and time, Storage, Backup, Versions, History, About); each page
+// but About is its own file. The pages stand in a column of a readable width in the middle of the window.
 // Opened by strix-settings [PAGE [ROW]] (ipc: settings open), from Search or the system menu.
 // What needs root runs in Ghostty with sudo (asRoot), where the progress stays readable.
 import QtQuick
@@ -342,13 +342,13 @@ Scope {
                                 onRun: script => root.asRoot(script)
                             }
                             SettingsPrinters { visible: root.page === "printers"; active: root.open && visible; width: parent.width }
-
                             SettingsBackup {
                                 visible: root.page === "backup"
                                 active: root.open && visible
                                 width: parent.width
                                 onRun: script => root.asRoot(script)
                             }
+
                             SettingsVersions {
                                 visible: root.page === "versions"
                                 active: root.open && visible
@@ -382,6 +382,17 @@ Scope {
                                     title: "Update"
                                     text: "Fetch the newest version and every theme repository"
                                     Button { text: "Update now"; onClicked: Updater.start() }
+                                }
+                                SettingRow {
+                                    width: parent.width
+                                    title: "What the last update brought"
+                                    Button { text: "Show"; onClicked: Quickshell.execDetached(["qs", "-c", "strix", "ipc", "call", "news", "show"]) }
+                                }
+                                SettingRow {
+                                    width: parent.width
+                                    title: "Welcome"
+                                    text: "Wi-Fi, the god, the phone, Tailscale and the keys, as at the first login"
+                                    Button { text: "Again"; onClicked: { root.open = false; Quickshell.execDetached(["qs", "-c", "strix", "ipc", "call", "welcome", "open"]) } }
                                 }
                                 SettingRow {
                                     width: parent.width

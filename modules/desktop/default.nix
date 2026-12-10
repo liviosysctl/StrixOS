@@ -40,6 +40,15 @@ in
       description = "The desktop: Hyprland, the login, sound and the apps of the cheat sheet.";
     };
 
+    welcome = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        The welcome at the first login: Wi-Fi, the god, the phone, Tailscale and the keys. Search
+        ("Welcome") opens it again.
+      '';
+    };
+
     live = lib.mkOption {
       type = lib.types.bool;
       default = false;

@@ -459,6 +459,14 @@ keys = "Super K"
 run = ["qs", "-c", "{id}", "ipc", "call", "cheatsheet", "toggle"]
 
 [[action]]
+id = "welcome"
+title = "Welcome"
+group = "learn"
+symbol = "star"
+words = ["welcome", "start", "first", "setup", "tour", "introduction"]
+run = ["qs", "-c", "{id}", "ipc", "call", "welcome", "open"]
+
+[[action]]
 id = "manual"
 title = "Manual"
 group = "learn"

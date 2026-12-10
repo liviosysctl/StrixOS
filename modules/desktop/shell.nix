@@ -1,7 +1,7 @@
 # The shell: Quickshell with shell/qml, installed as /etc/xdg/quickshell/<id> and started by the
 # user service <id>-shell (`qs -c <id>`); it imports the QML module of StrixUI. With it come the
-# commands it starts (settings, capture, monitor), the clipboard history, the cheat sheet at the
-# first login and the sounds of the desktop.
+# commands it starts (settings, capture, monitor), the clipboard history and the sounds of the
+# desktop. The first login shows the welcome (Welcome.qml) unless `welcome` is off.
 {
   config,
   lib,
@@ -153,6 +153,8 @@ in
         # The owl in the colors of every theme, for the lock screen and Settings (Owl.qml)
         STRIX_LOGOS = "${config.${id}.theme.logos}";
         STRIX_SOUNDS = "${sounds}/share/${id}-sounds";
+        # The welcome at the first login (Welcome.qml); not on the ISO, and off for tests
+        STRIX_WELCOME = if cfg.welcome && !cfg.live then "1" else "0";
       };
       # Theme.qml finds the wallpapers next to the module, the path must not be resolved
       restartTriggers = [
@@ -167,39 +169,6 @@ in
         # restarts it)
         KillMode = "process";
       };
-    };
-
-    # The first login shows the cheat sheet once: the keys are all one needs to know
-    systemd.user.services."${id}-welcome" = lib.mkIf (!cfg.live) {
-      description = "Show the cheat sheet at the first login";
-      partOf = [ "graphical-session.target" ];
-      # After the target as well: a target waits for whatever it wants unless that says it comes
-      # after it. Without it the target waited for this service, this one for the shell and the
-      # shell for the target, and systemd broke the circle by not starting one of them
-      after = [
-        "graphical-session.target"
-        "${id}-shell.service"
-      ];
-      wantedBy = [ "graphical-session.target" ];
-      path = [
-        pkgs.quickshell
-        pkgs.coreutils
-      ];
-      serviceConfig.Type = "oneshot";
-      script = ''
-        seen="''${XDG_STATE_HOME:-$HOME/.local/state}/${id}/welcomed"
-        [ ! -e "$seen" ] || exit 0
-        for _ in $(seq 1 30); do
-          if [ "$(qs -c ${id} ipc call cheatsheet isOpen 2>/dev/null)" = false ]; then
-            sleep 3
-            qs -c ${id} ipc call cheatsheet toggle
-            mkdir -p "''${seen%/*}"
-            touch "$seen"
-            exit 0
-          fi
-          sleep 2
-        done
-      '';
     };
 
     # The clipboard history behind Super V: text and pictures, kept by cliphist

@@ -1,0 +1,373 @@
+// The welcome at the first login: a sheet over the dimmed desktop that walks through what wants
+// setting up once, each step skippable and all of it in Settings later. The network (Settings ›
+// Network as it is), the god (the theme picker, and whether it stays), the phone (the QR code of
+// the Strix app), Tailscale, and the keys worth knowing first. "Done" on the last step opens the
+// cheat sheet with every key.
+// Shown once: ~/.local/state/strix/welcomed (the same mark as before there was a welcome, so a
+// machine that is set up already never sees it). Not on the ISO and not in tests (STRIX_WELCOME).
+// Search "Welcome", Settings › About or `qs -c strix ipc call welcome open` bring it back.
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Hyprland
+import Quickshell.Wayland
+import Strix
+
+Scope {
+    id: root
+
+    /// The theme picker of the shell
+    property var picker
+    property bool open: false
+    property int step: 0
+    /// Away for a moment while the theme picker is in front
+    property bool aside: false
+    readonly property var steps: [
+        { id: "hello", title: "Welcome" },
+        { id: "network", title: "The network" },
+        { id: "god", title: "The god" },
+        { id: "phone", title: "The phone" },
+        { id: "tailnet", title: "Tailscale" },
+        { id: "keys", title: "The keys" }
+    ]
+    readonly property string mark: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/strix/welcomed"
+
+    function show() {
+        root.step = 0
+        root.aside = false
+        root.open = true
+    }
+    function finish(withKeys) {
+        root.open = false
+        if (PhoneLink.status.pairing) PhoneLink.stopPairing()
+        Quickshell.execDetached(["mkdir", "-p", Quickshell.env("HOME") + "/.local/state/strix"])
+        seen.setText("")
+        if (withKeys) Quickshell.execDetached(["qs", "-c", "strix", "ipc", "call", "cheatsheet", "toggle"])
+    }
+    function go(to) {
+        if (to < 0 || to >= root.steps.length) return
+        stepIn.direction = to > root.step ? 1 : -1
+        root.step = to
+        stepIn.restart()
+        if (root.steps[to].id === "tailnet") readTailnet.running = true
+    }
+
+    IpcHandler {
+        target: "welcome"
+        function open(): void { root.show() }
+        function isOpen(): bool { return root.open }
+    }
+
+    // The first login: a moment after the desktop is there, once
+    FileView {
+        id: seen
+        path: root.mark
+        printErrors: false
+        onLoadFailed: if (Quickshell.env("STRIX_WELCOME") === "1") arrive.start()
+    }
+    Timer { id: arrive; interval: 3000; onTriggered: root.show() }
+
+    // The theme picker opens over the desktop; the welcome steps aside meanwhile and comes back
+    Connections {
+        target: root.picker
+        function onOpenChanged() {
+            if (root.picker && !root.picker.open && root.aside) root.aside = false
+        }
+    }
+
+    property bool tailnet: false
+    Process {
+        id: readTailnet
+        command: ["strix-tailnet", "state"]
+        stdout: StdioCollector { onStreamFinished: root.tailnet = text.trim() === "on" }
+    }
+    Process { id: setTailnet; onExited: readTailnet.running = true }
+
+    Presence { id: presence; open: root.open && !root.aside }
+
+    HyprlandFocusGrab {
+        windows: [overlay]
+        active: root.open && !root.aside
+    }
+
+    PanelWindow {
+        id: overlay
+        visible: presence.present
+        WlrLayershell.namespace: "strix-welcome"
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+        exclusionMode: ExclusionMode.Ignore
+        anchors { top: true; bottom: true; left: true; right: true }
+        color: Theme.alpha(Theme.scrim, Theme.scrim.a * presence.shown)
+
+        Surface {
+            id: sheet
+            stage: true
+            Connections {
+                target: presence
+                function onOpenChanged() { if (presence.open) sheet.engraveFrom(0.5, 0) }
+            }
+            elevation: "panel"
+            opacity: presence.shown
+            scale: 0.97 + 0.03 * presence.shown
+            transformOrigin: Item.Top
+            transform: Translate { y: -Theme.space2 * (1 - presence.shown) }
+            width: Math.min(parent.width - Theme.space8 * 2, 640)
+            height: Math.min(parent.height - Theme.space8 * 2, 560)
+            anchors.centerIn: parent
+
+            // Where the steps stand: a dot each, the one of this step longer and in the accent
+            Row {
+                id: dots
+                x: Theme.space5
+                y: Theme.space5
+                spacing: Theme.space1
+                Repeater {
+                    model: root.steps.length
+                    Rectangle {
+                        required property int index
+                        height: Theme.space1 + 2
+                        width: index === root.step ? 4 * height : height
+                        radius: height / 2
+                        color: index === root.step ? Theme.accent : index < root.step ? Theme.textMuted : Theme.border
+                        Behavior on width { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSpring } }
+                        Behavior on color { ColorAnimation { duration: Theme.durBase } }
+                        HoverHandler { cursorShape: Qt.PointingHandCursor }
+                        TapHandler { onTapped: root.go(parent.index) }
+                    }
+                }
+            }
+            Label {
+                anchors { right: parent.right; rightMargin: Theme.space5; verticalCenter: dots.verticalCenter }
+                textStyle: "caption"
+                color: Theme.textFaint
+                text: (root.step + 1) + " of " + root.steps.length
+            }
+
+            Flickable {
+                id: scroll
+                x: Theme.space5
+                y: dots.y + dots.height + Theme.space4
+                width: parent.width - 2 * Theme.space5
+                height: buttons.y - y - Theme.space4
+                contentHeight: pages.height
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+
+                Item {
+                    id: pages
+                    width: scroll.width
+                    height: Math.max(scroll.height, current.implicitHeight)
+                    readonly property Item current: [hello, network, god, phone, tailnet, keys][root.step]
+                    // A new step comes in from the side it lies on
+                    transform: Translate { id: stepShift }
+                    ParallelAnimation {
+                        id: stepIn
+                        property int direction: 1
+                        NumberAnimation { target: stepShift; property: "x"; from: stepIn.direction * Theme.space5; to: 0; duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+                        NumberAnimation { target: pages; property: "opacity"; from: 0; to: 1; duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+                    }
+
+                    // ------------------------------------------------ hello
+                    Column {
+                        id: hello
+                        visible: root.step === 0
+                        width: parent.width
+                        spacing: Theme.space4
+                        Row {
+                            spacing: Theme.space4
+                            Owl {
+                                id: owl
+                                dir: Quickshell.env("STRIX_LOGOS") || ""
+                                width: 96
+                                height: 96
+                                MouseArea { anchors.fill: parent; onClicked: owl.blink() }
+                            }
+                            Wordmark { anchors.verticalCenter: parent.verticalCenter }
+                        }
+                        Label {
+                            width: parent.width
+                            wrapMode: Text.WordWrap
+                            textStyle: "body"
+                            color: Theme.textMuted
+                            text: "A few things want setting up once: the network, the god of your desktop, your phone "
+                                + "and Tailscale. Each step can wait, and everything is in Settings later."
+                        }
+                    }
+
+                    // ------------------------------------------------ network
+                    SettingsNetwork {
+                        id: network
+                        visible: root.step === 1
+                        active: root.open && visible
+                        width: parent.width
+                    }
+
+                    // ------------------------------------------------ god
+                    Column {
+                        id: god
+                        visible: root.step === 2
+                        width: parent.width
+                        spacing: Theme.space2
+                        Label { textStyle: "title"; color: Theme.text; text: "The god of your desktop" }
+                        Label {
+                            width: parent.width
+                            wrapMode: Text.WordWrap
+                            textStyle: "body"
+                            color: Theme.textMuted
+                            text: "Eight Roman gods, each in a dark and a light variant. Another one comes every ten "
+                                + "minutes, unless you keep the one you like. Super G opens the picker any time."
+                        }
+                        SettingRow {
+                            width: parent.width
+                            title: "Now: " + (Theme.about.name || Theme.current)
+                            text: Theme.about.description || ""
+                            Button {
+                                variant: "primary"
+                                text: "Choose"
+                                enabled: !!root.picker
+                                onClicked: {
+                                    root.aside = true
+                                    root.picker.show()
+                                }
+                            }
+                        }
+                        SettingRow {
+                            width: parent.width
+                            last: true
+                            title: "Keep this god"
+                            text: "No change to another god every ten minutes"
+                            Switch {
+                                checked: !!(root.picker && root.picker.state && root.picker.state.keep)
+                                enabled: !!root.picker
+                                onToggled: root.picker.keep(checked)
+                            }
+                        }
+                    }
+
+                    // ------------------------------------------------ phone
+                    Column {
+                        id: phone
+                        visible: root.step === 3
+                        width: parent.width
+                        spacing: Theme.space2
+                        readonly property var pairing: PhoneLink.status.pairing || null
+                        Label { textStyle: "title"; color: Theme.text; text: "Your phone" }
+                        Label {
+                            width: parent.width
+                            wrapMode: Text.WordWrap
+                            textStyle: "body"
+                            color: Theme.textMuted
+                            text: "With the Strix app on Android the phone sends files and the clipboard, plays the "
+                                + "media of this desktop, works as its touchpad and tells you what happens here."
+                        }
+                        SettingRow {
+                            width: parent.width
+                            last: true
+                            title: phone.pairing ? "Scan this code with the Strix app" : PhoneLink.paired !== "" ? PhoneLink.paired + " is paired" : "Pair a phone"
+                            text: phone.pairing ? "Valid for five minutes." : !PhoneLink.running ? "The link to the phone does not run." : ""
+                            Button {
+                                variant: phone.pairing ? "quiet" : "primary"
+                                iconName: phone.pairing ? "" : "smartphone"
+                                text: phone.pairing ? "Cancel" : "Pair"
+                                enabled: PhoneLink.running
+                                onClicked: phone.pairing ? PhoneLink.stopPairing() : PhoneLink.startPairing()
+                            }
+                        }
+                        PairCode {
+                            visible: phone.pairing !== null
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            edge: 240
+                            rows: phone.pairing ? phone.pairing.rows : []
+                        }
+                    }
+
+                    // ------------------------------------------------ tailnet
+                    Column {
+                        id: tailnet
+                        visible: root.step === 4
+                        width: parent.width
+                        spacing: Theme.space2
+                        Label { textStyle: "title"; color: Theme.text; text: "Tailscale" }
+                        Label {
+                            width: parent.width
+                            wrapMode: Text.WordWrap
+                            textStyle: "body"
+                            color: Theme.textMuted
+                            text: "Your machines in one private network, wherever they are: the phone reaches this "
+                                + "desktop from outside, and SSH takes the password only from there. Turning it on "
+                                + "the first time opens the page where this machine joins your tailnet."
+                        }
+                        SettingRow {
+                            width: parent.width
+                            last: true
+                            title: "Tailscale"
+                            text: root.tailnet ? "On" : "Off, the Wi-Fi panel of the bar switches it too"
+                            Switch {
+                                checked: root.tailnet
+                                enabled: !setTailnet.running
+                                onToggled: {
+                                    root.tailnet = checked
+                                    setTailnet.command = ["strix-tailnet", checked ? "on" : "off"]
+                                    setTailnet.running = true
+                                }
+                            }
+                        }
+                    }
+
+                    // ------------------------------------------------ keys
+                    Column {
+                        id: keys
+                        visible: root.step === 5
+                        width: parent.width
+                        spacing: Theme.space1
+                        Label { textStyle: "title"; color: Theme.text; text: "The keys to know first"; bottomPadding: Theme.space2 }
+                        Repeater {
+                            model: [
+                                { action: "Search: apps, settings, commands", keys: "Super Space" },
+                                { action: "A terminal", keys: "Super Return" },
+                                { action: "Every key", keys: "Super K" },
+                                { action: "The theme picker", keys: "Super G" },
+                                { action: "The clipboard history", keys: "Super V" },
+                                { action: "Every workspace and its windows", keys: "Super O" },
+                                { action: "Lock the screen", keys: "Super Escape" }
+                            ]
+                            HotkeyRow {
+                                required property var modelData
+                                width: keys.width
+                                action: modelData.action
+                                keys: modelData.keys
+                            }
+                        }
+                    }
+                }
+            }
+
+            Item {
+                id: buttons
+                x: Theme.space5
+                y: parent.height - height - Theme.space5
+                width: parent.width - 2 * Theme.space5
+                height: Theme.control
+                Button {
+                    variant: "quiet"
+                    text: "Skip all"
+                    visible: root.step < root.steps.length - 1
+                    onClicked: root.finish(false)
+                }
+                Row {
+                    anchors.right: parent.right
+                    spacing: Theme.space2
+                    Button { variant: "quiet"; text: "Back"; visible: root.step > 0; onClicked: root.go(root.step - 1) }
+                    Button {
+                        variant: "primary"
+                        text: root.step === root.steps.length - 1 ? "Done" : "Next"
+                        onClicked: root.step === root.steps.length - 1 ? root.finish(true) : root.go(root.step + 1)
+                    }
+                }
+            }
+        }
+
+        Shortcut { sequence: "Escape"; enabled: root.open && !root.aside; onActivated: root.finish(false) }
+    }
+}
