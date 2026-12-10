@@ -180,7 +180,8 @@ hl.window_rule({
 
 -- Desktop 0 has keys of its own: they are bound inside the submap "aperture" (bindings.lua,
 -- aperture.lua), which the shell enters while Desktop 0 is in front. Every other key, also those
--- of machine.lua, keys.lua and hyprland.lua, is bound for every submap, so it works there too.
+-- of machine.lua, keys.lua, added-keys.lua and hyprland.lua, is bound for every submap, so it
+-- works there too.
 do
     local bind, define_submap, inside = hl.bind, hl.define_submap, false
     hl.define_submap = function(...)
@@ -212,12 +213,13 @@ for _, part in ipairs({ "machine", "theme", "bindings" }) do
     end
 end
 
--- The person's own files in ~/.config/strix, read last: monitors.lua, input.lua and keys.lua are
--- written by Settings (Display, Input, Hotkeys), aperture.lua by the assistant (the keys it added
--- to Desktop 0, `strix-search aperture`), hyprland.lua is theirs to edit
+-- The person's own files in ~/.config/strix, read last: monitors.lua, input.lua, keys.lua and
+-- added-keys.lua are written by Settings (Display, Input, Hotkeys: the keys of Strix changed there,
+-- then the hotkeys added there), aperture.lua by the assistant (the keys it added to Desktop 0,
+-- `strix-search aperture`), hyprland.lua is theirs to edit
 local home = os.getenv("HOME")
 if home then
-    for _, name in ipairs({ "monitors", "input", "keys", "aperture", "hyprland" }) do
+    for _, name in ipairs({ "monitors", "input", "keys", "added-keys", "aperture", "hyprland" }) do
         local own = home .. "/.config/strix/" .. name .. ".lua"
         local file = io.open(own, "r")
         if file then

@@ -330,17 +330,24 @@ pub fn shell_line(argv: &[String]) -> String {
 
 /// A command line for Hyprland: long-running programs through `uwsm app`, calls into the shell
 /// and other short commands as they are
-fn exec(argv: &[String]) -> String {
+pub fn exec(argv: &[String]) -> String {
     let short = matches!(
         argv.first().map(String::as_str),
         Some("qs" | "hyprctl" | "loginctl" | "systemctl" | "wpctl" | "brightnessctl" | "playerctl")
     );
-    let line = if short {
-        shell_line(argv)
-    } else {
-        format!("uwsm app -- {}", shell_line(argv))
-    };
-    format!("hl.dsp.exec_cmd({})", lua_string(&line))
+    if short {
+        return exec_now(argv);
+    }
+    format!(
+        "hl.dsp.exec_cmd({})",
+        lua_string(&format!("uwsm app -- {}", shell_line(argv)))
+    )
+}
+
+/// A command line for Hyprland as it is, for a short call that gives what it starts a scope of
+/// its own (`<id>-search activate`)
+pub fn exec_now(argv: &[String]) -> String {
+    format!("hl.dsp.exec_cmd({})", lua_string(&shell_line(argv)))
 }
 
 /// Every binding of the menu file, in file order: the actions first, then `[[binding]]`.
@@ -508,6 +515,9 @@ pub struct Hotkey {
     /// Who added it: a key of Desktop 0 the assistant or the person made
     #[serde(skip_serializing_if = "Option::is_none")]
     pub by: Option<String>,
+    /// Added in Settings › Hotkeys: it can be removed, it has no keys of Strix to go back to
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub added: bool,
     /// Changed in Settings › Hotkeys
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub changed: bool,
@@ -565,6 +575,7 @@ pub fn hotkeys(path: &Path) -> Result<Vec<Hotkey>, String> {
                 scope: a.scope.clone(),
                 submap: None,
                 by: None,
+                added: false,
                 changed: false,
             })
         })
@@ -577,6 +588,7 @@ pub fn hotkeys(path: &Path) -> Result<Vec<Hotkey>, String> {
             scope: None,
             submap: b.submap.clone(),
             by: None,
+            added: false,
             changed: false,
         }))
         .collect();

@@ -205,6 +205,14 @@ type = "keys"
 words = ["cheat sheet", "shortcuts", "bindings"]
 
 [[row]]
+id = "add"
+page = "hotkeys"
+title = "Add hotkey"
+description = "A key of your own: opens an app, does an action or runs a command"
+type = "action"
+words = ["own", "custom", "new", "shortcut", "command", "launch", "app"]
+
+[[row]]
 id = "effect"
 page = "themes"
 title = "Effect of the terminal"
