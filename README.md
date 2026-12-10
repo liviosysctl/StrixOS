@@ -41,8 +41,9 @@ Sources and licences of every picture are in [docs/images/README.md](docs/images
 | `lib/mk-server.nix` | `lib.mkServer`: builds a server without a screen, on a machine of its own (`bare-metal`), as a system container (`incus-container`) or as a VM in Incus (`incus-vm`). |
 | `modules/` | The distro modules, a folder per area and a `default.nix` in each that lists its files: `core` (what every machine has: os-release, base system, the binary cache, the tools), `boot`, `hardware` (firmware, the newest kernel, memory, heat), `storage`, `desktop` (the session of a user), `apps` (the terminal's tools, Neovim, the packages of `apps.json`, nix-ld for programs built for other systems), `server` (what a server has instead of the desktop: SSH with keys only, systemd-networkd, nftables, `strix-activate`, the targets of `lib.mkServer`, Incus on a bare-metal host). |
 | `modules/storage/btrfs.nix` | Disk layout with disko: GPT, ESP, optional LUKS, btrfs with flat subvolumes, Snapper for `/home`, hibernation. |
+| `modules/storage/backup.nix` | Backups away from the machine with restic: the home folders and what Clean Root keeps, to a server over SSH, Proton Drive, a disk or any restic repository. Set up in Settings › Backup or with `sudo strix-backup setup`; then about once a day while on power, and old ones thin out (`strix.backup`). |
 | `modules/storage/impermanence.nix`, `packages/persist/` | Clean Root: `/` starts empty at every boot and only what the module lists survives, from the `@persist` subvolume (with [impermanence](https://github.com/nix-community/impermanence)). `strix-persist` (Rust) makes the new root in the initrd, keeps the password and the time zone, copies what is kept into `/persist` (`keep-all`) and lists what the next boot would take (`lost`). |
-| `modules/boot/loader.nix` | GRUB as the boot loader: hidden menu, shown for a few seconds when Windows or another system is found; drawn in the selected theme. |
+| `modules/boot/loader.nix` | GRUB as the boot loader: hidden menu, shown for a few seconds when Windows or another system is found; drawn in the selected theme. A new version has two starts to reach the login screen (`strix.boot.tries`); when they are used up GRUB starts the last version that came up, which becomes the default again, and the desktop says so once. |
 | `modules/boot/splash.nix` | Graphical boot with Plymouth: wordmark, progress line, a styled passphrase field. |
 | `modules/desktop/theme.nix` | The theme engine on the system: the `strix-theme` command, the service that applies the theme at boot, the boot splash that follows it. |
 | `modules/server/incus.nix` | A bare-metal server as the host of Incus: Incus LTS with its web UI, a ZFS pool on the rest of the disk, a macvlan network and a profile per VLAN. |
@@ -52,13 +53,14 @@ Sources and licences of every picture are in [docs/images/README.md](docs/images
 | `themes/` | `default.nix`, the theme a new installation starts with (`saturnus`). The themes are the eight Roman gods of [StrixUI](https://github.com/liviosysctl/StrixUI), a flake input, each in a dark and a light variant. [themes/README.md](themes/README.md) describes the format and the theme repositories. |
 | `packages/theme-engine/` | The theme engine in Rust: reads and checks themes, switches them at runtime, fetches and checks theme repositories, writes the colours for Hyprland, Ghostty and GTK, the effect of the terminal, and the pointer of every god. |
 | `packages/search/`, `modules/desktop/search.nix` | The search service behind Search and the cheat sheet: apps, the actions of `menu.toml`, every row of Settings, commands; it also makes the Hyprland keys and keeps the user's own keys. |
-| `packages/desk/` | The commands of the desktop in Rust: `strix-capture` (screenshots, recordings, the colour picker), `strix-idle` (what happens when nobody is at the machine), `strix-monitor` (btop in the colors of the theme), for Settings `strix-defaults` (which app opens what), `strix-storage` (what the disk holds) and `strix-printers`, and `strix-automount` (sticks and cards mount by themselves). |
-| `packages/tools/`, `modules/core/tools.nix` | The tools around `/etc/nixos` in Rust, one program under five names: `strix-rebuild`, `strix-update`, `strix-apps`, `strix-generations` and `strix-doctor`. |
-| `packages/dev/` | The commands for working on the distribution in Rust (`dev` in the dev shell): the commit-message hook, the system a commit builds, the pages of the installer as pictures, the release files of an ISO, the check of the tab completion. |
+| `packages/desk/` | The commands of the desktop in Rust: `strix-capture` (screenshots, recordings, the colour picker), `strix-idle` (what happens when nobody is at the machine), `strix-monitor` (btop in the colors of the theme), for Settings `strix-defaults` (which app opens what), `strix-storage` (what the disk holds), `strix-printers`, `strix-history` (every change made in Settings, and undo) and `strix-battery` (the charge limit), `strix-automount` (sticks and cards mount by themselves) and `strix-session` (the apps of the last session open again after logging in). |
+| `packages/sounds/` | The sounds of the desktop, made while building: locking, unlocking, a message, a capture, a wrong password, a set in the key of each god. |
+| `packages/tools/`, `modules/core/tools.nix` | The tools around `/etc/nixos` in Rust, one program under six names: `strix-rebuild`, `strix-update`, `strix-apps`, `strix-generations`, `strix-doctor` and `strix-backup`. |
+| `packages/dev/` | The commands for working on the distribution in Rust (`dev` in the dev shell): the commit-message hook, the system a commit builds, the pages of the installer as pictures, the release files of an ISO, the check of the tab completion, the screenshots of the desktop test against their references (`dev shots`). |
 | `packages/ui/`, `modules/desktop/ui.nix` | The design system of StrixUI on the machine: the QML module for Quickshell, the wallpapers, the fonts. |
 | `modules/desktop/` | The desktop, one file per part (`hyprland.nix`, `login.nix`, `shell.nix`, `look.nix`, `theme-session.nix`, `power.nix`, `files.nix` and so on): Hyprland as a UWSM session, the login of Strix under greetd (or tuigreet), PipeWire, the apps of the cheat sheet, the shell as a user service, hypridle, and the session's theme service: another god every 10 minutes unless kept, Hyprland, Ghostty, the folders and the pointer follow. |
 | `shell/hypr/hyprland.lua` | The Hyprland configuration (Lua, Hyprland 0.55 and later): measures and motion of StrixUI; it requires `machine.lua`, `theme.lua` and `bindings.lua`, which Nix and the theme engine write. |
-| `shell/qml/` | The shell in Quickshell from StrixUI's QML module: wallpaper with the clock of the desktop, top bar, dock (tools, what is playing, its sound as bars), lock screen, Search, cheat sheet, overview of the workspaces, notifications, OSD for volume and brightness, clipboard history, theme picker, Settings, the password window of polkit. `qs -c strix ipc show` lists what Hyprland can call. |
+| `shell/qml/` | The shell in Quickshell from StrixUI's QML module: wallpaper with the clock of the desktop, top bar, dock (tools, what is playing, its sound as bars), lock screen, Search, cheat sheet, overview of the workspaces, notifications, OSD for volume and brightness, clipboard history, theme picker, Settings, the password window of polkit, the welcome at the first login, what an update brought, the sounds of the desktop and the frame times. `qs -c strix ipc show` lists what Hyprland can call. |
 | `shell/greeter/` | The login screen in Quickshell, run by greetd in cage; it starts the same UWSM session. |
 | `shell/settings.toml` | The pages and rows of Settings as Search finds them. |
 | `shell/menu.toml` | The system menu of Search and every key of the cheat sheet; `strix-search bindings` makes the Hyprland keybindings from it. |
@@ -71,7 +73,7 @@ Sources and licences of every picture are in [docs/images/README.md](docs/images
 | `iso/live.nix` | The live session of the ISO: a slim Strix desktop, logged in at once, the graphical installer in front. |
 | `installer/` | `strix-install` (Rust): the back end of the graphical installer (`--serve`), which knows the computer, and the core that partitions, encrypts and installs from an answers file (`--core --answers FILE`). |
 | `installer/gui/` | The window of the graphical installer, built like Fedora's: Quickshell with StrixUI, it only asks. |
-| `tests/` | Checks for `nix flake check`. |
+| `tests/` | Checks for `nix flake check`, the tests that boot VMs, and in `shots/` the references of the desktop test's screenshots. |
 | `flake.nix` | Version, modules, machines, the ISO, checks and a dev shell. |
 
 ## On an installed machine
@@ -84,12 +86,14 @@ Sources and licences of every picture are in [docs/images/README.md](docs/images
 | `sudo strix-update` | Fetches the newest version and every connected theme repository and switches to them, keeps the old version if the build fails |
 | `sudo strix-update --themes [REPO]` | Only the theme repositories, or the one named |
 | `strix-generations [list\|diff [N]]`, `sudo strix-generations switch N\|clean` | The versions of the system still installed, what one changed against the one before it, going back to one, tidying up |
-| `strix-doctor [--report]` | Looks the system over (services, disk space, updates and caches, the shell, Hyprland's configuration, portal, sound) and says what is wrong; `--report` packs the checks and the logs of this start into one archive to send along with a question |
+| `strix-doctor [--report]` | Looks the system over (services, disk space, updates and caches, a new version that did not start, the backups, the shell, Hyprland's configuration, portal, sound) and says what is wrong; `--report` packs the checks and the logs of this start into one archive to send along with a question |
+| `strix-backup [status]`, `sudo strix-backup setup\|run\|restore\|off` | Where the backups go and how the last one went; setting up the place and the key; one backup now; bringing files of a backup back into `~/Restored`; stopping |
+| `strix-history list`, `strix-history undo ID` | What was changed in Settings, in words; the newest change of a page undone |
 | `, <command>` | Runs a program that is not installed, once (comma); a command that is not there names the package that has it |
 | `sudo strix-apps add\|remove <package>`, `strix-apps list` | Installs or removes a package from nixpkgs (kept in `/etc/nixos/apps.json`) and rebuilds. |
 | `sudo strix-theme set <theme>`, `strix-theme list` | Switches the theme without a rebuild, see [themes/README.md](themes/README.md). |
 | `sudo strix-theme repos add <owner/repo>`, `strix-theme repos list` | Connects a theme repository; `strix-rebuild switch` builds its themes in, every `strix-update` brings new versions |
-| `strix-settings [PAGE [ROW]]` | Opens Settings: `themes`, `network`, `bluetooth`, `sound`, `display`, `input`, `power`, `hotkeys`, `account`, `time`, `apps`, `storage`, `printers`, `versions`, `about` |
+| `strix-settings [PAGE [ROW]]` | Opens Settings: `themes`, `network`, `bluetooth`, `phone`, `sound`, `display`, `input`, `power`, `hotkeys`, `account`, `time`, `apps`, `storage`, `backup`, `printers`, `versions`, `history`, `about` |
 | `strix-capture region\|window\|screen\|annotate\|text\|record\|colour` | Screenshots to `~/Pictures/Screenshots` and the clipboard, one to draw on first (Satty), the text of a region into the clipboard, a recording to `~/Videos/Recordings`, the colour picker; Print and its modifiers call it |
 | Super Space | Search: apps, actions, settings and commands in one field |
 | Super K | The cheat sheet with every key; change them in Settings › Hotkeys |
@@ -104,7 +108,9 @@ Sources and licences of every picture are in [docs/images/README.md](docs/images
 | Super Alt and a key, on Desktop 0 | The keys of Desktop 0 that work whatever has the keyboard: Space asks GLaDOS, 1 to 9 opens the plate with that number, Escape goes back to the desk, Return opens the waiting question, R lets everything arrive again. Each shows itself for a moment at the foot of the desk |
 | `strix-search aperture add ID KEYS TITLE --ask TEXT\|--open N\|--run WORD...`, `aperture list`, `aperture remove ID` | Keys the assistant adds to Desktop 0 (Super Alt and a key, none taken twice); Desktop 0 says what came, with Undo |
 
-SSH is on: `ssh <user>@<address>` with the user's password. Root cannot log in. To turn it off, add `services.openssh.enable = false;` to `machine.nix` and rebuild.
+The first login opens the welcome: the network, the god, the phone, Tailscale and the first keys, each step skippable (Search "Welcome" brings it back; `strix.desktop.welcome = false;` leaves it out). After an update the desktop shows once what it brought (Search "What changed"). The apps of the last session open again after logging in, each on its workspace and a terminal in its folder (Settings › Power). The desktop has quiet sounds in the key of each god (Settings › Sound). On a laptop whose firmware has one, Settings › Power switches the charge limit of the battery. Search "Frame times" shows how long each frame of the shell takes, to find what stutters; on a desktop the processor is shared out by `scx_lavd` (`strix.hardware.scheduler`).
+
+SSH is on: `ssh <user>@<address>` with a key the machine knows (`~/.ssh/authorized_keys`). The password works only over Tailscale, from a machine in your tailnet; `ssh-copy-id <user>@<tailscale address>` puts a key there once. Root cannot log in. To turn SSH off, add `services.openssh.enable = false;` to `machine.nix` and rebuild; `services.openssh.settings.PasswordAuthentication = true;` allows the password from every network again.
 
 ## Planned
 
@@ -182,11 +188,14 @@ nix develop
 
 The dev shell activates the commit hook and has the Rust tools for the crates and `dev`, the commands for working on the distribution (`dev help`). Commit and release rules are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
+After a change to the look, `dev shots accept result tests/shots/desktop NAME...` makes the screenshots of the last desktop test the new references ([tests/shots/README.md](tests/shots/README.md)).
+
 ```sh
 nix flake check                                       # fast checks, also run by CI on every push
 (cd packages/theme-engine && cargo test && cargo clippy --all-targets -- -D warnings)
 (cd packages/persist && cargo test && cargo clippy --all-targets -- -D warnings)
 nix build .#tests.theme -L                            # the theme engine in a VM, needs KVM
+nix build .#tests.desktop -L                          # the desktop in a VM, its screenshots against tests/shots, needs KVM
 nix build .#tests.install -L                          # install on an empty disk and boot it, needs KVM
 nix build .#tests.install-clean-root -L               # the same with Clean Root, and a reboot that forgets, needs KVM
 nix build .#tests.server -L                           # a server: networkd, SSH with keys only, the terminal, rollback, needs KVM
