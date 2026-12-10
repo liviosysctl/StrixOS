@@ -362,6 +362,14 @@ symbol = "hard-drive-download"
 words = ["restore", "backup", "lost", "deleted", "recover"]
 run = ["{id}-settings", "backup"]
 
+[[action]]
+id = "frame-times"
+title = "Frame times"
+group = "update"
+symbol = "gauge"
+words = ["fps", "frames", "stutter", "jank", "smooth", "performance", "lag"]
+run = ["qs", "-c", "{id}", "ipc", "call", "frames", "toggle"]
+
 # ------------------------------------------------------------------ System
 
 [[action]]
