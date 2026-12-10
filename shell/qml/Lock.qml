@@ -35,6 +35,7 @@ Scope {
         // The desktop's theme back while the lock still covers it, so the wallpaper changes unseen
         if (root.themeFile) root.themeFile.reload()
         sessionLock.locked = false
+        Sounds.play("unlock")
     }
 
     function lock() {
@@ -48,6 +49,7 @@ Scope {
         root.password = ""
         root.leaving = false
         sessionLock.locked = true
+        Sounds.play("lock")
     }
 
     function tryUnlock(text) {
@@ -80,6 +82,7 @@ Scope {
                 return
             }
             root.tries += 1
+            Sounds.play("error")
             if (root.tries >= 3) {
                 root.wait = 30
                 root.error = "Too many tries"

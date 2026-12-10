@@ -28,6 +28,9 @@ Singleton {
         imageSupported: false
         onNotification: n => {
             n.tracked = true
+            // A sound for what pops up: quiet keeps it silent unless the message is critical
+            if (!root.quiet || n.urgency === NotificationUrgency.Critical)
+                Sounds.play(n.appName === "Capture" ? "capture" : "notify")
             root.history = [{ id: n.id, app: n.appName, summary: n.summary, body: n.body, at: Date.now() }]
                 .concat(root.history).slice(0, 40)
             PhoneLink.notified(n.appName, n.summary, n.body)

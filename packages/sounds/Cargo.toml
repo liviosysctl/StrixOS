@@ -1,0 +1,15 @@
+[package]
+name = "sounds"
+version = "0.11.0"
+edition = "2024"
+description = "Makes the sounds of the desktop, a set for each god: locking, unlocking, a message, a capture, a mistake"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "sounds"
+path = "src/main.rs"
+
+[profile.release]
+lto = true
+codegen-units = 1

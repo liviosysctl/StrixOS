@@ -1,5 +1,6 @@
-// Settings › Sound: where the sound goes and where it comes from, with the volume of each.
-// PipeWire through Quickshell.Services.Pipewire; the choice is PipeWire's default device.
+// Settings › Sound: where the sound goes and where it comes from, with the volume of each, and the
+// sounds of the desktop (Sounds). PipeWire through Quickshell.Services.Pipewire; the choice is
+// PipeWire's default device.
 import QtQuick
 import Quickshell.Services.Pipewire
 import Strix
@@ -61,5 +62,21 @@ Column {
     Repeater {
         model: page.inputs
         Device { required property var modelData; node: modelData; chosen: Pipewire.defaultAudioSource === modelData; output: false }
+    }
+
+    Item { width: 1; height: Theme.space3 }
+    Label { textStyle: "subtitle"; color: Theme.text; text: "The desktop" }
+    SettingRow {
+        width: page.width
+        last: true
+        title: "Sounds of the desktop"
+        text: "A soft sound when the screen locks and unlocks, for a message, a capture and a wrong password, in the key of the god"
+        Switch {
+            checked: Desktop.sounds
+            onToggled: {
+                Desktop.set("sounds", checked)
+                if (checked) Sounds.play("notify")
+            }
+        }
     }
 }
