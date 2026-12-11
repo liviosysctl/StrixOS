@@ -127,7 +127,7 @@ nix build .#iso -L        # release compression
 ls -lh result/iso/
 ```
 
-For now machines installed from `iso` and from `iso-dev` both follow `main` and get every commit with `strix-update`. Set `upstream.ref` in `flake.nix` back to `stable`, which only moves when a release is published, to have release installs wait for releases again. CI builds an `iso-dev` on every push to `main` (Actions, the run, "Artifacts").
+Machines installed from `iso` and from `iso-dev` both follow `main` and get every commit with `strix-update`. CI builds an `iso-dev` on every push to `main` (Actions, the run, "Artifacts").
 
 The ISO starts into a slim Strix desktop with the installer's window in front. Closing the window only hides it: the card in the middle of the desktop, or Search ("Install"), opens it again.
 
@@ -205,6 +205,6 @@ nix build .#tests.incus -L                            # a host of Incus with a c
 
 ### Releasing
 
-Same flow as the other repositories (CONTRIBUTING.md): bump the version in `flake.nix`, commit `chore(release): vX.Y.Z`, push an annotated tag. The release workflow then creates the release with the notes, builds and signs the ISO, attaches it with `SHA256SUMS`, and moves `stable` to the tag. The ISO stays below 2 GiB, the most GitHub takes per file, because it does not carry the installed system: the installer downloads it. Should it ever grow past that, the workflow attaches it in parts; join them with `cat strix-*.iso.part* > strix.iso` and check with `sha256sum -c SHA256SUMS`.
+Same flow as the other repositories (CONTRIBUTING.md): bump the version in `flake.nix`, commit `chore(release): vX.Y.Z`, push an annotated tag. The release workflow then creates the release with the notes, builds and signs the ISO and attaches it with `SHA256SUMS`. The ISO stays below 2 GiB, the most GitHub takes per file, because it does not carry the installed system: the installer downloads it. Should it ever grow past that, the workflow attaches it in parts; join them with `cat strix-*.iso.part* > strix.iso` and check with `sha256sum -c SHA256SUMS`.
 
 Before tagging, try the packaging without a release: Actions, "Release", "Run workflow". The files land in the run as an artifact.
