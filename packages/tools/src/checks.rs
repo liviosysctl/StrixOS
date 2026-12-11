@@ -127,6 +127,32 @@ fn updates(checks: &mut Checks, machine: &Machine) {
     }
 }
 
+/// Whether the report of nixos-facter, which the drivers follow, still has the graphics cards
+/// that are in the machine
+fn hardware(checks: &mut Checks, machine: &Machine) {
+    checks.title("The hardware");
+    let scan = format!("sudo {}-hardware scan", checks.id);
+    match crate::hardware::report(machine) {
+        None => checks.look(
+            "There is no report of the hardware",
+            &format!("{scan} makes one, and the drivers follow it"),
+        ),
+        Some(report) => {
+            let found = crate::hardware::card_ids(&report);
+            let there =
+                crate::hardware::machine_card_ids(std::path::Path::new("/sys/bus/pci/devices"));
+            if found == there {
+                checks.ok("The report of the hardware has the graphics cards in the machine");
+            } else {
+                checks.look(
+                    "The graphics cards changed since the report of the hardware",
+                    &format!("{scan} looks again and sets up their drivers"),
+                );
+            }
+        }
+    }
+}
+
 fn desktop(checks: &mut Checks) {
     checks.title("The desktop");
     let shell = format!("{}-shell", checks.id);
@@ -175,6 +201,7 @@ pub fn all(out: &mut dyn Write, id: &str, machine: &Machine) -> u32 {
     let mut checks = Checks { out, failed: 0, id };
     system(&mut checks);
     updates(&mut checks, machine);
+    hardware(&mut checks, machine);
     crate::checks_recent::recent(&mut checks, std::path::Path::new("/var/lib"));
     if std::env::var_os("WAYLAND_DISPLAY").is_some_and(|display| !display.is_empty()) {
         desktop(&mut checks);

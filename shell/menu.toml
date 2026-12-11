@@ -339,6 +339,15 @@ run = ["sudo", "{id}-rebuild", "switch"]
 terminal = true
 
 [[action]]
+id = "hardware-scan"
+title = "Look at the hardware again"
+group = "update"
+symbol = "cpu"
+words = ["hardware", "driver", "graphics", "card", "gpu", "nvidia", "detect", "scan"]
+run = ["sudo", "{id}-hardware", "scan"]
+terminal = true
+
+[[action]]
 id = "what-changed"
 title = "What changed"
 group = "update"

@@ -121,6 +121,24 @@ in
     assert lib.elem "r8169" cfg.boot.initrd.availableKernelModules;
     ok "server-unlock";
 
+  # A host with NVIDIA's cards for the models: the driver keeps them ready, without the settings
+  # app and the variables of a desktop session
+  server-nvidia =
+    let
+      cfg =
+        (server.extendModules {
+          modules = [ { hardware.facter.reportPath = ./fixtures/facter-desktop-nvidia.json; } ];
+        }).config;
+    in
+    assert cfg.${id}.hardware.nvidia.enable && cfg.hardware.nvidia.open;
+    assert cfg.hardware.nvidia.nvidiaPersistenced && !cfg.hardware.nvidia.nvidiaSettings;
+    assert !(cfg.environment.sessionVariables ? LIBVA_DRIVER_NAME);
+    assert !(cfg.networking.interfaces ? enp5s0);
+    assert lib.all (a: a.assertion) cfg.assertions;
+    builtins.deepSeq (map (p: p.drvPath) (
+      [ cfg.hardware.nvidia.package ] ++ cfg.boot.extraModulePackages
+    )) (ok "server-nvidia");
+
   tpm-needs-secure-boot = mustFail "tpm-needs-secure-boot" (serverWith {
     ${id}.server.secureBoot.enable = lib.mkForce false;
   });

@@ -2,13 +2,13 @@
 name = "tools"
 version = "0.11.0"
 edition = "2024"
-description = "The tools around /etc/nixos: rebuild, update, apps, generations, doctor, which looks the system over, and backup"
+description = "The tools around /etc/nixos: rebuild, update, apps, generations, doctor, which looks the system over, backup and hardware"
 license = "MIT"
 publish = false
 
-# One program under six names, <id>-rebuild, <id>-update, <id>-apps, <id>-generations,
-# <id>-doctor and <id>-backup: the name it is started by says which tool it is and what the
-# distribution is called (modules/core/tools.nix).
+# One program under seven names, <id>-rebuild, <id>-update, <id>-apps, <id>-generations,
+# <id>-doctor, <id>-backup and <id>-hardware: the name it is started by says which tool it is and
+# what the distribution is called (modules/core/tools.nix).
 [[bin]]
 name = "tools"
 path = "src/main.rs"

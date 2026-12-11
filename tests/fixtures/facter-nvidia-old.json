@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "system": "x86_64-linux",
+  "virtualisation": "none",
+  "hardware": {
+    "cpu": [
+      {
+        "architecture": "x86_64",
+        "vendor_name": "AuthenticAMD",
+        "family": 25,
+        "model": 33,
+        "features": [
+          "fpu",
+          "sse2",
+          "svm"
+        ]
+      }
+    ],
+    "graphics_card": [
+      {
+        "bus_type": {
+          "name": "PCI",
+          "value": 4
+        },
+        "base_class": {
+          "name": "Display controller",
+          "value": 3
+        },
+        "sub_class": {
+          "name": "VGA compatible controller",
+          "value": 0
+        },
+        "vendor": {
+          "value": 4318
+        },
+        "device": {
+          "value": 7040
+        },
+        "model": "NVIDIA GeForce GTX 1080",
+        "sysfs_bus_id": "0000:0a:00.0",
+        "driver_modules": [
+          "nouveau"
+        ]
+      }
+    ],
+    "monitor": [
+      {
+        "base_class": {
+          "name": "Monitor",
+          "value": 256
+        }
+      }
+    ]
+  },
+  "smbios": {
+    "chassis": {
+      "chassis_type": {
+        "value": 3
+      }
+    }
+  }
+}

@@ -152,6 +152,61 @@ in
     assert !(iso.systemd.services ? "${id}-keys-export");
     ok "keys";
 
+  # What nixos-facter found (/etc/nixos/facter.json) turns the drivers on: NVIDIA's open modules
+  # with the newest driver for a desktop with an RTX 5070, which draws the desktop; PRIME offload
+  # on a laptop, which draws it with Intel's graphics; the 580 series with the closed modules for a
+  # GTX 1080. NVIDIA stays out of the initrd; DHCP per interface, fprintd and the IPU6 camera stay
+  # off although the reports have what would turn them on. The assertions of NixOS hold and the
+  # driver's packages evaluate, so no unfree name is missing; the whole system is not evaluated
+  # three times more, which would not fit into the memory of CI next to the other checks.
+  hardware-detect =
+    let
+      inherit (branding) id;
+      ready =
+        cfg:
+        let
+          nv = cfg.hardware.nvidia;
+          failed = map (a: a.message) (lib.filter (a: !a.assertion) cfg.assertions);
+          drivers = [
+            nv.package
+          ]
+          ++ cfg.boot.extraModulePackages
+          ++ lib.optional nv.nvidiaSettings nv.package.settings;
+        in
+        assert lib.assertMsg (failed == [ ]) (lib.concatLines failed);
+        builtins.deepSeq (map (p: p.drvPath) drivers) true;
+      machine =
+        report: reference.extendModules { modules = [ { hardware.facter.reportPath = report; } ]; };
+      desktop = (machine ./fixtures/facter-desktop-nvidia.json).config;
+      laptop = machine ./fixtures/facter-laptop-hybrid.json;
+      old = (machine ./fixtures/facter-nvidia-old.json).config;
+      nvidia = desktop.hardware.nvidia;
+      prime = laptop.config.hardware.nvidia.prime;
+      detected = laptop.options.hardware.facter.detected;
+      newest = desktop.boot.kernelPackages.nvidiaPackages.production.version;
+    in
+    assert !reference.config.${id}.hardware.nvidia.enable;
+    assert desktop.${id}.hardware.nvidia.enable;
+    assert lib.elem "nvidia" desktop.services.xserver.videoDrivers;
+    assert nvidia.open && nvidia.package.version == newest && nvidia.powerManagement.enable;
+    assert !nvidia.prime.offload.enable && !nvidia.nvidiaPersistenced;
+    assert desktop.environment.sessionVariables.__GLX_VENDOR_LIBRARY_NAME == "nvidia";
+    assert desktop.environment.sessionVariables.LIBVA_DRIVER_NAME == "nvidia";
+    assert lib.elem "i915" desktop.boot.initrd.kernelModules;
+    assert !lib.any (m: lib.hasPrefix "nvidia" m || m == "nouveau") desktop.boot.initrd.kernelModules;
+    assert !(desktop.networking.interfaces ? enp5s0);
+    assert desktop.hardware.cpu.intel.updateMicrocode;
+    assert prime.offload.enable && prime.offload.enableOffloadCmd;
+    assert prime.nvidiaBusId == "PCI:1@0:0:0" && prime.intelBusId == "PCI:0@0:2:0";
+    assert !(laptop.config.environment.sessionVariables ? __GLX_VENDOR_LIBRARY_NAME);
+    assert detected.fingerprint.enable.default && !laptop.config.services.fprintd.enable;
+    assert detected.camera.ipu6.enable.default && !laptop.config.hardware.ipu6.enable;
+    assert detected.dhcp.enable.default && !(laptop.config.networking.interfaces ? wlp0s20f3);
+    assert !old.hardware.nvidia.open && lib.hasPrefix "580." old.hardware.nvidia.package.version;
+    assert !old.hardware.nvidia.powerManagement.enable;
+    assert ready desktop && ready laptop.config && ready old;
+    ok "hardware-detect";
+
   # Over SSH from Ghostty or kitty, TERM must be known on both systems
   terminfo-ghostty-kitty =
     let

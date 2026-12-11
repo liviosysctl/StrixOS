@@ -13,6 +13,7 @@
   gptfdisk,
   networkmanager,
   nix,
+  nixos-facter,
   nixos-install-tools,
   ntfs3g,
   systemd,
@@ -68,6 +69,8 @@ rustPlatform.buildRustPackage {
           # sgdisk: the two partitions next to Windows
           gptfdisk
           nix
+          # What the machine has, for hardware.nix (facter.json)
+          nixos-facter
           nixos-install-tools
           # ntfsls: which NTFS partition holds Windows, read without mounting it
           ntfs3g

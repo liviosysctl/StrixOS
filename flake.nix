@@ -92,7 +92,8 @@
         pkgs.runCommand "${branding.id}-machine-template" { } ''
           cp -r ${./templates/machine} $out
           chmod -R u+w $out
-          substituteInPlace $out/flake.nix $out/machine.nix --replace-fail @distroId@ ${branding.id}
+          substituteInPlace $out/flake.nix $out/machine.nix $out/hardware.nix \
+            --replace-fail @distroId@ ${branding.id}
           substituteInPlace $out/flake.nix \
             --replace-fail @distroUrl@ github:${upstream.owner}/${upstream.repo}/${ref}
         '';

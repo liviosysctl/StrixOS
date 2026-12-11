@@ -1,0 +1,141 @@
+{
+  "version": 1,
+  "system": "x86_64-linux",
+  "virtualisation": "none",
+  "hardware": {
+    "cpu": [
+      {
+        "architecture": "x86_64",
+        "vendor_name": "GenuineIntel",
+        "family": 6,
+        "model": 140,
+        "features": [
+          "fpu",
+          "sse2",
+          "vmx"
+        ]
+      }
+    ],
+    "graphics_card": [
+      {
+        "bus_type": {
+          "name": "PCI",
+          "value": 4
+        },
+        "base_class": {
+          "name": "Display controller",
+          "value": 3
+        },
+        "sub_class": {
+          "name": "VGA compatible controller",
+          "value": 0
+        },
+        "vendor": {
+          "value": 32902
+        },
+        "device": {
+          "value": 39497
+        },
+        "model": "Intel Iris Xe Graphics",
+        "sysfs_bus_id": "0000:00:02.0",
+        "driver_modules": [
+          "i915"
+        ]
+      },
+      {
+        "bus_type": {
+          "name": "PCI",
+          "value": 4
+        },
+        "base_class": {
+          "name": "Display controller",
+          "value": 3
+        },
+        "sub_class": {
+          "name": "VGA compatible controller",
+          "value": 0
+        },
+        "vendor": {
+          "value": 4318
+        },
+        "device": {
+          "value": 9634
+        },
+        "model": "NVIDIA GeForce RTX 3050 Mobile",
+        "sysfs_bus_id": "0000:01:00.0",
+        "driver_modules": [
+          "nouveau"
+        ]
+      }
+    ],
+    "monitor": [
+      {
+        "base_class": {
+          "name": "Monitor",
+          "value": 256
+        }
+      }
+    ],
+    "network_interface": [
+      {
+        "sub_class": {
+          "name": "WLAN",
+          "value": 1
+        },
+        "unix_device_names": [
+          "wlp0s20f3"
+        ]
+      }
+    ],
+    "usb": [
+      {
+        "bus_type": {
+          "name": "USB",
+          "value": 134
+        },
+        "vendor": {
+          "value": 1118
+        },
+        "device": {
+          "value": 187
+        }
+      }
+    ],
+    "pci": [
+      {
+        "bus_type": {
+          "name": "PCI",
+          "value": 4
+        },
+        "base_class": {
+          "value": 4
+        },
+        "sub_class": {
+          "value": 128
+        },
+        "vendor": {
+          "value": 32902
+        },
+        "device": {
+          "value": 39449
+        },
+        "sub_vendor": {
+          "value": 6058
+        },
+        "sub_device": {
+          "value": 20619
+        },
+        "revision": {
+          "value": 1
+        }
+      }
+    ]
+  },
+  "smbios": {
+    "chassis": {
+      "chassis_type": {
+        "value": 10
+      }
+    }
+  }
+}
