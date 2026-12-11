@@ -22,7 +22,7 @@
   # The theme engine and the checked themes folder (lib/themes.nix)
   engine,
   themes,
-  # StrixUI: fonts and the wallpapers of the eight gods
+  # StrixUI: fonts and the wallpapers of the gods and the owls
   strixui,
 }:
 

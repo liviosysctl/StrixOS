@@ -31,8 +31,9 @@ run "$file"
 
 const COMMANDS: &str = "apply current help list repos set show status";
 const REPOS: &str = "add check list remove update";
-const GODS: [&str; 8] = [
-    "apollo", "bacchus", "janus", "mars", "neptunus", "pluto", "saturnus", "vulcanus",
+const GODS: [&str; 10] = [
+    "apollo", "bacchus", "bubo", "janus", "mars", "nebulosa", "neptunus", "pluto", "saturnus",
+    "vulcanus",
 ];
 
 /// What a shell printed as candidates: sorted, in one line

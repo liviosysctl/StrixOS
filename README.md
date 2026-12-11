@@ -6,7 +6,7 @@ Strix is a NixOS-based desktop distribution: Hyprland with a shell of its own in
 Version :: 0.11.0
 Base :: NixOS unstable
 Desktop :: Hyprland, the shell in Quickshell
-Themes :: the eight Roman gods of StrixUI, each dark and light, Saturnus first
+Themes :: the eight Roman gods and two owls of StrixUI, each dark and light, Saturnus first
 State :: work in progress, tested on an old laptop
 ```
 
@@ -50,7 +50,7 @@ Sources and licences of every picture are in [docs/images/README.md](docs/images
 | `modules/server/targets/` | What only one target has: `bare-metal.nix` (systemd-boot, the disk layout without swap), `secure-boot.nix` (lanzaboote with the machine's own keys, enrolled by itself), `unlock.nix` (the encrypted disk opened by the TPM or over SSH into the initrd), `power.nix` (little power when idle: the energy preference of the CPU, no radios, no sleep, the lid ignored), `container.nix` and `vm.nix` (Incus, with `system.build.incusImage` for `incus image import`). |
 | `modules/server/efficiency.nix` | What keeps every server cheap when idle and fair under load: no oomd, the Nix daemon behind the services, none of the tools of `/etc/nixos`, fair queueing and BBR. |
 | `packages/deploy/` | `strix-deploy` (Rust) on the machine that deploys: builds a server's system from its flake, copies it over SSH and switches; the server goes back by itself unless it is reached again (`strix-activate`). Also the first install with nixos-anywhere, the passphrase into the initrd, Wake-on-LAN. `nix run .#deploy` works on any NixOS. |
-| `themes/` | `default.nix`, the theme a new installation starts with (`saturnus`). The themes are the eight Roman gods of [StrixUI](https://github.com/liviosysctl/StrixUI), a flake input, each in a dark and a light variant. [themes/README.md](themes/README.md) describes the format and the theme repositories. |
+| `themes/` | `default.nix`, the theme a new installation starts with (`saturnus`). The themes are the eight Roman gods and the two owls of [StrixUI](https://github.com/liviosysctl/StrixUI), a flake input, each in a dark and a light variant. [themes/README.md](themes/README.md) describes the format and the theme repositories. |
 | `packages/theme-engine/` | The theme engine in Rust: reads and checks themes, switches them at runtime, fetches and checks theme repositories, writes the colours for Hyprland, Ghostty and GTK, the effect of the terminal, and the pointer of every god. |
 | `packages/search/`, `modules/desktop/search.nix` | The search service behind Search and the cheat sheet: apps, the actions of `menu.toml`, every row of Settings, commands; it also makes the Hyprland keys and keeps the user's own keys. |
 | `packages/desk/` | The commands of the desktop in Rust: `strix-capture` (screenshots, recordings, the colour picker), `strix-idle` (what happens when nobody is at the machine), `strix-monitor` (btop in the colors of the theme), for Settings `strix-defaults` (which app opens what), `strix-storage` (what the disk holds), `strix-printers`, `strix-history` (every change made in Settings, and undo) and `strix-battery` (the charge limit), `strix-automount` (sticks and cards mount by themselves) and `strix-session` (the apps of the last session open again after logging in). |

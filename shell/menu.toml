@@ -174,6 +174,22 @@ words = ["god", "wallpaper", "claret", "wine"]
 run = ["qs", "-c", "{id}", "ipc", "call", "theme", "set", "bacchus"]
 
 [[action]]
+id = "theme-bubo"
+title = "Bubo"
+group = "theme"
+symbol = "swatch-book"
+words = ["owl", "wallpaper", "amber", "flight", "dots", "animated"]
+run = ["qs", "-c", "{id}", "ipc", "call", "theme", "set", "bubo"]
+
+[[action]]
+id = "theme-nebulosa"
+title = "Nebulosa"
+group = "theme"
+symbol = "swatch-book"
+words = ["owl", "wallpaper", "lemon", "yellow", "dots", "animated"]
+run = ["qs", "-c", "{id}", "ipc", "call", "theme", "set", "nebulosa"]
+
+[[action]]
 id = "light"
 title = "Switch to light"
 group = "style"
