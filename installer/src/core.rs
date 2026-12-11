@@ -458,16 +458,7 @@ fn steps(job: &mut Install, opts: &Options) -> Result<(), String> {
         Some(file) => {
             fs::copy(file, stage.join("hardware.nix")).map_err(|e| e.to_string())?;
         }
-        None => {
-            let out = Command::new("nixos-generate-config")
-                .args(["--no-filesystems", "--show-hardware-config"])
-                .output()
-                .map_err(|e| format!("cannot run nixos-generate-config: {e}"))?;
-            if !out.status.success() {
-                return Err("nixos-generate-config failed".into());
-            }
-            fs::write(stage.join("hardware.nix"), out.stdout).map_err(|e| e.to_string())?;
-        }
+        None => detect_hardware(job, &stage)?,
     }
     let _ = fs::set_permissions(
         stage.join("hardware.nix"),
@@ -594,6 +585,36 @@ fn steps(job: &mut Install, opts: &Options) -> Result<(), String> {
     Ok(())
 }
 
+/// facter.json from nixos-facter, which the template's hardware.nix reads. Should it fail, hang
+/// or write something else, hardware.nix comes from nixos-generate-config instead, as it did
+/// before the report.
+fn detect_hardware(job: &mut Install, stage: &Path) -> Result<(), String> {
+    let report = stage.join("facter.json");
+    let report_s = report.to_string_lossy().into_owned();
+    let scanned = job.run("timeout", &["300", "nixos-facter", "-o", &report_s]);
+    if scanned.is_ok() && fs::read_to_string(&report).is_ok_and(|text| is_report(&text)) {
+        let _ = fs::set_permissions(&report, fs::Permissions::from_mode(0o644));
+        return Ok(());
+    }
+    let _ = fs::remove_file(&report);
+    job.log
+        .line("nixos-facter found nothing usable, hardware.nix comes from nixos-generate-config.");
+    let out = Command::new("nixos-generate-config")
+        .args(["--no-filesystems", "--show-hardware-config"])
+        .output()
+        .map_err(|e| format!("cannot run nixos-generate-config: {e}"))?;
+    if !out.status.success() {
+        return Err("nixos-generate-config failed".into());
+    }
+    fs::write(stage.join("hardware.nix"), out.stdout).map_err(|e| e.to_string())
+}
+
+/// A report of nixos-facter: the system it is for and what it found
+fn is_report(text: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(text)
+        .is_ok_and(|report| report["system"].is_string() && report["hardware"].is_object())
+}
+
 /// Deletes the chosen partition (if any) and makes the ESP and the system partition in its
 /// place; the other partitions stay as they are. Both are left empty, for disko to format: it
 /// keeps a file system it finds (the NTFS of the partition that was there).
@@ -673,6 +694,17 @@ mod tests {
             0o600
         );
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn only_a_report_of_nixos_facter_is_kept() {
+        assert!(is_report(
+            r#"{"version": 2, "system": "x86_64-linux", "hardware": {"cpu": []}}"#
+        ));
+        assert!(!is_report(""));
+        assert!(!is_report("null"));
+        assert!(!is_report(r#"{"system": "x86_64-linux"}"#));
+        assert!(!is_report(r#"{"hardware": {}, "system": 1}"#));
     }
 
     #[test]

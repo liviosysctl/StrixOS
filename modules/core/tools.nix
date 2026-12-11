@@ -1,11 +1,12 @@
 # The tools around /etc/nixos: rebuild, update (with the theme repositories), apps, generations,
-# doctor, which looks the system over, and backup (modules/storage/backup.nix): one program in
-# Rust (packages/tools) under six names.
+# doctor, which looks the system over, backup (modules/storage/backup.nix) and hardware, which has
+# nixos-facter look at the machine again: one program in Rust (packages/tools) under seven names.
 # The names come from branding.nix (e.g. strix-rebuild).
 {
   config,
   lib,
   pkgs,
+  distroFlake,
   ...
 }:
 
@@ -120,6 +121,18 @@ let
     ];
   };
 
+  hardware = tool {
+    name = "hardware";
+    runtimeInputs = [ pkgs.nixos-facter ];
+    extraEnv = {
+      REBUILD = lib.getExe rebuild;
+      # What replaces a hardware.nix of nixos-generate-config: the template's, which reads the report
+      HARDWARE_TEMPLATE = "${
+        distroFlake.packages.${pkgs.stdenv.hostPlatform.system}.machine-template
+      }/hardware.nix";
+    };
+  };
+
   apps = tool {
     name = "apps";
     runtimeInputs = [ config.nix.package ];
@@ -155,7 +168,7 @@ in
   options.${branding.id}.tools.enable = lib.mkOption {
     type = lib.types.bool;
     default = true;
-    description = "The tools around /etc/nixos (rebuild, update, apps, generations, doctor, backup).";
+    description = "The tools around /etc/nixos (rebuild, update, apps, generations, doctor, backup, hardware).";
   };
 
   config = {
@@ -166,6 +179,7 @@ in
         apps
         generations
         doctor
+        hardware
       ]
       ++ lib.optional backupCfg.enable backup
     );
@@ -201,6 +215,7 @@ in
         generations
         doctor
         backup
+        hardware
         ;
     };
   };

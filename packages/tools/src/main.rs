@@ -1,6 +1,7 @@
-//! The tools around /etc/nixos. One program under six names: `<id>-rebuild`, `<id>-update`,
-//! `<id>-apps`, `<id>-generations`, `<id>-doctor` and `<id>-backup`. The name it is started by
-//! says which tool it is and what the distribution is called, so nothing here knows that name.
+//! The tools around /etc/nixos. One program under seven names: `<id>-rebuild`, `<id>-update`,
+//! `<id>-apps`, `<id>-generations`, `<id>-doctor`, `<id>-backup` and `<id>-hardware`. The name
+//! it is started by says which tool it is and what the distribution is called, so nothing here
+//! knows that name.
 //!
 //! Exit codes, the same for every tool: 0 done, 1 no permission or something broke, 2 unknown
 //! package or generation, 3 the build failed, 4 could not get the lock, 5 no network, 6 a theme
@@ -15,6 +16,7 @@ mod checks_recent;
 mod doctor;
 mod events;
 mod generations;
+mod hardware;
 mod interrupt;
 mod lock;
 mod machine;
@@ -110,7 +112,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = args.collect();
     let Some(call) = Call::parse(&program) else {
         eprintln!(
-            "{program}: started under a name that is not <id>-rebuild, <id>-update, <id>-apps, <id>-generations, <id>-doctor or <id>-backup"
+            "{program}: started under a name that is not <id>-rebuild, <id>-update, <id>-apps, <id>-generations, <id>-doctor, <id>-backup or <id>-hardware"
         );
         return ExitCode::from(64);
     };
@@ -121,6 +123,7 @@ fn main() -> ExitCode {
         "generations" => generations::run(&call, &args),
         "doctor" => doctor::run(&call, &args),
         "backup" => backup::run(&call, &args),
+        "hardware" => hardware::run(&call, &args),
         _ => {
             eprintln!("{program}: no such tool");
             return ExitCode::from(64);

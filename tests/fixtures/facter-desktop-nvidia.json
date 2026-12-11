@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "system": "x86_64-linux",
+  "virtualisation": "none",
+  "hardware": {
+    "cpu": [
+      {
+        "architecture": "x86_64",
+        "vendor_name": "GenuineIntel",
+        "family": 6,
+        "model": 183,
+        "features": [
+          "fpu",
+          "sse2",
+          "vmx"
+        ]
+      }
+    ],
+    "graphics_card": [
+      {
+        "bus_type": {
+          "name": "PCI",
+          "value": 4
+        },
+        "base_class": {
+          "name": "Display controller",
+          "value": 3
+        },
+        "sub_class": {
+          "name": "VGA compatible controller",
+          "value": 0
+        },
+        "vendor": {
+          "value": 32902
+        },
+        "device": {
+          "value": 42880
+        },
+        "model": "Intel UHD Graphics 770",
+        "sysfs_bus_id": "0000:00:02.0",
+        "driver_modules": [
+          "i915"
+        ]
+      },
+      {
+        "bus_type": {
+          "name": "PCI",
+          "value": 4
+        },
+        "base_class": {
+          "name": "Display controller",
+          "value": 3
+        },
+        "sub_class": {
+          "name": "VGA compatible controller",
+          "value": 0
+        },
+        "vendor": {
+          "value": 4318
+        },
+        "device": {
+          "value": 12036
+        },
+        "model": "NVIDIA GeForce RTX 5070",
+        "sysfs_bus_id": "0000:01:00.0",
+        "driver_modules": [
+          "nouveau"
+        ]
+      }
+    ],
+    "monitor": [
+      {
+        "base_class": {
+          "name": "Monitor",
+          "value": 256
+        }
+      }
+    ],
+    "network_interface": [
+      {
+        "sub_class": {
+          "name": "Ethernet",
+          "value": 1
+        },
+        "unix_device_names": [
+          "enp5s0"
+        ]
+      }
+    ]
+  },
+  "smbios": {
+    "chassis": {
+      "chassis_type": {
+        "value": 3
+      }
+    }
+  }
+}
