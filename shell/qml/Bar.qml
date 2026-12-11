@@ -224,6 +224,9 @@ Scope {
             visible: root.shown
 
             WlrLayershell.namespace: "strix-bar"
+            // A panel that hangs from the bar takes typing (the password of a Wi-Fi network):
+            // Hyprland gives the layer the keyboard through the focus grab while one is open
+            WlrLayershell.keyboardFocus: bar.dropHere !== "" ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
             anchors { top: true; left: true; right: true }
             implicitHeight: Theme.barHeight
             exclusiveZone: Math.round(Look.top)
@@ -329,12 +332,13 @@ Scope {
 
                     // The state of the machine
                     ChipGroup {
-                        // The keyboard layout, when there is more than one to tell apart
+                        // The keyboard layout, when there is more than one to tell apart: a click
+                        // switches to the next one, like Alt Shift
                         Chip {
                             plate: false
                             visible: root.layout !== ""
                             text: root.layout.slice(0, 2).toUpperCase()
-                            onClicked: root.settings("input")
+                            onClicked: Quickshell.execDetached(["hyprctl", "switchxkblayout", "all", "next"])
                         }
                         // A newer version is there: the mark drops what changed and installs it
                         Chip {
@@ -639,6 +643,7 @@ Scope {
                         id: btDrop
                         y: Theme.space2
                         visible: bar.dropShowing === "bluetooth"
+                        active: bar.dropHere === "bluetooth"
                         onSettings: page => root.settings(page)
                     }
                     PhonePanel {

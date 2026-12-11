@@ -1,6 +1,6 @@
-// Sound in a quick panel: the volume of the output with its mute, the microphone's mute, the
-// volume of every app that plays right now, the outputs to switch between (speakers, headphones,
-// HDMI) and the way to Settings › Sound.
+// Sound in a quick panel: the volume of the output with its mute, the microphone's mute and
+// volume, the volume of every app that plays right now, the outputs to switch between (speakers,
+// headphones, HDMI) and the microphones to choose from, and the way to Settings › Sound.
 import QtQuick
 import Quickshell.Services.Pipewire
 import Strix
@@ -11,7 +11,8 @@ QuickPanel {
     readonly property var sink: Pipewire.defaultAudioSink
     readonly property var source: Pipewire.defaultAudioSource
     readonly property var outputs: Pipewire.nodes.values.filter(n => n.audio && !n.isStream && n.isSink)
-    PwObjectTracker { objects: [root.sink, root.source].filter(n => n).concat(root.outputs) }
+    readonly property var inputs: Pipewire.nodes.values.filter(n => n.audio && !n.isStream && !n.isSink)
+    PwObjectTracker { objects: [root.sink, root.source].filter(n => n).concat(root.outputs, root.inputs) }
     // What plays into the output right now, app by app
     PwNodeLinkTracker { id: playing; node: root.sink }
     readonly property var apps: playing.linkGroups.map(g => g.source).filter(n => n && n.isStream)
@@ -59,6 +60,22 @@ QuickPanel {
         text: root.micMuted ? "Turn the microphone on" : "Turn the microphone off"
         detail: root.micMuted ? "Off" : "On"
         onClicked: root.source.audio.muted = !root.source.audio.muted
+    }
+    // How loud the microphone takes it
+    Item {
+        visible: !!(root.source && root.source.audio) && !root.micMuted
+        width: parent.width
+        height: Theme.control
+        Slider {
+            x: Theme.space2
+            width: parent.width - 2 * Theme.space2
+            anchors.verticalCenter: parent.verticalCenter
+            iconName: "mic"
+            from: 0
+            to: 1
+            value: root.source && root.source.audio ? root.source.audio.volume : 0
+            onMoved: root.source.audio.volume = value
+        }
     }
 
     // Every app that plays, with a volume of its own
@@ -108,6 +125,19 @@ QuickPanel {
             selected: root.sink === modelData
             detail: root.sink === modelData ? "In use" : ""
             onClicked: Pipewire.preferredDefaultAudioSink = modelData
+        }
+    }
+    // Where the sound comes from, when there is a choice
+    Repeater {
+        model: root.inputs.length > 1 ? root.inputs : []
+        ListRow {
+            required property var modelData
+            width: parent.width
+            iconName: "mic"
+            text: modelData.description || modelData.nickname || modelData.name
+            selected: root.source === modelData
+            detail: root.source === modelData ? "In use" : ""
+            onClicked: Pipewire.preferredDefaultAudioSource = modelData
         }
     }
     ListRow { width: parent.width; iconName: "settings"; text: "Sound settings"; onClicked: root.settings("sound") }

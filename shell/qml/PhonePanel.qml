@@ -1,7 +1,9 @@
 // The phone in a quick panel: whether it is there, its battery, ring it, send it the clipboard,
-// the files on their way, the inbox, and the way to Settings › Phone. The inbox is what the
-// phone left for this desktop, also while it was off: a click opens a link or a file and copies
-// a note; what is new counts until the panel was closed once.
+// the files on their way, the inbox, and the way to Settings › Phone. Without a phone it pairs
+// one here: the code to scan shows in the panel until the phone took it, the panel closed or
+// five minutes passed. The inbox is what the phone left for this desktop, also while it was off:
+// a click opens a link or a file and copies a note; what is new counts until the panel was
+// closed once.
 import QtQuick
 import Strix
 
@@ -11,7 +13,12 @@ QuickPanel {
     readonly property var phone: PhoneLink.phone
     readonly property var inbox: PhoneLink.inbox.items || []
 
-    onVisibleChanged: if (!visible) PhoneLink.inboxSeen()
+    /// The code to scan, while a phone is being paired
+    readonly property var pairing: PhoneLink.status.pairing || null
+    onVisibleChanged: if (!visible) {
+        PhoneLink.inboxSeen()
+        if (root.pairing) PhoneLink.stopPairing()
+    }
 
     /// "now", "12 min", "3 h", "2 d": how long ago, from seconds since 1970
     function ago(at) {
@@ -31,6 +38,30 @@ QuickPanel {
         visible: root.phone === null
         text: !PhoneLink.running ? "The link service is not running"
             : PhoneLink.devices.length === 0 ? "No phone is paired" : "The phone is not connected"
+    }
+    // Pairing, when no phone is there
+    ListRow {
+        visible: root.phone === null && PhoneLink.running
+        width: parent.width
+        iconName: root.pairing ? "x" : "smartphone"
+        text: root.pairing ? "Stop pairing" : "Pair a phone"
+        onClicked: root.pairing ? PhoneLink.stopPairing() : PhoneLink.startPairing()
+    }
+    Item {
+        visible: root.pairing !== null
+        width: parent.width
+        height: code.height + Theme.space2
+        PairCode {
+            id: code
+            anchors.horizontalCenter: parent.horizontalCenter
+            // The code brings its own quiet margin of Theme.space5 on each side
+            edge: parent.width - 2 * (Theme.space5 + Theme.space2)
+            rows: root.pairing ? root.pairing.rows : []
+        }
+    }
+    QuickHint {
+        visible: root.pairing !== null
+        text: "Scan it with the Strix app; it is valid for five minutes"
     }
     ListRow {
         visible: root.phone !== null
