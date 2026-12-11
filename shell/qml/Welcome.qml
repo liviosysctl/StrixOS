@@ -215,7 +215,7 @@ Scope {
                             wrapMode: Text.WordWrap
                             textStyle: "body"
                             color: Theme.textMuted
-                            text: "Eight Roman gods, each in a dark and a light variant. Another one comes every ten "
+                            text: "Eight Roman gods and two owls, each in a dark and a light variant. Another one comes every ten "
                                 + "minutes, unless you keep the one you like. Super G opens the picker any time."
                         }
                         SettingRow {

@@ -18,8 +18,8 @@ const RATE: u32 = 48_000;
 /// The loudest sample, well below full scale: these sit under music and voices
 const PEAK: f32 = 0.28;
 
-/// The gods of StrixUI and their notes, in Hz
-const GODS: [(&str, f32); 8] = [
+/// The themes of StrixUI and their notes, in Hz: the owls hoot low
+const GODS: [(&str, f32); 10] = [
     ("saturnus", 392.00), // G4
     ("janus", 440.00),    // A4
     ("apollo", 659.26),   // E5
@@ -28,6 +28,8 @@ const GODS: [(&str, f32); 8] = [
     ("neptunus", 293.66), // D4
     ("pluto", 261.63),    // C4
     ("bacchus", 523.25),  // C5
+    ("bubo", 220.00),     // A3
+    ("nebulosa", 196.00), // G3
 ];
 
 /// A struck bell: partials of a real bell's ratios, each dying away at its own pace

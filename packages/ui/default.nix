@@ -1,5 +1,5 @@
 # The design systems for the desktop. From the flake input strixui: the QML
-# module (import Strix, import Strix.Shell), the wallpapers of the eight gods,
+# module (import Strix, import Strix.Shell), the wallpapers of the gods and the frames of the owls,
 # the tokens and the fonts. From the flake input strix-aperture: the QML module
 # of Desktop 0, the desktop of the assistant (import Aperture), and its
 # typeface. Only data, nothing is compiled.
