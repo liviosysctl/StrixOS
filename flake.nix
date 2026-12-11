@@ -67,9 +67,7 @@
 
       # Where installed machines get updates from. Machines installed from a
       # release ISO follow ref, the dev ISO from every push follows devRef.
-      # For now both are main, so every machine gets every commit, not only
-      # releases; set ref back to "stable" (moved by the release workflow) to
-      # have release installs wait for releases again. The branch m245-poc
+      # Both are main, so every machine gets every commit. The branch m245-poc
       # (school proof of concept) follows itself.
       upstream = {
         owner = "liviosysctl";
