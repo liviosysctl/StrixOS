@@ -163,15 +163,16 @@
     "strixui": {
       "flake": false,
       "locked": {
-        "lastModified": 1796902098,
-        "narHash": "sha256-KOShy6In53dDamE598x60H8V6pLpX94aj7i9tgOcR4M=",
+        "lastModified": 1797008430,
+        "narHash": "sha256-tlr7Tk2dvkYvJ6SRaom14DUu+TlYFSJYctSU1zTFo8U=",
         "owner": "liviosysctl",
         "repo": "StrixUI",
-        "rev": "c1ae84f46781937efef3ce8281280f50cb681935",
+        "rev": "9e901c8fcfb1bff527cb2751c765c549c7ea6c90",
         "type": "github"
       },
       "original": {
         "owner": "liviosysctl",
+        "ref": "owl-themes",
         "repo": "StrixUI",
         "type": "github"
       }
