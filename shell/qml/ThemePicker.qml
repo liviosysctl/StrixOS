@@ -308,16 +308,16 @@ Scope {
                 // while it widens and its neighbours narrow (geometry of .k-carousel in bundle.css)
                 Item {
                     width: parent.width
-                    height: 300
+                    height: 340
                     clip: true
 
                     Row {
                         id: plates
                         // The slant of a card overlaps its neighbour and leaves a gap of 3
-                        readonly property int overlap: 37
+                        readonly property int overlap: 41
                         readonly property int gap: 3
-                        readonly property int narrow: 96
-                        readonly property int wide: 420
+                        readonly property int narrow: 110
+                        readonly property int wide: 528
                         readonly property int step: narrow - overlap + gap
                         /// Where the carousel stands, in plates. One value moves the track and
                         /// widens the plates, and it keeps its speed when the choice moves on

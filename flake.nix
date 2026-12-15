@@ -7,11 +7,11 @@
       url = "github:nix-community/disko";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # The design system: the eight god themes and the two owls, the QML module, wallpapers and
+    # The design system: the eight god themes, the albums of plates, the QML module, wallpapers and
     # fonts. Only data, so not read as a flake. Moves with every update (update.yml). Follows the
-    # branch owl-themes while the owls are tried on the laptop.
+    # branch nocturne while the new look (rounder glass with grain, albums, the lens) is tried.
     strixui = {
-      url = "github:liviosysctl/StrixUI/owl-themes";
+      url = "github:liviosysctl/StrixUI/nocturne";
       flake = false;
     };
     # The design system of Desktop 0, the desktop of the assistant: its guest theme, the QML

@@ -38,8 +38,6 @@ let
     neptunus = "bluegrey";
     pluto = "violet";
     bacchus = "red";
-    bubo = "paleorange";
-    nebulosa = "yellow";
   };
   iconThemes = pkgs.runCommand "${id}-icons" { } (
     lib.concatStrings (

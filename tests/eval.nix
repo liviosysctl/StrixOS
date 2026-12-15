@@ -11,10 +11,8 @@ let
   gods = [
     "apollo"
     "bacchus"
-    "bubo"
     "janus"
     "mars"
-    "nebulosa"
     "neptunus"
     "pluto"
     "saturnus"

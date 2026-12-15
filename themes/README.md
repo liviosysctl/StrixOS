@@ -14,8 +14,6 @@ The themes of Strix are the eight Roman gods and the two owls of the design syst
 | `neptunus` | `dark`, `light` | Deep water, slate and ink blue |
 | `pluto` | `dark`, `light` | Heather, faded plum |
 | `bacchus` | `dark`, `light` | Claret, old wine |
-| `bubo` | `dark`, `light` | Amber, the eyes of the great horned owl; it flies in dots across the desktop |
-| `nebulosa` | `dark`, `light` | Lemon, the eyes of the great grey owl; it turns its head to you in dots |
 
 `strix-theme list` shows each with its name and description. Every god has two variants: `dark`, the plate almost black with a glow around the ring on the head of the god, and `light`, the same colours on dark grey grounds with the plate lit from the middle (`strix-theme set janus:light`). The owls have no still plate on the desktop: there the owl moves, drawn in dots on the graphics card (`DotOwl` of StrixUI, `shell/qml/Background.qml`); the picker, the lock screen and the boot menu show a still of it. Bubo flies on and on; Nebulosa turns its head to the pointer while it moves and looks away when it rests. To change a god theme, change it in StrixUI (`src/design/gods.json`, then `cargo strixui build`).
 

@@ -1,8 +1,8 @@
-// The engraving of the current theme behind everything, on every screen. When the theme changes,
-// the new engraving grows as a circle from the middle of the screen (motion.md); while something
-// covers the desktop (the lock screen, the theme picker) it changes at once. The clock of the
-// desktop stands on it (DesktopClock). The owls have no engraving there: their owl moves in dots over
-// the still of it (DotOwl), from the moment the picture below is theirs.
+// The plate of the current theme behind everything, on every screen. When the theme changes, the
+// new plate grows as a circle from the middle of the screen (motion.md); while something covers
+// the desktop (the lock screen, the theme picker) it changes at once. The clock of the desktop
+// stands on it (DesktopClock), and the lens (Lens): on a plate that carries no ring of its own the
+// plate is brighter inside its circle. The plates of the gods are drawn with their ring.
 //
 // Left of the first desktop lies Desktop 0 (Desks, DeskZero). When a screen shows it, the picture
 // of the god glides out to the right and the desktop of the assistant in from the left, at the
@@ -59,12 +59,6 @@ Variants {
 
         onWantedChanged: if (!Desks.atZero) change(wanted)
 
-        /// The theme a picture of the design system belongs to: .../bubo-light.jpg is bubo
-        function themeOf(picture) {
-            const file = picture.toString().split("/").pop()
-            return file.replace(/\.jpg$/, "").replace(/-light$/, "")
-        }
-
         /// This screen shows Desktop 0, and how far the picture has made room for it (0 to 1)
         readonly property bool zero: Desks.zeroOn(modelData)
         property real aside: zero ? 1 : 0
@@ -93,9 +87,11 @@ Variants {
                 onStatusChanged: if (status === Image.Ready && source.toString() === reveal.source.toString() && !reveal.busy) reveal.clear()
             }
 
-            DotOwl {
-                anchors.fill: parent
-                motion: Theme.motion(window.themeOf(base.source))
+            // The plates of the gods carry their ring in the picture; every other plate gets the lens
+            Lens {
+                area: god
+                source: base.source
+                visible: !!Theme.aboutPlate && !Theme.aboutPlate.light && base.status === Image.Ready
             }
 
             CircleReveal {
