@@ -534,6 +534,15 @@ target = "Neovim"
 keys = "Super Shift E"
 run = ["ghostty", "-e", "nvim"]
 
+# Until GLaDOS runs (modules/desktop/claude-code.nix)
+[[binding]]
+id = "claude-code"
+title = "Claude Code"
+group = "Apps"
+target = "Claude Code"
+keys = "Super Shift C"
+run = ["ghostty", "-e", "claude"]
+
 [[binding]]
 id = "music"
 title = "Music"

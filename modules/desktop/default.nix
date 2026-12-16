@@ -26,6 +26,7 @@ in
     ./passwords.nix
     ./update-check.nix
     ./ghostty.nix
+    ./claude-code.nix
     ./browser.nix
     ./default-apps.nix
     ./deploy.nix
