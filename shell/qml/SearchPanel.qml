@@ -2,6 +2,9 @@
 // top over the dimmed desktop. The search service answers over its socket (Backend "search").
 // An empty field is the system menu; Enter on a group opens it, Backspace on an empty field goes
 // back up. Up and Down move, Enter starts, Esc clears and a second Esc closes.
+// Nothing scrolls: the results stand in as many rows as the screen has room for below the field,
+// and in up to three columns side by side when there are more; the panel widens for them. What
+// still does not fit is counted under them, and typing narrows it.
 //
 // When nothing is found, the one row left offers the web. Taking it grows the panel into the
 // window of the browser: the field stays where the hand is and becomes the address, the tabs come
@@ -93,7 +96,7 @@ Scope {
         const params = scope ? { scope: scope } : {}
         if (text !== "") {
             params.text = text
-            params.limit = 40
+            params.limit = list.capacity
         }
         search.call(text !== "" ? "query" : "browse", params, r => {
             root.results = (r && r.results) || []
@@ -203,9 +206,13 @@ Scope {
             /// The strip of the browser's tabs and the height of its rows
             readonly property int side: 264
             readonly property int row: Theme.control + Theme.space2 - Theme.lineBold
-            x: root.mix(Look.searchSide ? Look.left + gap : (parent.width - 640) / 2, Look.left + gap)
+            /// As wide as its columns of results need, no wider than the screen allows
+            property real searchWidth: Math.min(parent.width - 2 * Theme.space7,
+                Math.max(Look.searchSide ? 560 : 640, list.cols * 400 + 2 * Theme.space2))
+            Behavior on searchWidth { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+            x: root.mix(Look.searchSide ? Look.left + gap : (parent.width - searchWidth) / 2, Look.left + gap)
             y: root.mix(Look.searchSide ? Look.top + gap : parent.height * 0.14, Look.top + gap)
-            width: root.mix(Look.searchSide ? 560 : 640, parent.width - Look.left - 2 * gap)
+            width: root.mix(searchWidth, parent.width - Look.left - 2 * gap)
             height: root.mix(column.implicitHeight + 2 * Theme.space2, parent.height - Look.top - 2 * gap)
 
             // At the side: the stroke of the theme grows down the edge as the panel comes in
@@ -314,29 +321,58 @@ Scope {
                     onClicked: root.accept()
                 }
 
-                ListView {
+                // The results, column by column: as many rows as fit below the field, then the next
+                // column. Nothing scrolls
+                Item {
                     id: list
+                    readonly property int rowHeight: Theme.control + Theme.space3
+                    /// The rows that fit between the field and the bottom of the screen
+                    readonly property int fit: Math.max(4, Math.floor((overlay.height - panel.y - Theme.space7
+                        - Theme.control - 4 * Theme.space2 - (root.answer || root.web ? panel.row : 0)) / rowHeight))
+                    readonly property int capacity: fit * 3
+                    readonly property var shown: root.results.length > capacity ? root.results.slice(0, capacity - 1) : root.results
+                    readonly property int cols: Math.min(3, Math.max(1, Math.ceil(shown.length / fit)))
+                    readonly property int rows: Math.min(fit, Math.ceil(shown.length / cols))
+                    readonly property real colWidth: width / cols
                     visible: root.grown < 1
                     opacity: 1 - root.grown
                     width: parent.width
-                    height: Math.min(contentHeight, 40 * 9)
-                    clip: true
-                    model: root.results
-                    currentIndex: root.selected
-                    // The selection glides from hit to hit
-                    highlight: Glide {}
-                    highlightFollowsCurrentItem: true
-                    highlightMoveDuration: Theme.durBase
-                    highlightMoveVelocity: -1
-                    highlightResizeDuration: 0
+                    height: rows * rowHeight
                     transform: Translate { id: sideways }
-                    // New results come in one after the other
-                    populate: Transition {
-                        id: cascade
-                        SequentialAnimation {
-                            PropertyAction { property: "opacity"; value: 0 }
-                            PauseAnimation { duration: Math.min(cascade.ViewTransition.index, 8) * Theme.stagger + 1 }
-                            NumberAnimation { property: "opacity"; to: 1; duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+
+                    // The selection glides from hit to hit
+                    Glide {
+                        // count: the hits are made after this binding is first read
+                        target: hits.count > 0 ? hits.itemAt(root.selected) : null
+                        visible: root.selected >= 0 && !!target
+                    }
+                    Repeater {
+                        id: hits
+                        model: list.shown
+                        delegate: SearchHit {
+                            id: hit
+                            required property var modelData
+                            required property int index
+                            x: Math.floor(index / list.rows) * list.colWidth
+                            y: (index % list.rows) * list.rowHeight
+                            width: list.colWidth - Theme.space1
+                            height: list.rowHeight
+                            text: modelData.title
+                            hits: modelData.hits || []
+                            path: modelData.path || []
+                            kind: modelData.kind
+                            iconName: modelData.icon || "circle"
+                            keys: modelData.keys || modelData.value || ""
+                            enterText: modelData.enter ? "›" : ""
+                            selected: index === root.selected
+                            glide: true
+                            onClicked: root.activate(modelData)
+                            // New results come in one after the other
+                            opacity: 0
+                            SequentialAnimation on opacity {
+                                PauseAnimation { duration: Math.min(hit.index, 8) * Theme.stagger + 1 }
+                                NumberAnimation { to: 1; duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+                            }
                         }
                     }
                     // Into a group the list comes from the right, back out from the left
@@ -345,21 +381,15 @@ Scope {
                         NumberAnimation { target: sideways; property: "x"; from: root.direction * 12; to: 0; duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
                         NumberAnimation { target: list; property: "opacity"; from: 0; to: 1; duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
                     }
-                    delegate: SearchHit {
-                        required property var modelData
-                        required property int index
-                        width: list.width
-                        text: modelData.title
-                        hits: modelData.hits || []
-                        path: modelData.path || []
-                        kind: modelData.kind
-                        iconName: modelData.icon || "circle"
-                        keys: modelData.keys || modelData.value || ""
-                        enterText: modelData.enter ? "›" : ""
-                        selected: index === root.selected
-                        glide: true
-                        onClicked: root.activate(modelData)
-                    }
+                }
+
+                // What does not fit: counted, and typing narrows it
+                Label {
+                    visible: root.grown < 1 && root.results.length > list.shown.length
+                    x: Theme.space2
+                    textStyle: "caption"
+                    color: Theme.textMuted
+                    text: (root.results.length - list.shown.length) + " more. Type to narrow them down."
                 }
             }
 
@@ -385,7 +415,10 @@ Scope {
             }
         }
 
-        Shortcut { sequence: "Down"; enabled: root.open && !root.browsing; onActivated: root.selected = Math.min(root.selected + 1, root.results.length - 1) }
+        Shortcut { sequence: "Down"; enabled: root.open && !root.browsing; onActivated: root.selected = Math.min(root.selected + 1, list.shown.length - 1) }
+        // With more than one column and nothing typed, Left and Right go to the column beside
+        Shortcut { sequence: "Right"; enabled: root.open && !root.browsing && list.cols > 1 && input.text === ""; onActivated: root.selected = Math.min(root.selected + list.rows, list.shown.length - 1) }
+        Shortcut { sequence: "Left"; enabled: root.open && !root.browsing && list.cols > 1 && input.text === ""; onActivated: root.selected = Math.max(root.selected - list.rows, 0) }
         Shortcut { sequence: "Up"; enabled: root.open && !root.browsing; onActivated: root.selected = Math.max(root.selected - 1, root.answer ? -1 : 0) }
         Shortcut {
             sequence: "Escape"
