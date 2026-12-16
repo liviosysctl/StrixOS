@@ -3,6 +3,8 @@
 // a click, a new one with a password asks for it in the panel (again when the saved one no longer
 // fits), and a click on the connected one offers Disconnect and Forget. Only a network that wants
 // a login of its own (enterprise, WEP) cannot be joined; the panel says so.
+// The network that is asked for its password is pinned: it stands at the top with its field, apart
+// from the list, so whatever the scanner finds while the password is typed changes nothing there.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -14,20 +16,31 @@ QuickPanel {
 
     /// Looks for networks only while it is shown
     property bool active: false
-    /// The network whose password is being typed, and the one whose actions are open
-    property var asking: null
+    /// The name of the network whose password is being typed (pinned), and the network whose
+    /// actions are open. The name, not the object: the scanner may lose and find the network again
+    property string asking: ""
     property var acting: null
+    // Another network to ask starts with an empty field, and the field takes the keys
+    onAskingChanged: {
+        password.text = ""
+        if (asking !== "") Qt.callLater(() => password.forceActiveFocus())
+    }
+    /// The network a connection was last asked of: its failure is heard even while the list changes
+    property var tried: null
     /// Why the last try did not work
     property string failed: ""
 
     readonly property var wifi: Networking.devices.values.find(d => d.type === DeviceType.Wifi) || null
     readonly property var networks: root.wifi
-        ? root.wifi.networks.values.slice().sort((a, b) => (b.connected - a.connected) || (b.known - a.known) || (b.signalStrength - a.signalStrength)).slice(0, 7)
+        ? root.wifi.networks.values.filter(n => n.name !== root.asking)
+            .sort((a, b) => (b.connected - a.connected) || (b.known - a.known) || (b.signalStrength - a.signalStrength)).slice(0, root.asking ? 6 : 7)
         : []
+    /// The network of that name, if the scanner sees it just now
+    function named(name) { return root.wifi ? root.wifi.networks.values.find(n => n.name === name) || null : null }
     Binding { target: root.wifi; property: "scannerEnabled"; value: root.active; when: root.wifi !== null }
     onActiveChanged: {
         if (active) readTailnet.running = true
-        else { root.asking = null; root.acting = null; root.failed = "" }
+        else { root.asking = ""; root.acting = null; root.failed = "" }
     }
 
     function open(net) { return net.security === WifiSecurityType.Open || net.security === WifiSecurityType.Owe }
@@ -38,10 +51,11 @@ QuickPanel {
         if (net.connected) {
             root.acting = root.acting === net ? null : net
         } else if (net.known || root.open(net)) {
-            root.asking = null
+            root.asking = ""
+            root.tried = net
             net.connect()
         } else if (root.secret(net)) {
-            root.asking = root.asking === net ? null : net
+            root.asking = net.name
         } else {
             root.failed = net.name + " wants a login of its own, which Strix cannot give yet"
         }
@@ -49,6 +63,20 @@ QuickPanel {
 
     /// The network it is on
     readonly property var joined: root.networks.find(n => n.connected) || null
+
+    // A saved password that no longer fits asks again; anything else only says so
+    Connections {
+        target: root.tried
+        function onConnectionFailed(reason) {
+            const net = root.tried
+            if (reason === ConnectionFailReason.NoSecrets && root.secret(net)) {
+                root.failed = net.known ? "The saved password no longer fits" : "Wrong password"
+                root.asking = net.name
+            } else {
+                root.failed = "Could not connect to " + net.name
+            }
+        }
+    }
     reading: root.wifi === null ? "None" : !Networking.wifiEnabled ? "Off" : root.joined ? root.joined.name : "Offline"
     caption: "Wi-Fi"
     aside: Switch {
@@ -63,25 +91,65 @@ QuickPanel {
             : !Networking.wifiHardwareEnabled ? "Switched off by a key or the airplane mode"
             : !Networking.wifiEnabled ? "Wi-Fi is off" : "Looking for networks"
     }
+    // The pinned network and its password: not a row of the list, so the list may change under it
+    Column {
+        visible: root.asking !== "" && Networking.wifiEnabled
+        width: parent.width
+        ListRow {
+            width: parent.width
+            iconName: "lock"
+            text: root.asking
+            selected: true
+            detail: "Cancel"
+            onClicked: root.asking = ""
+        }
+        Item {
+            width: parent.width
+            height: Theme.control + Theme.space1
+            TextField {
+                id: password
+                anchors.left: parent.left
+                anchors.leftMargin: Theme.space2
+                anchors.right: join.left
+                anchors.rightMargin: Theme.space1
+                anchors.verticalCenter: parent.verticalCenter
+                echoMode: TextInput.Password
+                placeholderText: "Password"
+                onAccepted: if (join.enabled) join.clicked()
+                Keys.onEscapePressed: root.asking = ""
+            }
+            Button {
+                id: join
+                anchors.right: parent.right
+                anchors.rightMargin: Theme.space2
+                anchors.verticalCenter: parent.verticalCenter
+                text: "Join"
+                variant: "primary"
+                // WPA wants 8 characters at least; WPA3 (SAE) takes any
+                readonly property var net: root.named(root.asking)
+                enabled: password.text.length >= (net && net.security === WifiSecurityType.Sae ? 1 : 8)
+                onClicked: {
+                    root.failed = ""
+                    const net = root.named(root.asking)
+                    if (!net) {
+                        // The typed password stays: the network usually comes back with the next scan
+                        root.failed = root.asking + " is out of reach just now"
+                        return
+                    }
+                    root.tried = net
+                    net.connectWithPsk(password.text)
+                    password.text = ""
+                    root.asking = ""
+                }
+            }
+        }
+    }
     Repeater {
         model: Networking.wifiEnabled ? root.networks : []
         Column {
             id: entry
             required property var modelData
             width: parent.width
-
-            // A saved password that no longer fits asks again; anything else only says so
-            Connections {
-                target: entry.modelData
-                function onConnectionFailed(reason) {
-                    if (reason === ConnectionFailReason.NoSecrets && root.secret(entry.modelData)) {
-                        root.failed = entry.modelData.known ? "The saved password no longer fits" : "Wrong password"
-                        root.asking = entry.modelData
-                    } else {
-                        root.failed = "Could not connect to " + entry.modelData.name
-                    }
-                }
-            }
 
             ListRow {
                 width: parent.width
@@ -93,40 +161,6 @@ QuickPanel {
                     : !root.open(entry.modelData) && !root.secret(entry.modelData) ? "Needs a login"
                     : Math.round(entry.modelData.signalStrength * (entry.modelData.signalStrength > 1 ? 1 : 100)) + "%"
                 onClicked: root.choose(entry.modelData)
-            }
-            // The password, typed where the network is
-            Item {
-                visible: root.asking === entry.modelData
-                width: parent.width
-                height: Theme.control + Theme.space1
-                onVisibleChanged: if (visible) { password.text = ""; password.forceActiveFocus() }
-                TextField {
-                    id: password
-                    anchors.left: parent.left
-                    anchors.leftMargin: Theme.space2
-                    anchors.right: join.left
-                    anchors.rightMargin: Theme.space1
-                    anchors.verticalCenter: parent.verticalCenter
-                    echoMode: TextInput.Password
-                    placeholderText: "Password"
-                    onAccepted: if (join.enabled) join.clicked()
-                }
-                Button {
-                    id: join
-                    anchors.right: parent.right
-                    anchors.rightMargin: Theme.space2
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "Join"
-                    variant: "primary"
-                    // WPA wants 8 characters at least; WPA3 (SAE) takes any
-                    enabled: password.text.length >= (entry.modelData.security === WifiSecurityType.Sae ? 1 : 8)
-                    onClicked: {
-                        root.failed = ""
-                        entry.modelData.connectWithPsk(password.text)
-                        password.text = ""
-                        root.asking = null
-                    }
-                }
             }
             // What can be done with the network in use
             Row {
