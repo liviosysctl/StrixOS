@@ -14,7 +14,7 @@ State :: work in progress, tested on an old laptop
 
 ![Desktop](docs/images/desktop.jpg)
 
-The look comes from [StrixUI](https://github.com/liviosysctl/StrixUI), the design system of Strix. The desktop shows an album of plates: Nocturne, twelve monochrome prints, is the first, and the Roman gods are another, each god a theme with a dark and a light variant. Another plate of the album comes every 10 minutes unless you keep the one you have, and the lock screen shows another god at every lock. Widgets stand on a grid on the desktop and are put on, taken off, moved and sized there.
+The look comes from [StrixUI](https://github.com/liviosysctl/StrixUI), the design system of Strix. The desktop shows an album of plates: Nocturne, twelve monochrome prints, is the first, and the Roman gods are another, each god a theme with a dark and a light variant. Another plate of the album comes every 10 minutes unless you keep the one you have, and the lock screen shows another god at every lock. Widgets stand on a grid on the desktop, each drawn for what it shows and laid out for its size; a drag moves one, pulling an edge or a corner sizes it.
 
 | | |
 |---|---|
