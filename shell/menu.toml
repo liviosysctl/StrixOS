@@ -199,6 +199,14 @@ keys = "Super Shift Space"
 run = ["qs", "-c", "{id}", "ipc", "call", "bar", "toggle"]
 
 [[action]]
+id = "widgets-arrange"
+title = "Arrange widgets"
+group = "style"
+symbol = "layout-grid"
+words = ["desktop", "widget", "add", "remove", "move", "grid"]
+run = ["qs", "-c", "{id}", "ipc", "call", "widgets", "arrange"]
+
+[[action]]
 id = "night-light"
 title = "Switch night light"
 group = "style"

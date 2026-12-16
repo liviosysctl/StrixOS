@@ -115,6 +115,14 @@ Variants {
                 anchors.fill: parent
                 screen: window.modelData
             }
+            // The widgets on their grid, clear of the top bar and the dock
+            DeskWidgets {
+                anchors.fill: parent
+                anchors.topMargin: Theme.barHeight + Theme.space4
+                anchors.bottomMargin: Theme.space7
+                anchors.leftMargin: Theme.space4
+                anchors.rightMargin: Theme.space4
+            }
         }
 
         DeskZero {
