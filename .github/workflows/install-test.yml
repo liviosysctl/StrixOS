@@ -45,18 +45,23 @@ jobs:
           cachix-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
           extra-nix-config: system-features = nixos-test benchmark big-parallel kvm
 
+      # Every test runs even when one before it failed: a broken Clean Root once kept the server
+      # tests from running for two weeks
       - name: Install test
         run: nix build .#tests.install -L
 
       - name: Install test with Clean Root
+        if: ${{ !cancelled() }}
         run: nix build .#tests.install-clean-root -L
 
       # A server: networkd, SSH with keys only, the terminal of the desktop, the automatic
       # rollback; then a host of Incus with a container of the distribution (minutes each)
       - name: Server test
+        if: ${{ !cancelled() }}
         run: nix build .#tests.server -L
 
       - name: Incus test
+        if: ${{ !cancelled() }}
         run: nix build .#tests.incus -L
 
       # Screenshots and logs of the VMs, if the test got that far
