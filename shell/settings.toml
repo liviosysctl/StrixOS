@@ -222,7 +222,7 @@ words = ["own", "custom", "new", "shortcut", "command", "launch", "app"]
 id = "effect"
 page = "themes"
 title = "Effect of the terminal"
-description = "Fine lines in the accent behind the text of Ghostty"
+description = "Faint grey lines in the empty parts of Ghostty"
 type = "switch"
 words = ["ghostty", "shader", "terminal", "background", "animation", "lines"]
 

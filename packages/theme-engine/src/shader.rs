@@ -1,8 +1,9 @@
 //! The effect of the terminal: a custom shader for Ghostty (Shadertoy style), written beside
-//! the colours of the theme when the effect is on. A slowly flowing field, folded like marbled
-//! paper, whose contour lines show as fine grey lines; only on the background of the terminal,
-//! so text, the cursor and a selection keep their colours, and the window stays as translucent
-//! as it is.
+//! the colours of the theme when the effect is on. A field that drifts very slowly, folded like
+//! marbled paper, whose contour lines show as a few faint, soft grey lines. They keep clear of the
+//! text: near it they fade out, so they never run behind what is read, and show only where the
+//! terminal is empty. Only on the background of the terminal, so text, the cursor and a selection
+//! keep their colours, and the window stays as translucent as it is.
 //!
 //! The lines are grey in every theme, not in its accent, so one shader serves all of them. It
 //! stays in Rust as text, like the style sheets of Zen.
@@ -15,13 +16,17 @@ pub const GHOSTTY: &str = r#"// The marbling of the theme behind the text, writt
 
 // How fast the field flows, how large its folds are (larger is smaller) and how far it is turned
 // towards the middle of the window
-const float TEMPO = 1.5;
+const float TEMPO = 0.4;
 const float SCALE = 8.0;
 const float TWIST = 1.2;
-// Contour lines across the field, how strong a line is, and their grey
-const float LINES = 4.0;
-const float STRENGTH = 0.11;
+// Contour lines across the field, how strong a line is at most, how soft its edge (in pixels)
+// and their grey
+const float LINES = 3.0;
+const float STRENGTH = 0.045;
+const float SOFT = 2.2;
 const vec3 GREY = vec3(0.8);
+// How far the lines keep from text, in pixels
+const float CLEAR = 22.0;
 
 // A value from 0 to 1 that flows: the window turned towards its middle, then folded three times
 float field(vec2 fragCoord) {
@@ -38,6 +43,23 @@ float field(vec2 fragCoord) {
     return 0.5 + 0.5 * sin(p.x * 0.75 + cos(p.y * 0.6) * 1.4);
 }
 
+// 1 on text, the cursor and selections, 0 on the background
+float ink(vec2 at, vec4 ground) {
+    return smoothstep(0.015, 0.06, distance(texture(iChannel0, at / iResolution.xy), ground));
+}
+
+// How near text is: 1 next to it, fading to 0 at CLEAR away, looked for on two rings round the pixel
+float nearText(vec2 fragCoord, vec4 ground) {
+    float near = 0.0;
+    for (int n = 0; n < 8; n++) {
+        float a = float(n) * 0.7853982;
+        vec2 way = vec2(cos(a), sin(a));
+        near = max(near, ink(fragCoord + way * CLEAR * 0.5, ground));
+        near = max(near, 0.55 * ink(fragCoord + way * CLEAR, ground));
+    }
+    return near;
+}
+
 void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     vec2 uv = fragCoord / iResolution.xy;
     vec4 term = texture(iChannel0, uv);
@@ -46,12 +68,14 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     // 1 on the background, 0 on text, the cursor and selections
     float background = 1.0 - smoothstep(0.015, 0.06, distance(term, ground));
 
-    // The contour lines, about a pixel wide at any size, all equally strong
+    // The contour lines, soft and a little over a pixel wide at any size, all equally faint
     float contour = field(fragCoord) * LINES;
     float apart = abs(fract(contour - 0.5) - 0.5) / max(fwidth(contour), 0.0001);
-    float line = 1.0 - smoothstep(0.0, 1.2, apart);
+    float line = 1.0 - smoothstep(0.0, SOFT, apart);
 
+    // Only where there is a line, it looks for text, and gives way to it
     float amount = background * line * STRENGTH;
+    if (amount > 0.0) amount *= 1.0 - nearText(fragCoord, ground);
     fragColor = vec4(term.rgb + GREY * amount * term.a, term.a);
 }
 "#;
@@ -122,6 +146,8 @@ mod tests {
         // Grey, not the accent of the theme
         assert!(!GHOSTTY.contains("iCursorColor"));
         assert!(!GHOSTTY.contains('#'));
+        // It keeps clear of the text
+        assert!(GHOSTTY.contains("nearText(fragCoord, ground)"));
     }
 
     #[test]

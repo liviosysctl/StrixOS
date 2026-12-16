@@ -103,7 +103,7 @@ SettingsPage {
         SettingRow {
             width: parent.width
             title: "Effect of the terminal"
-            text: "Fine grey lines behind the text, folded like marbled paper and flowing slowly. It moves only in the terminal that has the focus."
+            text: "A few faint grey lines, folded like marbled paper, that drift very slowly and keep clear of the text. They move only in the terminal that has the focus."
             Switch {
                 checked: !!(page.themeState && page.themeState.effect)
                 enabled: page.themeState !== null
