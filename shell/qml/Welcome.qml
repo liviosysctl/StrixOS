@@ -235,8 +235,8 @@ Scope {
                         SettingRow {
                             width: parent.width
                             last: true
-                            title: "Keep this god"
-                            text: "No change to another god every ten minutes"
+                            title: "Keep this plate"
+                            text: "No change to another plate every ten minutes"
                             Switch {
                                 checked: !!(root.picker && root.picker.state && root.picker.state.keep)
                                 enabled: !!root.picker

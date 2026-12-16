@@ -1,5 +1,7 @@
-// The theme picker (ThemePicker in StrixUI): the gods as slanted plates over the dimmed desktop,
-// the chosen one in the middle with its name; Keep stops the change every 10 minutes.
+// The theme picker (ThemePicker in StrixUI): the albums and the gods as slanted plates over the
+// dimmed desktop, the chosen one in the middle with its name; Keep stops the change every 10
+// minutes. An album of plates (Nocturne) is one card; choosing it shows its plate and the session
+// then turns the plates of that album.
 // The session's theme service (strix-theme session, Backend "theme") runs the cycle and the
 // choice; Enter sets the machine's theme, which the boot splash follows too.
 //
@@ -33,18 +35,34 @@ Scope {
     property bool applying: false
     property bool answered: false
 
-    /// The gods in the order of the design system, then the themes from theme repositories
+    /// The albums of plates, one card each, then the gods in the order of the design system, then
+    /// the themes from theme repositories. The card of an album is its theme with the name of
+    /// the album, and it names the plate it would show: the one on the desktop, else its first.
     readonly property var themes: {
         const all = (root.state && root.state.themes) || []
         const gods = Theme.order.map(id => all.find(t => t.id === id)).filter(t => t)
         const outside = all.filter(t => Theme.order.indexOf(t.id) < 0)
-        return gods.concat(outside)
+        const albums = Theme.albumOrder.filter(a => Theme.albums[a].plates.some(p => p.id !== p.theme)).map(a => {
+            const plate = root.state && root.state.album === a ? Theme.plateOf(a, root.state.plate) : Theme.albums[a].plates[0]
+            const theme = all.find(t => t.id === plate.theme)
+            return theme ? Object.assign({}, theme, { id: "album:" + a, name: Theme.albums[a].name, album: a, plate: plate.id, theme: plate.theme }) : null
+        }).filter(t => t)
+        return albums.concat(gods).concat(outside)
+    }
+    /// The session turns the plates of an album; else it turns the gods
+    readonly property bool plates: !!(root.state && root.state.album && root.themes.some(t => t.album === root.state.album))
+    /// Where the card of what the session shows stands: the album of its plate, else its theme
+    function current(s) {
+        if (!s) return -1
+        const album = root.themes.findIndex(t => t.album && t.album === s.album)
+        return album >= 0 ? album : root.themes.findIndex(t => t.id === s.theme)
     }
     readonly property var shown: root.themes[root.selected] || null
 
     /// The engraving of a theme, in the variant given or else the one that is on
     function picture(t, kind) {
         if (!t) return ""
+        if (t.album) return Theme.plateFile(t.album, t.plate)
         if (!Theme.gods[t.id]) return "file://" + t.dir + "/wallpaper.jpg"
         const file = Theme.gods[t.id].wallpaper
         return Theme.wallpapers + ((kind || Theme.variant) === "light" ? file.replace(".jpg", "-light.jpg") : file)
@@ -66,13 +84,13 @@ Scope {
         reveal.clear()
         turn.clear()
         root.browsed = false
-        const at = root.state ? root.themes.findIndex(t => t.id === root.state.theme) : -1
+        const at = root.current(root.state)
         root.selected = at < 0 ? 0 : at
         root.open = true
         service.call("state", {}, s => {
             root.take(s)
             if (root.browsed) return
-            const now = root.themes.findIndex(t => t.id === s.theme)
+            const now = root.current(s)
             root.selected = now < 0 ? 0 : now
         })
     }
@@ -86,11 +104,20 @@ Scope {
         root.applying = true
         root.answered = false
         reveal.play(from || Qt.point(reveal.width / 2, reveal.height / 2), root.picture(t))
-        service.call("set", { theme: id }, s => {
+        const after = s => {
             root.take(s)
             root.answered = true
             root.done()
-        })
+        }
+        if (!t || !t.album) {
+            service.call("set", { theme: id }, after)
+            return
+        }
+        // A plate of an album: the machine's theme follows the plate first, so the boot splash
+        // and the next session show its colours too, then the session shows the plate
+        const plate = () => service.call("plate", { album: t.album, plate: t.plate }, after)
+        if (root.state && root.state.system.split(":")[0] !== t.theme) service.call("set", { theme: t.theme }, plate)
+        else plate()
     }
 
     function done() {
@@ -420,7 +447,7 @@ Scope {
                                 Switch {
                                     id: keepSwitch
                                     anchors.verticalCenter: parent.verticalCenter
-                                    text: "Keep this theme"
+                                    text: root.plates ? "Keep this plate" : "Keep this theme"
                                     checked: !!(root.state && root.state.keep)
                                     onToggled: root.keep(checked)
                                 }
@@ -433,7 +460,7 @@ Scope {
                                 textStyle: "caption"
                                 color: Theme.textFaint
                                 text: root.state === null ? ""
-                                    : (root.state.keep ? "next turn in " : "next theme in ") + root.clock(root.remaining)
+                                    : (root.state.keep ? "next turn in " : root.plates ? "next plate in " : "next theme in ") + root.clock(root.remaining)
                             }
                         }
 

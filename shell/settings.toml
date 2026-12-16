@@ -130,7 +130,7 @@ value = ["{id}-theme", "current"]
 id = "keep"
 page = "themes"
 title = "Keep this theme"
-description = "No change to another god every 10 minutes"
+description = "No change to another plate every 10 minutes"
 type = "switch"
 words = ["cycle", "rotate", "change", "interval", "keep"]
 

@@ -87,7 +87,7 @@ Column {
     SettingRow {
         width: parent.width
         title: "Keep this theme"
-        text: "No change to another god every 10 minutes"
+        text: "No change to another plate every 10 minutes"
         Switch {
             checked: !!(page.themeState && page.themeState.keep)
             enabled: page.themeState !== null
