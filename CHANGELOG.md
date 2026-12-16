@@ -2,6 +2,68 @@
 
 All notable changes to this project. Versions follow [Semantic Versioning](https://semver.org); entries are generated from [Conventional Commits](https://www.conventionalcommits.org) with git-cliff.
 
+## v0.12.0 — 2026-12-16
+
+The plate update: the phone steers the desktop, Settings and the shell take the new plate look, backups leave the machine, and Clean Root keeps a time zone set at run time.
+
+### Added
+- Tell the phone what happens on the desktop
+- Pass notifications and the lock screen on to the link
+- Let the phone watch and steer the desktop
+- Let the cup of the bar follow the phone
+- Add an inbox, the clipboard history and file search
+- Show the inbox in the phone's panel
+- Open the question as a popup and update Aperture
+- Read text in photos and take the phone as microphone
+- Show when the phone is the microphone
+- Read text in photos and take the phone as microphone
+- Show when the phone is the microphone
+- Go back to the last version that started
+- Share the processor out with scx_lavd
+- Show what an update brought
+- Back up the home folders away from the machine
+- Add quiet sounds in the key of each god
+- Open the apps of the last session again
+- Keep a history of Settings with undo
+- Add a charge limit for the battery
+- Show how long each frame of the shell takes
+- Add hotkeys of your own in Settings
+- Keep tokens and SSH keys behind the password in Settings
+- Join Wi-Fi, pair devices and more right in the bar
+- Detect the hardware and set up NVIDIA's driver
+- Add the owls Bubo and Nebulosa, moving in dots
+- Follow StrixUI nocturne and drop the owl themes
+- Turn the plates of an album and resume the last one
+- Add the albums to the theme picker
+- Add widgets on a grid to the desktop
+- Add more widgets and make arranging them easy to find
+- Add Claude Code in the terminal on Super Shift C
+- Add the command-line tools of Proton Pass and Proton Drive
+
+### Changed
+- Improve the handling of Desktop 0
+- Replace the cheat sheet at the first login with a welcome
+- Send the touchpad in datagrams that nothing holds up
+- Replace GNOME's keyring with oo7 and OpenSSH's agent
+- Change the quick panels to hang from their bar plate
+- Change the theme picker to albums to leaf through
+- Change Settings to plates of glass with a large head
+- Change the lock and the login to the plate with its lens
+- Change the welcome and the overview to the new look
+- Change the theme switch to a fade of the plate
+- Change results to columns that fit the screen
+- Change settings to cards in two columns, without scrolling
+- Change the Proton Drive folder to Backup/<host>
+
+### Fixed
+- Restart the search service together with the shell
+- Record keys of the number block and Shift with digits
+- Keep the Wi-Fi password field while the scan finds networks
+- Keep a time zone set at run time under Clean Root
+
+### Breaking
+- Change SSH to keys, the password only over Tailscale — log in with a key in ~/.ssh/authorized_keys or over Tailscale, or set services.openssh.settings.PasswordAuthentication = true in machine.nix
+
 ## v0.11.0 — 2026-12-09
 
 The phone update: the desktop pairs with the Strix app, updates get an interface of their own in the terminal, and Desktop 0 arrives in one wave.

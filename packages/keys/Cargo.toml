@@ -1,6 +1,6 @@
 [package]
 name = "keys"
-version = "0.11.0"
+version = "0.12.0"
 edition = "2024"
 description = "The keys of a person and of a machine: tokens and SSH keys in the keyring, the machine's own encrypted with systemd-creds"
 license = "MIT"
