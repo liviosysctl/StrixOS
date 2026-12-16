@@ -1,6 +1,7 @@
 // The login of Strix (12-desktop, step 11): greetd runs it as the user greeter, in cage, before
 // anyone is logged in. It looks like the lock screen (LockScreen in StrixUI, left layout) in the
-// machine's theme, asks for the name and the password, and starts the same Hyprland session
+// machine's theme, with the lens and the fields on a plate of frosted glass, asks for the name
+// and the password, and starts the same Hyprland session
 // through UWSM that tuigreet started before.
 //
 //   cage -s -- qs -c strix-greeter
@@ -105,7 +106,7 @@ ShellRoot {
         Loader {
             id: wallpaper
             anchors.fill: parent
-            sourceComponent: Wallpaper { dim: true }
+            sourceComponent: Wallpaper { }
             onWidthChanged: settle.restart()
             onHeightChanged: settle.restart()
         }
@@ -115,7 +116,28 @@ ShellRoot {
             onTriggered: { wallpaper.active = false; wallpaper.active = true }
         }
 
+        // The left of the plate darker, so the column reads on any plate, as on the lock screen
+        Rectangle {
+            anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+            width: parent.width * 0.5
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: Theme.alpha(Theme.background, 0.62) }
+                GradientStop { position: 1; color: "transparent" }
+            }
+        }
+
+        // The lens of the desktop; it thinks while the login is checked. The gods carry their ring
+        // in the picture
+        Lens {
+            area: wallpaper
+            source: wallpaper.item ? wallpaper.item.source : ""
+            visible: !!Theme.aboutPlate && !Theme.aboutPlate.light && !!wallpaper.item
+            mode: root.busy ? "think" : "rest"
+        }
+
         Column {
+            id: column
             anchors { left: parent.left; leftMargin: Theme.space8 * 2; verticalCenter: parent.verticalCenter }
             spacing: Theme.space3
             width: 320
@@ -148,42 +170,67 @@ ShellRoot {
 
             Item { width: 1; height: Theme.space4 }
 
-            TextField {
-                id: user
+            // The name, the password and the way out, on a plate of frosted glass
+            Item {
+                id: plateBox
                 width: parent.width
-                shape: "line"
-                placeholderText: "Name"
-                enabled: !root.busy
-                onAccepted: pass.field.forceActiveFocus()
-            }
+                height: loginPlate.height
+                Frost {
+                    anchors.fill: parent
+                    source: wallpaper.item ? wallpaper.item.source : ""
+                    area: wallpaper
+                    at: Qt.point(column.x + plateBox.x, column.y + plateBox.y)
+                    radius: loginPlate.radius
+                }
+                Surface {
+                    id: loginPlate
+                    width: parent.width
+                    height: loginColumn.implicitHeight + 2 * inset
+                    inset: Theme.space2
+                    Column {
+                        id: loginColumn
+                        x: loginPlate.inset
+                        y: loginPlate.inset
+                        width: parent.width - 2 * loginPlate.inset
+                        spacing: Theme.space2
+                        TextField {
+                            id: user
+                            width: parent.width
+                            placeholderText: "Name"
+                            enabled: !root.busy
+                            onAccepted: pass.field.forceActiveFocus()
+                        }
 
-            TextField {
-                id: pass
-                width: parent.width
-                shape: "line"
-                echoMode: TextInput.Password
-                placeholderText: root.busy ? "Logging in" : "Password"
-                enabled: !root.busy
-                error: root.error
-                onAccepted: root.login()
-            }
+                        TextField {
+                            id: pass
+                            width: parent.width
+                            echoMode: TextInput.Password
+                            placeholderText: root.busy ? "Logging in" : "Password"
+                            enabled: !root.busy
+                            error: root.error
+                            onAccepted: root.login()
+                        }
 
-            Binding { target: root; property: "fieldReady"; value: user.field.activeFocus || pass.field.activeFocus }
+                        Binding { target: root; property: "fieldReady"; value: user.field.activeFocus || pass.field.activeFocus }
 
-            // The window gets the keyboard only once it is shown: the name first, or the
-            // password when the name is already there
-            Timer {
-                interval: 150
-                repeat: true
-                running: !root.busy && !user.field.activeFocus && !pass.field.activeFocus
-                onTriggered: (user.text === "" ? user : pass).field.forceActiveFocus()
-            }
+                        // The window gets the keyboard only once it is shown: the name first, or the
+                        // password when the name is already there
+                        Timer {
+                            interval: 150
+                            repeat: true
+                            running: !root.busy && !user.field.activeFocus && !pass.field.activeFocus
+                            onTriggered: (user.text === "" ? user : pass).field.forceActiveFocus()
+                        }
 
-            Row {
-                spacing: Theme.space2
-                IconButton { iconName: "moon"; onClicked: Quickshell.execDetached(["systemctl", "suspend"]) }
-                IconButton { iconName: "rotate-cw"; onClicked: Quickshell.execDetached(["systemctl", "reboot"]) }
-                IconButton { iconName: "power"; danger: true; onClicked: Quickshell.execDetached(["systemctl", "poweroff"]) }
+                        Row {
+                            anchors.right: parent.right
+                            spacing: Theme.space1
+                            IconButton { iconName: "moon"; onClicked: Quickshell.execDetached(["systemctl", "suspend"]) }
+                            IconButton { iconName: "rotate-cw"; onClicked: Quickshell.execDetached(["systemctl", "reboot"]) }
+                            IconButton { iconName: "power"; danger: true; onClicked: Quickshell.execDetached(["systemctl", "poweroff"]) }
+                        }
+                    }
+                }
             }
         }
 

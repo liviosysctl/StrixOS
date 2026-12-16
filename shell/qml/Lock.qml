@@ -1,5 +1,7 @@
-// The lock screen (LockScreen in StrixUI, left layout). Every lock shows another god than the
-// desktop and the lock before; after unlocking the desktop's theme comes back from ThemeFile.
+// The lock screen (LockScreen in StrixUI, left layout). Every lock shows another plate of the album
+// than the desktop and the lock before (in the album of the gods, another god), with the lens where
+// the desktop has it, which thinks while the password is checked. The password and the way out
+// stand on a plate of frosted glass. After unlocking the desktop's plate comes back from ThemeFile.
 // Locked by `loginctl lock-session` (Super Escape, hypridle) through ipc: lock lock.
 // What plays can be paused or skipped from the corner without unlocking.
 // The password goes to PAM, service strix-lock.
@@ -16,7 +18,7 @@ Scope {
 
     /// ThemeFile of the shell, read again after unlocking
     property var themeFile
-    property string lastGod: ""
+    property string lastPlate: ""
     property string password: ""
     property string error: ""
     property int tries: 0
@@ -40,10 +42,15 @@ Scope {
 
     function lock() {
         if (sessionLock.locked) return
-        const choices = Theme.order.filter(g => g !== Theme.current && g !== root.lastGod)
-        const god = choices[Math.floor(Math.random() * choices.length)]
-        root.lastGod = god
-        Theme.preview(god)
+        // Another plate of the album on the desktop, in its colours: in the album of the gods,
+        // another god
+        const album = Theme.albums[Theme.album]
+        const choices = album ? album.plates.filter(p => p.id !== Theme.plate && p.id !== root.lastPlate) : []
+        if (choices.length > 0) {
+            const plate = choices[Math.floor(Math.random() * choices.length)]
+            root.lastPlate = plate.id
+            Theme.show(Theme.album, plate.id)
+        }
         root.error = ""
         root.tries = 0
         root.password = ""
@@ -136,11 +143,31 @@ Scope {
                 // the size of the screen, as behind the desktop (Background), which shows the
                 // same god meanwhile: the two share one picture
                 Wallpaper {
+                    id: wall
                     anchors.fill: parent
-                    dim: true
-                    sourceSize: Qt.size(Math.ceil(surface.screen.width * surface.screen.devicePixelRatio),
-                        Math.ceil(surface.screen.height * surface.screen.devicePixelRatio))
+                    sourceSize: surface.screen ? Qt.size(Math.ceil(surface.screen.width * surface.screen.devicePixelRatio),
+                        Math.ceil(surface.screen.height * surface.screen.devicePixelRatio)) : Qt.size(0, 0)
                     NumberAnimation on scale { from: 1.04; to: 1; duration: Theme.durReveal; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+                }
+
+                // The left of the plate darker, so the column reads on any plate
+                Rectangle {
+                    anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+                    width: parent.width * 0.5
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0; color: Theme.alpha(Theme.background, 0.62) }
+                        GradientStop { position: 1; color: "transparent" }
+                    }
+                }
+
+                // The lens of the desktop, where it stands there: it thinks while the password is
+                // checked. The gods carry their ring in the picture
+                Lens {
+                    area: wall
+                    source: wall.source
+                    visible: !!Theme.aboutPlate && !Theme.aboutPlate.light
+                    mode: root.busy ? "think" : "rest"
                 }
 
                 // Beside the column, which would lay it out
@@ -197,41 +224,64 @@ Scope {
 
                     Item { width: 1; height: Theme.space4 }
 
-                    TextField {
-                        id: field
+                    // The password and the way out, on a plate of frosted glass
+                    Item {
+                        id: pass
                         width: parent.width
-                        shape: "line"
-                        echoMode: TextInput.Password
-                        placeholderText: root.wait > 0 ? "Try again in " + root.wait + " s" : "Password"
-                        enabled: !root.busy && root.wait === 0
-                        error: root.error
-                        // The surface gets the keyboard only once it is shown, and a disabled field
-                        // loses focus while PAM checks: take it back whenever it is missing
-                        Timer {
-                            interval: 150
-                            repeat: true
-                            running: sessionLock.locked && field.enabled && !field.field.activeFocus
-                            onTriggered: field.field.forceActiveFocus()
+                        height: passPlate.height
+                        Entrance { delay: Theme.stagger * 7 }
+                        Frost {
+                            anchors.fill: parent
+                            source: wall.source
+                            area: wall
+                            at: Qt.point(column.x + pass.x, column.y + pass.y)
+                            radius: passPlate.radius
                         }
-                        Binding { target: root; property: "fieldReady"; value: field.field.activeFocus && field.enabled }
-                        onAccepted: {
-                            root.tryUnlock(field.text)
-                            field.text = ""
+                        Surface {
+                            id: passPlate
+                            width: parent.width
+                            height: passColumn.implicitHeight + 2 * inset
+                            inset: Theme.space2
+                            Column {
+                                id: passColumn
+                                x: passPlate.inset
+                                y: passPlate.inset
+                                width: parent.width - 2 * passPlate.inset
+                                spacing: Theme.space2
+                                TextField {
+                                    id: field
+                                    width: parent.width
+                                    echoMode: TextInput.Password
+                                    placeholderText: root.wait > 0 ? "Try again in " + root.wait + " s" : "Password"
+                                    enabled: !root.busy && root.wait === 0
+                                    error: root.error
+                                    // The surface gets the keyboard only once it is shown, and a disabled field
+                                    // loses focus while PAM checks: take it back whenever it is missing
+                                    Timer {
+                                        interval: 150
+                                        repeat: true
+                                        running: sessionLock.locked && field.enabled && !field.field.activeFocus
+                                        onTriggered: field.field.forceActiveFocus()
+                                    }
+                                    Binding { target: root; property: "fieldReady"; value: field.field.activeFocus && field.enabled }
+                                    onAccepted: {
+                                        root.tryUnlock(field.text)
+                                        field.text = ""
+                                    }
+                                    Connections {
+                                        target: root
+                                        function onErrorChanged() { if (root.error !== "") field.shake() }
+                                    }
+                                }
+                                Row {
+                                    anchors.right: parent.right
+                                    spacing: Theme.space1
+                                    IconButton { iconName: "moon"; onClicked: Quickshell.execDetached(["systemctl", "suspend"]) }
+                                    IconButton { iconName: "rotate-cw"; onClicked: Quickshell.execDetached(["systemctl", "reboot"]) }
+                                    IconButton { iconName: "power"; danger: true; onClicked: Quickshell.execDetached(["systemctl", "poweroff"]) }
+                                }
+                            }
                         }
-                        Connections {
-                            target: root
-                            function onErrorChanged() { if (root.error !== "") field.shake() }
-                        }
-                    }
-
-                    Entrance { target: field; delay: Theme.stagger * 7 }
-
-                    Row {
-                        Entrance { delay: Theme.stagger * 8 }
-                        spacing: Theme.space2
-                        IconButton { iconName: "moon"; onClicked: Quickshell.execDetached(["systemctl", "suspend"]) }
-                        IconButton { iconName: "rotate-cw"; onClicked: Quickshell.execDetached(["systemctl", "reboot"]) }
-                        IconButton { iconName: "power"; danger: true; onClicked: Quickshell.execDetached(["systemctl", "poweroff"]) }
                     }
                 }
 
