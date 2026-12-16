@@ -24,6 +24,7 @@ in
     ./files.nix
     ./printing.nix
     ./passwords.nix
+    ./proton.nix
     ./update-check.nix
     ./ghostty.nix
     ./claude-code.nix
