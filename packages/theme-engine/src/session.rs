@@ -2,9 +2,12 @@
 //!
 //! The theme chosen by hand (`theme set`, root) stays the stored choice of the
 //! machine, with the boot splash and the EFI variable. On top of it the session
-//! changes its own theme every period (10 minutes) to another god, unless the
-//! theme is kept (Q14: only the runtime theme moves; Q15: only the themes of the
-//! distribution take part). A guest theme (`GUEST_THEME`, a theme folder outside the catalog)
+//! changes every period (10 minutes), unless what it shows is kept (Q14: only the
+//! runtime theme moves; Q15: only the themes of the distribution take part). It
+//! shows a plate of an album (`ALBUMS_FILE`): a wallpaper and the theme it is shown
+//! in. The change turns to another plate of the album, so in an album whose plates
+//! share a theme only the picture changes, and in the album of the gods the god does.
+//! A theme chosen by name shows the plate of that god; without albums the themes turn. A guest theme (`GUEST_THEME`, a theme folder outside the catalog)
 //! is shown instead for as long as a client says it is visited: the shell does on the desktop
 //! left of the first one, which has a look of its own. The god underneath stays the session's
 //! theme and its clock stands still meanwhile. The session writes its colors into its own folder
@@ -23,10 +26,12 @@
 //! {"id": 6, "method": "variant", "params": {"variant": "light"}}  light or dark, for every theme
 //! {"id": 7, "method": "effect", "params": {"effect": false}}  the marbling of the terminal
 //! {"id": 8, "method": "visit", "params": {"visit": true}}     the guest theme while true
+//! {"id": 9, "method": "plate", "params": {"album": "nocturne", "plate": "tower"}}
 //! {"event": "changed", "data": <state>}                after every change
 //! ```
 
 use crate::adapters;
+use crate::albums::Albums;
 use crate::browser::Browser;
 use crate::shader;
 use crate::system;
@@ -122,6 +127,8 @@ pub struct Settings {
     pub default_theme: String,
     /// The ids of the themes that take part in the cycle: the gods
     pub cycle: Vec<String>,
+    /// albums.json of the design system (ALBUMS_FILE): the plates the session turns
+    pub albums_file: Option<PathBuf>,
     /// The folder of the guest theme (GUEST_THEME): no part of the catalog, so it is in no
     /// picker and no cycle
     pub guest: Option<PathBuf>,
@@ -150,6 +157,10 @@ pub struct Session {
     pub catalog: Catalog,
     pub theme: String,
     pub variant: String,
+    pub albums: Albums,
+    /// The album and the plate on the desktop; empty where the theme has no plate in any album
+    pub album: String,
+    pub plate: String,
     /// The machine's choice when the session last looked
     pub system: String,
     /// The variant the user asked for (light or dark): every theme that has it is shown in it
@@ -166,8 +177,9 @@ pub struct Session {
 impl Session {
     pub fn new(settings: Settings) -> Result<Session, String> {
         let catalog = Catalog::load(&settings.themes_dir)?;
-        let (kept, wish, effect) = read_state(&settings.state_file);
-        let cycle = Cycle::new(settings.period, kept);
+        let stored = read_state(&settings.state_file);
+        let cycle = Cycle::new(settings.period, stored.kept);
+        let albums = Albums::load(settings.albums_file.as_deref());
         let guest = settings
             .guest
             .as_ref()
@@ -183,15 +195,19 @@ impl Session {
             catalog,
             theme: String::new(),
             variant: String::new(),
+            albums,
+            album: String::new(),
+            plate: String::new(),
             system: String::new(),
-            wish,
+            wish: stored.wish.clone(),
             cycle,
-            effect,
+            effect: stored.effect,
             guest,
             visiting: false,
         };
         let system = session.system_choice();
         session.adopt(&system)?;
+        session.resume(&stored)?;
         Ok(session)
     }
 
@@ -226,7 +242,92 @@ impl Session {
         let (theme_id, variant_id) = (theme.id.clone(), variant.id.clone());
         self.theme = theme_id;
         self.variant = variant_id;
+        self.follow();
         self.cycle.restart();
+        self.store()?;
+        self.write()
+    }
+
+    /// The plate that goes with a theme chosen by name: the god's own plate where he has one,
+    /// else the plate on the desktop if it is shown in that theme, else the first of its album
+    /// that is, else none
+    fn follow(&mut self) {
+        let theme = self.theme.clone();
+        let (album, plate) = if let Some(album) = self.albums.of_theme(&theme) {
+            (album.id.clone(), theme)
+        } else if self
+            .albums
+            .plate(&self.album, &self.plate)
+            .is_some_and(|p| p.theme == theme)
+        {
+            return;
+        } else if let Some(plate) = self
+            .albums
+            .album(&self.album)
+            .and_then(|a| a.first_in(&theme))
+        {
+            (self.album.clone(), plate.id.clone())
+        } else {
+            (String::new(), String::new())
+        };
+        self.album = album;
+        self.plate = plate;
+    }
+
+    /// Where the session left off. The plate it stored comes back, in its own theme, unless the
+    /// machine's choice changed since: then that choice stands. A session that never stored a
+    /// plate shows the default album, the first of the distribution: its plate in the machine's
+    /// theme, else its first plate in that plate's theme. A theme that is kept or comes from a
+    /// repository stays as it is.
+    fn resume(&mut self, stored: &Stored) -> Result<(), String> {
+        let found = if stored.album.is_empty() {
+            let own = self.settings.cycle.contains(&self.theme) && !self.cycle.kept;
+            self.albums.0.first().and_then(|default| {
+                let plate = default
+                    .first_in(&self.theme)
+                    .or_else(|| default.plates.first().filter(|_| own))?;
+                Some((default.id.clone(), plate.id.clone()))
+            })
+        } else if stored.system.is_empty() || stored.system == self.system {
+            self.albums
+                .plate(&stored.album, &stored.plate)
+                .map(|p| (stored.album.clone(), p.id.clone()))
+        } else {
+            None
+        };
+        if let Some((album, plate)) = found
+            && (album.as_str(), plate.as_str()) != (self.album.as_str(), self.plate.as_str())
+            && self.place(&album, &plate).is_ok()
+        {
+            self.store()?;
+            self.write()?;
+        }
+        Ok(())
+    }
+
+    /// Puts a plate of an album on the desktop, in the theme it names
+    fn place(&mut self, album: &str, plate: &str) -> Result<(), String> {
+        let theme = self
+            .albums
+            .plate(album, plate)
+            .map(|p| p.theme.clone())
+            .ok_or_else(|| format!("the album \"{album}\" has no plate \"{plate}\""))?;
+        let (theme_id, variant_id) = {
+            let (theme, variant) = self.resolve(&self.wished(&theme))?;
+            (theme.id.clone(), variant.id.clone())
+        };
+        self.theme = theme_id;
+        self.variant = variant_id;
+        self.album = album.to_string();
+        self.plate = plate.to_string();
+        Ok(())
+    }
+
+    /// Shows a plate of an album, in the theme it names, and starts a new period
+    pub fn show_plate(&mut self, album: &str, plate: &str) -> Result<(), String> {
+        self.place(album, plate)?;
+        self.cycle.restart();
+        self.store()?;
         self.write()
     }
 
@@ -257,6 +358,7 @@ impl Session {
             self.settings.prompt.as_deref(),
             &self.settings.browser,
             self.effect,
+            (!self.visiting && !self.plate.is_empty()).then_some((&self.album, &self.plate)),
         )?;
         self.run_hook();
         Ok(())
@@ -350,8 +452,22 @@ impl Session {
         ids
     }
 
-    /// Another god now
+    /// Another plate of the album now; where the session has no album, another god
     pub fn next(&mut self, pick: &mut impl FnMut(usize) -> usize) -> Result<bool, String> {
+        if let Some(album) = self.albums.album(&self.album) {
+            let plates: Vec<String> = album
+                .plates
+                .iter()
+                .filter(|p| self.catalog.theme(&p.theme).is_some())
+                .map(|p| p.id.clone())
+                .collect();
+            let Some(plate) = other(&plates, &self.plate, pick).map(String::from) else {
+                return Ok(false);
+            };
+            let album = album.id.clone();
+            self.show_plate(&album, &plate)?;
+            return Ok(true);
+        }
         let ids: Vec<String> = self
             .cycle_ids()
             .into_iter()
@@ -377,12 +493,15 @@ impl Session {
         self.write()
     }
 
-    /// Writes what the session remembers: the keep flag, the variant the user asked for and
-    /// whether the terminal has its effect
+    /// Writes what the session remembers: the keep flag, the variant the user asked for, whether
+    /// the terminal has its effect, the plate on the desktop and the machine's choice it saw
     fn store(&self) -> Result<(), String> {
         let text = format!(
             "{}\n",
-            json!({ "keep": self.cycle.kept, "variant": self.wish, "effect": self.effect })
+            json!({
+                "keep": self.cycle.kept, "variant": self.wish, "effect": self.effect,
+                "album": self.album, "plate": self.plate, "system": self.system,
+            })
         );
         if let Some(dir) = self.settings.state_file.parent() {
             fs::create_dir_all(dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
@@ -464,6 +583,8 @@ impl Session {
         json!({
             "theme": self.theme,
             "variant": self.variant,
+            "album": self.album,
+            "plate": self.plate,
             "system": self.system,
             "keep": self.cycle.kept,
             "effect": self.effect,
@@ -487,6 +608,11 @@ impl Session {
             "state" => false,
             "preview" => {
                 self.show(text("theme")?)?;
+                self.store()?;
+                true
+            }
+            "plate" => {
+                self.show_plate(text("album")?, text("plate")?)?;
                 true
             }
             "set" => {
@@ -530,24 +656,39 @@ impl Session {
     }
 }
 
-/// The keep flag, the wished variant and the effect of the terminal (on unless turned off) from
-/// the state file
-fn read_state(file: &Path) -> (bool, Option<String>, bool) {
+/// What the state file remembers
+struct Stored {
+    kept: bool,
+    wish: Option<String>,
+    /// The effect of the terminal, on unless turned off
+    effect: bool,
+    album: String,
+    plate: String,
+    /// The machine's choice when the plate was stored
+    system: String,
+}
+
+fn read_state(file: &Path) -> Stored {
     let state = fs::read_to_string(file)
         .ok()
         .and_then(|text| serde_json::from_str::<Value>(&text).ok());
     let get = |key: &str| state.as_ref().and_then(|v| v.get(key));
-    (
-        get("keep").and_then(Value::as_bool).unwrap_or(false),
-        get("variant").and_then(Value::as_str).map(String::from),
-        get("effect").and_then(Value::as_bool).unwrap_or(true),
-    )
+    let text = |key: &str| get(key).and_then(Value::as_str).map(String::from);
+    Stored {
+        kept: get("keep").and_then(Value::as_bool).unwrap_or(false),
+        wish: text("variant"),
+        effect: get("effect").and_then(Value::as_bool).unwrap_or(true),
+        album: text("album").unwrap_or_default(),
+        plate: text("plate").unwrap_or_default(),
+        system: text("system").unwrap_or_default(),
+    }
 }
 
 /// tokens.json, hyprland.lua, ghostty (with the effect of the terminal, ghostty.glsl, when
 /// `effect`, and the see-through selection, ghostty-selection.glsl), btop.theme, the GTK and Zen files, mpv.conf, lazygit.yml, the palettes of Qt
 /// (qt6.conf, qt5.conf), shell.sh and, with the prompt's configuration `prompt`, starship.toml
 /// for one theme; tokens.json last, so whoever watches it finds the others already new
+/// `plate` is the album and the plate on the desktop; tokens.json names them for the shell
 pub fn write_output(
     dir: &Path,
     theme: &Theme,
@@ -555,11 +696,16 @@ pub fn write_output(
     prompt: Option<&Path>,
     browser: &[PathBuf],
     effect: bool,
+    plate: Option<(&String, &String)>,
 ) -> Result<(), String> {
     let browser = Browser::read(browser);
-    let tokens = serde_json::to_string_pretty(&adapters::tokens(theme, variant))
-        .map_err(|e| e.to_string())?
-        + "\n";
+    let mut tokens = adapters::tokens(theme, variant);
+    // The plate on the desktop, for the shell: which picture of which album
+    if let (Some((album, plate)), Some(map)) = (plate, tokens.as_object_mut()) {
+        map.insert("album".into(), json!(album));
+        map.insert("plate".into(), json!(plate));
+    }
+    let tokens = serde_json::to_string_pretty(&tokens).map_err(|e| e.to_string())? + "\n";
     let shader = dir.join("ghostty.glsl");
     let selection = dir.join("ghostty-selection.glsl");
     let mut ghostty = adapters::ghostty(theme, variant);
@@ -840,6 +986,7 @@ mod tests {
             selection_file: Some(base.join("selection")),
             default_theme: "saturnus".into(),
             cycle: vec!["apollo".into(), "janus".into(), "saturnus".into()],
+            albums_file: None,
             guest: None,
             repos_file: Some(base.join("repos/themes.json")),
             dir: base.join("session"),
@@ -856,6 +1003,101 @@ mod tests {
 
     fn first(_: usize) -> usize {
         0
+    }
+
+    const ALBUMS: &str = r#"[
+      { "id": "nocturne", "name": "Nocturne", "plates": [
+        { "id": "battersea", "theme": "saturnus" }, { "id": "trees", "theme": "saturnus" },
+        { "id": "tower", "theme": "saturnus" } ] },
+      { "id": "gods", "name": "The gods", "plates": [
+        { "id": "apollo", "theme": "apollo" }, { "id": "janus", "theme": "janus" },
+        { "id": "saturnus", "theme": "saturnus" } ] }
+    ]"#;
+
+    fn with_albums(base: &Path) -> Settings {
+        let mut s = settings(base);
+        fs::write(base.join("albums.json"), ALBUMS).unwrap();
+        s.albums_file = Some(base.join("albums.json"));
+        s
+    }
+
+    fn shown(session: &Session) -> (&str, &str, &str) {
+        (&session.theme, &session.album, &session.plate)
+    }
+
+    #[test]
+    fn the_session_shows_a_plate_of_an_album_and_turns_the_plates() {
+        let base = scratch("albums");
+        let mut session = Session::new(with_albums(&base)).unwrap();
+        assert_eq!(shown(&session), ("saturnus", "nocturne", "battersea"));
+        let tokens = fs::read_to_string(base.join("session/tokens.json")).unwrap();
+        assert!(tokens.contains("\"album\": \"nocturne\""), "{tokens}");
+        assert!(tokens.contains("\"plate\": \"battersea\""), "{tokens}");
+        // The change turns the plate; the theme stays where the plates share it
+        assert!(session.tick(Duration::from_secs(600), &mut first).unwrap());
+        assert_eq!(shown(&session), ("saturnus", "nocturne", "trees"));
+        // A god chosen by name shows his own plate, and the change then turns the gods
+        session
+            .handle("preview", &json!({ "theme": "janus" }))
+            .unwrap();
+        assert_eq!(shown(&session), ("janus", "gods", "janus"));
+        assert!(session.next(&mut first).unwrap());
+        assert_eq!(shown(&session), ("apollo", "gods", "apollo"));
+        // A plate chosen in the picker comes in the theme it names
+        let (state, changed) = session
+            .handle("plate", &json!({ "album": "nocturne", "plate": "tower" }))
+            .unwrap();
+        assert!(changed);
+        assert_eq!(state["album"], "nocturne");
+        assert_eq!(state["plate"], "tower");
+        assert_eq!(state["theme"], "saturnus");
+        assert!(
+            session
+                .handle("plate", &json!({ "album": "nocturne", "plate": "nowhere" }))
+                .is_err()
+        );
+        // The next session takes the plate up again
+        let again = Session::new(with_albums(&base)).unwrap();
+        assert_eq!(shown(&again), ("saturnus", "nocturne", "tower"));
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn a_first_session_shows_the_default_album_and_a_stored_plate_comes_back() {
+        let base = scratch("albums-system");
+        fs::write(base.join("selection"), "janus\n").unwrap();
+        // The machine says Janus and the session never stored a plate: the default album is
+        // shown, in the colours of its own plate
+        let mut session = Session::new(with_albums(&base)).unwrap();
+        assert_eq!(shown(&session), ("saturnus", "nocturne", "battersea"));
+        session
+            .handle("plate", &json!({ "album": "nocturne", "plate": "trees" }))
+            .unwrap();
+        // The machine still says Janus when the next session starts: the stored plate comes back
+        let again = Session::new(with_albums(&base)).unwrap();
+        assert_eq!(shown(&again), ("saturnus", "nocturne", "trees"));
+        // A god chosen by name is remembered the same way
+        let mut session = again;
+        session.show("apollo").unwrap();
+        let again = Session::new(with_albums(&base)).unwrap();
+        assert_eq!(shown(&again), ("apollo", "gods", "apollo"));
+        // The machine's choice changed while nobody was logged in: it stands
+        fs::write(base.join("selection"), "saturnus\n").unwrap();
+        let again = Session::new(with_albums(&base)).unwrap();
+        assert_eq!(shown(&again), ("saturnus", "gods", "saturnus"));
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn a_kept_theme_stays_when_the_albums_arrive() {
+        let base = scratch("albums-kept");
+        fs::write(base.join("selection"), "janus\n").unwrap();
+        let settings = with_albums(&base);
+        fs::create_dir_all(settings.state_file.parent().unwrap()).unwrap();
+        fs::write(&settings.state_file, "{\"keep\": true}\n").unwrap();
+        let session = Session::new(settings).unwrap();
+        assert_eq!(shown(&session), ("janus", "gods", "janus"));
+        let _ = fs::remove_dir_all(&base);
     }
 
     #[test]

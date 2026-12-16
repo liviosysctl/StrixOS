@@ -4,6 +4,7 @@
 //! program itself knows nothing about the distribution it runs in.
 
 mod adapters;
+mod albums;
 mod browser;
 mod color;
 mod completion;
@@ -1082,6 +1083,7 @@ fn session_settings(config: &Config) -> Result<session::Settings, String> {
         selection_file: config.state_dir.as_ref().map(|d| d.join("selection")),
         default_theme: Config::require(&config.default_theme, "DEFAULT_THEME")?.clone(),
         cycle: builtin_ids(config)?,
+        albums_file: text("ALBUMS_FILE").map(PathBuf::from),
         guest: text("GUEST_THEME").map(PathBuf::from),
         repos_file: config.repos_file.clone(),
         dir: PathBuf::from(need("SESSION_DIR")?),

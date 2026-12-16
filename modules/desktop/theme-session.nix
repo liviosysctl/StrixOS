@@ -1,5 +1,6 @@
 # The session has its own theme on top of the machine's (Q14): the user service
-# <id>-theme-session (`<id>-theme session`) shows another god every 10 minutes unless kept,
+# <id>-theme-session (`<id>-theme session`) shows another plate of its album every 10 minutes
+# unless kept (the default album of StrixUI at first; in the album of the gods, another god),
 # writes tokens.json, hyprland.lua, ghostty, btop.theme, starship.toml and the files for GTK and
 # Zen into $XDG_RUNTIME_DIR/<id>/theme and reloads Hyprland, Ghostty and btop; the folders of
 # Files and the pointer take the god's colours (built per god, picked by the hook). Choosing a theme
@@ -104,7 +105,7 @@ in
       type = lib.types.strMatching "[0-9]+s";
       default = tokenCycle;
       defaultText = lib.literalExpression ''"600s" (theme-cycle of StrixUI)'';
-      description = "How often the session moves on to another god, unless the theme is kept.";
+      description = "How often the session moves on to another plate of its album, unless it is kept.";
     };
   };
 
@@ -115,10 +116,10 @@ in
       cursorThemes
     ];
 
-    # The session's theme (Q14, Q15): its own colors, another god every period unless kept, the
+    # The session's theme (Q14, Q15): its own colors, another plate every period unless kept, the
     # socket for the theme picker
     systemd.user.services."${id}-theme-session" = {
-      description = "The theme of the session: another god every ${cyclePeriod} unless kept";
+      description = "The theme of the session: another plate of its album every ${cyclePeriod} unless kept";
       partOf = [ "graphical-session.target" ];
       after = [ "graphical-session.target" ];
       wantedBy = [ "graphical-session.target" ];
@@ -128,6 +129,8 @@ in
         SESSION_STATE = "%S/${id}/theme-session.json";
         SESSION_SOCKET = "%t/${id}/theme.sock";
         CYCLE_PERIOD = cyclePeriod;
+        # The albums of the design system: the plates the session turns
+        ALBUMS_FILE = "${distroFlake.inputs.strixui}/design-system/albums.json";
         SESSION_HOOK = "${sessionHook}";
         PKEXEC = "/run/wrappers/bin/pkexec";
         THEME_COMMAND = themeCommand;
