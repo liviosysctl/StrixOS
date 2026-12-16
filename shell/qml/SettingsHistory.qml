@@ -44,7 +44,6 @@ Column {
         onFileChanged: if (page.active) read.running = true
     }
 
-    Label { textStyle: "title"; color: Theme.text; text: "History" }
     Label {
         width: parent.width
         wrapMode: Text.WordWrap

@@ -202,7 +202,6 @@ Column {
         else run(["strix-keys", "delete", name], "", (code, out, err) => done(code === 0 ? "" : err))
     }
 
-    Label { textStyle: "title"; color: Theme.text; text: "Keys" }
     Label {
         width: parent.width
         wrapMode: Text.WordWrap

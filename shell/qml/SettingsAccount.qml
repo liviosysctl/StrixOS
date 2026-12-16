@@ -46,7 +46,6 @@ Column {
         command: ["git", "config", "--global", "user.email"]
         stdout: StdioCollector { onStreamFinished: { page.gitEmail = text.trim(); email.text = page.gitEmail } }
     }
-    Label { textStyle: "title"; color: Theme.text; text: "Account" }
 
     SettingRow {
         width: parent.width

@@ -1,8 +1,10 @@
 // Settings (12-desktop, step 12): a window with a first page that lists every page in three groups
 // (Personal: Themes, Hotkeys, Default apps, Account, Keys; Devices: Network, Bluetooth, Phone,
 // Display, Sound, Input, Printers; System: Power, Date and time, Storage, Backup, Versions, History,
-// About); each page but About is its own file. The pages stand in a column of a readable width in
-// the middle of the window.
+// About); each page but About is its own file. A page stands in a column of a readable width: its
+// head (PageHead: the state of the page, large, where it has one, else its name) and under it the
+// page on a plate of glass. The list of the pages is a plate at the side; the first page has them
+// as cards.
 // Opened by strix-settings [PAGE [ROW]] (ipc: settings open), from Search or the system menu.
 // What needs root runs in Ghostty with sudo (asRoot), where the progress stays readable.
 import QtQuick
@@ -65,8 +67,8 @@ Scope {
         // The hand over what can be pressed, as on every clickable part of the shell
         HoverHandler { cursorShape: Qt.PointingHandCursor }
 
-        implicitHeight: Theme.control + 2 * Theme.space3
-        padding: Theme.space3
+        implicitHeight: Theme.control + 2 * Theme.space4
+        padding: Theme.space4
         hoverEnabled: true
         focusPolicy: Qt.StrongFocus
 
@@ -86,12 +88,13 @@ Scope {
             }
         }
 
-        background: Rectangle {
-            radius: Theme.radiusMd
-            color: link.down ? Theme.surfaceSunken : link.hovered ? Theme.surfaceRaised : "transparent"
-            Behavior on color { ColorAnimation { duration: Theme.durFast } }
+        // A card of glass, raised under the pointer
+        background: Surface {
+            id: card
+            elevation: "none"
+            tint: link.down ? Theme.surfaceSunken : link.hovered ? Theme.surfaceRaised : Theme.surface
             // A press nearby runs past it
-            Echo { radius: parent.radius }
+            Echo { radius: card.radius }
             FocusRing { target: link }
         }
     }
@@ -147,8 +150,8 @@ Scope {
         FloatingWindow {
             visible: root.open
             title: "Settings"
-            implicitWidth: 920
-            implicitHeight: 620
+            implicitWidth: 960
+            implicitHeight: 660
             // Smoked glass: the compositor blurs what lies behind the window
             color: Theme.smoke(Theme.surface)
             onVisibleChanged: if (!visible) root.open = false
@@ -160,15 +163,24 @@ Scope {
                 Row {
                     anchors.fill: parent
 
-                    // The pages; the first page has them as cards instead
-                    Rectangle {
+                    // The pages, on a plate at the side; the first page has them as cards instead
+                    Item {
                         visible: root.page !== "home"
-                        width: 220
+                        width: 220 + Theme.space3
                         height: parent.height
-                        // A well in the glass of the window, as the cards are
-                        color: Theme.alpha(Theme.text, 0.04)
+                        Surface {
+                            id: side
+                            x: Theme.space3
+                            y: Theme.space3
+                            width: 220
+                            height: parent.height - 2 * Theme.space3
+                            elevation: "none"
+                            inset: Theme.space2
+                        }
                         Column {
-                            anchors { fill: parent; margins: Theme.space2 }
+                            x: side.x + side.inset
+                            y: side.y + side.inset
+                            width: side.width - 2 * side.inset
                             spacing: Theme.space1
                             // The title leads back to the first page
                             Label {
@@ -227,10 +239,24 @@ Scope {
                     }
 
                     Flickable {
-                        width: parent.width - (root.page !== "home" ? 220 : 0)
+                        id: flick
+                        width: parent.width - (root.page !== "home" ? 220 + Theme.space3 : 0)
                         height: parent.height
                         contentHeight: content.implicitHeight + 2 * Theme.space5
                         clip: true
+
+                        // The plate the page stands on: from under its head to its end, a step wider
+                        // than the column on each side. It moves with the page as it comes in
+                        Surface {
+                            visible: root.page !== "home"
+                            x: content.x - Theme.space4
+                            y: content.y + head.height + Theme.space2
+                            width: content.width + 2 * Theme.space4
+                            height: content.height - head.height - Theme.space2 + Theme.space3
+                            elevation: "none"
+                            opacity: content.opacity
+                            transform: Translate { y: pageShift.y }
+                        }
 
                         // Beside the page, which is a Column that would lay it out
                         Engrave { id: pageCut; target: content; duration: Theme.durReveal }
@@ -261,8 +287,22 @@ Scope {
                                 NumberAnimation { target: pageShift; property: "y"; from: pageIn.direction * Theme.space3; to: 0; duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
                                 NumberAnimation { target: content; property: "opacity"; from: 0; to: 1; duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
                             }
-                            width: Math.min(parent.width - 2 * Theme.space5, root.measure)
-                            spacing: Theme.space4
+                            width: Math.min(parent.width - 2 * Theme.space6, root.measure)
+                            // Between the head and the page: the page begins a step inside its plate
+                            spacing: Theme.space5
+
+                            // The head of the page: its state, large, where it tells one, else its name
+                            PageHead {
+                                id: head
+                                width: parent.width
+                                readonly property var about: root.pages.find(p => p.id === root.page)
+                                    || { title: "Settings", about: root.version + ". Search finds every single setting by its name." }
+                                readonly property Item now: ({ themes: themesPage, network: networkPage, bluetooth: bluetoothPage, sound: soundPage, power: powerPage, time: timePage })[root.page] || null
+                                readonly property string told: now && now.reading ? now.reading : ""
+                                reading: told || about.title
+                                unit: told && now.unit ? now.unit : ""
+                                caption: told ? (now.caption || about.title) : about.about
+                            }
 
                             // ------------------------------------------------ the first page
                             // The text stands on the line of the symbols; the ground of a page under the
@@ -272,18 +312,6 @@ Scope {
                                 width: parent.width
                                 spacing: Theme.space5
 
-                                Column {
-                                    x: Theme.space3
-                                    width: parent.width - Theme.space3
-                                    Label { textStyle: "title"; color: Theme.text; text: "Settings" }
-                                    Label {
-                                        width: parent.width
-                                        textStyle: "caption"
-                                        color: Theme.textMuted
-                                        text: root.version + ". Search finds every single setting by its name."
-                                    }
-                                }
-
                                 Repeater {
                                     model: root.groups
                                     Column {
@@ -291,12 +319,13 @@ Scope {
                                         required property var modelData
                                         width: parent.width
                                         spacing: Theme.space1
-                                        Label { x: Theme.space3; textStyle: "aside"; color: Theme.textMuted; text: group.modelData.title }
+                                        Label { textStyle: "aside"; color: Theme.textMuted; text: group.modelData.title; bottomPadding: Theme.space1 }
                                         Grid {
                                             id: links
                                             width: parent.width
                                             columns: 2
                                             columnSpacing: Theme.space3
+                                            rowSpacing: Theme.space3
                                             Repeater {
                                                 model: root.pages.filter(p => p.group === group.modelData.id)
                                                 PageLink {
@@ -312,6 +341,7 @@ Scope {
                             }
 
                             SettingsThemes {
+                                id: themesPage
                                 visible: root.page === "themes"
                                 active: root.open && visible
                                 width: parent.width
@@ -321,13 +351,13 @@ Scope {
                                 onReposChanged: root.repos = repos
                             }
 
-                            SettingsNetwork { visible: root.page === "network"; active: root.open && visible; width: parent.width }
-                            SettingsBluetooth { visible: root.page === "bluetooth"; active: root.open && visible; width: parent.width }
+                            SettingsNetwork { id: networkPage; visible: root.page === "network"; active: root.open && visible; width: parent.width }
+                            SettingsBluetooth { id: bluetoothPage; visible: root.page === "bluetooth"; active: root.open && visible; width: parent.width }
                             SettingsPhone { visible: root.page === "phone"; active: root.open && visible; width: parent.width }
-                            SettingsSound { visible: root.page === "sound"; width: parent.width }
+                            SettingsSound { id: soundPage; visible: root.page === "sound"; width: parent.width }
                             SettingsDisplay { visible: root.page === "display"; width: parent.width }
                             SettingsInput { visible: root.page === "input"; width: parent.width }
-                            SettingsPower { visible: root.page === "power"; active: root.open && visible; width: parent.width }
+                            SettingsPower { id: powerPage; visible: root.page === "power"; active: root.open && visible; width: parent.width }
                             SettingsHotkeys { visible: root.page === "hotkeys"; active: root.open && visible; row: root.row; width: parent.width }
                             SettingsAccount {
                                 visible: root.page === "account"
@@ -338,6 +368,7 @@ Scope {
                             }
                             SettingsKeys { visible: root.page === "keys"; active: root.open && visible; width: parent.width }
                             SettingsTime {
+                                id: timePage
                                 visible: root.page === "time"
                                 active: root.open && visible
                                 width: parent.width
@@ -372,7 +403,6 @@ Scope {
                                 width: parent.width
                                 spacing: Theme.space2
 
-                                Label { textStyle: "title"; color: Theme.text; text: "About" }
                                 Row {
                                     spacing: Theme.space4
                                     // The owl in the colours of the god shown; a click makes it blink

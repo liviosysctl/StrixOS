@@ -71,7 +71,6 @@ Column {
         })
     }
 
-    Label { textStyle: "title"; color: Theme.text; text: "Versions" }
     Label {
         width: parent.width
         wrapMode: Text.WordWrap

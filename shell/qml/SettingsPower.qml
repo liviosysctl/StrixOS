@@ -12,6 +12,12 @@ import Strix
 Column {
     id: page
 
+    /// The head of the page: how full the battery is, or the power profile without one
+    readonly property real charge: page.hasBattery ? (page.battery.percentage > 1 ? page.battery.percentage / 100 : page.battery.percentage) : 0
+    readonly property string reading: page.hasBattery ? String(Math.round(page.charge * 100)) : page.names[page.profiles.indexOf(PowerProfiles.profile)] || "Power"
+    readonly property string unit: page.hasBattery ? "%" : ""
+    readonly property string caption: page.hasBattery ? "Battery" : "Power profile"
+
     spacing: Theme.space2
 
     readonly property var battery: UPower.displayDevice
@@ -84,7 +90,6 @@ Column {
         return h > 0 ? h + " h " + m + " min" : m + " min"
     }
 
-    Label { textStyle: "title"; color: Theme.text; text: "Power" }
 
     SettingRow {
         visible: page.hasBattery

@@ -8,6 +8,13 @@ import Strix
 Column {
     id: page
 
+    /// The head of the page: the volume of the output in use
+    readonly property var sink: Pipewire.defaultAudioSink
+    readonly property bool heard: !!(page.sink && page.sink.audio)
+    readonly property string reading: !page.heard ? "None" : page.sink.audio.muted ? "Muted" : String(Math.round(page.sink.audio.volume * 100))
+    readonly property string unit: page.heard && !page.sink.audio.muted ? "%" : ""
+    readonly property string caption: page.heard ? "Volume, " + (page.sink.description || page.sink.nickname || page.sink.name) : "No output"
+
     spacing: Theme.space2
 
     readonly property var devices: Pipewire.nodes.values.filter(n => n.audio && !n.isStream)
@@ -47,7 +54,6 @@ Column {
         }
     }
 
-    Label { textStyle: "title"; color: Theme.text; text: "Sound" }
 
     Label { textStyle: "subtitle"; color: Theme.text; text: "Output" }
     Label { visible: page.outputs.length === 0; textStyle: "body"; color: Theme.textFaint; text: "No speakers or headphones found." }

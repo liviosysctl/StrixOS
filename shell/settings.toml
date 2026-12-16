@@ -120,8 +120,8 @@ words = ["version", "system", "release"]
 [[row]]
 id = "theme"
 page = "themes"
-title = "Theme"
-description = "The god the machine starts with, also on the boot splash"
+title = "Album and plate"
+description = "The album and the plate of the desktop, and the god the machine starts with"
 type = "choice"
 words = ["colours", "look", "god", "picker"]
 value = ["{id}-theme", "current"]
@@ -129,7 +129,7 @@ value = ["{id}-theme", "current"]
 [[row]]
 id = "keep"
 page = "themes"
-title = "Keep this theme"
+title = "Keep this plate"
 description = "No change to another plate every 10 minutes"
 type = "switch"
 words = ["cycle", "rotate", "change", "interval", "keep"]

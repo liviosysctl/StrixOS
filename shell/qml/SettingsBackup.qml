@@ -43,7 +43,6 @@ Column {
         return unit === 0 ? value + " bytes" : value.toFixed(1) + " " + units[unit]
     }
 
-    Label { textStyle: "title"; color: Theme.text; text: "Backup" }
     Label {
         width: parent.width
         wrapMode: Text.WordWrap

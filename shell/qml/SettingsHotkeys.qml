@@ -198,11 +198,12 @@ Column {
         }
     }
 
-    // The title, and at its right the filter and the way to a hotkey of your own
+    // The filter and the way to a hotkey of your own
     Item {
         width: parent.width
         height: Math.max(pageTitle.implicitHeight, tools.height)
-        Label { id: pageTitle; anchors.verticalCenter: parent.verticalCenter; textStyle: "title"; color: Theme.text; text: "Hotkeys" }
+        // The head of Settings names the page; the filter and the button stand at the right
+        Item { id: pageTitle; implicitHeight: Theme.control }
         Row {
             id: tools
             anchors.right: parent.right

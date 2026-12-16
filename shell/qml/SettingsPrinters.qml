@@ -28,7 +28,6 @@ Column {
     // A printer that comes or goes on the network shows up without opening the page again
     Timer { interval: 5000; repeat: true; running: page.active; onTriggered: list.running = true }
 
-    Label { textStyle: "title"; color: Theme.text; text: "Printers" }
 
     Label {
         visible: page.printers.length === 0

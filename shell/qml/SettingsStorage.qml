@@ -39,7 +39,6 @@ Column {
         return (n < 10 && i > 0 ? n.toFixed(1) : Math.round(n)) + " " + units[i]
     }
 
-    Label { textStyle: "title"; color: Theme.text; text: "Storage" }
 
     // The disk: a hair line filled in the accent as far as it is used
     Column {

@@ -183,7 +183,7 @@ fn the_top_level_and_menus() {
         &inside[..4],
         [
             "Theme picker",
-            "Keep this theme",
+            "Keep this plate",
             "Light or dark",
             "Saturnus"
         ]

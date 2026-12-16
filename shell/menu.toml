@@ -92,7 +92,7 @@ run = ["qs", "-c", "{id}", "ipc", "call", "theme", "picker"]
 
 [[action]]
 id = "keep-theme"
-title = "Keep this theme"
+title = "Keep this plate"
 group = "theme"
 symbol = "lock"
 words = ["pin", "stop", "change", "cycle", "rotate", "god"]

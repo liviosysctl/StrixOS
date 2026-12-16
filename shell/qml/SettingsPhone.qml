@@ -32,7 +32,6 @@ Column {
         }
     }
 
-    Label { textStyle: "title"; color: Theme.text; text: "Phone" }
 
     Label {
         width: parent.width

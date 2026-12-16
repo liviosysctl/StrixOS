@@ -55,7 +55,6 @@ Column {
     // After the files are written
     Timer { id: reload; interval: 300; onTriggered: Quickshell.execDetached(["hyprctl", "reload"]) }
 
-    Label { textStyle: "title"; color: Theme.text; text: "Input" }
 
     Label { textStyle: "heading"; color: Theme.text; text: "Keyboard" }
     SettingRow {

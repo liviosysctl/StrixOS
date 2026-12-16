@@ -12,6 +12,11 @@ import Strix.Shell
 Column {
     id: page
 
+    /// The head of the page: the album on the desktop and its plate
+    readonly property string reading: Theme.albums[Theme.album] ? Theme.albums[Theme.album].name : ""
+    readonly property string caption: Theme.aboutPlate ? Theme.aboutPlate.title + ", " + Theme.aboutPlate.short : ""
+    function godName(id) { return Theme.gods[id] ? Theme.gods[id].name : id }
+
     /// The window of Settings
     property var settings
     /// The theme picker of the shell
@@ -69,24 +74,23 @@ Column {
         }
     }
 
-    Label { textStyle: "title"; color: Theme.text; text: "Themes" }
 
     SettingRow {
         width: parent.width
-        title: "Theme"
+        title: "Album and plate"
         text: page.themeState
-            ? "The machine starts with " + (page.themeState.system || "").split(":")[0]
-              + "; this session shows " + page.themeState.theme
+            ? (Theme.aboutPlate ? "On the desktop: " + Theme.aboutPlate.title + " (" + Theme.aboutPlate.short + "). " : "")
+              + "The machine starts with " + page.godName((page.themeState.system || "").split(":")[0])
             : "The theme service of the session is not running"
         Button {
-            text: "Choose a theme"
+            text: "Open the picker"
             onClicked: { page.settings.open = false; if (page.picker) page.picker.show() }
         }
     }
 
     SettingRow {
         width: parent.width
-        title: "Keep this theme"
+        title: "Keep this plate"
         text: "No change to another plate every 10 minutes"
         Switch {
             checked: !!(page.themeState && page.themeState.keep)

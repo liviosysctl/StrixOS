@@ -7,6 +7,12 @@ import Strix
 Column {
     id: page
 
+    /// The head of the page: whether it is on and what is connected
+    readonly property var linked: page.adapter ? page.adapter.devices.values.filter(d => d.connected) : []
+    readonly property string reading: !page.adapter ? "None" : !page.adapter.enabled ? "Off" : page.linked.length === 1 ? page.linked[0].name : page.linked.length > 1 ? String(page.linked.length) : "On"
+    readonly property string unit: page.adapter && page.adapter.enabled && page.linked.length > 1 ? "devices" : ""
+    readonly property string caption: "Bluetooth"
+
     property bool active: false
     spacing: Theme.space2
 
@@ -18,7 +24,6 @@ Column {
     // Stop searching when the page goes away
     onActiveChanged: if (!active && page.adapter && page.adapter.discovering) page.adapter.discovering = false
 
-    Label { textStyle: "title"; color: Theme.text; text: "Bluetooth" }
 
     SettingRow {
         width: parent.width

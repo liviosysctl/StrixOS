@@ -123,7 +123,6 @@ Column {
     }
     Timer { id: again; interval: 1500; onTriggered: Hyprland.refreshMonitors() }
 
-    Label { textStyle: "title"; color: Theme.text; text: "Display" }
 
     Repeater {
         model: page.screens

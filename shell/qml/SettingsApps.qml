@@ -36,7 +36,6 @@ Column {
         set.running = true
     }
 
-    Label { textStyle: "title"; color: Theme.text; text: "Default apps" }
     Label {
         width: parent.width
         wrapMode: Text.WordWrap

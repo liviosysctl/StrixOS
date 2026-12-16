@@ -10,6 +10,11 @@ import Strix
 Column {
     id: page
 
+    /// The head of the page: the network the machine is on
+    readonly property var joined: page.wifi ? page.wifi.networks.values.find(n => n.connected) || null : null
+    readonly property string reading: page.joined ? page.joined.name : page.wired && page.wired.connected ? "Wired" : "Offline"
+    readonly property string caption: page.joined ? "Wi-Fi" : "Network"
+
     /// The page is on screen: scan for networks
     property bool active: false
     /// The name of the network that is asked for its password (pinned). The name, not the object:
@@ -51,7 +56,6 @@ Column {
         }
     }
 
-    Label { textStyle: "title"; color: Theme.text; text: "Network" }
 
     SettingRow {
         width: parent.width

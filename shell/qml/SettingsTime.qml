@@ -10,6 +10,10 @@ import Strix
 Column {
     id: page
 
+    /// The head of the page: the time and the zone it is told in
+    readonly property string reading: Qt.formatTime(clock.date, "HH:mm")
+    readonly property string caption: page.zone || "Date and time"
+
     property bool active: false
     property string zone: ""
     property bool synced: false
@@ -69,7 +73,6 @@ Column {
         change.running = true
     }
 
-    Label { textStyle: "title"; color: Theme.text; text: "Date and time" }
 
     SettingRow {
         width: parent.width
