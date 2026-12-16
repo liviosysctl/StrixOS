@@ -14,7 +14,7 @@ State :: work in progress, tested on an old laptop
 
 ![Desktop](docs/images/desktop.jpg)
 
-The look comes from [StrixUI](https://github.com/liviosysctl/StrixUI), the design system of Strix. Every Roman god is a theme with a dark and a light variant. Another god comes every 10 minutes unless you keep the one you have, and the lock screen shows a new one at every lock.
+The look comes from [StrixUI](https://github.com/liviosysctl/StrixUI), the design system of Strix. The desktop shows an album of plates: Nocturne, twelve monochrome prints, is the first, and the Roman gods are another, each god a theme with a dark and a light variant. Another plate of the album comes every 10 minutes unless you keep the one you have, and the lock screen shows another god at every lock. Widgets stand on a grid on the desktop and are put on, taken off, moved and sized there.
 
 | | |
 |---|---|
@@ -100,7 +100,7 @@ Sources and licences of every picture are in [docs/images/README.md](docs/images
 | Super Space | Search: apps, actions, settings and commands in one field |
 | Super K | The cheat sheet with every key; change them, or add your own, in Settings › Hotkeys |
 | Super V | The clipboard history |
-| Super G | The theme picker; K keeps the theme, otherwise another god comes every 10 minutes |
+| Super G | The theme picker: the albums and the gods; K keeps what is shown, otherwise another plate of the album comes every 10 minutes |
 | Super L | Light or dark: the other variant of the theme, kept for every god after it |
 | Super O | The overview: every workspace with its windows; drag a window onto another workspace |
 | Super Drag, Super RightDrag | Move or resize a window with the mouse; Super and the wheel go through the workspaces |
