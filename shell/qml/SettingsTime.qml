@@ -7,7 +7,7 @@ import Quickshell
 import Quickshell.Io
 import Strix
 
-Column {
+SettingsPage {
     id: page
 
     /// The head of the page: the time and the zone it is told in
@@ -20,14 +20,14 @@ Column {
     property bool ntp: false
     property var zones: []
     property string filter: ""
+    /// The zones the filter finds, or the one in use
+    readonly property var found: page.zones.filter(z => page.filter === "" ? z === page.zone : z.toLowerCase().indexOf(page.filter) >= 0)
     property string error: ""
     /// machine.nix names the time zone: NixOS does not let it be changed
     property bool fixed: false
 
     /// A command for the terminal of Settings
     signal run(string script)
-
-    spacing: Theme.space2
 
     function refresh() {
         status.running = true
@@ -73,82 +73,83 @@ Column {
         change.running = true
     }
 
-
-    SettingRow {
-        width: parent.width
-        title: Qt.formatDateTime(clock.date, "HH:mm, dddd d MMMM yyyy")
-        text: page.zone !== "" ? page.zone.replace(/_/g, " ") : "The time zone is not known"
-    }
-
-    SettingRow {
-        width: parent.width
-        title: "Time from the internet"
-        text: page.ntp ? (page.synced ? "On; the clock is right to the second" : "On; waiting for the network") : "Off; the clock runs by itself"
-        Switch {
-            checked: page.ntp
-            onToggled: {
-                change.command = ["timedatectl", "set-ntp", checked ? "true" : "false"]
-                change.running = true
+    SettingGroup {
+        title: "Clock"
+        SettingRow {
+            width: parent.width
+            title: Qt.formatDateTime(clock.date, "HH:mm, dddd d MMMM yyyy")
+            text: page.zone !== "" ? page.zone.replace(/_/g, " ") : "The time zone is not known"
+        }
+        SettingRow {
+            width: parent.width
+            title: "Time from the internet"
+            text: page.ntp ? (page.synced ? "On; the clock is right to the second" : "On; waiting for the network") : "Off; the clock runs by itself"
+            Switch {
+                checked: page.ntp
+                onToggled: {
+                    change.command = ["timedatectl", "set-ntp", checked ? "true" : "false"]
+                    change.running = true
+                }
             }
         }
     }
 
-    Item { width: 1; height: Theme.space4 }
-    Label { textStyle: "subtitle"; color: Theme.text; text: "Time zone" }
-
-    // Installed before Settings could change it: machine.nix holds it
-    Column {
-        visible: page.fixed
-        width: parent.width
-        spacing: Theme.space2
-        Label {
+    SettingGroup {
+        title: "Time zone"
+        aside: Pager { id: zonePages; count: page.found.length; per: 8 }
+        // Installed before Settings could change it: machine.nix holds it
+        Column {
+            visible: page.fixed
             width: parent.width
-            wrapMode: Text.WordWrap
-            textStyle: "caption"
-            color: Theme.textMuted
-            text: "The time zone is written in /etc/nixos/machine.nix, so it cannot change here. Once that line is gone, it is the machine's own and changes here at once, also on the way."
-        }
-        Button {
-            text: "Change it here from now on"
-            variant: "primary"
-            onClicked: page.run("sudo sed -i '/^[[:space:]]*time\\.timeZone[[:space:]]*=/d' /etc/nixos/machine.nix && sudo strix-rebuild switch && sudo timedatectl set-timezone " + page.zone)
-        }
-    }
-
-    Column {
-        visible: !page.fixed
-        width: parent.width
-        spacing: Theme.space2
-
-        SearchField {
-            width: parent.width
-            onTextChanged: page.filter = text.toLowerCase().replace(/ /g, "_")
-        }
-        Label {
-            visible: page.error !== ""
-            width: parent.width
-            wrapMode: Text.WordWrap
-            textStyle: "caption"
-            color: Theme.error
-            text: page.error
-        }
-        Repeater {
-            // The first 40 that match; typing finds the rest
-            model: page.zones.filter(z => page.filter === "" ? z === page.zone : z.toLowerCase().indexOf(page.filter) >= 0).slice(0, 40)
-            ListRow {
-                required property var modelData
-                width: page.width
-                text: modelData.split("/").pop().replace(/_/g, " ")
-                detail: modelData.split("/").slice(0, -1).join(" / ").replace(/_/g, " ")
-                selected: modelData === page.zone
-                onClicked: page.setZone(modelData)
+            spacing: Theme.space2
+            Label {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                textStyle: "caption"
+                color: Theme.textMuted
+                text: "The time zone is written in /etc/nixos/machine.nix, so it cannot change here. Once that line is gone, it is the machine's own and changes here at once, also on the way."
+            }
+            Button {
+                text: "Change it here from now on"
+                variant: "primary"
+                onClicked: page.run("sudo sed -i '/^[[:space:]]*time\\.timeZone[[:space:]]*=/d' /etc/nixos/machine.nix && sudo strix-rebuild switch && sudo timedatectl set-timezone " + page.zone)
             }
         }
-        Label {
-            visible: page.filter === ""
-            textStyle: "caption"
-            color: Theme.textFaint
-            text: "Type a city or a region to find its time zone."
+        Column {
+            visible: !page.fixed
+            width: parent.width
+            spacing: Theme.space2
+
+            SearchField {
+                width: parent.width
+                onTextChanged: page.filter = text.toLowerCase().replace(/ /g, "_")
+            }
+            Label {
+                visible: page.error !== ""
+                width: parent.width
+                wrapMode: Text.WordWrap
+                textStyle: "caption"
+                color: Theme.error
+                text: page.error
+            }
+            Repeater {
+                // The first 40 that match; typing finds the rest
+                model: page.found.slice(zonePages.from, zonePages.to)
+                ListRow {
+                    required property var modelData
+                    width: parent.width
+                    text: modelData.split("/").pop().replace(/_/g, " ")
+                    detail: modelData.split("/").slice(0, -1).join(" / ").replace(/_/g, " ")
+                    selected: modelData === page.zone
+                    onClicked: page.setZone(modelData)
+                }
+            }
+            Label {
+                visible: page.filter === ""
+                textStyle: "caption"
+                color: Theme.textFaint
+                text: "Type a city or a region to find its time zone."
+            }
         }
     }
 }

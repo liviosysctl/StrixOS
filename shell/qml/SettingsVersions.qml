@@ -6,10 +6,8 @@ import Quickshell
 import Quickshell.Io
 import Strix
 
-Column {
+SettingsPage {
     id: page
-
-    spacing: Theme.space2
 
     /// Reads the list while the page is shown
     property bool active: false
@@ -71,72 +69,77 @@ Column {
         })
     }
 
-    Label {
-        width: parent.width
-        wrapMode: Text.WordWrap
-        textStyle: "caption"
-        color: Theme.textFaint
-        text: "Every update and rebuild keeps the version before it. The boot menu starts them too, should the newest not start at all."
-    }
-
-    Repeater {
-        model: page.list
-        Column {
-            id: version
-            required property var modelData
-            readonly property bool open: page.shown === modelData.generation
-            width: page.width
-
-            SettingRow {
-                width: parent.width
-                last: version.open
-                title: "Generation " + version.modelData.generation + (version.modelData.current ? ", running" : "")
-                text: page.when(version.modelData.date) + " · " + version.modelData.nixosVersion
-                Row {
-                    spacing: Theme.space2
-                    Button {
-                        variant: "quiet"
-                        text: version.open ? "Hide" : "Changes"
-                        onClicked: page.show(version.modelData.generation)
-                    }
-                    Button {
-                        visible: !version.modelData.current
-                        text: "Go back"
-                        onClicked: page.run("sudo strix-generations switch " + version.modelData.generation)
-                    }
-                }
-            }
+    SettingGroup {
+        title: "Installed"
+        aside: Pager { id: versionPages; count: page.list.length; per: 8 }
+        Label {
+            width: parent.width
+            wrapMode: Text.WordWrap
+            textStyle: "caption"
+            color: Theme.textFaint
+            text: "Every update and rebuild keeps the version before it. The boot menu starts them too, should the newest not start at all."
+        }
+        Repeater {
+            model: page.list.slice(versionPages.from, versionPages.to)
             Column {
-                visible: version.open
+                id: version
+                required property var modelData
+                readonly property bool open: page.shown === modelData.generation
                 width: parent.width
-                bottomPadding: Theme.space3
-                spacing: Theme.space1
-                Label {
-                    visible: page.changes === null || page.changes.length === 0
-                    textStyle: "caption"
-                    color: Theme.textFaint
-                    text: page.changes === null ? "Reading" : "No package changed its version against the version before"
-                }
-                Repeater {
-                    model: version.open && page.changes ? page.changes : []
-                    Label {
-                        required property string modelData
-                        width: version.width
-                        elide: Text.ElideRight
-                        textStyle: "caption"
-                        color: Theme.textMuted
-                        text: modelData
+
+                SettingRow {
+                    width: parent.width
+                    last: version.open
+                    title: "Generation " + version.modelData.generation + (version.modelData.current ? ", running" : "")
+                    text: page.when(version.modelData.date) + " · " + version.modelData.nixosVersion
+                    Row {
+                        spacing: Theme.space2
+                        Button {
+                            variant: "quiet"
+                            text: version.open ? "Hide" : "Changes"
+                            onClicked: page.show(version.modelData.generation)
+                        }
+                        Button {
+                            visible: !version.modelData.current
+                            text: "Go back"
+                            onClicked: page.run("sudo strix-generations switch " + version.modelData.generation)
+                        }
                     }
                 }
-                Rectangle { width: parent.width; height: Theme.lineHair; color: Theme.border }
+                Column {
+                    visible: version.open
+                    width: parent.width
+                    bottomPadding: Theme.space3
+                    spacing: Theme.space1
+                    Label {
+                        visible: page.changes === null || page.changes.length === 0
+                        textStyle: "caption"
+                        color: Theme.textFaint
+                        text: page.changes === null ? "Reading" : "No package changed its version against the version before"
+                    }
+                    Repeater {
+                        model: version.open && page.changes ? page.changes : []
+                        Label {
+                            required property string modelData
+                            width: version.width
+                            elide: Text.ElideRight
+                            textStyle: "caption"
+                            color: Theme.textMuted
+                            text: modelData
+                        }
+                    }
+                    Rectangle { width: parent.width; height: Theme.lineHair; color: Theme.border }
+                }
             }
         }
     }
 
-    SettingRow {
-        width: page.width
-        title: "Tidy up"
-        text: "Keep the last five versions and free the space of the rest"
-        Button { text: "Tidy up"; onClicked: page.run("sudo strix-generations clean") }
+    SettingGroup {
+        SettingRow {
+            width: parent.width
+            title: "Tidy up"
+            text: "Keep the last five versions and free the space of the rest"
+            Button { text: "Tidy up"; onClicked: page.run("sudo strix-generations clean") }
+        }
     }
 }

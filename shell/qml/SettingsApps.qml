@@ -6,14 +6,12 @@ import Quickshell
 import Quickshell.Io
 import Strix
 
-Column {
+SettingsPage {
     id: page
 
     property bool active: false
     property var kinds: []
     property string error: ""
-
-    spacing: Theme.space2
 
     onActiveChanged: if (active) list.running = true
 
@@ -36,44 +34,45 @@ Column {
         set.running = true
     }
 
-    Label {
-        width: parent.width
-        wrapMode: Text.WordWrap
-        textStyle: "caption"
-        color: Theme.textMuted
-        text: "What opens when you open something. Only the apps that can open it are offered."
-    }
-    Label {
-        visible: page.error !== ""
-        width: parent.width
-        wrapMode: Text.WordWrap
-        textStyle: "caption"
-        color: Theme.error
-        text: page.error
-    }
+    SettingGroup {
+        Label {
+            width: parent.width
+            wrapMode: Text.WordWrap
+            textStyle: "caption"
+            color: Theme.textMuted
+            text: "What opens when you open something. Only the apps that can open it are offered."
+        }
+        Label {
+            visible: page.error !== ""
+            width: parent.width
+            wrapMode: Text.WordWrap
+            textStyle: "caption"
+            color: Theme.error
+            text: page.error
+        }
+        Repeater {
+            model: page.kinds.filter(k => k.apps.length > 0)
 
-    Repeater {
-        model: page.kinds.filter(k => k.apps.length > 0)
-
-        Column {
-            id: kind
-            required property var modelData
-            width: page.width
-            spacing: Theme.space1
-            topPadding: Theme.space2
-
-            Label { textStyle: "label"; color: Theme.text; text: kind.modelData.title }
-            Flow {
+            Column {
+                id: kind
+                required property var modelData
                 width: parent.width
-                spacing: Theme.space2
-                Repeater {
-                    model: kind.modelData.apps
-                    Chip {
-                        required property var modelData
-                        plate: true
-                        on: modelData.id === kind.modelData.current
-                        text: modelData.name
-                        onClicked: if (!on) page.choose(kind.modelData.kind, modelData.id)
+                spacing: Theme.space1
+                topPadding: Theme.space2
+
+                Label { textStyle: "label"; color: Theme.text; text: kind.modelData.title }
+                Flow {
+                    width: parent.width
+                    spacing: Theme.space2
+                    Repeater {
+                        model: kind.modelData.apps
+                        Chip {
+                            required property var modelData
+                            plate: true
+                            on: modelData.id === kind.modelData.current
+                            text: modelData.name
+                            onClicked: if (!on) page.choose(kind.modelData.kind, modelData.id)
+                        }
                     }
                 }
             }

@@ -10,7 +10,7 @@ import Quickshell
 import Quickshell.Io
 import Strix
 
-Column {
+SettingsPage {
     id: page
 
     property bool active: false
@@ -34,8 +34,6 @@ Column {
     /// The machine's side while the page is open, and the answers it still owes
     property var session: null
     property var waiting: []
-
-    spacing: Theme.space2
 
     // A command of the person, its input on stdin (never as an argument), its output to `done`
     component Call: Process {
@@ -202,40 +200,45 @@ Column {
         else run(["strix-keys", "delete", name], "", (code, out, err) => done(code === 0 ? "" : err))
     }
 
-    Label {
-        width: parent.width
-        wrapMode: Text.WordWrap
-        textStyle: "caption"
-        color: Theme.textMuted
-        text: "Tokens and SSH keys in one place. Apps ask for a key by its name and never keep its value."
-    }
-
-    SettingRow {
-        visible: !page.unlocked
-        width: parent.width
-        last: true
-        title: "Locked"
-        text: "Your password opens the keys. They lock again when you leave this page."
-        Button {
-            text: "Unlock"
-            variant: "primary"
-            loading: page.unlocking
-            enabled: !page.unlocking
-            onClicked: page.unlock()
+    SettingGroup {
+        title: "Keyring"
+        Label {
+            width: parent.width
+            wrapMode: Text.WordWrap
+            textStyle: "caption"
+            color: Theme.textMuted
+            text: "Tokens and SSH keys in one place. Apps ask for a key by its name and never keep its value."
+        }
+        SettingRow {
+            visible: !page.unlocked
+            width: parent.width
+            last: true
+            title: "Locked"
+            text: "Your password opens the keys. They lock again when you leave this page."
+            Button {
+                text: "Unlock"
+                variant: "primary"
+                loading: page.unlocking
+                enabled: !page.unlocking
+                onClicked: page.unlock()
+            }
         }
     }
-    Label {
-        visible: page.problem !== ""
-        width: parent.width
-        wrapMode: Text.WordWrap
-        textStyle: "caption"
-        color: Theme.error
-        text: page.problem
-    }
 
-    KeysDrawer {
-        visible: page.unlocked
-        width: parent.width
-        keys: page
+    SettingGroup {
+        title: "Keys"
+        Label {
+            visible: page.problem !== ""
+            width: parent.width
+            wrapMode: Text.WordWrap
+            textStyle: "caption"
+            color: Theme.error
+            text: page.problem
+        }
+        KeysDrawer {
+            visible: page.unlocked
+            width: parent.width
+            keys: page
+        }
     }
 }

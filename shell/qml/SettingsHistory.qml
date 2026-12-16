@@ -7,10 +7,8 @@ import Quickshell
 import Quickshell.Io
 import Strix
 
-Column {
+SettingsPage {
     id: page
-
-    spacing: Theme.space2
 
     property bool active: false
     property var list: []
@@ -44,43 +42,46 @@ Column {
         onFileChanged: if (page.active) read.running = true
     }
 
-    Label {
-        width: parent.width
-        wrapMode: Text.WordWrap
-        textStyle: "body"
-        color: Theme.textMuted
-        text: "What was changed in Settings. The newest change of each page can be undone."
-    }
-    Label {
-        visible: page.list.length === 0
-        textStyle: "body"
-        color: Theme.textFaint
-        text: "Nothing changed yet."
-    }
-
-    Repeater {
-        model: page.days
-        Column {
-            id: day
-            required property var modelData
-            width: page.width
-            spacing: Theme.space1
-            Label { textStyle: "aside"; color: Theme.textMuted; text: day.modelData.day; topPadding: Theme.space3 }
-            Repeater {
-                model: day.modelData.entries
-                SettingRow {
-                    required property var modelData
-                    width: day.width
-                    title: modelData.page + ", " + Qt.formatTime(new Date(modelData.at * 1000), "HH:mm")
-                        + (modelData.undoes ? ", undone" : "")
-                    text: modelData.lines.join("\n")
-                    opacity: modelData.undone ? Theme.dimDisabled : 1
-                    Button {
-                        visible: modelData.canUndo
-                        variant: "quiet"
-                        iconName: "undo-2"
-                        text: "Undo"
-                        onClicked: Quickshell.execDetached(["strix-history", "undo", String(modelData.id)])
+    SettingGroup {
+        title: "Changes"
+        aside: Pager { id: dayPages; count: page.days.length; per: 4 }
+        Label {
+            width: parent.width
+            wrapMode: Text.WordWrap
+            textStyle: "body"
+            color: Theme.textMuted
+            text: "What was changed in Settings. The newest change of each page can be undone."
+        }
+        Label {
+            visible: page.list.length === 0
+            textStyle: "body"
+            color: Theme.textFaint
+            text: "Nothing changed yet."
+        }
+        Repeater {
+            model: page.days.slice(dayPages.from, dayPages.to)
+            Column {
+                id: day
+                required property var modelData
+                width: parent.width
+                spacing: Theme.space1
+                Label { textStyle: "aside"; color: Theme.textMuted; text: day.modelData.day; topPadding: Theme.space3 }
+                Repeater {
+                    model: day.modelData.entries
+                    SettingRow {
+                        required property var modelData
+                        width: day.width
+                        title: modelData.page + ", " + Qt.formatTime(new Date(modelData.at * 1000), "HH:mm")
+                            + (modelData.undoes ? ", undone" : "")
+                        text: modelData.lines.join("\n")
+                        opacity: modelData.undone ? Theme.dimDisabled : 1
+                        Button {
+                            visible: modelData.canUndo
+                            variant: "quiet"
+                            iconName: "undo-2"
+                            text: "Undo"
+                            onClicked: Quickshell.execDetached(["strix-history", "undo", String(modelData.id)])
+                        }
                     }
                 }
             }

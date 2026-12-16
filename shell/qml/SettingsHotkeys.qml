@@ -40,7 +40,22 @@ Column {
     readonly property var shown: page.rows.filter(h => page.filter === ""
         || (h.title + " " + h.target + " " + h.keys + " " + h.group).toLowerCase().indexOf(page.filter) >= 0)
 
-    spacing: Theme.space2
+    // Nothing scrolls: one group of the cheat sheet at a time, in two columns, or what the filter
+    // finds, as many as there is room for
+    readonly property var groupNames: {
+        const names = []
+        for (const h of page.rows) if (names.indexOf(h.group) < 0) names.push(h.group)
+        return names
+    }
+    property string group: ""
+    readonly property string groupShown: page.groupNames.indexOf(page.group) >= 0 ? page.group : (page.groupNames[0] || "")
+    /// The height there is for the list: Settings tells it
+    property real room: 520
+    readonly property int perColumn: Math.max(4, Math.floor(page.room / (Theme.control + Theme.space2)))
+    readonly property var listed: page.filter !== "" ? page.shown : page.rows.filter(h => h.group === page.groupShown)
+    readonly property var columnsOf: [page.listed.slice(0, page.perColumn), page.listed.slice(page.perColumn, 2 * page.perColumn)]
+
+    spacing: Theme.space3
 
     function refresh() {
         search.call("hotkeys", {}, r => {
@@ -198,12 +213,25 @@ Column {
         }
     }
 
-    // The filter and the way to a hotkey of your own
+    // The groups, the filter and the way to a hotkey of your own
     Item {
         width: parent.width
-        height: Math.max(pageTitle.implicitHeight, tools.height)
-        // The head of Settings names the page; the filter and the button stand at the right
-        Item { id: pageTitle; implicitHeight: Theme.control }
+        height: Math.max(groupRow.height, tools.height)
+        Flow {
+            id: groupRow
+            width: parent.width - tools.width - Theme.space3
+            spacing: Theme.space1
+            opacity: page.filter === "" ? 1 : 0.4
+            Repeater {
+                model: page.groupNames
+                Button {
+                    required property string modelData
+                    text: modelData
+                    variant: modelData === page.groupShown ? "primary" : "quiet"
+                    onClicked: { page.group = modelData; filterField.text = "" }
+                }
+            }
+        }
         Row {
             id: tools
             anchors.right: parent.right
@@ -352,66 +380,79 @@ Column {
         }
     }
 
-    Repeater {
-        model: page.shown
-        Column {
-            id: entry
-            required property var modelData
-            required property int index
-            width: page.width
+    // The keys, in two columns side by side
+    Row {
+        width: parent.width
+        spacing: Theme.space3
+        Repeater {
+            model: 2
+            SettingGroup {
+                id: column
+                required property int index
+                width: (parent.width - parent.spacing) / 2
+                visible: page.columnsOf[index].length > 0 || index === 0
+                // The second column has a head too, empty, so its rows stand level with the first
+                title: index === 0 ? (page.filter !== "" ? "Found" : page.groupShown) : "\u00a0"
+                summary: index === 0 ? (page.listed.length === 1 ? "1 key" : page.listed.length + " keys") : ""
+                Repeater {
+                    model: page.columnsOf[column.index]
+                    Column {
+                        id: entry
+                        required property var modelData
+                        width: parent.width
 
-            // A new one of your own arrives in its place
-            Entrance { id: arrive; target: row; auto: false }
-            Component.onCompleted: if (page.marked === entry.modelData.id) arrive.play()
+                        // A new one of your own arrives in its place
+                        Entrance { id: arrive; target: row; auto: false }
+                        Component.onCompleted: if (page.marked === entry.modelData.id) arrive.play()
 
-            // The group starts with its name, as on the cheat sheet
-            Label {
-                visible: entry.index === 0 || page.shown[entry.index - 1].group !== entry.modelData.group
-                textStyle: "heading"
-                color: Theme.text
-                text: entry.modelData.group
-                topPadding: entry.index === 0 ? 0 : Theme.space3
-                bottomPadding: Theme.space1
-            }
+                        HotkeyRow {
+                            id: row
+                            width: parent.width
+                            action: entry.modelData.title
+                            // The group says it already: "Learn" under Learn; what the filter finds names its group
+                            target: page.filter !== "" ? entry.modelData.group
+                                : entry.modelData.group.toLowerCase().startsWith((entry.modelData.target || "").toLowerCase())
+                                ? "" : entry.modelData.target
+                            keys: page.recording === entry.modelData.id ? "" : (entry.modelData.keys || "off")
+                            recording: page.recording === entry.modelData.id
+                            marked: page.marked === entry.modelData.id
+                            tail: entry.modelData.added ? "remove" : entry.modelData.changed ? "reset" : ""
+                            onRecord: {
+                                page.error = ""
+                                page.adding = false
+                                page.recording = entry.modelData.id
+                                catcher.forceActiveFocus()
+                            }
+                            onReset: search.call("reset_key", { id: entry.modelData.id }, page.done)
+                            onRemove: search.call("remove_key", { id: entry.modelData.id }, page.done)
 
-            HotkeyRow {
-                id: row
-                width: entry.width
-                action: entry.modelData.title
-                // The heading says it already: "Learn" under Learn
-                target: entry.modelData.group.toLowerCase().startsWith((entry.modelData.target || "").toLowerCase())
-                    ? "" : entry.modelData.target
-                keys: page.recording === entry.modelData.id ? "" : (entry.modelData.keys || "off")
-                recording: page.recording === entry.modelData.id
-                marked: page.marked === entry.modelData.id
-                tail: entry.modelData.added ? "remove" : entry.modelData.changed ? "reset" : ""
-                onRecord: {
-                    page.error = ""
-                    page.adding = false
-                    page.recording = entry.modelData.id
-                    catcher.forceActiveFocus()
-                }
-                onReset: search.call("reset_key", { id: entry.modelData.id }, page.done)
-                onRemove: search.call("remove_key", { id: entry.modelData.id }, page.done)
-
-                // Moving and resizing with the mouse take a mouse button: held modifiers and a click
-                MouseArea {
-                    anchors.fill: parent
-                    enabled: page.recording === entry.modelData.id && (entry.modelData.keys || "").indexOf("Drag") >= 0
-                    acceptedButtons: Qt.LeftButton | Qt.RightButton
-                    onPressed: mouse => {
-                        const mods = []
-                        if (mouse.modifiers & Qt.MetaModifier) mods.push("Super")
-                        if (mouse.modifiers & Qt.ShiftModifier) mods.push("Shift")
-                        if (mouse.modifiers & Qt.ControlModifier) mods.push("Ctrl")
-                        if (mouse.modifiers & Qt.AltModifier) mods.push("Alt")
-                        // Without a modifier every click would move windows
-                        if (mods.length === 0) { page.error = "Hold a modifier while clicking"; return }
-                        page.setKeys(entry.modelData.id, mods.concat([mouse.button === Qt.RightButton ? "RightDrag" : "Drag"]).join(" "))
+                            // Moving and resizing with the mouse take a mouse button: held modifiers and a click
+                            MouseArea {
+                                anchors.fill: parent
+                                enabled: page.recording === entry.modelData.id && (entry.modelData.keys || "").indexOf("Drag") >= 0
+                                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                onPressed: mouse => {
+                                    const mods = []
+                                    if (mouse.modifiers & Qt.MetaModifier) mods.push("Super")
+                                    if (mouse.modifiers & Qt.ShiftModifier) mods.push("Shift")
+                                    if (mouse.modifiers & Qt.ControlModifier) mods.push("Ctrl")
+                                    if (mouse.modifiers & Qt.AltModifier) mods.push("Alt")
+                                    // Without a modifier every click would move windows
+                                    if (mods.length === 0) { page.error = "Hold a modifier while clicking"; return }
+                                    page.setKeys(entry.modelData.id, mods.concat([mouse.button === Qt.RightButton ? "RightDrag" : "Drag"]).join(" "))
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
+    }
+    Label {
+        visible: page.listed.length > 2 * page.perColumn
+        textStyle: "caption"
+        color: Theme.textMuted
+        text: (page.listed.length - 2 * page.perColumn) + " more. The filter narrows them down."
     }
 
     Label {

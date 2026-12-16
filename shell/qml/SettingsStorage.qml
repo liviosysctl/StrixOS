@@ -6,7 +6,7 @@ import Quickshell
 import Quickshell.Io
 import Strix
 
-Column {
+SettingsPage {
     id: page
 
     property bool active: false
@@ -14,8 +14,6 @@ Column {
 
     /// A command for the terminal of Settings
     signal run(string script)
-
-    spacing: Theme.space2
 
     onActiveChanged: if (active) show.running = true
 
@@ -39,67 +37,70 @@ Column {
         return (n < 10 && i > 0 ? n.toFixed(1) : Math.round(n)) + " " + units[i]
     }
 
-
-    // The disk: a hair line filled in the accent as far as it is used
-    Column {
-        width: parent.width
-        spacing: Theme.space2
-        topPadding: Theme.space2
-        bottomPadding: Theme.space3
-        ProgressBar {
+    SettingGroup {
+        title: "Disk"
+        // The disk: a hair line filled in the accent as far as it is used
+        Column {
             width: parent.width
-            from: 0
-            to: page.info ? page.info.disk.size : 1
-            value: page.info ? page.info.disk.used : 0
-            label: "The disk"
-            valueText: page.info ? page.bytes(page.info.disk.used) + " of " + page.bytes(page.info.disk.size) : ""
-        }
-        Label {
-            textStyle: "caption"
-            color: Theme.textMuted
-            text: page.info ? page.bytes(page.info.disk.free) + " free" : ""
+            spacing: Theme.space2
+            topPadding: Theme.space2
+            bottomPadding: Theme.space3
+            ProgressBar {
+                width: parent.width
+                from: 0
+                to: page.info ? page.info.disk.size : 1
+                value: page.info ? page.info.disk.used : 0
+                label: "The disk"
+                valueText: page.info ? page.bytes(page.info.disk.used) + " of " + page.bytes(page.info.disk.size) : ""
+            }
+            Label {
+                textStyle: "caption"
+                color: Theme.textMuted
+                text: page.info ? page.bytes(page.info.disk.free) + " free" : ""
+            }
         }
     }
 
-    SettingRow {
-        width: parent.width
-        title: "Trash"
-        text: !page.info ? "" : page.info.trash.items === 0 ? "Empty"
-            : page.info.trash.items + (page.info.trash.items === 1 ? " item, " : " items, ") + page.bytes(page.info.trash.bytes)
-        Row {
-            spacing: Theme.space2
+    SettingGroup {
+        title: "Space"
+        SettingRow {
+            width: parent.width
+            title: "Trash"
+            text: !page.info ? "" : page.info.trash.items === 0 ? "Empty"
+                : page.info.trash.items + (page.info.trash.items === 1 ? " item, " : " items, ") + page.bytes(page.info.trash.bytes)
+            Row {
+                spacing: Theme.space2
+                Button {
+                    text: "Open"
+                    onClicked: Quickshell.execDetached(["nautilus", "--new-window", "trash:///"])
+                }
+                Button {
+                    text: "Empty"
+                    variant: "danger"
+                    enabled: !!page.info && page.info.trash.items > 0
+                    onClicked: empty.running = true
+                }
+            }
+        }
+        SettingRow {
+            width: parent.width
+            title: "Snapshots of your home"
+            text: !page.info || page.info.snapshots.count === 0 ? "None yet; one is taken every hour"
+                : page.info.snapshots.count + " kept, the newest from " + (page.info.snapshots.newest || "").slice(0, 16) + ". Earlier versions of your files are there."
             Button {
                 text: "Open"
-                onClicked: Quickshell.execDetached(["nautilus", "--new-window", "trash:///"])
+                enabled: !!page.info && page.info.snapshots.count > 0
+                onClicked: Quickshell.execDetached(["nautilus", "--new-window", "/home/.snapshots"])
             }
+        }
+        SettingRow {
+            width: parent.width
+            title: "Versions of the system"
+            text: page.info ? page.info.generations + " installed; the boot menu starts each of them" : ""
             Button {
-                text: "Empty"
-                variant: "danger"
-                enabled: !!page.info && page.info.trash.items > 0
-                onClicked: empty.running = true
+                text: "Tidy up"
+                onClicked: page.run("sudo strix-generations clean")
             }
-        }
-    }
-
-    SettingRow {
-        width: parent.width
-        title: "Snapshots of your home"
-        text: !page.info || page.info.snapshots.count === 0 ? "None yet; one is taken every hour"
-            : page.info.snapshots.count + " kept, the newest from " + (page.info.snapshots.newest || "").slice(0, 16) + ". Earlier versions of your files are there."
-        Button {
-            text: "Open"
-            enabled: !!page.info && page.info.snapshots.count > 0
-            onClicked: Quickshell.execDetached(["nautilus", "--new-window", "/home/.snapshots"])
-        }
-    }
-
-    SettingRow {
-        width: parent.width
-        title: "Versions of the system"
-        text: page.info ? page.info.generations + " installed; the boot menu starts each of them" : ""
-        Button {
-            text: "Tidy up"
-            onClicked: page.run("sudo strix-generations clean")
         }
     }
 }

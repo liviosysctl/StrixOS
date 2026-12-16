@@ -54,7 +54,7 @@ Column {
         }
     }
 
-    Label { textStyle: "heading"; color: Theme.text; text: "Macro keys"; topPadding: Theme.space3 }
+    // Its title is the one of the group it stands in, in Settings › Phone
 
     Label {
         width: parent.width

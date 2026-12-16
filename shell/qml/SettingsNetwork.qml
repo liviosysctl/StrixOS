@@ -7,7 +7,7 @@ import QtQuick
 import Quickshell.Networking
 import Strix
 
-Column {
+SettingsPage {
     id: page
 
     /// The head of the page: the network the machine is on
@@ -28,8 +28,6 @@ Column {
     }
     onActiveChanged: if (!active) asking = ""
     property string error: ""
-
-    spacing: Theme.space2
 
     readonly property var devices: Networking.devices.values
     readonly property var wifi: page.devices.find(d => d.type === DeviceType.Wifi) || null
@@ -56,117 +54,120 @@ Column {
         }
     }
 
-
-    SettingRow {
-        width: parent.width
-        title: "Wi-Fi"
-        text: !Networking.wifiHardwareEnabled ? "Switched off by a key or the airplane mode"
-            : page.wifi === null ? "No Wi-Fi on this machine" : ""
-        Switch {
-            checked: Networking.wifiEnabled
-            enabled: Networking.wifiHardwareEnabled && page.wifi !== null
-            onToggled: Networking.wifiEnabled = checked
-        }
-    }
-
-    SettingRow {
-        visible: page.wired !== null
-        width: parent.width
-        title: "Wired"
-        text: page.wired && page.wired.connected ? "Connected" : "No cable"
-    }
-
-    Label {
-        visible: page.error !== ""
-        textStyle: "caption"
-        color: Theme.error
-        text: page.error
-    }
-
-    // The pinned network and its password
-    SettingRow {
-        visible: page.asking !== "" && Networking.wifiEnabled
-        width: parent.width
-        title: page.asking
-        text: "Password"
-        TextField {
-            id: secret
-            width: 240
-            echoMode: TextInput.Password
-            placeholderText: "Password"
-            onAccepted: if (go.enabled) go.clicked()
-            Keys.onEscapePressed: page.asking = ""
-        }
-        Button {
-            id: go
-            text: "Join"
-            variant: "primary"
-            enabled: secret.text.length >= 8
-            onClicked: {
-                const net = page.named(page.asking)
-                if (!net) {
-                    page.error = page.asking + " is out of reach just now"
-                    return
-                }
-                page.error = ""
-                page.tried = net
-                net.connectWithPsk(secret.text)
-                page.asking = ""
+    SettingGroup {
+        title: "Connection"
+        SettingRow {
+            width: parent.width
+            title: "Wi-Fi"
+            text: !Networking.wifiHardwareEnabled ? "Switched off by a key or the airplane mode"
+                : page.wifi === null ? "No Wi-Fi on this machine" : ""
+            Switch {
+                checked: Networking.wifiEnabled
+                enabled: Networking.wifiHardwareEnabled && page.wifi !== null
+                onToggled: Networking.wifiEnabled = checked
             }
         }
-        Button { text: "Cancel"; variant: "quiet"; onClicked: page.asking = "" }
+        SettingRow {
+            visible: page.wired !== null
+            width: parent.width
+            title: "Wired"
+            text: page.wired && page.wired.connected ? "Connected" : "No cable"
+        }
     }
 
-    Repeater {
-        model: Networking.wifiEnabled ? page.networks : []
-        Item {
-            required property var modelData
-            width: page.width
-            height: column.implicitHeight + Theme.space2
-
-            Column {
-                id: column
+    SettingGroup {
+        title: "Networks"
+        aside: Pager { id: networkPages; count: Networking.wifiEnabled ? page.networks.length : 0; per: 8 }
+        Label {
+            visible: page.error !== ""
+            textStyle: "caption"
+            color: Theme.error
+            text: page.error
+        }
+        // The pinned network and its password
+        SettingRow {
+            visible: page.asking !== "" && Networking.wifiEnabled
+            width: parent.width
+            title: page.asking
+            text: "Password"
+            TextField {
+                id: secret
+                width: 240
+                echoMode: TextInput.Password
+                placeholderText: "Password"
+                onAccepted: if (go.enabled) go.clicked()
+                Keys.onEscapePressed: page.asking = ""
+            }
+            Button {
+                id: go
+                text: "Join"
+                variant: "primary"
+                enabled: secret.text.length >= 8
+                onClicked: {
+                    const net = page.named(page.asking)
+                    if (!net) {
+                        page.error = page.asking + " is out of reach just now"
+                        return
+                    }
+                    page.error = ""
+                    page.tried = net
+                    net.connectWithPsk(secret.text)
+                    page.asking = ""
+                }
+            }
+            Button { text: "Cancel"; variant: "quiet"; onClicked: page.asking = "" }
+        }
+        Repeater {
+            model: Networking.wifiEnabled ? page.networks.slice(networkPages.from, networkPages.to) : []
+            Item {
+                required property var modelData
                 width: parent.width
-                spacing: Theme.space1
+                height: column.implicitHeight + Theme.space2
 
-                Row {
+                Column {
+                    id: column
                     width: parent.width
-                    spacing: Theme.space2
-                    Icon { name: "wifi"; color: modelData.connected ? Theme.accentText : Theme.textMuted; anchors.verticalCenter: parent.verticalCenter }
-                    Label {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - 260
-                        elide: Text.ElideRight
-                        textStyle: "label"
-                        color: Theme.text
-                        text: modelData.name
-                    }
-                    Meter {
-                        anchors.verticalCenter: parent.verticalCenter
-                        label: ""
-                        value: modelData.signalStrength > 1 ? modelData.signalStrength / 100 : modelData.signalStrength
-                        valueText: ""
-                    }
-                    Button {
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: modelData.connected
-                        text: "Disconnect"
-                        onClicked: modelData.disconnect()
-                    }
-                    Button {
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: !modelData.connected
-                        variant: "primary"
-                        loading: modelData.stateChanging
-                        text: "Connect"
-                        onClicked: page.join(modelData)
-                    }
-                    Button {
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: modelData.known
-                        variant: "quiet"
-                        text: "Forget"
-                        onClicked: modelData.forget()
+                    spacing: Theme.space1
+
+                    Row {
+                        width: parent.width
+                        spacing: Theme.space2
+                        Icon { name: "wifi"; color: modelData.connected ? Theme.accentText : Theme.textMuted; anchors.verticalCenter: parent.verticalCenter }
+                        Label {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width - 260
+                            elide: Text.ElideRight
+                            textStyle: "label"
+                            color: Theme.text
+                            text: modelData.name
+                        }
+                        Meter {
+                            anchors.verticalCenter: parent.verticalCenter
+                            label: ""
+                            value: modelData.signalStrength > 1 ? modelData.signalStrength / 100 : modelData.signalStrength
+                            valueText: ""
+                        }
+                        Button {
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: modelData.connected
+                            text: "Disconnect"
+                            onClicked: modelData.disconnect()
+                        }
+                        Button {
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: !modelData.connected
+                            variant: "primary"
+                            loading: modelData.stateChanging
+                            text: "Connect"
+                            onClicked: page.join(modelData)
+                        }
+                        Button {
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: modelData.known
+                            variant: "quiet"
+                            text: "Forget"
+                            onClicked: modelData.forget()
+                        }
                     }
                 }
             }

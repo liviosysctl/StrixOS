@@ -9,7 +9,7 @@ import Quickshell.Io
 import Strix
 import Strix.Shell
 
-Column {
+SettingsPage {
     id: page
 
     /// The head of the page: the album on the desktop and its plate
@@ -30,8 +30,6 @@ Column {
 
     /// A command that needs root, for the terminal of Settings
     signal run(string script)
-
-    spacing: Theme.space2
 
     function refresh() {
         themes.call("state", {}, s => page.themeState = s)
@@ -74,141 +72,142 @@ Column {
         }
     }
 
-
-    SettingRow {
-        width: parent.width
-        title: "Album and plate"
-        text: page.themeState
-            ? (Theme.aboutPlate ? "On the desktop: " + Theme.aboutPlate.title + " (" + Theme.aboutPlate.short + "). " : "")
-              + "The machine starts with " + page.godName((page.themeState.system || "").split(":")[0])
-            : "The theme service of the session is not running"
-        Button {
-            text: "Open the picker"
-            onClicked: { page.settings.open = false; if (page.picker) page.picker.show() }
+    SettingGroup {
+        title: "Desktop"
+        SettingRow {
+            width: parent.width
+            title: "Album and plate"
+            text: page.themeState
+                ? (Theme.aboutPlate ? "On the desktop: " + Theme.aboutPlate.title + " (" + Theme.aboutPlate.short + "). " : "")
+                  + "The machine starts with " + page.godName((page.themeState.system || "").split(":")[0])
+                : "The theme service of the session is not running"
+            Button {
+                text: "Open the picker"
+                onClicked: { page.settings.open = false; if (page.picker) page.picker.show() }
+            }
         }
-    }
-
-    SettingRow {
-        width: parent.width
-        title: "Keep this plate"
-        text: "No change to another plate every 10 minutes"
-        Switch {
-            checked: !!(page.themeState && page.themeState.keep)
-            enabled: page.themeState !== null
-            onToggled: themes.call("keep", { keep: checked }, s => page.themeState = s)
-        }
-    }
-
-    SettingRow {
-        width: parent.width
-        title: "Effect of the terminal"
-        text: "Fine grey lines behind the text, folded like marbled paper and flowing slowly. It moves only in the terminal that has the focus."
-        Switch {
-            checked: !!(page.themeState && page.themeState.effect)
-            enabled: page.themeState !== null
-            onToggled: themes.call("effect", { effect: checked }, s => page.themeState = s)
-        }
-    }
-
-    SettingRow {
-        width: parent.width
-        title: "Clock on the desktop"
-        text: "Time and date beside the god, and what plays with its sound as bars"
-        Switch {
-            checked: Desktop.clock
-            onToggled: Desktop.set("clock", checked)
-        }
-    }
-
-    Item { width: 1; height: Theme.space4 }
-    Label { textStyle: "subtitle"; color: Theme.text; text: "Theme repositories" }
-    Label {
-        width: parent.width
-        wrapMode: Text.WordWrap
-        textStyle: "caption"
-        color: Theme.textMuted
-        text: "Themes from outside, in Git repositories with the layout of strix-theme-template. Every update fetches them; a commit that fails the check is not taken. They stay out of the change of gods until it is turned on for their repository."
-              + (page.admin ? "" : " Only an administrator can change them.")
-    }
-
-    Label {
-        visible: page.repos.length === 0
-        textStyle: "body"
-        color: Theme.textFaint
-        text: "No theme repository is connected."
-    }
-
-    Repeater {
-        model: page.repos
-        Card {
-            required property var modelData
-            width: page.width
-            title: modelData.name || modelData.url
-            text: modelData.url + "\n" + "commit " + (modelData.rev || "-").slice(0, 7)
-                  + " · " + (modelData.themes || []).join(", ")
-            Column {
-                width: parent.width
-                spacing: Theme.space2
-                Label {
-                    visible: !!modelData.problem
-                    width: parent.width
-                    wrapMode: Text.WordWrap
-                    textStyle: "caption"
-                    color: Theme.error
-                    text: modelData.problem || ""
-                }
-                Row {
-                    spacing: Theme.space2
-                    Label {
-                        anchors.verticalCenter: parent.verticalCenter
-                        textStyle: "caption"
-                        color: Theme.textMuted
-                        text: "In the change of gods"
-                    }
-                    Switch {
-                        checked: !!modelData.cycle
-                        enabled: page.admin
-                        onToggled: page.run("sudo strix-theme repos cycle " + page.quoted(modelData.url)
-                            + (checked ? " on" : " off"))
-                    }
-                }
-                Row {
-                    visible: page.admin
-                    spacing: Theme.space2
-                    Button {
-                        text: "Update now"
-                        onClicked: page.run("sudo strix-update --themes " + page.quoted(modelData.name || modelData.url))
-                    }
-                    Button {
-                        variant: "danger"
-                        text: "Remove"
-                        onClicked: page.run("sudo strix-theme repos remove " + page.quoted(modelData.url)
-                            + " && sudo strix-rebuild switch")
-                    }
-                }
+        SettingRow {
+            width: parent.width
+            title: "Keep this plate"
+            text: "No change to another plate every 10 minutes"
+            Switch {
+                checked: !!(page.themeState && page.themeState.keep)
+                enabled: page.themeState !== null
+                onToggled: themes.call("keep", { keep: checked }, s => page.themeState = s)
             }
         }
     }
 
-    Row {
-        visible: page.admin
-        width: parent.width
-        spacing: Theme.space2
-        TextField {
-            id: address
-            width: parent.width - connect.width - Theme.space2
-            placeholderText: "owner/strix-theme-name or an https:// address"
-            onAccepted: connect.clicked()
+    SettingGroup {
+        title: "Terminal and clock"
+        SettingRow {
+            width: parent.width
+            title: "Effect of the terminal"
+            text: "Fine grey lines behind the text, folded like marbled paper and flowing slowly. It moves only in the terminal that has the focus."
+            Switch {
+                checked: !!(page.themeState && page.themeState.effect)
+                enabled: page.themeState !== null
+                onToggled: themes.call("effect", { effect: checked }, s => page.themeState = s)
+            }
         }
-        Button {
-            id: connect
-            text: "Connect"
-            variant: "primary"
-            enabled: address.text.trim() !== ""
-            onClicked: {
-                page.run("sudo strix-theme repos add " + page.quoted(address.text.trim())
-                    + " && sudo strix-rebuild switch")
-                address.text = ""
+        SettingRow {
+            width: parent.width
+            title: "Clock on the desktop"
+            text: "Time and date beside the god, and what plays with its sound as bars"
+            Switch {
+                checked: Desktop.clock
+                onToggled: Desktop.set("clock", checked)
+            }
+        }
+    }
+
+    SettingGroup {
+        title: "Theme repositories"
+        Label {
+            width: parent.width
+            wrapMode: Text.WordWrap
+            textStyle: "caption"
+            color: Theme.textMuted
+            text: "Themes from outside, in Git repositories with the layout of strix-theme-template. Every update fetches them; a commit that fails the check is not taken. They stay out of the change of gods until it is turned on for their repository."
+                  + (page.admin ? "" : " Only an administrator can change them.")
+        }
+        Label {
+            visible: page.repos.length === 0
+            textStyle: "body"
+            color: Theme.textFaint
+            text: "No theme repository is connected."
+        }
+        Repeater {
+            model: page.repos
+            Card {
+                required property var modelData
+                width: parent.width
+                title: modelData.name || modelData.url
+                text: modelData.url + "\n" + "commit " + (modelData.rev || "-").slice(0, 7)
+                      + " · " + (modelData.themes || []).join(", ")
+                Column {
+                    width: parent.width
+                    spacing: Theme.space2
+                    Label {
+                        visible: !!modelData.problem
+                        width: parent.width
+                        wrapMode: Text.WordWrap
+                        textStyle: "caption"
+                        color: Theme.error
+                        text: modelData.problem || ""
+                    }
+                    Row {
+                        spacing: Theme.space2
+                        Label {
+                            anchors.verticalCenter: parent.verticalCenter
+                            textStyle: "caption"
+                            color: Theme.textMuted
+                            text: "In the change of gods"
+                        }
+                        Switch {
+                            checked: !!modelData.cycle
+                            enabled: page.admin
+                            onToggled: page.run("sudo strix-theme repos cycle " + page.quoted(modelData.url)
+                                + (checked ? " on" : " off"))
+                        }
+                    }
+                    Row {
+                        visible: page.admin
+                        spacing: Theme.space2
+                        Button {
+                            text: "Update now"
+                            onClicked: page.run("sudo strix-update --themes " + page.quoted(modelData.name || modelData.url))
+                        }
+                        Button {
+                            variant: "danger"
+                            text: "Remove"
+                            onClicked: page.run("sudo strix-theme repos remove " + page.quoted(modelData.url)
+                                + " && sudo strix-rebuild switch")
+                        }
+                    }
+                }
+            }
+        }
+        Row {
+            visible: page.admin
+            width: parent.width
+            spacing: Theme.space2
+            TextField {
+                id: address
+                width: parent.width - connect.width - Theme.space2
+                placeholderText: "owner/strix-theme-name or an https:// address"
+                onAccepted: connect.clicked()
+            }
+            Button {
+                id: connect
+                text: "Connect"
+                variant: "primary"
+                enabled: address.text.trim() !== ""
+                onClicked: {
+                    page.run("sudo strix-theme repos add " + page.quoted(address.text.trim())
+                        + " && sudo strix-rebuild switch")
+                    address.text = ""
+                }
             }
         }
     }

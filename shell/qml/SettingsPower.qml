@@ -9,7 +9,7 @@ import Quickshell.Io
 import Quickshell.Services.UPower
 import Strix
 
-Column {
+SettingsPage {
     id: page
 
     /// The head of the page: how full the battery is, or the power profile without one
@@ -17,8 +17,6 @@ Column {
     readonly property string reading: page.hasBattery ? String(Math.round(page.charge * 100)) : page.names[page.profiles.indexOf(PowerProfiles.profile)] || "Power"
     readonly property string unit: page.hasBattery ? "%" : ""
     readonly property string caption: page.hasBattery ? "Battery" : "Power profile"
-
-    spacing: Theme.space2
 
     readonly property var battery: UPower.displayDevice
     readonly property bool hasBattery: !!(page.battery && page.battery.ready && page.battery.isLaptopBattery)
@@ -90,108 +88,110 @@ Column {
         return h > 0 ? h + " h " + m + " min" : m + " min"
     }
 
-
-    SettingRow {
-        visible: page.hasBattery
-        width: parent.width
-        title: "Battery"
-        text: {
-            if (!page.hasBattery) return ""
-            const pct = Math.round((page.battery.percentage > 1 ? page.battery.percentage / 100 : page.battery.percentage) * 100) + "%"
-            const s = page.battery.state
-            if (s === UPowerDeviceState.Charging) return pct + ", charging, full in " + page.duration(page.battery.timeToFull)
-            if (s === UPowerDeviceState.FullyCharged) return pct + ", full"
-            return pct + ", " + page.duration(page.battery.timeToEmpty) + " left"
-        }
-    }
-
-    SettingRow {
-        visible: page.hasBattery && page.limit.supported === true
-        width: parent.width
-        title: "Charge limit"
-        text: "Stops charging at " + (page.limit.end || 80) + "%"
-            + (page.limit.start ? " and starts again below " + page.limit.start + "%" : "")
-            + ". A battery that stays on the cable lasts years longer this way."
-        Switch {
-            checked: page.limit.on === true
-            onToggled: page.setLimit(checked)
-        }
-    }
-
-    SettingRow {
-        width: parent.width
-        title: "Power profile"
-        text: PowerProfiles.degradationReason !== PerformanceDegradationReason.None
-            ? "Performance is held back: " + PerformanceDegradationReason.toString(PowerProfiles.degradationReason) : ""
-        Segmented {
-            model: page.profiles.map(p => page.names[p])
-            currentIndex: Math.max(0, page.profiles.indexOf(PowerProfiles.profile))
-            onActivated: index => PowerProfiles.profile = page.profiles[index]
-        }
-    }
-
-    Label { textStyle: "heading"; color: Theme.text; text: "When nobody is there"; topPadding: Theme.space3 }
-    SettingRow {
-        visible: page.hasBattery
-        width: parent.width
-        title: "These times are for"
-        Segmented {
-            model: ["On power", "On battery"]
-            currentIndex: page.source === "battery" ? 1 : 0
-            onActivated: index => page.source = index === 1 ? "battery" : "ac"
-        }
-    }
-    Repeater {
-        model: [
-            { action: "dim", title: "Dim the screen" },
-            { action: "lock", title: "Lock" },
-            { action: "off", title: "Screen off" },
-            { action: "sleep", title: "Sleep" }
-        ]
+    SettingGroup {
+        title: "Power"
         SettingRow {
-            required property var modelData
-            width: page.width
-            title: modelData.title
+            visible: page.hasBattery
+            width: parent.width
+            title: "Battery"
+            text: {
+                if (!page.hasBattery) return ""
+                const pct = Math.round((page.battery.percentage > 1 ? page.battery.percentage / 100 : page.battery.percentage) * 100) + "%"
+                const s = page.battery.state
+                if (s === UPowerDeviceState.Charging) return pct + ", charging, full in " + page.duration(page.battery.timeToFull)
+                if (s === UPowerDeviceState.FullyCharged) return pct + ", full"
+                return pct + ", " + page.duration(page.battery.timeToEmpty) + " left"
+            }
+        }
+        SettingRow {
+            visible: page.hasBattery && page.limit.supported === true
+            width: parent.width
+            title: "Charge limit"
+            text: "Stops charging at " + (page.limit.end || 80) + "%"
+                + (page.limit.start ? " and starts again below " + page.limit.start + "%" : "")
+                + ". A battery that stays on the cable lasts years longer this way."
+            Switch {
+                checked: page.limit.on === true
+                onToggled: page.setLimit(checked)
+            }
+        }
+        SettingRow {
+            width: parent.width
+            title: "Power profile"
+            text: PowerProfiles.degradationReason !== PerformanceDegradationReason.None
+                ? "Performance is held back: " + PerformanceDegradationReason.toString(PowerProfiles.degradationReason) : ""
             Segmented {
-                model: page.steps[modelData.action].map(s => page.label(s))
-                currentIndex: {
-                    const now = (page.idle[page.source] || {})[modelData.action] || 0
-                    const steps = page.steps[modelData.action]
-                    let best = 0
-                    for (let i = 0; i < steps.length; i++)
-                        if (Math.abs(steps[i] - now) < Math.abs(steps[best] - now)) best = i
-                    return best
-                }
-                onActivated: index => page.setIdle(modelData.action, page.steps[modelData.action][index])
+                model: page.profiles.map(p => page.names[p])
+                currentIndex: Math.max(0, page.profiles.indexOf(PowerProfiles.profile))
+                onActivated: index => PowerProfiles.profile = page.profiles[index]
             }
         }
     }
 
-    Label { textStyle: "heading"; color: Theme.text; text: "Starting again"; topPadding: Theme.space3 }
-    SettingRow {
-        width: parent.width
-        title: "Open the apps of the last session"
-        text: "After logging in, the apps that were open come back, each on its desktop, a terminal in its folder"
-        Switch {
-            checked: Desktop.restore
-            onToggled: Desktop.set("restore", checked)
+    SettingGroup {
+        title: "When nobody is there"
+        SettingRow {
+            visible: page.hasBattery
+            width: parent.width
+            title: "These times are for"
+            Segmented {
+                model: ["On power", "On battery"]
+                currentIndex: page.source === "battery" ? 1 : 0
+                onActivated: index => page.source = index === 1 ? "battery" : "ac"
+            }
+        }
+        Repeater {
+            model: [
+                { action: "dim", title: "Dim the screen" },
+                { action: "lock", title: "Lock" },
+                { action: "off", title: "Screen off" },
+                { action: "sleep", title: "Sleep" }
+            ]
+            SettingRow {
+                required property var modelData
+                width: parent.width
+                title: modelData.title
+                Segmented {
+                    model: page.steps[modelData.action].map(s => page.label(s))
+                    currentIndex: {
+                        const now = (page.idle[page.source] || {})[modelData.action] || 0
+                        const steps = page.steps[modelData.action]
+                        let best = 0
+                        for (let i = 0; i < steps.length; i++)
+                            if (Math.abs(steps[i] - now) < Math.abs(steps[best] - now)) best = i
+                        return best
+                    }
+                    onActivated: index => page.setIdle(modelData.action, page.steps[modelData.action][index])
+                }
+            }
         }
     }
 
-    SettingRow {
-        width: parent.width
-        title: "Closing the lid"
-        text: ({ suspend: "Suspends", hibernate: "Hibernates", lock: "Locks the screen", ignore: "Does nothing" })[page.lid]
-            + ". To change it: strix.desktop.lid in /etc/nixos/machine.nix"
-    }
-
-    SettingRow {
-        width: parent.width
-        title: "Now"
-        Row {
-            spacing: Theme.space2
-            Button { text: "Suspend"; onClicked: Quickshell.execDetached(["systemctl", "suspend"]) }
-            Button { text: "Hibernate"; onClicked: Quickshell.execDetached(["systemctl", "hibernate"]) }
+    SettingGroup {
+        title: "Starting again"
+        SettingRow {
+            width: parent.width
+            title: "Open the apps of the last session"
+            text: "After logging in, the apps that were open come back, each on its desktop, a terminal in its folder"
+            Switch {
+                checked: Desktop.restore
+                onToggled: Desktop.set("restore", checked)
+            }
+        }
+        SettingRow {
+            width: parent.width
+            title: "Closing the lid"
+            text: ({ suspend: "Suspends", hibernate: "Hibernates", lock: "Locks the screen", ignore: "Does nothing" })[page.lid]
+                + ". To change it: strix.desktop.lid in /etc/nixos/machine.nix"
+        }
+        SettingRow {
+            width: parent.width
+            title: "Now"
+            Row {
+                spacing: Theme.space2
+                Button { text: "Suspend"; onClicked: Quickshell.execDetached(["systemctl", "suspend"]) }
+                Button { text: "Hibernate"; onClicked: Quickshell.execDetached(["systemctl", "hibernate"]) }
+            }
         }
     }
 }

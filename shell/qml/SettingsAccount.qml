@@ -6,7 +6,7 @@ import Quickshell
 import Quickshell.Io
 import Strix
 
-Column {
+SettingsPage {
     id: page
 
     property bool active: false
@@ -21,8 +21,6 @@ Column {
     signal keys()
 
     readonly property string user: Quickshell.env("USER") || ""
-
-    spacing: Theme.space2
 
     function refresh() {
         groups.running = true
@@ -47,66 +45,71 @@ Column {
         stdout: StdioCollector { onStreamFinished: { page.gitEmail = text.trim(); email.text = page.gitEmail } }
     }
 
-    SettingRow {
-        width: parent.width
-        title: page.user
-        text: page.admin ? "Administrator: may change the machine with your password" : "May not change the machine"
+    SettingGroup {
+        title: "Sign-in"
+        SettingRow {
+            width: parent.width
+            title: page.user
+            text: page.admin ? "Administrator: may change the machine with your password" : "May not change the machine"
+        }
+        SettingRow {
+            width: parent.width
+            title: "Password"
+            text: "The password of the login, the lock screen and the keyring; the old one is asked first"
+            Button { text: "Change"; onClicked: page.run("passwd") }
+        }
     }
 
-    SettingRow {
-        width: parent.width
-        title: "Password"
-        text: "The password of the login, the lock screen and the keyring; the old one is asked first"
-        Button { text: "Change"; onClicked: page.run("passwd") }
-    }
-
-    Item { width: 1; height: Theme.space4 }
-    Label { textStyle: "subtitle"; color: Theme.text; text: "Git" }
-    Label {
-        width: parent.width
-        wrapMode: Text.WordWrap
-        textStyle: "caption"
-        color: Theme.textMuted
-        text: "The name and the email every commit of yours carries."
-    }
-    Row {
-        width: parent.width
-        spacing: Theme.space2
-        TextField {
-            id: name
-            width: (parent.width - save.width - 2 * Theme.space2) / 2
-            placeholderText: "Name"
-            onAccepted: save.clicked()
+    SettingGroup {
+        title: "Git"
+        Label {
+            width: parent.width
+            wrapMode: Text.WordWrap
+            textStyle: "caption"
+            color: Theme.textMuted
+            text: "The name and the email every commit of yours carries."
         }
-        TextField {
-            id: email
-            width: (parent.width - save.width - 2 * Theme.space2) / 2
-            placeholderText: "Email"
-            onAccepted: save.clicked()
-        }
-        Button {
-            id: save
-            text: page.saved !== "" ? page.saved : "Save"
-            variant: "primary"
-            enabled: name.text.trim() !== page.gitName || email.text.trim() !== page.gitEmail
-            onClicked: {
-                if (name.text.trim() !== "") Quickshell.execDetached(["git", "config", "--global", "user.name", name.text.trim()])
-                if (email.text.trim() !== "") Quickshell.execDetached(["git", "config", "--global", "user.email", email.text.trim()])
-                page.gitName = name.text.trim()
-                page.gitEmail = email.text.trim()
-                page.saved = "Saved"
-                savedTimer.restart()
+        Row {
+            width: parent.width
+            spacing: Theme.space2
+            TextField {
+                id: name
+                width: (parent.width - save.width - 2 * Theme.space2) / 2
+                placeholderText: "Name"
+                onAccepted: save.clicked()
             }
+            TextField {
+                id: email
+                width: (parent.width - save.width - 2 * Theme.space2) / 2
+                placeholderText: "Email"
+                onAccepted: save.clicked()
+            }
+            Button {
+                id: save
+                text: page.saved !== "" ? page.saved : "Save"
+                variant: "primary"
+                enabled: name.text.trim() !== page.gitName || email.text.trim() !== page.gitEmail
+                onClicked: {
+                    if (name.text.trim() !== "") Quickshell.execDetached(["git", "config", "--global", "user.name", name.text.trim()])
+                    if (email.text.trim() !== "") Quickshell.execDetached(["git", "config", "--global", "user.email", email.text.trim()])
+                    page.gitName = name.text.trim()
+                    page.gitEmail = email.text.trim()
+                    page.saved = "Saved"
+                    savedTimer.restart()
+                }
+            }
+            Timer { id: savedTimer; interval: 1600; onTriggered: page.saved = "" }
         }
-        Timer { id: savedTimer; interval: 1600; onTriggered: page.saved = "" }
     }
 
-    Item { width: 1; height: Theme.space4 }
-    SettingRow {
-        width: parent.width
-        last: true
+    SettingGroup {
         title: "SSH keys"
-        text: "Made and kept on the page Keys, with their passphrases in the keyring"
-        Button { text: "Open Keys"; onClicked: page.keys() }
+        SettingRow {
+            width: parent.width
+            last: true
+            title: "SSH keys"
+            text: "Made and kept on the page Keys, with their passphrases in the keyring"
+            Button { text: "Open Keys"; onClicked: page.keys() }
+        }
     }
 }

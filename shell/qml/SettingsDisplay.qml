@@ -10,10 +10,8 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import Strix
 
-Column {
+SettingsPage {
     id: page
-
-    spacing: Theme.space2
 
     readonly property string dir: Quickshell.env("HOME") + "/.config/strix"
     readonly property var scales: [1, 1.25, 1.5, 1.75, 2]
@@ -123,128 +121,6 @@ Column {
     }
     Timer { id: again; interval: 1500; onTriggered: Hyprland.refreshMonitors() }
 
-
-    Repeater {
-        model: page.screens
-        Column {
-            id: screen
-            required property var modelData
-            readonly property var own: page.chosen[modelData.name] || ({})
-            readonly property bool off: !!own.off
-            readonly property var others: page.screens.filter(s => s.name !== modelData.name && !(page.chosen[s.name] || {}).off)
-            width: page.width
-            spacing: Theme.space2
-
-            Label { textStyle: "heading"; color: Theme.text; text: screen.modelData.title; topPadding: Theme.space2 }
-
-            SettingRow {
-                // The last screen that is on stays on
-                visible: page.screens.length > 1
-                width: parent.width
-                title: "On"
-                text: screen.modelData.name + (screen.off ? "" : " · " + screen.modelData.width + " × " + screen.modelData.height)
-                Switch {
-                    checked: !screen.off
-                    enabled: screen.off || screen.others.length > 0
-                    onToggled: page.set(screen.modelData.name, "off", !checked)
-                }
-            }
-            SettingRow {
-                visible: !screen.off
-                width: parent.width
-                title: "Scale"
-                Segmented {
-                    model: page.scales.map(s => Math.round(s * 100) + "%")
-                    currentIndex: {
-                        const now = screen.own.scale || screen.modelData.scale
-                        let best = 0
-                        for (let i = 0; i < page.scales.length; i++)
-                            if (Math.abs(page.scales[i] - now) < Math.abs(page.scales[best] - now)) best = i
-                        return best
-                    }
-                    onActivated: index => page.set(screen.modelData.name, "scale", page.scales[index])
-                }
-            }
-            SettingRow {
-                visible: !screen.off && page.sizes(screen.modelData).length > 1
-                width: parent.width
-                title: "Resolution"
-                Segmented {
-                    model: page.sizes(screen.modelData).map(s => s.replace("x", " × "))
-                    currentIndex: Math.max(0, page.sizes(screen.modelData).indexOf(page.sizeOf(screen.modelData)))
-                    onActivated: index => {
-                        const size = page.sizes(screen.modelData)[index]
-                        page.set(screen.modelData.name, "rate", page.rates(screen.modelData, size)[0] || 0)
-                        page.set(screen.modelData.name, "size", size)
-                    }
-                }
-            }
-            SettingRow {
-                visible: !screen.off && page.rates(screen.modelData, page.sizeOf(screen.modelData)).length > 1
-                width: parent.width
-                title: "Refresh rate"
-                Segmented {
-                    readonly property var all: page.rates(screen.modelData, page.sizeOf(screen.modelData))
-                    model: all.map(r => Math.round(r) + " Hz")
-                    currentIndex: {
-                        const now = screen.own.rate || screen.modelData.rate
-                        return Math.max(0, all.findIndex(r => Math.round(r) === Math.round(now)))
-                    }
-                    onActivated: index => {
-                        page.set(screen.modelData.name, "size", page.sizeOf(screen.modelData))
-                        page.set(screen.modelData.name, "rate", all[index])
-                    }
-                }
-            }
-            SettingRow {
-                visible: !screen.off
-                width: parent.width
-                title: "Adaptive sync"
-                text: "The screen waits for the next picture: no tearing in games and videos, where the screen can do it"
-                Segmented {
-                    // Hyprland: 0 off, 2 only for a window in full screen, 1 always
-                    readonly property var values: [0, 2, 1]
-                    model: ["Off", "Full screen", "Always"]
-                    currentIndex: Math.max(0, values.indexOf(screen.own.vrr === undefined ? 0 : screen.own.vrr))
-                    onActivated: index => page.set(screen.modelData.name, "vrr", values[index])
-                }
-            }
-            SettingRow {
-                visible: !screen.off && screen.others.length > 0 && !screen.own.mirror
-                width: parent.width
-                title: "Place"
-                text: "Where it stands beside the other screens"
-                Segmented {
-                    model: ["Auto", "Left", "Right", "Above", "Below"]
-                    currentIndex: Math.max(0, page.places.indexOf(screen.own.place || "auto"))
-                    onActivated: index => page.set(screen.modelData.name, "place", page.places[index])
-                }
-            }
-            SettingRow {
-                visible: !screen.off && screen.others.length > 0
-                width: parent.width
-                title: "Mirror"
-                text: "Shows what another screen shows"
-                Segmented {
-                    model: ["Off"].concat(screen.others.map(s => s.name))
-                    currentIndex: Math.max(0, screen.others.findIndex(s => s.name === screen.own.mirror) + 1)
-                    onActivated: index => page.set(screen.modelData.name, "mirror", index === 0 ? "" : screen.others[index - 1].name)
-                }
-            }
-        }
-    }
-
-    Label {
-        visible: page.screens.length > 0
-        width: parent.width
-        wrapMode: Text.WordWrap
-        textStyle: "caption"
-        color: Theme.textFaint
-        text: "Hyprland may round a scale to one that divides the screen evenly."
-    }
-
-    Label { textStyle: "heading"; color: Theme.text; text: "Colours"; topPadding: Theme.space3 }
-
     // The night light (strix-nightlight): hyprsunset makes the colors warmer from 20:00 to 7:00
     property bool night: false
     Process {
@@ -253,15 +129,140 @@ Column {
         running: true
         stdout: StdioCollector { onStreamFinished: page.night = text.trim() === "on" }
     }
-    SettingRow {
-        width: page.width
-        title: "Night light"
-        text: "Warmer colours, by itself from 20:00 to 7:00"
-        Switch {
-            checked: page.night
-            onToggled: {
-                page.night = checked
-                Quickshell.execDetached(["strix-nightlight", checked ? "on" : "off"])
+
+    SettingGroup {
+        title: "Screens"
+        Repeater {
+            model: page.screens
+            Column {
+                id: screen
+                required property var modelData
+                readonly property var own: page.chosen[modelData.name] || ({})
+                readonly property bool off: !!own.off
+                readonly property var others: page.screens.filter(s => s.name !== modelData.name && !(page.chosen[s.name] || {}).off)
+                width: parent.width
+                spacing: Theme.space2
+
+                Label { textStyle: "heading"; color: Theme.text; text: screen.modelData.title; topPadding: Theme.space2 }
+
+                SettingRow {
+                    // The last screen that is on stays on
+                    visible: page.screens.length > 1
+                    width: parent.width
+                    title: "On"
+                    text: screen.modelData.name + (screen.off ? "" : " · " + screen.modelData.width + " × " + screen.modelData.height)
+                    Switch {
+                        checked: !screen.off
+                        enabled: screen.off || screen.others.length > 0
+                        onToggled: page.set(screen.modelData.name, "off", !checked)
+                    }
+                }
+                SettingRow {
+                    visible: !screen.off
+                    width: parent.width
+                    title: "Scale"
+                    Segmented {
+                        model: page.scales.map(s => Math.round(s * 100) + "%")
+                        currentIndex: {
+                            const now = screen.own.scale || screen.modelData.scale
+                            let best = 0
+                            for (let i = 0; i < page.scales.length; i++)
+                                if (Math.abs(page.scales[i] - now) < Math.abs(page.scales[best] - now)) best = i
+                            return best
+                        }
+                        onActivated: index => page.set(screen.modelData.name, "scale", page.scales[index])
+                    }
+                }
+                SettingRow {
+                    visible: !screen.off && page.sizes(screen.modelData).length > 1
+                    width: parent.width
+                    title: "Resolution"
+                    Segmented {
+                        model: page.sizes(screen.modelData).map(s => s.replace("x", " × "))
+                        currentIndex: Math.max(0, page.sizes(screen.modelData).indexOf(page.sizeOf(screen.modelData)))
+                        onActivated: index => {
+                            const size = page.sizes(screen.modelData)[index]
+                            page.set(screen.modelData.name, "rate", page.rates(screen.modelData, size)[0] || 0)
+                            page.set(screen.modelData.name, "size", size)
+                        }
+                    }
+                }
+                SettingRow {
+                    visible: !screen.off && page.rates(screen.modelData, page.sizeOf(screen.modelData)).length > 1
+                    width: parent.width
+                    title: "Refresh rate"
+                    Segmented {
+                        readonly property var all: page.rates(screen.modelData, page.sizeOf(screen.modelData))
+                        model: all.map(r => Math.round(r) + " Hz")
+                        currentIndex: {
+                            const now = screen.own.rate || screen.modelData.rate
+                            return Math.max(0, all.findIndex(r => Math.round(r) === Math.round(now)))
+                        }
+                        onActivated: index => {
+                            page.set(screen.modelData.name, "size", page.sizeOf(screen.modelData))
+                            page.set(screen.modelData.name, "rate", all[index])
+                        }
+                    }
+                }
+                SettingRow {
+                    visible: !screen.off
+                    width: parent.width
+                    title: "Adaptive sync"
+                    text: "The screen waits for the next picture: no tearing in games and videos, where the screen can do it"
+                    Segmented {
+                        // Hyprland: 0 off, 2 only for a window in full screen, 1 always
+                        readonly property var values: [0, 2, 1]
+                        model: ["Off", "Full screen", "Always"]
+                        currentIndex: Math.max(0, values.indexOf(screen.own.vrr === undefined ? 0 : screen.own.vrr))
+                        onActivated: index => page.set(screen.modelData.name, "vrr", values[index])
+                    }
+                }
+                SettingRow {
+                    visible: !screen.off && screen.others.length > 0 && !screen.own.mirror
+                    width: parent.width
+                    title: "Place"
+                    text: "Where it stands beside the other screens"
+                    Segmented {
+                        model: ["Auto", "Left", "Right", "Above", "Below"]
+                        currentIndex: Math.max(0, page.places.indexOf(screen.own.place || "auto"))
+                        onActivated: index => page.set(screen.modelData.name, "place", page.places[index])
+                    }
+                }
+                SettingRow {
+                    visible: !screen.off && screen.others.length > 0
+                    width: parent.width
+                    title: "Mirror"
+                    text: "Shows what another screen shows"
+                    Segmented {
+                        model: ["Off"].concat(screen.others.map(s => s.name))
+                        currentIndex: Math.max(0, screen.others.findIndex(s => s.name === screen.own.mirror) + 1)
+                        onActivated: index => page.set(screen.modelData.name, "mirror", index === 0 ? "" : screen.others[index - 1].name)
+                    }
+                }
+            }
+        }
+        Label {
+            visible: page.screens.length > 0
+            width: parent.width
+            wrapMode: Text.WordWrap
+            textStyle: "caption"
+            color: Theme.textFaint
+            text: "Hyprland may round a scale to one that divides the screen evenly."
+        }
+    }
+
+    SettingGroup {
+        title: "Colours"
+        SettingRow {
+            width: parent.width
+            title: "Night light"
+            text: "Warmer colours, by itself from 20:00 to 7:00"
+            Switch {
+                checked: page.night
+                onToggled: {
+                    page.night = checked
+                    Quickshell.execDetached(["strix-nightlight", checked ? "on" : "off"])
+                }
             }
         }
     }
