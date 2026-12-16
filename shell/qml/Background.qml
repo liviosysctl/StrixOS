@@ -1,6 +1,6 @@
-// The plate of the current theme behind everything, on every screen. When the theme changes, the
-// new plate grows as a circle from the middle of the screen (motion.md); while something covers
-// the desktop (the lock screen, the theme picker) it changes at once. The clock of the desktop
+// The plate of the current theme behind everything, on every screen. When the plate changes, the
+// new one fades in over the old (motion.md); while something covers the desktop (the lock screen,
+// the theme picker) it changes at once. The clock of the desktop
 // stands on it (DesktopClock), and the lens (Lens): on a plate that carries no ring of its own the
 // plate is brighter inside its circle. The plates of the gods are drawn with their ring.
 //
@@ -17,7 +17,7 @@ Variants {
     id: root
 
     model: Quickshell.screens
-    /// Change without the reveal: nobody sees the desktop right now
+    /// Change without the fade: nobody sees the desktop right now
     property bool quiet: false
 
     PanelWindow {
@@ -35,7 +35,7 @@ Variants {
         anchors { top: true; bottom: true; left: true; right: true }
         color: Theme.background
 
-        /// The picture the theme wants, and the next one when it changed during a reveal
+        /// The picture the theme wants, and the next one when it changed during a fade
         readonly property url wanted: Theme.wallpaper()
         property url next: ""
         /// The screen in its pixels: the picture is decoded no larger than it is seen. The lock
@@ -46,15 +46,16 @@ Variants {
         function change(picture) {
             if (picture.toString() === base.source.toString()) return
             if (root.quiet) {
-                reveal.clear()
+                incoming.clear()
                 base.source = picture
                 return
             }
-            if (reveal.busy) {
+            if (incoming.busy) {
                 window.next = picture
                 return
             }
-            reveal.play(Qt.point(width / 2, height / 2), picture)
+            incoming.source = picture
+            if (incoming.status === Image.Ready) fadeIn.restart()
         }
 
         onWantedChanged: if (!Desks.atZero) change(wanted)
@@ -83,8 +84,45 @@ Variants {
                 sourceSize: window.pixels
                 asynchronous: true
                 Component.onCompleted: source = window.wanted
-                // The grown circle covers everything until the picture below shows the same
-                onStatusChanged: if (status === Image.Ready && source.toString() === reveal.source.toString() && !reveal.busy) reveal.clear()
+                // The new picture covers it until it shows the same
+                onStatusChanged: if (status === Image.Ready && source.toString() === incoming.source.toString() && !fadeIn.running) incoming.clear()
+            }
+
+            // A new plate fades in over the old one, then takes its place
+            Image {
+                id: incoming
+                anchors.fill: parent
+                fillMode: Image.PreserveAspectCrop
+                sourceSize: window.pixels
+                asynchronous: true
+                opacity: 0
+                visible: source.toString() !== ""
+                readonly property bool busy: source.toString() !== "" && (fadeIn.running || status === Image.Loading)
+                function clear() {
+                    fadeIn.stop()
+                    opacity = 0
+                    source = ""
+                }
+                onStatusChanged: if (status === Image.Ready && opacity === 0) fadeIn.restart()
+                NumberAnimation {
+                    id: fadeIn
+                    target: incoming
+                    property: "opacity"
+                    from: 0
+                    to: 1
+                    duration: Theme.durReveal
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.easeInOut
+                    onFinished: {
+                        base.source = incoming.source
+                        if (base.status === Image.Ready) incoming.clear()
+                        if (window.next.toString() !== "") {
+                            const picture = window.next
+                            window.next = ""
+                            window.change(picture)
+                        }
+                    }
+                }
             }
 
             // The plates of the gods carry their ring in the picture; every other plate gets the lens
@@ -93,28 +131,15 @@ Variants {
                 area: god
                 source: base.source
                 visible: !!Theme.aboutPlate && !Theme.aboutPlate.light && base.status === Image.Ready
+                // It steps back while a new plate fades in, and comes back on it
+                opacity: incoming.visible ? 0 : 1
+                Behavior on opacity { NumberAnimation { duration: Theme.durSlow } }
                 value: widgets.item ? widgets.item.job : -1
                 title: widgets.item && widgets.item.job >= 0 ? widgets.item.jobTitle : ""
                 text: widgets.item && widgets.item.job >= 0 ? widgets.item.jobText : ""
             }
 
-            CircleReveal {
-                id: reveal
-                anchors.fill: parent
-                z: 1
-                sourceSize: window.pixels
-                onFinished: {
-                    base.source = reveal.source
-                    if (base.status === Image.Ready) reveal.clear()
-                    if (window.next.toString() !== "") {
-                        const picture = window.next
-                        window.next = ""
-                        window.change(picture)
-                    }
-                }
-            }
-
-            // Over the picture, under the circle of a new one, which takes it along
+            // Over the picture
             DesktopClock {
                 anchors.fill: parent
                 screen: window.modelData

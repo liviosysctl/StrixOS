@@ -26,11 +26,10 @@ Scope {
     property var state: null
     property string error: ""
     property int remaining: 0
-    /// Open, or still fading out: the wallpaper behind changes without its reveal meanwhile
+    /// Open, or still fading out: the wallpaper behind changes without its fade meanwhile
     readonly property bool present: presence.present
-    /// A plate is being applied: the reveal runs and the service has not answered yet
+    /// A plate is being applied: the service has not answered yet
     property bool applying: false
-    property bool answered: false
 
     /// The themes from theme repositories, as an album beside the built-in ones: each theme a
     /// plate with its own picture
@@ -57,25 +56,22 @@ Scope {
     function show() {
         root.error = ""
         root.applying = false
-        reveal.clear()
         picker.look(Math.max(0, Theme.albumOrder.indexOf(Theme.album)))
         root.open = true
         root.refresh()
     }
 
-    /// Applies a plate of an album: its picture grows as a circle from `from`, then the picker
-    /// fades once the service has answered too (Theme apply in motion.md)
+    /// Applies a plate of an album; once the service has answered, the picker fades away over
+    /// the desktop, which shows the new plate already (Theme apply in motion.md)
     function apply(album, plate, from) {
         if (root.applying || !Theme.albums[album]) return
         root.error = ""
         const x = Theme.plateOf(album, plate)
         root.applying = true
-        root.answered = false
-        reveal.play(from || Qt.point(reveal.width / 2, reveal.height / 2), Theme.plateFile(album, x.id))
         const after = s => {
             root.take(s)
-            root.answered = true
-            root.done()
+            root.applying = false
+            root.open = false
         }
         // A god and a theme from a repository are the machine's theme with its own plate
         if (x.id === x.theme) {
@@ -106,12 +102,6 @@ Scope {
         }
     }
 
-    function done() {
-        if (!root.applying || !root.answered || reveal.busy) return
-        root.applying = false
-        root.open = false
-    }
-
     function variant(kind) {
         service.call("variant", { variant: kind }, s => root.take(s))
     }
@@ -126,10 +116,7 @@ Scope {
         onEvent: (name, data) => { if (name === "changed") root.take(data) }
         onFailed: (method, message) => {
             root.error = message
-            if (root.applying) {
-                root.applying = false
-                reveal.clear()
-            }
+            root.applying = false
             console.warn("Strix theme: " + method + ": " + message)
         }
         onConnectedChanged: if (connected) root.refresh()
@@ -152,7 +139,6 @@ Scope {
         function picker(): void { if (root.open) root.open = false; else root.show() }
         function keep(): void { root.keep(!(root.state && root.state.keep)) }
         function variant(): void { root.variant(root.state && root.state.variant === "light" ? "dark" : "light") }
-        // With the picker open the reveal starts from its middle, else from the screen's middle
         function set(id: string): void { root.choose(id, null) }
         function next(): void { service.call("next", {}, s => root.take(s)) }
         function isOpen(): bool { return root.open }
@@ -192,8 +178,6 @@ Scope {
             id: presence
             open: root.open
             leaveDuration: Theme.durBase
-            // Gone from the screen, it lets go of every picture
-            onPresentChanged: if (!present) reveal.clear()
         }
 
         Item {
@@ -266,13 +250,6 @@ Scope {
                 textStyle: "caption"
                 color: Theme.error
                 text: root.error
-            }
-
-            // The chosen plate, growing from its card over everything
-            CircleReveal {
-                id: reveal
-                anchors.fill: parent
-                onFinished: root.done()
             }
 
             // Nothing to click while the plate is applied
