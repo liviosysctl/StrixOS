@@ -6,6 +6,7 @@
 // Built only while open: the pictures of the windows are taken once when it opens.
 // ipc: overview toggle.
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
@@ -160,14 +161,17 @@ Scope {
                             id: plate
                             width: parent.width
                             height: win.cardH
-                            radius: Theme.radiusMd
+                            // A small desktop: rounded as the plates of the desktop, a hair line of glass
+                            radius: Theme.radiusLg
                             color: Theme.background
                             border.width: Theme.lineHair
-                            border.color: root.dragOver === card.number ? Theme.accent : hover.hovered || card.marked ? Theme.borderStrong : Theme.border
+                            border.color: root.dragOver === card.number ? Theme.accent : hover.hovered || card.marked ? Theme.alpha(Theme.text, 0.5) : Theme.glassEdge
                             clip: true
                             Behavior on border.color { ColorAnimation { duration: Theme.durFast } }
 
+                            // The plate of the desktop, cut to the rounded corners
                             Image {
+                                id: wall
                                 anchors.fill: parent
                                 anchors.margins: Theme.lineHair
                                 source: Theme.wallpaper()
@@ -175,7 +179,10 @@ Scope {
                                 fillMode: Image.PreserveAspectCrop
                                 asynchronous: true
                                 opacity: 0.45
+                                layer.enabled: true
+                                layer.effect: MultiEffect { maskEnabled: true; maskSource: wallMask; maskThresholdMin: 0.5; maskSpreadAtMin: 1 }
                             }
+                            Rectangle { id: wallMask; width: wall.width; height: wall.height; radius: plate.radius - Theme.lineHair; visible: false; layer.enabled: true }
 
                             Repeater {
                                 model: card.workspace ? card.workspace.toplevels.values : []

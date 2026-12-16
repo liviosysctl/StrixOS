@@ -1,7 +1,7 @@
 // The welcome at the first login: a sheet over the dimmed desktop that walks through what wants
 // setting up once, each step skippable and all of it in Settings later. The network (Settings ›
-// Network as it is), the god (the theme picker, and whether it stays), the phone (the QR code of
-// the Strix app), Tailscale, and the keys worth knowing first. "Done" on the last step opens the
+// Network as it is), the album of the desktop (the theme picker, and whether the plate stays),
+// the phone (the QR code of the Strix app), Tailscale, and the keys worth knowing first. "Done" on the last step opens the
 // cheat sheet with every key.
 // Shown once: ~/.local/state/strix/welcomed (the same mark as before there was a welcome, so a
 // machine that is set up already never sees it). Not on the ISO and not in tests (STRIX_WELCOME).
@@ -190,17 +190,23 @@ Scope {
                             wrapMode: Text.WordWrap
                             textStyle: "body"
                             color: Theme.textMuted
-                            text: "A few things want setting up once: the network, the god of your desktop, your phone "
+                            text: "A few things want setting up once: the network, the album of your desktop, your phone "
                                 + "and Tailscale. Each step can wait, and everything is in Settings later."
                         }
                     }
 
                     // ------------------------------------------------ network
-                    SettingsNetwork {
+                    Column {
                         id: network
                         visible: root.step === 1
-                        active: root.open && visible
                         width: parent.width
+                        spacing: Theme.space4
+                        PageHead { width: parent.width; reading: networkPage.reading; caption: "The network" }
+                        SettingsNetwork {
+                            id: networkPage
+                            active: root.open && network.visible
+                            width: parent.width
+                        }
                     }
 
                     // ------------------------------------------------ god
@@ -209,19 +215,24 @@ Scope {
                         visible: root.step === 2
                         width: parent.width
                         spacing: Theme.space2
-                        Label { textStyle: "title"; color: Theme.text; text: "The god of your desktop" }
+                        PageHead {
+                            width: parent.width
+                            reading: Theme.albums[Theme.album] ? Theme.albums[Theme.album].name : "Your desktop"
+                            caption: "The album of your desktop"
+                        }
                         Label {
                             width: parent.width
                             wrapMode: Text.WordWrap
                             textStyle: "body"
                             color: Theme.textMuted
-                            text: "Eight Roman gods and two owls, each in a dark and a light variant. Another one comes every ten "
-                                + "minutes, unless you keep the one you like. Super G opens the picker any time."
+                            text: "Albums of old prints for the desktop: Nocturne, twelve views of dusk and weather, and the "
+                                + "Roman gods. Another plate of the album comes every ten minutes, unless you keep the one you "
+                                + "like. Super G opens the picker any time."
                         }
                         SettingRow {
                             width: parent.width
-                            title: "Now: " + (Theme.about.name || Theme.current)
-                            text: Theme.about.description || ""
+                            title: "Now: " + (Theme.aboutPlate ? Theme.aboutPlate.title : Theme.about.name)
+                            text: Theme.aboutPlate ? Theme.aboutPlate.short : ""
                             Button {
                                 variant: "primary"
                                 text: "Choose"
@@ -252,7 +263,7 @@ Scope {
                         width: parent.width
                         spacing: Theme.space2
                         readonly property var pairing: PhoneLink.status.pairing || null
-                        Label { textStyle: "title"; color: Theme.text; text: "Your phone" }
+                        PageHead { width: parent.width; reading: "Your phone"; caption: "The Strix app" }
                         Label {
                             width: parent.width
                             wrapMode: Text.WordWrap
@@ -288,7 +299,7 @@ Scope {
                         visible: root.step === 4
                         width: parent.width
                         spacing: Theme.space2
-                        Label { textStyle: "title"; color: Theme.text; text: "Tailscale" }
+                        PageHead { width: parent.width; reading: "Tailscale"; caption: "One network for your machines" }
                         Label {
                             width: parent.width
                             wrapMode: Text.WordWrap
@@ -321,7 +332,7 @@ Scope {
                         visible: root.step === 5
                         width: parent.width
                         spacing: Theme.space1
-                        Label { textStyle: "title"; color: Theme.text; text: "The keys to know first"; bottomPadding: Theme.space2 }
+                        PageHead { width: parent.width; reading: "Keys"; caption: "The ones to know first" }
                         Repeater {
                             model: [
                                 { action: "Search: apps, settings, commands", keys: "Super Space" },
