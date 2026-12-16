@@ -173,7 +173,7 @@ fn server(config: &Config) -> Result<(String, String), Failure> {
     Ok((format!("sftp:{login}:{folder}"), format!("{host} over SSH")))
 }
 
-/// rclone:proton:<id>-backups/<host>, signed in once with the Proton account
+/// rclone:proton:Backup/<host>, signed in once with the Proton account
 fn proton(config: &Config) -> Result<(String, String), Failure> {
     let user = ask("Proton account (the e-mail address)", "")?;
     let password = secret("Its password")?;
@@ -193,7 +193,7 @@ fn proton(config: &Config) -> Result<(String, String), Failure> {
         return Err(Failure::new(1, "Proton Drive did not let rclone in."));
     }
     fs::set_permissions(&conf, fs::Permissions::from_mode(0o600))?;
-    let folder = format!("backups/{}", config.host);
+    let folder = format!("Backup/{}", config.host);
     Ok((
         format!("rclone:proton:{folder}"),
         "Proton Drive".to_string(),
