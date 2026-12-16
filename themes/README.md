@@ -108,7 +108,7 @@ The virtual consoles take the 16 colors, with two changes: color 0 becomes `back
 
 ## Theme repositories
 
-Anyone can make themes for Strix: a theme repository is a Git repository with a fixed layout (layout 1). Start from [strix-theme-template](https://github.com/liviosysctl/strix-theme-template); [strix-theme-lucifer](https://github.com/liviosysctl/strix-theme-lucifer) is the first one.
+Anyone can make themes for Strix: a theme repository is a Git repository with a fixed layout (layout 1):
 
 ```
 strix-themes.toml          # layout = 1, name, description, author

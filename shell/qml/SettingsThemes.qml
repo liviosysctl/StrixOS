@@ -128,7 +128,7 @@ SettingsPage {
             wrapMode: Text.WordWrap
             textStyle: "caption"
             color: Theme.textMuted
-            text: "Themes from outside, in Git repositories with the layout of strix-theme-template. Every update fetches them; a commit that fails the check is not taken. They stay out of the change of gods until it is turned on for their repository."
+            text: "Themes from outside, in Git repositories laid out for Strix themes. Every update fetches them; a commit that fails the check is not taken. They stay out of the change of gods until it is turned on for their repository."
                   + (page.admin ? "" : " Only an administrator can change them.")
         }
         Label {
