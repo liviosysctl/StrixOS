@@ -1,45 +1,20 @@
-// The frame of a quick panel: what drops out of the bar or grows out of the dock when one of
-// their buttons is clicked. A title, a control at its right (usually the switch) and the rows.
-// The rows stand one step of the grid inside the plate, the title in line with their symbols.
-// The panels themselves are WifiPanel, BluetoothPanel, SoundPanel, PowerPanel and SessionPanel.
+// The frame of a quick panel: what hangs from a plate of the top bar or grows out of the dock when
+// one of their buttons is clicked (Panel in StrixUI). The plate goes on downwards, so the panel
+// has no title: first the one reading, large, with a line that says what it is, beside it at most
+// one control (`aside`, usually the switch), under it the rows, one step of the grid inside.
+// The panels themselves are WifiPanel, BluetoothPanel, PhonePanel, SoundPanel, PowerPanel,
+// SessionPanel and UpdatePanel.
 import QtQuick
 import Strix
 
-Surface {
+Panel {
     id: root
-
-    property string title
-    default property alias rows: list.data
-    /// The control at the right of the title: the switch
-    property alias corner: cornerBox.data
 
     /// Opens a page of Settings and closes the panel
     signal settings(string page)
 
-    elevation: "panel"
-    inset: Theme.space2
-    width: 280
-    height: list.y + list.implicitHeight + Theme.space2
-
-    Label {
-        x: 2 * Theme.space2
-        y: Theme.space2
-        height: Theme.control
-        textStyle: "heading"
-        text: root.title
-    }
-    Item {
-        id: cornerBox
-        anchors.right: parent.right
-        anchors.rightMargin: 2 * Theme.space2
-        y: Theme.space2 + (Theme.control - height) / 2
-        width: childrenRect.width
-        height: childrenRect.height
-    }
-    Column {
-        id: list
-        x: Theme.space2
-        y: Theme.space2 + Theme.control
-        width: parent.width - 2 * Theme.space2
-    }
+    joins: "none"
+    implicitWidth: 300
+    width: implicitWidth
+    height: implicitHeight
 }

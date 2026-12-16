@@ -26,13 +26,11 @@ QuickPanel {
         return minutes < 1 ? "now" : minutes < 60 ? minutes + " min" : minutes < 1440 ? Math.round(minutes / 60) + " h" : Math.round(minutes / 1440) + " d"
     }
 
-    title: "Phone"
-    corner: Label {
-        visible: root.phone !== null && root.phone.battery !== null
-        text: root.phone ? (root.phone.charging ? "Charging " : "") + root.phone.battery + "%" : ""
-        textStyle: "caption"
-        color: Theme.textMuted
-    }
+    /// The phone says how full its battery is
+    readonly property bool gauged: root.phone !== null && root.phone.battery !== null && root.phone.battery !== undefined
+    reading: root.gauged ? String(root.phone.battery) : root.phone !== null ? "Linked" : "Away"
+    unit: root.gauged ? "%" : ""
+    caption: root.gauged && root.phone.charging ? "Phone, charging" : "Phone"
 
     QuickHint {
         visible: root.phone === null

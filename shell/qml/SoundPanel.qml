@@ -21,12 +21,10 @@ QuickPanel {
     readonly property bool muted: !!(root.sink && root.sink.audio && root.sink.audio.muted)
     readonly property bool micMuted: !!(root.source && root.source.audio && root.source.audio.muted)
 
-    title: "Sound"
-    corner: Label {
-        textStyle: "caption"
-        color: Theme.textMuted
-        text: !(root.sink && root.sink.audio) ? "" : root.muted ? "off" : Math.round(root.sink.audio.volume * 100) + "%"
-    }
+    readonly property bool heard: !!(root.sink && root.sink.audio)
+    reading: !root.heard ? "None" : root.muted ? "Muted" : String(Math.round(root.sink.audio.volume * 100))
+    unit: root.heard && !root.muted ? "%" : ""
+    caption: root.heard ? "Volume, " + (root.sink.description || root.sink.nickname || root.sink.name) : "No output"
 
     Item {
         width: parent.width

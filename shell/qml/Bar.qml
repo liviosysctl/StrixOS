@@ -261,12 +261,15 @@ Scope {
                 // steps from the edge of the screen. Buttons that belong together share one plate,
                 // parted by hair lines (ChipGroup): fewer plates, and every plate draws a shadow
                 Row {
+                    id: leftRow
                     anchors { left: parent.left; leftMargin: Theme.space2; bottom: parent.bottom }
                     spacing: Theme.space1
                     opacity: 1 - bar.lifted(0)
                     transform: Translate { y: -Theme.barHeight * bar.lifted(0) }
 
                     ChipGroup {
+                        id: leftGroup
+                        hangs: !bar.rail && calendarPresence.present
                         Chip {
                             plate: false
                             iconName: "search"
@@ -325,6 +328,7 @@ Scope {
                 }
 
                 Row {
+                    id: rightRow
                     anchors { right: parent.right; rightMargin: Theme.space2; bottom: parent.bottom }
                     spacing: Theme.space1
                     opacity: 1 - bar.lifted(2)
@@ -332,6 +336,8 @@ Scope {
 
                     // The state of the machine
                     ChipGroup {
+                        id: stateGroup
+                        hangs: dropWindow.hung === stateGroup
                         // The keyboard layout, when there is more than one to tell apart: a click
                         // switches to the next one, like Alt Shift
                         Chip {
@@ -466,6 +472,8 @@ Scope {
                     }
                     // The tray, staying awake, the messages and the way out
                     ChipGroup {
+                        id: wayGroup
+                        hangs: dropWindow.hung === wayGroup
                         Tray {
                             plate: false
                             window: bar
@@ -516,9 +524,10 @@ Scope {
                 visible: root.shown && calendarPresence.present
                 // Under the clock of the bar, or beside the time of the rail
                 anchor.window: bar.rail || bar
-                anchor.rect.x: bar.rail ? Look.rail : clockButton.mapToItem(null, 0, 0).x
+                // The month hangs from the plate of the clock: flush under it, its left edge the plate's
+                anchor.rect.x: bar.rail ? Look.rail : leftRow.x + leftGroup.x
                 anchor.rect.y: bar.rail ? bar.rail.spot("calendar") - Theme.space2 : bar.height
-                implicitWidth: month.width + 2 * Theme.space3
+                implicitWidth: Math.max(month.width + 2 * Theme.space3, bar.rail ? 0 : leftGroup.width)
                 implicitHeight: month.height + 2 * Theme.space3 + Theme.space2
                 color: "transparent"
 
@@ -533,10 +542,12 @@ Scope {
 
                 Surface {
                     id: monthPlate
-                    y: Theme.space2
+                    y: bar.rail ? Theme.space2 : 0
                     stage: true
                     width: parent.width
                     height: parent.height - Theme.space2
+                    squareTopLeft: !bar.rail
+                    squareTopRight: !bar.rail && width <= leftGroup.width
                     elevation: "panel"
                     // The month stands one step and a half inside, its arrows near the corner
                     inset: Theme.space3
@@ -593,18 +604,26 @@ Scope {
                 readonly property Item source: ({ update: upd, wifi: net, bluetooth: bt, phone: phone, sound: vol, power: bat, session: powerButton })[bar.dropShowing] || powerButton
                 readonly property Item body: ({ update: updateDrop, wifi: wifiDrop, bluetooth: btDrop, phone: phoneDrop, sound: soundDrop, power: powerDrop, session: sessionDrop })[bar.dropShowing] || sessionDrop
 
+                /// The plate of the bar its button stands on: the panel hangs from it
+                readonly property Item group: bar.dropShowing === "session" ? wayGroup : stateGroup
+                /// That plate, while the panel hangs from it: its lower corners are square then
+                readonly property Item hung: !bar.rail && dropPresence.present ? group : null
+
                 visible: root.shown && dropPresence.present
-                // Under its button, its right edge at the button's right edge, inside the screen;
-                // with the rail beside its button there, no lower than the screen has room
+                // Flush under its plate, its right edge the plate's and as wide as the plate at
+                // least, so the plate goes on downwards; with the rail beside its button there, no
+                // lower than the screen has room
                 anchor.window: bar.rail || bar
-                anchor.rect.x: bar.rail ? Look.rail : Math.max(Theme.space2, Math.min(bar.width - width - Theme.space2,
-                    source.mapToItem(null, source.width, 0).x - width))
+                anchor.rect.x: bar.rail ? Look.rail : Math.max(Theme.space2, rightRow.x + group.x + group.width - width)
                 anchor.rect.y: bar.rail
                     ? Math.max(0, Math.min(bar.rail.height - height - Theme.space2, bar.rail.spot(bar.dropShowing) - Theme.space2))
                     : bar.height
-                implicitWidth: body.width
+                implicitWidth: bar.rail ? body.implicitWidth : Math.max(body.implicitWidth, group.width)
                 implicitHeight: body.height + Theme.space2
                 color: "transparent"
+                /// Where the panels stand in the window, and which corners join the plate
+                readonly property real top: bar.rail ? Theme.space2 : 0
+                readonly property string joins: bar.rail ? "none" : width <= group.width ? "both" : "right"
 
                 Presence { id: dropPresence; open: bar.dropHere !== "" }
 
@@ -627,40 +646,52 @@ Scope {
 
                     UpdatePanel {
                         id: updateDrop
-                        y: Theme.space2
+                        y: dropWindow.top
+                        width: dropWindow.width
+                        joins: dropWindow.joins
                         visible: bar.dropShowing === "update"
                         update: root.update
                         onDone: Popups.close()
                     }
                     WifiPanel {
                         id: wifiDrop
-                        y: Theme.space2
+                        y: dropWindow.top
+                        width: dropWindow.width
+                        joins: dropWindow.joins
                         visible: bar.dropShowing === "wifi"
                         active: bar.dropHere === "wifi"
                         onSettings: page => root.settings(page)
                     }
                     BluetoothPanel {
                         id: btDrop
-                        y: Theme.space2
+                        y: dropWindow.top
+                        width: dropWindow.width
+                        joins: dropWindow.joins
                         visible: bar.dropShowing === "bluetooth"
                         active: bar.dropHere === "bluetooth"
                         onSettings: page => root.settings(page)
                     }
                     PhonePanel {
                         id: phoneDrop
-                        y: Theme.space2
+                        y: dropWindow.top
+                        width: dropWindow.width
+                        joins: dropWindow.joins
                         visible: bar.dropShowing === "phone"
                         onSettings: page => root.settings(page)
                     }
                     SoundPanel {
                         id: soundDrop
-                        y: Theme.space2
+                        y: dropWindow.top
+                        width: dropWindow.width
+                        joins: dropWindow.joins
                         visible: bar.dropShowing === "sound"
                         onSettings: page => root.settings(page)
                     }
                     PowerPanel {
                         id: powerDrop
-                        y: Theme.space2
+                        y: dropWindow.top
+                        width: dropWindow.width
+                        joins: dropWindow.joins
                         visible: bar.dropShowing === "power"
                         active: bar.dropHere === "power"
                         awake: root.awake
@@ -669,7 +700,9 @@ Scope {
                     }
                     SessionPanel {
                         id: sessionDrop
-                        y: Theme.space2
+                        y: dropWindow.top
+                        width: dropWindow.width
+                        joins: dropWindow.joins
                         visible: bar.dropShowing === "session"
                         onDone: Popups.close()
                         onSettings: page => root.settings(page)

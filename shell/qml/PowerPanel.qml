@@ -56,24 +56,17 @@ QuickPanel {
     onActiveChanged: if (active) { readLight.running = true; readNight.running = true }
     Component.onCompleted: { readLight.running = true; readNight.running = true }
 
-    title: "Power"
-    corner: Label {
-        visible: root.hasBattery
-        textStyle: "caption"
-        color: root.charge < 0.15 && root.battery.state === UPowerDeviceState.Discharging ? Theme.error : Theme.textMuted
-        text: Math.round(root.charge * 100) + "%"
-    }
-
-    QuickHint {
-        visible: root.hasBattery
-        text: {
-            if (!root.hasBattery) return ""
-            const s = root.battery.state
-            if (s === UPowerDeviceState.Charging) return "Charging, full in " + root.duration(root.battery.timeToFull)
-            if (s === UPowerDeviceState.FullyCharged) return "Full, on power"
-            if (s === UPowerDeviceState.PendingCharge) return "On power, not charging"
-            return root.duration(root.battery.timeToEmpty) + " left"
-        }
+    // With a battery: how full it is and how long that lasts; without one, the power profile
+    reading: root.hasBattery ? String(Math.round(root.charge * 100)) : root.names[PowerProfiles.profile] || "Power"
+    unit: root.hasBattery ? "%" : ""
+    caption: {
+        if (!root.hasBattery) return "Power"
+        const s = root.battery.state
+        if (s === UPowerDeviceState.Charging) return "Battery, full in " + root.duration(root.battery.timeToFull)
+        if (s === UPowerDeviceState.FullyCharged) return "Battery, full, on power"
+        if (s === UPowerDeviceState.PendingCharge) return "Battery, on power, not charging"
+        const left = root.duration(root.battery.timeToEmpty)
+        return left ? "Battery, " + left + " left" : "Battery"
     }
 
     Item {

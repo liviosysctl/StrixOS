@@ -14,19 +14,11 @@ QuickPanel {
     /// The update was started: the panel closes
     signal done()
 
-    title: "Update"
-    width: 340
-    corner: Label {
-        textStyle: "caption"
-        color: Theme.textMuted
-        text: root.changes.length === 1 ? "1 change" : root.changes.length + " changes"
-        visible: root.changes.length > 0
-    }
+    reading: root.changes.length > 0 ? String(root.changes.length) : "New"
+    unit: root.changes.length === 1 ? "change" : root.changes.length > 1 ? "changes" : ""
+    caption: "A newer version is ready"
+    implicitWidth: 340
 
-    QuickHint {
-        visible: root.changes.length === 0
-        text: "A newer version is ready"
-    }
     Repeater {
         model: root.changes.slice(0, 8)
         Label {

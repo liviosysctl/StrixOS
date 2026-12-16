@@ -16,8 +16,9 @@ QuickPanel {
         Quickshell.execDetached(command)
     }
 
-    title: "Session"
-    width: 220
+    reading: Quickshell.env("USER") || "Session"
+    caption: "Signed in"
+    implicitWidth: 240
 
     ListRow { width: parent.width; iconName: "lock"; text: "Lock"; detail: "Super Esc"; onClicked: root.run(["loginctl", "lock-session"]) }
     ListRow { width: parent.width; iconName: "moon"; text: "Suspend"; onClicked: root.run(["systemctl", "suspend"]) }

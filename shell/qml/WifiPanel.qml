@@ -47,8 +47,11 @@ QuickPanel {
         }
     }
 
-    title: "Wi-Fi"
-    corner: Switch {
+    /// The network it is on
+    readonly property var joined: root.networks.find(n => n.connected) || null
+    reading: root.wifi === null ? "None" : !Networking.wifiEnabled ? "Off" : root.joined ? root.joined.name : "Offline"
+    caption: "Wi-Fi"
+    aside: Switch {
         checked: Networking.wifiEnabled
         enabled: Networking.wifiHardwareEnabled && root.wifi !== null
         onToggled: Networking.wifiEnabled = checked

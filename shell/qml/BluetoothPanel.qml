@@ -24,8 +24,12 @@ QuickPanel {
         ? root.adapter.devices.values.filter(d => !d.paired && d.name).slice(0, 6)
         : []
 
-    title: "Bluetooth"
-    corner: Switch {
+    /// The devices that are connected
+    readonly property var linked: root.devices.filter(d => d.connected)
+    reading: root.adapter === null ? "None" : !root.on ? "Off" : root.linked.length === 1 ? root.linked[0].name : root.linked.length > 1 ? String(root.linked.length) : "On"
+    unit: root.on && root.linked.length > 1 ? "devices" : ""
+    caption: "Bluetooth"
+    aside: Switch {
         enabled: root.adapter !== null
         checked: root.on
         onToggled: root.adapter.enabled = checked
