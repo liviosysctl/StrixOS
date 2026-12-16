@@ -1,6 +1,7 @@
 //! Symbolic links in /etc that a program changes at run time, such as /etc/localtime, which
-//! Settings › Date and time points at another zone. A path unit runs this whenever the link
-//! changes; it saves the link under /persist, and `wipe-root` puts it back into the next root.
+//! Settings › Date and time points at another zone. A path unit runs this whenever the folder of
+//! the link changes; it saves the link under /persist, and `wipe-root` puts it back into the next
+//! root. A change of another file in the folder finds the link as kept and leaves it.
 
 use std::fs;
 use std::path::Path;

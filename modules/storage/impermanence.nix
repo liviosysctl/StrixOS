@@ -12,8 +12,8 @@
 # everywhere; whenever /etc/shadow changes, <id>-keep-password copies the hash there.
 #
 # Links that programs replace at run time (/etc/localtime, changed by the time zone setting)
-# cannot be bind mounts: <id>-keep-link saves each under /persist whenever it changes, and
-# <id>-wipe-root makes it again in the new @root.
+# cannot be bind mounts: <id>-keep-link saves each under /persist whenever its folder changes,
+# and <id>-wipe-root makes it again in the new @root.
 {
   config,
   lib,
@@ -168,11 +168,18 @@ in
             pathConfig.PathChanged = "/etc/shadow";
           };
         }
+        # A link is watched through its folder: on a symbolic link, systemd only acts on events of
+        # the file it points to, so a new link put over the old one went unnoticed. The folder
+        # also changes for other files; keep-link then finds the link as kept and does nothing,
+        # which is why the limit on triggers is off.
         // lib.mapAttrs' (
           link: name:
           lib.nameValuePair name {
             wantedBy = [ "multi-user.target" ];
-            pathConfig.PathChanged = link;
+            pathConfig = {
+              PathChanged = dirOf link;
+              TriggerLimitIntervalSec = 0;
+            };
           }
         ) linkUnits;
         systemd.services = {

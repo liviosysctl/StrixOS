@@ -70,7 +70,8 @@ in
       unit = "${id}-keep-link-etc-localtime";
       list = clean.environment.etc."${id}/persist.list".text;
     in
-    assert clean.systemd.paths.${unit}.pathConfig.PathChanged == "/etc/localtime";
+    # Watched through /etc: on the link itself systemd only sees the file it points to
+    assert clean.systemd.paths.${unit}.pathConfig.PathChanged == "/etc";
     assert lib.hasInfix "keep-link --path /etc/localtime"
       clean.systemd.services.${unit}.serviceConfig.ExecStart;
     assert lib.hasInfix "--link /etc/localtime" wipe.serviceConfig.ExecStart;
