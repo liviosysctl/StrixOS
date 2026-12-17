@@ -108,12 +108,15 @@ fn deploy(call: &Call, flake: &str, host: &str, target: &str, mode: Mode, args: 
     let seconds = args.seconds("confirm", 60)?;
     let system = build(flake, host)?;
     println!("Copying {system} to {target}");
-    // The server takes from the binary caches what it can itself, the rest comes from here
+    // The server takes from the binary caches what it can itself, the rest comes from here. What
+    // was built here has no signature of a cache; root on the server, the only user a deploy
+    // signs in as, is trusted to bring it anyway.
     run::status(
         "nix",
         &[
             "copy",
             "--substitute-on-destination",
+            "--no-check-sigs",
             "--to",
             &format!("ssh-ng://{target}"),
             &system,
