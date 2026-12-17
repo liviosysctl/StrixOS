@@ -604,6 +604,17 @@ in
   apps-unfree-needs-field = mustFail "apps-unfree-needs-field" (
     withApps ./fixtures/apps-unfree-unmarked.json
   );
+  # Steam from the store: its unfree steam-unwrapped is allowed with it, and it is set up as the
+  # program NixOS knows (32-bit graphics), not only installed
+  apps-steam-is-a-program =
+    let
+      machine = reference.extendModules {
+        modules = [ { ${branding.id}.apps.file = lib.mkForce ./fixtures/apps-steam.json; } ];
+      };
+    in
+    assert machine.config.programs.steam.enable;
+    assert machine.config.hardware.graphics.enable32Bit;
+    builtins.seq machine.config.system.build.toplevel.drvPath (ok "apps-steam-is-a-program");
 
   # GRUB: as the fallback path, the other systems found by boot-menu (not
   # os-prober) after its own entries, the menu hidden unless another system is there, drawn in the selected theme (one GRUB

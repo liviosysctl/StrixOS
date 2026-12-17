@@ -1,0 +1,4 @@
+{
+  "version": 1,
+  "packages": [ { "attr": "steam", "unfree": "steam" } ]
+}

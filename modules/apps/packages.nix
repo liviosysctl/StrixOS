@@ -33,8 +33,17 @@ let
       lib.warn "apps.json: ${entry.attr} no longer exists in nixpkgs" [ ];
 
   # From the JSON file, not from pkgs: pkgs depends on nixpkgs.config,
-  # looking into pkgs here would be an infinite recursion.
-  unfreeNames = map (entry: entry.unfree) (lib.filter (entry: entry ? unfree) data.packages);
+  # looking into pkgs here would be an infinite recursion. A wrapper brings
+  # its unfree package by the name nixpkgs gives it (steam: steam-unwrapped).
+  unfreeNames = lib.concatMap (entry: [
+    entry.unfree
+    "${entry.unfree}-unwrapped"
+  ]) (lib.filter (entry: entry ? unfree) data.packages);
+
+  # Apps NixOS sets up as a program, with what they need beyond the package
+  # (Steam: 32-bit graphics, its controllers): enabled, not only installed.
+  programNames = [ "steam" ];
+  attrs = map (entry: entry.attr) (lib.optionals ((data.version or 0) == 1) data.packages);
 in
 {
   options.${branding.id}.apps.file = lib.mkOption {
@@ -52,8 +61,10 @@ in
     ];
 
     environment.systemPackages = lib.optionals ((data.version or 0) == 1) (
-      lib.concatMap lookup data.packages
+      lib.concatMap lookup (lib.filter (entry: !builtins.elem entry.attr programNames) data.packages)
     );
+
+    programs.steam.enable = lib.mkIf (builtins.elem "steam" attrs) true;
 
     nixpkgs.config.allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) unfreeNames;
   };
