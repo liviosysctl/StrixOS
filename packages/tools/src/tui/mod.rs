@@ -8,7 +8,7 @@
 
 pub(crate) mod data;
 mod draw;
-mod palette;
+pub(crate) mod palette;
 
 use crate::events::{Event, Follower, Progress, Stage};
 use crate::machine::{Machine, setting};

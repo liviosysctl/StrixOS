@@ -1,0 +1,10 @@
+# Own commands for Search: one file per command. `{id}` stands for the distro id.
+name = "{id}-store"
+description = "Find an app in nixpkgs and install it"
+words = ["store", "apps", "install", "packages", "find", "nixpkgs", "software"]
+bare = true
+
+[[sub]]
+name = "index"
+description = "Fetch the package list of the channel anew"
+words = ["refresh", "list", "update"]

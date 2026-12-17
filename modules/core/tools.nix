@@ -1,7 +1,8 @@
-# The tools around /etc/nixos: rebuild, update (with the theme repositories), apps, generations,
-# doctor, which looks the system over, backup (modules/storage/backup.nix) and hardware, which has
-# nixos-facter look at the machine again: one program in Rust (packages/tools) under seven names.
-# The names come from branding.nix (e.g. strix-rebuild).
+# The tools around /etc/nixos: rebuild, update (with the theme repositories), apps, store, which
+# finds an app in nixpkgs and installs it with apps, generations, doctor, which looks the system
+# over, backup (modules/storage/backup.nix) and hardware, which has nixos-facter look at the
+# machine again: one program in Rust (packages/tools) under eight names. The names come from
+# branding.nix (e.g. strix-rebuild).
 {
   config,
   lib,
@@ -139,6 +140,24 @@ let
     extraEnv.REBUILD = lib.getExe rebuild;
   };
 
+  # The list of packages the store searches: the machine's, kept fresh by the service below
+  storeCfg = config.${branding.id}.store;
+  storeIndex = "/var/cache/${branding.id}/store/index.json";
+  store = tool {
+    name = "store";
+    runtimeInputs = [
+      pkgs.curl
+      pkgs.brotli
+    ];
+    extraEnv = {
+      INDEX_FILE = storeIndex;
+      PACKAGE_LIST = storeCfg.packageList;
+      # The list is fetched again when the system moves to another nixpkgs
+      NIXPKGS = builtins.unsafeDiscardStringContext "${pkgs.path}";
+      APPS = lib.getExe apps;
+    };
+  };
+
   # Declared by modules/storage/backup.nix, which a machine without the storage modules lacks
   backupCfg = config.${branding.id}.backup or { enable = false; };
   backup = tool {
@@ -165,10 +184,18 @@ let
   };
 in
 {
-  options.${branding.id}.tools.enable = lib.mkOption {
-    type = lib.types.bool;
-    default = true;
-    description = "The tools around /etc/nixos (rebuild, update, apps, generations, doctor, backup, hardware).";
+  options.${branding.id} = {
+    tools.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "The tools around /etc/nixos (rebuild, update, apps, store, generations, doctor, backup, hardware).";
+    };
+
+    store.packageList = lib.mkOption {
+      type = lib.types.str;
+      default = "https://channels.nixos.org/nixos-unstable/packages.json.br";
+      description = "Where the store fetches the package list of the channel (brotli JSON, as Hydra publishes it).";
+    };
   };
 
   config = {
@@ -177,6 +204,7 @@ in
         rebuild
         update
         apps
+        store
         generations
         doctor
         hardware
@@ -204,14 +232,46 @@ in
       lib.mkIf config.${branding.id}.tools.enable {
         "${branding.id}-update" = service "";
         "${branding.id}-update@" = service " %i";
+
+        # The list of the store: at boot when it is missing or of another nixpkgs (the unit
+        # changes with the nixpkgs, so a switch to another one starts it), and weekly
+        "${branding.id}-store-index" = {
+          description = "Fetch the package list for ${branding.id}-store";
+          wantedBy = [ "multi-user.target" ];
+          wants = [ "network-online.target" ];
+          after = [ "network-online.target" ];
+          environment = config.networking.proxy.envVars;
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            ExecStart = "${lib.getExe store} index --if-stale";
+            Nice = 19;
+            IOSchedulingClass = "idle";
+            # Never holds up the boot or a switch
+            TimeoutStartSec = 900;
+          };
+        };
       };
 
+    systemd.timers."${branding.id}-store-index" = lib.mkIf config.${branding.id}.tools.enable {
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnCalendar = "weekly";
+        RandomizedDelaySec = "6h";
+        Persistent = true;
+      };
+    };
+
+    systemd.tmpfiles.rules = lib.mkIf config.${branding.id}.tools.enable [
+      "d /var/cache/${branding.id}/store 0755 root root -"
+    ];
     # Reachable for tests: nix build .#nixosConfigurations.<name>.config.system.build.distroTools.apps
     system.build.distroTools = {
       inherit
         rebuild
         update
         apps
+        store
         generations
         doctor
         backup

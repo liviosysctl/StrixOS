@@ -2,12 +2,12 @@
 name = "tools"
 version = "0.12.0"
 edition = "2024"
-description = "The tools around /etc/nixos: rebuild, update, apps, generations, doctor, which looks the system over, backup and hardware"
+description = "The tools around /etc/nixos: rebuild, update, apps, store, generations, doctor, which looks the system over, backup and hardware"
 license = "MIT"
 publish = false
 
-# One program under seven names, <id>-rebuild, <id>-update, <id>-apps, <id>-generations,
-# <id>-doctor, <id>-backup and <id>-hardware: the name it is started by says which tool it is and
+# One program under eight names, <id>-rebuild, <id>-update, <id>-apps, <id>-store,
+# <id>-generations, <id>-doctor, <id>-backup and <id>-hardware: the name it is started by says which tool it is and
 # what the distribution is called (modules/core/tools.nix).
 [[bin]]
 name = "tools"
@@ -17,6 +17,10 @@ path = "src/main.rs"
 libc = "0.2"
 # The interface of the update in the terminal
 ratatui = { version = "0.30", default-features = false, features = ["crossterm"] }
+# The store finds a package the way Search finds an app
+nucleo-matcher = "0.3"
+# The package list of a channel is too large to walk through as loose JSON
+serde = { version = "1", features = ["derive"] }
 # apps.json keeps the order of its keys when a package is added or removed
 serde_json = { version = "1", features = ["preserve_order"] }
 

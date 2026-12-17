@@ -529,6 +529,20 @@ in
   # are built (packages/tools)
   update-tool = reference.config.system.build.distroTools.update;
 
+  # strix-store: the package list is fetched by a service of the machine, weekly and after an
+  # update to another nixpkgs (the unit names it); a server has neither the tool nor the service
+  store-tool =
+    let
+      cfg = reference.config;
+      server = configs."${branding.id}-server-reference".config;
+      unit = cfg.systemd.services."${branding.id}-store-index";
+    in
+    assert
+      unit.serviceConfig.ExecStart == "${lib.getExe cfg.system.build.distroTools.store} index --if-stale";
+    assert cfg.systemd.timers."${branding.id}-store-index".timerConfig.OnCalendar == "weekly";
+    assert !(server.systemd.services ? "${branding.id}-store-index");
+    cfg.system.build.distroTools.store;
+
   # A default theme that does not exist stops the build
   theme-default-unknown = mustFail "theme-default-unknown" (toplevelWith {
     ${branding.id}.theme.default = "nope";

@@ -23,6 +23,8 @@ rustPlatform.buildRustPackage {
       ./Cargo.toml
       ./Cargo.lock
       ./src
+      # The package list of the store's tests
+      ./fixtures
     ];
   };
   cargoLock.lockFile = ./Cargo.lock;
