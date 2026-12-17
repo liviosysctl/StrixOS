@@ -155,9 +155,12 @@ let
     runtimeInputs = [
       pkgs.curl
       pkgs.brotli
+      config.nix.package
     ];
     extraEnv = {
       INDEX_FILE = storeIndex;
+      # The unfree packages, which the channel's list lacks, from the machine's nixpkgs
+      UNFREE_LIST = "${./store-unfree.nix}";
       PACKAGE_LIST = storeCfg.packageList;
       # The list is fetched again when the system moves to another nixpkgs
       NIXPKGS = builtins.unsafeDiscardStringContext "${pkgs.path}";

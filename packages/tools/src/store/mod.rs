@@ -141,12 +141,35 @@ fn fetch(url: &str) -> Result<Index, String> {
     parsed
 }
 
+/// The unfree packages of `nixpkgs`, which the channel's list leaves out, through Nix and the
+/// expression in UNFREE_LIST (modules/core/store-unfree.nix)
+fn unfree(expr: &str, nixpkgs: &str) -> Result<Index, String> {
+    let call = format!("import {expr} {{ nixpkgs = {nixpkgs}; }}");
+    let output = Command::new("nix")
+        .args(["--extra-experimental-features", "nix-command"])
+        .args(["eval", "--json", "--impure", "--expr", &call])
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .map_err(|e| format!("cannot run nix: {e}"))?;
+    if !output.status.success() {
+        return Err("the unfree packages could not be read".into());
+    }
+    index::parse(output.stdout.as_slice(), nixpkgs)
+}
+
 /// Fetches the list and keeps it where this user keeps it
 fn refresh(places: &Places) -> Result<(Index, PathBuf), String> {
     let url = setting("PACKAGE_LIST").ok_or("PACKAGE_LIST is not set")?;
     let path = places.mine()?.to_path_buf();
     let mut index = fetch(&url)?;
     index.nixpkgs = setting("NIXPKGS").unwrap_or_default();
+    if let (Some(expr), false) = (setting("UNFREE_LIST"), index.nixpkgs.is_empty()) {
+        // Without them the list still serves: Steam is missing, the rest is there
+        if let Ok(unfree) = unfree(&expr, &index.nixpkgs) {
+            index.add(unfree);
+        }
+    }
     save(&index, &path)?;
     Ok((index, path))
 }

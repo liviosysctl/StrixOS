@@ -147,6 +147,20 @@ const APP_SETS: [&str; 8] = [
     "lxqt",
 ];
 
+impl Index {
+    /// Adds the packages of `other` this list lacks, sorted by attribute like the rest
+    pub fn add(&mut self, other: Index) {
+        let known: HashSet<String> = self.packages.iter().map(|p| p.attr.clone()).collect();
+        self.packages.extend(
+            other
+                .packages
+                .into_iter()
+                .filter(|p| !known.contains(&p.attr)),
+        );
+        self.packages.sort_by(|a, b| a.attr.cmp(&b.attr));
+    }
+}
+
 /// One search result
 #[derive(Debug, PartialEq)]
 pub struct Hit<'a> {
@@ -210,7 +224,8 @@ pub fn search<'a>(
             // count half and an exact name does not lift them, unless the set holds apps
             let set = p.attr.split_once('.').map(|(set, _)| set);
             let in_set = set.is_some_and(|set| !APP_SETS.contains(&set));
-            if !in_set && p.pname.to_lowercase() == lower {
+            // The exact name or attribute: what was typed is what is meant
+            if !in_set && (p.pname.to_lowercase() == lower || p.attr.to_lowercase() == lower) {
                 score += 1000;
             }
             if in_set {
@@ -331,6 +346,28 @@ pub(crate) mod tests {
         assert_eq!(hits[0].package.attr, "gimp");
         assert!(search(&index, "zzzzqqq", &none, 10).is_empty());
         assert_eq!(search(&index, "e", &none, 2).len(), 2);
+    }
+
+    #[test]
+    fn an_unfree_list_is_added_without_doubles() {
+        let mut index = fixture();
+        let before = index.packages.len();
+        let unfree = parse(
+            r#"{"steam": {"pname": "steam", "version": "1.0", "meta": {"description": "Games", "unfree": true}},
+                "firefox": {"pname": "firefox", "version": "0", "meta": {}}}"#
+                .as_bytes(),
+            "nixpkgs",
+        )
+        .unwrap();
+        index.add(unfree);
+        assert_eq!(index.packages.len(), before + 1);
+        let attrs: Vec<&str> = index.packages.iter().map(|p| p.attr.as_str()).collect();
+        let mut sorted = attrs.clone();
+        sorted.sort();
+        assert_eq!(attrs, sorted);
+        let hits = search(&index, "steam", &HashSet::new(), 5);
+        assert_eq!(hits[0].package.attr, "steam");
+        assert!(hits[0].package.unfree);
     }
 
     #[test]
