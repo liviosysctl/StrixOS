@@ -42,10 +42,34 @@ Scope {
 
     PwObjectTracker { objects: root.sink ? [root.sink] : [] }
 
+    // PipeWire tells of a volume also when nothing changed for the ear: when an output wakes up,
+    // when another output becomes the default, or when a program sets the same level again. Only
+    // a real step (half a percent or more) or another mute shows the pill. Each one that shows is
+    // logged with the output, so whoever moved the volume can be found in the journal.
+    property real lastVolume: -1
+    property bool lastMuted: false
+    property var lastSink: null
+    function heard() {
+        const audio = root.sink && root.sink.audio
+        if (!audio) return
+        const volume = audio.volume, muted = audio.muted
+        const known = root.lastSink === root.sink && root.lastVolume >= 0
+        const moved = Math.abs(volume - root.lastVolume) >= 0.005 || muted !== root.lastMuted
+        root.lastSink = root.sink
+        root.lastVolume = volume
+        root.lastMuted = muted
+        if (!known || !moved) return
+        console.info("volume of " + (root.sink.description || root.sink.name) + ": "
+            + Math.round(volume * 100) + "%" + (muted ? ", muted" : ""))
+        root.kind = "volume"
+        root.flash()
+    }
+    onSinkChanged: { root.lastSink = null; root.heard() }
+
     Connections {
         target: root.sink ? root.sink.audio : null
-        function onVolumeChanged() { root.kind = "volume"; root.flash() }
-        function onMutedChanged() { root.kind = "volume"; root.flash() }
+        function onVolumeChanged() { root.heard() }
+        function onMutedChanged() { root.heard() }
     }
 
     function flash() {
