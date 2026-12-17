@@ -99,6 +99,8 @@ let
       SHELL_SERVICES = "${branding.id}-search.service";
       SHELL_QS = lib.getExe' pkgs.quickshell "qs";
       SHELL_CONFIG = branding.id;
+      # Hyprland reads its configuration again after an update (machine.lua may have changed)
+      SHELL_HYPRCTL = "${config.programs.hyprland.package}/bin/hyprctl";
     }
     // lib.optionalAttrs config.services.fwupd.enable {
       FWUPDMGR = "${pkgs.fwupd}/bin/fwupdmgr";

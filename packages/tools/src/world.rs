@@ -53,6 +53,9 @@ struct Desktop {
     services: Vec<String>,
     quickshell: String,
     config: String,
+    /// hyprctl: Hyprland reads its configuration again, which an update may have changed
+    /// (machine.lua: Xwayland for Steam); it does not notice by itself
+    hyprctl: Option<String>,
 }
 
 pub struct System {
@@ -84,6 +87,7 @@ impl System {
                 .unwrap_or_default(),
             quickshell: setting("SHELL_QS").unwrap_or_else(|| "qs".to_string()),
             config: setting("SHELL_CONFIG").unwrap_or_default(),
+            hyprctl: setting("SHELL_HYPRCTL"),
         });
         Ok(System {
             machine,
@@ -312,6 +316,27 @@ pub fn git_url(url: &str) -> Option<(String, &str, &str, &str)> {
 }
 
 impl Desktop {
+    /// Hyprland of `user` reads its configuration again; nothing when it does not run
+    fn reload_compositor(&self, user: &str, uid: &str) {
+        let Some(hyprctl) = &self.hyprctl else {
+            return;
+        };
+        let runtime = format!("XDG_RUNTIME_DIR=/run/user/{uid}");
+        let args = [
+            "-u",
+            user,
+            "--",
+            "env",
+            &runtime,
+            hyprctl,
+            "--instance",
+            "0",
+            "reload",
+        ];
+        // what it answers ("ok") would land in the interface of the update
+        let _ = run::read("runuser", &args);
+    }
+
     /// What the shell of `user` says to "is the screen locked": true, false, or nothing when it
     /// does not run or does not work
     fn says(&self, user: &str, uid: &str) -> String {
@@ -454,6 +479,7 @@ impl World for System {
                 continue;
             }
             self.restarted.push(user.to_string());
+            desktop.reload_compositor(user, uid);
             if !System::restart_shell(desktop, user) {
                 return false;
             }
