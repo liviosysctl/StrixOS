@@ -1,4 +1,6 @@
-// The lock screen (LockScreen in StrixUI, left layout). Every lock shows another plate of the album
+// The lock screen (LockScreen in StrixUI, left layout). Its plate spans all screens, each shows its
+// part, as at the login after a restart (shell/greeter, one window over every screen in cage).
+// Every lock shows another plate of the album
 // than the desktop and the lock before (in the album of the gods, another god), with the lens where
 // the desktop has it, which thinks while the password is checked. The password and the way out
 // stand on a plate of frosted glass. After unlocking the desktop's plate comes back from ThemeFile.
@@ -117,6 +119,20 @@ Scope {
     /// What plays, or played last: it can be paused or skipped without unlocking
     readonly property var player: Mpris.players.values.find(p => p.isPlaying) || Mpris.players.values[0] || null
 
+    /// All screens together, in the compositor's coordinates: the plate spans them
+    readonly property rect span: {
+        const screens = Quickshell.screens
+        if (screens.length === 0) return Qt.rect(0, 0, 0, 0)
+        let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity
+        for (const s of screens) {
+            left = Math.min(left, s.x)
+            top = Math.min(top, s.y)
+            right = Math.max(right, s.x + s.width)
+            bottom = Math.max(bottom, s.y + s.height)
+        }
+        return Qt.rect(left, top, right - left, bottom - top)
+    }
+
     WlSessionLock {
         id: sessionLock
 
@@ -139,15 +155,29 @@ Scope {
                     }
                 }
 
-                // The wallpaper settles from a little closer while the lock appears. Decoded at
-                // the size of the screen, as behind the desktop (Background), which shows the
-                // same god meanwhile: the two share one picture
+                // The wallpaper settles from a little closer while the lock appears. One picture over
+                // all screens: this one shows the part where it stands. Decoded at the size of all
+                // of them; without a screen yet it fills this one
                 Wallpaper {
                     id: wall
-                    anchors.fill: parent
-                    sourceSize: surface.screen ? Qt.size(Math.ceil(surface.screen.width * surface.screen.devicePixelRatio),
-                        Math.ceil(surface.screen.height * surface.screen.devicePixelRatio)) : Qt.size(0, 0)
+                    readonly property var at: surface.screen
+                    readonly property bool spans: !!at && root.span.width > 0
+                    readonly property real ratio: at ? at.devicePixelRatio : 1
+                    x: spans ? root.span.x - at.x : 0
+                    y: spans ? root.span.y - at.y : 0
+                    width: spans ? root.span.width : parent.width
+                    height: spans ? root.span.height : parent.height
+                    sourceSize: Qt.size(Math.ceil(width * ratio), Math.ceil(height * ratio))
                     NumberAnimation on scale { from: 1.04; to: 1; duration: Theme.durReveal; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+
+                    // The lens of the desktop, where it stands in the picture over all screens: it
+                    // thinks while the password is checked. The gods carry their ring in the picture
+                    Lens {
+                        area: wall
+                        source: wall.source
+                        visible: !!Theme.aboutPlate && !Theme.aboutPlate.light
+                        mode: root.busy ? "think" : "rest"
+                    }
                 }
 
                 // The left of the plate darker, so the column reads on any plate
@@ -159,15 +189,6 @@ Scope {
                         GradientStop { position: 0; color: Theme.alpha(Theme.background, 0.62) }
                         GradientStop { position: 1; color: "transparent" }
                     }
-                }
-
-                // The lens of the desktop, where it stands there: it thinks while the password is
-                // checked. The gods carry their ring in the picture
-                Lens {
-                    area: wall
-                    source: wall.source
-                    visible: !!Theme.aboutPlate && !Theme.aboutPlate.light
-                    mode: root.busy ? "think" : "rest"
                 }
 
                 // Beside the column, which would lay it out
@@ -234,7 +255,7 @@ Scope {
                             anchors.fill: parent
                             source: wall.source
                             area: wall
-                            at: Qt.point(column.x + pass.x, column.y + pass.y)
+                            at: Qt.point(column.x + pass.x - wall.x, column.y + pass.y - wall.y)
                             radius: passPlate.radius
                         }
                         Surface {
