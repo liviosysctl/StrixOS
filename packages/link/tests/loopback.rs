@@ -16,6 +16,7 @@ fn hello(name: &str, kind: Kind, pair: Option<String>) -> Hello {
         protocol: link::PROTOCOL,
         pair,
         wake: None,
+        addresses: Vec::new(),
         features: link::features(),
     }
 }

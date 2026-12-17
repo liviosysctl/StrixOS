@@ -212,6 +212,11 @@ pub struct Hello {
     /// Desktop: how to wake it from sleep on its home network.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wake: Option<Wake>,
+    /// Desktop: where it can be reached at this moment, the home network first, then Tailscale.
+    /// The phone keeps them in place of those of the pairing code, so a desktop that joins a
+    /// tailnet after pairing, or gets another address at home, is still found.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub addresses: Vec<std::net::SocketAddr>,
     /// What this end understands beyond the first version of the protocol ([`crate::FEATURES`]);
     /// the other end sends the messages of a feature only to an end that names it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -431,6 +436,27 @@ mod tests {
         };
         assert!(now.supports("notices") && now.supports("update"));
         assert!(serde_json::to_string(&now).unwrap().contains("features"));
+    }
+
+    #[test]
+    fn a_hello_carries_the_addresses_of_the_desktop_only_when_it_has_some() {
+        let phone: Hello = serde_json::from_str(
+            r#"{"name": "phone", "kind": "phone", "version": "0.12.0", "protocol": 1}"#,
+        )
+        .unwrap();
+        assert!(phone.addresses.is_empty());
+        assert!(!serde_json::to_string(&phone).unwrap().contains("addresses"));
+        let desktop = Hello {
+            kind: Kind::Desktop,
+            addresses: vec![
+                "192.168.1.20:47474".parse().unwrap(),
+                "100.101.102.103:47474".parse().unwrap(),
+            ],
+            ..phone
+        };
+        let wire = serde_json::to_string(&desktop).unwrap();
+        assert!(wire.contains(r#""addresses":["192.168.1.20:47474","100.101.102.103:47474"]"#));
+        assert_eq!(serde_json::from_str::<Hello>(&wire).unwrap(), desktop);
     }
 
     #[test]

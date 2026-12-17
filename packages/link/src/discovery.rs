@@ -1,5 +1,6 @@
 //! Finding the desktop on the home network with mDNS. Over Tailscale there is no multicast; the
-//! phone dials the addresses it remembers from pairing instead.
+//! phone dials the addresses it remembers instead: those of the pairing code, and from then on
+//! those the desktop names in each hello.
 
 use std::net::SocketAddr;
 

@@ -99,6 +99,8 @@ pub async fn run() -> ExitCode {
             protocol: link::PROTOCOL,
             pair: None,
             wake: net::wake(),
+            // Filled in for each connection: the addresses of that moment
+            addresses: Vec::new(),
             features: link::features(),
         },
         brand,
@@ -188,7 +190,11 @@ impl Daemon {
             .is_ok_and(|s| s.get(&fingerprint).is_some());
         let invite = self.valid_invite();
         let mut paired = false;
-        let result = link::accept(conn, fingerprint, self.hello.clone(), |peer| {
+        let hello = Hello {
+            addresses: net::addresses(self.port),
+            ..self.hello.clone()
+        };
+        let result = link::accept(conn, fingerprint, hello, |peer| {
             if known {
                 return Verdict::Known;
             }
