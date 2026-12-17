@@ -541,6 +541,8 @@ in
       update = machine.config.system.build.distroTools.update;
     in
     assert lib.hasInfix "github:liviosysctl/StrixOS" update.buildCommand;
+    # ssh by its path: the service has none on its PATH, and Forgejo would seem unreachable
+    assert lib.hasInfix "/bin/ssh -o BatchMode=yes" update.buildCommand;
     builtins.seq update.drvPath (ok "update-mirror-reaches-the-tool");
 
   # strix-store: the package list is fetched by a service of the machine, started by its timer

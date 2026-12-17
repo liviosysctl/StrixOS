@@ -85,7 +85,8 @@ let
       UPDATE_CHECK_UNIT = "${branding.id}-update-check.service";
       # Over SSH the update never waits for a question nobody sees (a passphrase, a host key):
       # it fails within seconds and the mirror takes over
-      GIT_SSH_COMMAND = "ssh -o BatchMode=yes -o ConnectTimeout=10";
+      # (by its path: the service has no ssh on its PATH)
+      GIT_SSH_COMMAND = "${lib.getExe' pkgs.openssh "ssh"} -o BatchMode=yes -o ConnectTimeout=10";
     }
     // lib.optionalAttrs (config.${branding.id}.update.mirror != null) {
       MIRROR = config.${branding.id}.update.mirror;
