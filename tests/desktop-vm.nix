@@ -161,7 +161,8 @@ pkgs.testers.runNixOSTest {
             raise
         config = as_alice("hyprctl -j getoption general:gaps_out")
         print(config)
-        assert "12" in config, config
+        # gaps_out of shell/hypr/hyprland.lua
+        assert '"8 8 8 8"' in config, config
         binds = as_alice("hyprctl -j binds")
         assert binds.count('"description"') >= 50, binds[:500]
         print(as_alice("hyprctl -j getoption general:col.active_border"))
