@@ -91,13 +91,16 @@ in
     let
       cfg = server.config;
       inherit (cfg.virtualisation.incus) preseed;
-      pool = lib.head preseed.storage_pools;
+      pool = cfg.systemd.services.incus-pool;
       partitions = cfg.disko.devices.disk.main.content.partitions;
       names = list: lib.sort lib.lessThan (map (entry: entry.name) list);
     in
     assert cfg.virtualisation.incus.enable;
-    assert pool.driver == "zfs";
-    assert pool.config.source == "/dev/disk/by-partlabel/${partitions.incus.label}";
+    # The pool is made by its own unit before the preseed, which is applied at every start
+    assert !(preseed ? storage_pools);
+    assert lib.hasInfix "zfs source=/dev/disk/by-partlabel/${partitions.incus.label} " pool.script;
+    assert lib.elem "incus-preseed.service" pool.before;
+    assert lib.elem "incus-preseed.service" pool.requiredBy;
     assert partitions.incus.priority > partitions.system.priority;
     assert cfg.boot.supportedFilesystems.zfs;
     assert lib.all (network: network.type == "macvlan") preseed.networks;

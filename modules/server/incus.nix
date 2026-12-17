@@ -121,16 +121,6 @@ in
       ui.enable = true;
       preseed = {
         config."core.https_address" = cfg.address;
-        storage_pools = [
-          {
-            name = "default";
-            driver = "zfs";
-            config = {
-              source = cfg.poolDevice;
-              "zfs.pool_name" = pool;
-            };
-          }
-        ];
         networks = lib.mapAttrsToList (name: network: {
           inherit name;
           type = "macvlan";
@@ -161,6 +151,29 @@ in
           };
         }) cfg.networks;
       };
+    };
+
+    # The pool is made once, by a unit of its own and not by the preseed: after making it, Incus
+    # keeps the name of the pool as its source and refuses the device from then on, and the
+    # preseed is applied at every start. The profiles of the preseed put their root disk in it.
+    systemd.services.incus-pool = {
+      description = "ZFS pool of Incus on ${cfg.poolDevice}";
+      wantedBy = [ "incus.service" ];
+      after = [ "incus.service" ];
+      bindsTo = [ "incus.service" ];
+      partOf = [ "incus.service" ];
+      before = [ "incus-preseed.service" ];
+      requiredBy = [ "incus-preseed.service" ];
+      path = [ config.virtualisation.incus.package ];
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+      };
+      script = ''
+        if ! incus storage list --format csv --columns n | grep -qx default; then
+          incus storage create default zfs source=${cfg.poolDevice} zfs.pool_name=${pool}
+        fi
+      '';
     };
 
     # The pool compresses with zstd, which gives up early on data that does not shrink, and writes

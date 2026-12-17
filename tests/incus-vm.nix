@@ -63,7 +63,7 @@ pkgs.testers.runNixOSTest {
     machine.wait_for_unit("incus.service")
     machine.wait_for_unit("incus-preseed.service")
 
-    with subtest("the pool, the network and the profile of the preseed"):
+    with subtest("the pool of its unit, the network and the profile of the preseed"):
         machine.succeed("zpool list incus")
         machine.succeed("incus storage show default | grep -q 'driver: zfs'")
         machine.succeed("incus network show development | grep -q 'type: macvlan'")
@@ -85,5 +85,18 @@ pkgs.testers.runNixOSTest {
         print(machine.succeed(in_container("ps -eo rss=,comm= --sort=-rss")))
         print(machine.succeed("zfs get -H -o name,property,value compression,atime,xattr,acltype -r incus | grep -v @"))
         print(machine.succeed("incus list"))
+
+    with subtest("after a restart the pool is there and the preseed is applied again"):
+        machine.shutdown()
+        machine.start()
+        machine.wait_for_unit("incus.service")
+        machine.wait_for_unit("incus-pool.service")
+        machine.wait_for_unit("incus-preseed.service")
+        machine.succeed("zpool list incus")
+        machine.succeed("incus storage show default | grep -q 'driver: zfs'")
+        machine.succeed("incus profile show development | grep -q 'snapshots.schedule'")
+        machine.succeed("incus list --format csv --columns n | grep -qx c1")
+        print(machine.succeed("systemctl --failed --no-legend"))
+        machine.fail("systemctl is-failed incus-pool.service incus-preseed.service incus-pool-properties.service")
   '';
 }
