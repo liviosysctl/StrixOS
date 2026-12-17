@@ -233,21 +233,19 @@ in
         "${branding.id}-update" = service "";
         "${branding.id}-update@" = service " %i";
 
-        # The list of the store: at boot when it is missing or of another nixpkgs (the unit
-        # changes with the nixpkgs, so a switch to another one starts it), and weekly
+        # The list of the store, started by its timer only: a target that wanted it would wait
+        # for the download at boot and at every switch. --if-stale fetches when the list is
+        # missing, older than six days or of another nixpkgs.
         "${branding.id}-store-index" = {
           description = "Fetch the package list for ${branding.id}-store";
-          wantedBy = [ "multi-user.target" ];
           wants = [ "network-online.target" ];
           after = [ "network-online.target" ];
           environment = config.networking.proxy.envVars;
           serviceConfig = {
             Type = "oneshot";
-            RemainAfterExit = true;
             ExecStart = "${lib.getExe store} index --if-stale";
             Nice = 19;
             IOSchedulingClass = "idle";
-            # Never holds up the boot or a switch
             TimeoutStartSec = 900;
           };
         };
@@ -256,6 +254,9 @@ in
     systemd.timers."${branding.id}-store-index" = lib.mkIf config.${branding.id}.tools.enable {
       wantedBy = [ "timers.target" ];
       timerConfig = {
+        # Five minutes after each boot (a switch to another nixpkgs is caught at the next one),
+        # and weekly
+        OnBootSec = "5min";
         OnCalendar = "weekly";
         RandomizedDelaySec = "6h";
         Persistent = true;
