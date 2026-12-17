@@ -131,7 +131,7 @@ nix build .#iso -L        # release compression
 ls -lh result/iso/
 ```
 
-Machines installed from `iso` and from `iso-dev` both follow `main` and get every commit with `strix-update`. CI builds an `iso-dev` on every push to `main` (Actions, the run, "Artifacts").
+Machines installed from `iso` and from `iso-dev` both follow `main` and get every commit with `strix-update`. A machine can follow a Git server of its own instead of GitHub: in its `/etc/nixos/flake.nix` the input `strix` becomes `git+ssh://<user>@<host>/<owner>/StrixOS.git?ref=main`, root needs a key that may read the repository, and `strix.update.mirror = "github:liviosysctl/StrixOS";` in `machine.nix` names the copy on GitHub that `strix-update` falls back on when the server cannot be reached. CI builds an `iso-dev` on every push to `main` (Actions, the run, "Artifacts").
 
 The ISO starts into a slim Strix desktop with the installer's window in front. Closing the window only hides it: the card in the middle of the desktop, or Search ("Install"), opens it again.
 

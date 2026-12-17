@@ -181,7 +181,10 @@ pub fn update(
 
     world.stage(Stage::Fetch);
     let Ok(pin) = world.newest(&files.lock, target) else {
-        return back(5, "Could not reach GitHub. Check the network.");
+        return back(
+            5,
+            "Could not reach the source of the distribution or its mirror. Check the network.",
+        );
     };
     let fetched = world.fetch(&pin);
     if world.interrupted() {

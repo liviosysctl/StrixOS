@@ -83,6 +83,12 @@ let
       # What an update brought, for the desktop (shell/qml/News.qml)
       NEWS_FILE = "/var/lib/${branding.id}/news.json";
       UPDATE_CHECK_UNIT = "${branding.id}-update-check.service";
+      # Over SSH the update never waits for a question nobody sees (a passphrase, a host key):
+      # it fails within seconds and the mirror takes over
+      GIT_SSH_COMMAND = "ssh -o BatchMode=yes -o ConnectTimeout=10";
+    }
+    // lib.optionalAttrs (config.${branding.id}.update.mirror != null) {
+      MIRROR = config.${branding.id}.update.mirror;
     }
     # The shell of the desktop is restarted and asked whether it works; if not, the update goes back.
     # A server has no desktop module, so no such option.
@@ -189,6 +195,17 @@ in
       type = lib.types.bool;
       default = true;
       description = "The tools around /etc/nixos (rebuild, update, apps, store, generations, doctor, backup, hardware).";
+    };
+
+    update.mirror = lib.mkOption {
+      type = lib.types.nullOr (lib.types.strMatching "github:[^/?]+/[^/?]+");
+      default = null;
+      example = "github:liviosysctl/StrixOS";
+      description = ''
+        A copy of the distribution on GitHub, `github:<owner>/<repo>`, for a machine whose
+        flake.nix takes it from a Git server of its own (`git+ssh://…?ref=main`). The update
+        asks the mirror when that server cannot be reached and fetches the same commit there.
+      '';
     };
 
     store.packageList = lib.mkOption {

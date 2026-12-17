@@ -201,11 +201,11 @@ impl App {
             return;
         };
         self.history = data::history(id, source);
-        let (dir, url) = (self.history.clone(), source.url());
+        let (dir, urls) = (self.history.clone(), source.urls());
         let (branch, rev) = (source.branch.clone(), source.rev.clone());
         let sender = self.sender.clone();
         std::thread::spawn(move || {
-            let commits = data::commits(&dir, &url, &branch, &rev);
+            let commits = data::commits(&dir, &urls, &branch, &rev);
             let _ = sender.send(Loaded::Commits(commits));
         });
     }
@@ -615,6 +615,8 @@ mod tests {
                 repo: "strixos".into(),
                 branch: "main".into(),
                 rev: "c".repeat(40),
+                flake: "github:liviosysctl/strixos".into(),
+                mirror: None,
             }),
             history: PathBuf::new(),
             commits: Commits {

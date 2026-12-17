@@ -82,8 +82,9 @@ fn read(mut command: Command) -> String {
         .unwrap_or_default()
 }
 
-/// Fetches the branch from `url` into the copy at `dir` and reads the history around `rev`
-pub fn commits(dir: &Path, url: &str, branch: &str, rev: &str) -> Commits {
+/// Fetches the branch from the first of `urls` that answers into the copy at `dir` and reads
+/// the history around `rev`
+pub fn commits(dir: &Path, urls: &[String], branch: &str, rev: &str) -> Commits {
     let _ = std::fs::create_dir_all(dir);
     let dir_text = dir.to_string_lossy();
     if !dir.join("HEAD").exists() {
@@ -92,12 +93,14 @@ pub fn commits(dir: &Path, url: &str, branch: &str, rev: &str) -> Commits {
     let branch = format!("refs/heads/{branch}");
     let refspec = format!("+{branch}:{branch}");
     let fetch = ["fetch", "--quiet", "--no-tags", "--filter=blob:none"];
-    let fetched = git(dir, &fetch)
-        .args([url, &refspec])
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .status()
-        .is_ok_and(|status| status.success());
+    let fetched = urls.iter().any(|url| {
+        git(dir, &fetch)
+            .args([url, &refspec])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .is_ok_and(|status| status.success())
+    });
 
     let range = format!("{rev}..{branch}");
     let old = parse(&read(git(
@@ -275,7 +278,7 @@ mod tests {
         let revs: Vec<&str> = revs.lines().collect();
 
         let dir = scratch.path().join("history.git");
-        let middle = commits(&dir, &format!("file://{origin_text}"), "main", revs[1]);
+        let middle = commits(&dir, &[format!("file://{origin_text}")], "main", revs[1]);
         assert!(!middle.offline);
         let subjects = |commits: &[Commit]| -> Vec<String> {
             commits

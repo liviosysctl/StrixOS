@@ -529,6 +529,20 @@ in
   # are built (packages/tools)
   update-tool = reference.config.system.build.distroTools.update;
 
+  # The mirror of the update is a copy on GitHub, nothing else
+  update-mirror-is-github = mustFail "update-mirror-is-github" (toplevelWith {
+    ${branding.id}.update.mirror = "git+ssh://forgejo@example.org/apps/StrixOS.git";
+  });
+  update-mirror-reaches-the-tool =
+    let
+      machine = reference.extendModules {
+        modules = [ { ${branding.id}.update.mirror = "github:liviosysctl/StrixOS"; } ];
+      };
+      update = machine.config.system.build.distroTools.update;
+    in
+    assert lib.hasInfix "github:liviosysctl/StrixOS" update.buildCommand;
+    builtins.seq update.drvPath (ok "update-mirror-reaches-the-tool");
+
   # strix-store: the package list is fetched by a service of the machine, started by its timer
   # only (after each boot and weekly), never by a target that would wait for it; a server has
   # neither the tool nor the service

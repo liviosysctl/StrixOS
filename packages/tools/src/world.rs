@@ -23,7 +23,8 @@ pub trait World {
     /// Fetches the theme repositories, or the one named; false when not every one could be
     fn update_themes(&mut self, only: Option<&str>) -> bool;
     /// The commit to go to, as options for `nix flake update`: `target`, else the one the
-    /// distribution's branch stands at; an error when GitHub cannot be reached
+    /// distribution's branch stands at; an error when neither its source nor its mirror can be
+    /// reached
     fn newest(&mut self, lock: &Path, target: Option<&str>) -> Result<Vec<String>, ()>;
     /// `nix flake update` with those options
     fn fetch(&mut self, pin: &[String]) -> bool;
@@ -65,6 +66,8 @@ pub struct System {
     restarted: Vec<String>,
     /// Where the update tells how it goes, when it runs as a service
     events: Option<Sink>,
+    /// The pin of the same commit on the mirror, when the source was asked (newest)
+    fallback: Option<Vec<String>>,
 }
 
 impl System {
@@ -91,6 +94,7 @@ impl System {
             fwupdmgr: setting("FWUPDMGR"),
             restarted: Vec::new(),
             events,
+            fallback: None,
         })
     }
 
@@ -195,12 +199,18 @@ pub struct Source {
     pub repo: String,
     pub branch: String,
     pub rev: String,
+    /// The flake it is fetched from, without branch and commit: `github:<owner>/<repo>`, or a
+    /// Git server as Nix names it, `git+ssh://forgejo@host/<owner>/<repo>.git`
+    pub flake: String,
+    /// The copy the update falls back on when `flake` cannot be reached (the setting MIRROR,
+    /// `github:<owner>/<repo>`): the same commits, so the machine ends at the same place
+    pub mirror: Option<String>,
 }
 
 impl Source {
-    /// From flake.lock, with the branch flake.nix names: after its url changed (stable to
-    /// main), flake.lock still names the old one until the next update. `None` for a machine
-    /// that does not follow a branch on GitHub.
+    /// From flake.lock, with the url flake.nix names: after its url changed (stable to main,
+    /// GitHub to the own Git server), flake.lock still names the old one until the next update.
+    /// `None` for a machine that does not follow a branch.
     pub fn of(machine: &Machine, lock: &Path) -> Option<Source> {
         let attr = &machine.attr;
         let read = fs::read_to_string(lock).ok();
@@ -213,30 +223,92 @@ impl Source {
                 .unwrap_or_default()
                 .to_string()
         };
-        let mut github = node["original"]["type"] == "github";
-        let (mut owner, mut repo, mut branch) = (text("owner"), text("repo"), text("ref"));
+        let rev = node["locked"]["rev"]
+            .as_str()
+            .unwrap_or_default()
+            .to_string();
+        let mut found = match node["original"]["type"].as_str() {
+            Some("github") => {
+                let (owner, repo) = (text("owner"), text("repo"));
+                Some((format!("github:{owner}/{repo}"), owner, repo, text("ref")))
+            }
+            Some("git") => git_url(&format!("git+{}?ref={}", text("url"), text("ref")))
+                .map(|(f, o, r, b)| (f, o.to_string(), r.to_string(), b.to_string())),
+            _ => None,
+        };
 
         let flake = machine.config_dir.join("flake.nix");
         let expression = format!("(import {}).inputs.{attr}.url", flake.display());
         let declared = run::read("nix", &["eval", "--raw", "--impure", "--expr", &expression]);
         if let Some((o, r, b)) = github_url(&declared) {
-            github = true;
-            (owner, repo, branch) = (o.to_string(), r.to_string(), b.to_string());
+            found = Some((format!("github:{o}/{r}"), o.into(), r.into(), b.into()));
+        } else if let Some((f, o, r, b)) = git_url(&declared) {
+            found = Some((f, o.into(), r.into(), b.into()));
         }
-        (github && !branch.is_empty()).then(|| Source {
+        let (flake, owner, repo, branch) = found.filter(|f| !f.3.is_empty())?;
+        let mirror = setting("MIRROR").filter(|m| *m != flake && github_base(m).is_some());
+        Some(Source {
             owner,
             repo,
             branch,
-            rev: node["locked"]["rev"]
-                .as_str()
-                .unwrap_or_default()
-                .to_string(),
+            rev,
+            flake,
+            mirror,
         })
     }
 
-    pub fn url(&self) -> String {
-        format!("https://github.com/{}/{}", self.owner, self.repo)
+    /// Where the history can be fetched from, in the order to try: the source, then its mirror
+    pub fn urls(&self) -> Vec<String> {
+        std::iter::once(&self.flake)
+            .chain(&self.mirror)
+            .map(|flake| git_address(flake))
+            .collect()
     }
+}
+
+/// The address Git fetches a flake from: `github:o/r` is `https://github.com/o/r`, and
+/// `git+ssh://…` is `ssh://…`
+pub fn git_address(flake: &str) -> String {
+    match github_base(flake) {
+        Some((owner, repo)) => format!("https://github.com/{owner}/{repo}"),
+        None => flake.strip_prefix("git+").unwrap_or(flake).to_string(),
+    }
+}
+
+/// The flake of `flake` at commit `rev` of `branch`, as `--override-input` takes it
+pub fn pinned(flake: &str, branch: &str, rev: &str) -> String {
+    if flake.starts_with("github:") {
+        format!("{flake}/{rev}")
+    } else {
+        format!("{flake}?ref={branch}&rev={rev}")
+    }
+}
+
+/// `github:<owner>/<repo>` without a branch
+fn github_base(flake: &str) -> Option<(&str, &str)> {
+    let (owner, repo) = flake.strip_prefix("github:")?.split_once('/')?;
+    let plain = |part: &str| !part.is_empty() && !part.contains(['/', '?']);
+    (plain(owner) && plain(repo)).then_some((owner, repo))
+}
+
+/// `git+ssh://…/<owner>/<repo>.git?ref=<branch>` (or `git+https://`): the flake without the
+/// branch, owner, repository and branch. Nothing else may follow the branch.
+pub fn git_url(url: &str) -> Option<(String, &str, &str, &str)> {
+    let rest = url
+        .strip_prefix("git+ssh://")
+        .or_else(|| url.strip_prefix("git+https://"))?;
+    let (path, query) = rest.split_once('?')?;
+    let branch = query.strip_prefix("ref=")?;
+    if branch.is_empty() || branch.contains(['&', '/', '=']) {
+        return None;
+    }
+    let base = &url[..url.len() - query.len() - 1];
+    let mut parts = path.rsplit('/');
+    let repo = parts.next()?;
+    let owner = parts.next()?;
+    let repo = repo.strip_suffix(".git").unwrap_or(repo);
+    parts.next()?;
+    (!owner.is_empty() && !repo.is_empty()).then(|| (base.to_string(), owner, repo, branch))
 }
 
 impl Desktop {
@@ -277,32 +349,57 @@ impl World for System {
         self.run(command)
     }
 
-    /// Asked from the Git server of GitHub and handed to Nix. By itself Nix asks the API of
-    /// GitHub, which answers one address only 60 times an hour (a school or an office shares
-    /// one), and takes its last answer for the newest when it gets none.
+    /// Asked from the Git server and handed to Nix. By itself Nix asks the API of GitHub, which
+    /// answers one address only 60 times an hour (a school or an office shares one), and takes
+    /// its last answer for the newest when it gets none. When the source cannot be reached, its
+    /// mirror is asked and the update comes from there.
     fn newest(&mut self, lock: &Path, target: Option<&str>) -> Result<Vec<String>, ()> {
         let Some(source) = Source::of(&self.machine, lock) else {
             return Ok(Vec::new());
         };
-        let rev = match target {
-            Some(rev) => rev.to_string(),
+        let flakes: Vec<String> = std::iter::once(source.flake.clone())
+            .chain(source.mirror.clone())
+            .collect();
+        let (flake, rev) = match target {
+            Some(rev) => (source.flake.clone(), rev.to_string()),
             None => {
                 let heads = format!("refs/heads/{}", source.branch);
                 let tags = format!("refs/tags/{}", source.branch);
-                let answer = run::read("git", &["ls-remote", &source.url(), &heads, &tags]);
-                answer.split_whitespace().next().ok_or(())?.to_string()
+                let answer = flakes.iter().find_map(|flake| {
+                    let url = git_address(flake);
+                    let answer = run::read("git", &["ls-remote", &url, &heads, &tags]);
+                    let rev = answer.split_whitespace().next()?.to_string();
+                    Some((flake.clone(), rev))
+                });
+                answer.ok_or(())?
             }
         };
-        let to = format!("github:{}/{}/{rev}", source.owner, source.repo);
+        if flake != source.flake {
+            self.say(&format!(
+                "{} cannot be reached, the update comes from its mirror {flake}",
+                git_address(&source.flake)
+            ));
+        }
+        let attr = self.machine.attr.clone();
+        let pin = |flake: &str| {
+            vec![
+                "--override-input".to_string(),
+                attr.clone(),
+                pinned(flake, &source.branch, &rev),
+            ]
+        };
+        // Should Nix fail to fetch from the source, the mirror has the same commit
+        self.fallback = source
+            .mirror
+            .as_deref()
+            .filter(|mirror| *mirror != flake)
+            .map(pin);
+        let chosen = pin(&flake);
         self.tell(Event::Target {
             from: source.rev,
             to: rev,
         });
-        Ok(vec![
-            "--override-input".to_string(),
-            self.machine.attr.clone(),
-            to,
-        ])
+        Ok(chosen)
     }
 
     fn fetch(&mut self, pin: &[String]) -> bool {
@@ -312,6 +409,18 @@ impl World for System {
             .args(["flake", "update", "--refresh", "--flake"])
             .arg(&self.machine.config_dir)
             .args(pin);
+        if self.run(command) {
+            return true;
+        }
+        let Some(fallback) = self.fallback.take() else {
+            return false;
+        };
+        self.say("The source could not be fetched, trying its mirror");
+        let mut command = Command::new("nix");
+        command
+            .args(["flake", "update", "--refresh", "--flake"])
+            .arg(&self.machine.config_dir)
+            .args(&fallback);
         self.run(command)
     }
 
@@ -385,7 +494,7 @@ impl World for System {
             return;
         };
         let history = crate::tui::data::history(&attr, &source);
-        let commits = news::between(&history, &source.url(), &source.branch, &old.3, &new.3);
+        let commits = news::between(&history, &source.urls(), &source.branch, &old.3, &new.3);
         let version = news::version(&fs::read_to_string("/etc/os-release").unwrap_or_default());
         if let Err(e) = news::write(Path::new(&path), &old.3, &new.3, &version, &commits) {
             self.say(&format!("What the update brought could not be noted: {e}"));
@@ -421,7 +530,7 @@ impl World for System {
 
 #[cfg(test)]
 mod tests {
-    use super::{github_url, lines, piped};
+    use super::{git_address, git_url, github_url, lines, pinned, piped};
     use std::process::Command;
 
     #[test]
@@ -442,5 +551,34 @@ mod tests {
         assert_eq!(github_url("github:a/b/c?dir=x"), None);
         assert_eq!(github_url("git+https://example.org/a/b/c"), None);
         assert_eq!(github_url(""), None);
+    }
+
+    #[test]
+    fn a_git_server_names_its_branch_after_ref() {
+        let url = "git+ssh://forgejo@deg-git-01.strix-lab.ch/apps/StrixOS.git?ref=main";
+        let base = "git+ssh://forgejo@deg-git-01.strix-lab.ch/apps/StrixOS.git".to_string();
+        assert_eq!(git_url(url), Some((base, "apps", "StrixOS", "main")));
+        let https = "git+https://git.example.org/a/b?ref=next";
+        assert_eq!(
+            git_url(https),
+            Some(("git+https://git.example.org/a/b".into(), "a", "b", "next"))
+        );
+        assert_eq!(git_url("git+ssh://host/a/b.git"), None);
+        assert_eq!(git_url("git+ssh://host/a/b.git?ref="), None);
+        assert_eq!(git_url("git+ssh://host/a/b.git?ref=main&rev=abc"), None);
+        assert_eq!(git_url("git+ssh://host/b.git?ref=main"), None);
+        assert_eq!(git_url("github:a/b/main"), None);
+    }
+
+    #[test]
+    fn a_source_is_fetched_and_pinned_as_its_kind_wants() {
+        assert_eq!(git_address("github:a/b"), "https://github.com/a/b");
+        let forgejo = "git+ssh://forgejo@host/apps/StrixOS.git";
+        assert_eq!(git_address(forgejo), "ssh://forgejo@host/apps/StrixOS.git");
+        assert_eq!(pinned("github:a/b", "main", "abc"), "github:a/b/abc");
+        assert_eq!(
+            pinned(forgejo, "main", "abc"),
+            "git+ssh://forgejo@host/apps/StrixOS.git?ref=main&rev=abc"
+        );
     }
 }

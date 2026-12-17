@@ -50,7 +50,7 @@ pub fn categorize(subject: &str) -> Option<(&'static str, String)> {
 
 /// The commits after `from` up to `to`, newest first, from the copy of the history in `dir`
 /// after fetching `branch` into it
-pub fn between(dir: &Path, url: &str, branch: &str, from: &str, to: &str) -> Vec<Commit> {
+pub fn between(dir: &Path, urls: &[String], branch: &str, from: &str, to: &str) -> Vec<Commit> {
     let _ = fs::create_dir_all(dir);
     let git = |args: &[&str]| {
         Command::new("git")
@@ -67,14 +67,17 @@ pub fn between(dir: &Path, url: &str, branch: &str, from: &str, to: &str) -> Vec
         git(&["init", "--bare", "--quiet"]);
     }
     let refspec = format!("+refs/heads/{branch}:refs/heads/{branch}");
-    git(&[
-        "fetch",
-        "--quiet",
-        "--no-tags",
-        "--filter=blob:none",
-        url,
-        &refspec,
-    ]);
+    // The first of the source and its mirror that answers
+    let _ = urls.iter().find_map(|url| {
+        git(&[
+            "fetch",
+            "--quiet",
+            "--no-tags",
+            "--filter=blob:none",
+            url,
+            &refspec,
+        ])
+    });
     let range = format!("{from}..{to}");
     let log = git(&[
         "log",
