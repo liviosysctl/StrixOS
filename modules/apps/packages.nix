@@ -3,6 +3,7 @@
 {
   config,
   lib,
+  options,
   pkgs,
   ...
 }:
@@ -44,6 +45,7 @@ let
   # (Steam: 32-bit graphics, its controllers): enabled, not only installed.
   programNames = [ "steam" ];
   attrs = map (entry: entry.attr) (lib.optionals ((data.version or 0) == 1) data.packages);
+  steam = builtins.elem "steam" attrs;
 in
 {
   options.${branding.id}.apps.file = lib.mkOption {
@@ -52,20 +54,30 @@ in
     description = "apps.json from /etc/nixos.";
   };
 
-  config = {
-    assertions = [
-      {
-        assertion = (data.version or 0) == 1;
-        message = "apps.json has format ${toString (data.version or "?")}, this ${branding.name} only knows format 1.";
-      }
-    ];
+  config = lib.mkMerge [
+    {
+      assertions = [
+        {
+          assertion = (data.version or 0) == 1;
+          message = "apps.json has format ${toString (data.version or "?")}, this ${branding.name} only knows format 1.";
+        }
+      ];
 
-    environment.systemPackages = lib.optionals ((data.version or 0) == 1) (
-      lib.concatMap lookup (lib.filter (entry: !builtins.elem entry.attr programNames) data.packages)
-    );
+      environment.systemPackages = lib.optionals ((data.version or 0) == 1) (
+        lib.concatMap lookup (lib.filter (entry: !builtins.elem entry.attr programNames) data.packages)
+      );
 
-    programs.steam.enable = lib.mkIf (builtins.elem "steam" attrs) true;
+      programs.steam.enable = lib.mkIf steam true;
 
-    nixpkgs.config.allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) unfreeNames;
-  };
+      nixpkgs.config.allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) unfreeNames;
+    }
+    # Steam speaks X11 only: the desktop turns Xwayland on again for it (shell/hypr/hyprland.lua
+    # turns it off). A server has no desktop and no such option.
+    (lib.optionalAttrs (options.${branding.id} ? desktop) {
+      ${branding.id}.desktop.extraConfig = lib.mkIf steam ''
+        -- Steam (apps.json) speaks X11 only
+        hl.config({ xwayland = { enabled = true } })
+      '';
+    })
+  ];
 }

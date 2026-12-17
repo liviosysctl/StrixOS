@@ -614,6 +614,9 @@ in
     in
     assert machine.config.programs.steam.enable;
     assert machine.config.hardware.graphics.enable32Bit;
+    # and it speaks X11 only: Xwayland on again
+    assert lib.hasInfix "xwayland = { enabled = true }"
+      machine.config.${branding.id}.desktop.extraConfig;
     builtins.seq machine.config.system.build.toplevel.drvPath (ok "apps-steam-is-a-program");
 
   # GRUB: as the fallback path, the other systems found by boot-menu (not
