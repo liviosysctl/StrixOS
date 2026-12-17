@@ -1,7 +1,8 @@
 // Search (Search in StrixUI): one field for apps, actions, settings and commands, centred near the
 // top over the dimmed desktop. The search service answers over its socket (Backend "search").
 // An empty field is the system menu; Enter on a group opens it, Backspace on an empty field goes
-// back up. Up and Down move, Enter starts, Esc clears and a second Esc closes.
+// back up. Up and Down move, Enter starts, Esc clears and a second Esc closes. An app with actions
+// of its own (Steam: Store, Library) starts with Enter; Tab opens its actions.
 // Nothing scrolls: the results stand in as many rows as the screen has room for below the field,
 // and in up to three columns side by side when there are more; the panel widens for them. What
 // still does not fit is counted under them, and typing narrows it.
@@ -121,9 +122,9 @@ Scope {
         }
     }
 
-    function activate(hit) {
+    function activate(hit, inside) {
         if (!hit) return
-        search.call("activate", { id: hit.id }, r => {
+        search.call("activate", { id: hit.id, inside: !!inside }, r => {
             if (r && r.enter) {
                 root.trail = root.trail.concat([{ id: hit.id, title: hit.title }])
                 root.direction = 1
@@ -363,7 +364,8 @@ Scope {
                             kind: modelData.kind
                             iconName: modelData.icon || "circle"
                             keys: modelData.keys || modelData.value || ""
-                            enterText: modelData.enter ? "›" : ""
+                            // An app with actions: Enter starts it, Tab goes in
+                            enterText: !modelData.enter ? "" : modelData.kind === "app" ? "Tab ›" : "›"
                             selected: index === root.selected
                             glide: true
                             onClicked: root.activate(modelData)
@@ -429,6 +431,12 @@ Scope {
                 if (input.text !== "") input.text = ""
                 else root.open = false
             }
+        }
+        // Into an app's actions (or a group, as Enter does)
+        Shortcut {
+            sequence: "Tab"
+            enabled: root.open && !root.browsing && !!root.results[root.selected] && root.results[root.selected].enter
+            onActivated: root.activate(root.results[root.selected], true)
         }
         Shortcut {
             sequence: "Backspace"

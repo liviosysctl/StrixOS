@@ -129,9 +129,15 @@ impl State {
                 let entry = index
                     .get(id)
                     .ok_or_else(|| format!("nothing has the id {id}"))?;
-                // an entry with entries inside opens inside Search
+                // An entry with entries inside opens inside Search: a group always, an app with
+                // actions (Steam: Store, Library) only when asked with `inside` (Tab); else the
+                // app starts
+                let inside = params
+                    .get("inside")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false);
                 let argv = match run::argv(&self.cfg, entry) {
-                    Some(argv) if !entry.enter => argv,
+                    Some(argv) if !(entry.enter && inside) => argv,
                     _ => return Ok(json!({ "enter": true })),
                 };
                 if !dry {

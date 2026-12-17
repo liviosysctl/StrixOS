@@ -439,6 +439,15 @@ fn calls_over_the_socket() {
     assert_eq!(r["result"]["ran"], json!(["systemctl", "poweroff"]));
     let r = ask(json!({"id": 3, "method": "activate", "params": {"id": "menu:style"}}));
     assert_eq!(r["result"]["enter"], true);
+    // an app with actions starts; with `inside` (Tab) its actions open
+    let r = ask(
+        json!({"id": 3, "method": "activate", "params": {"id": "app:firefox.desktop", "dry_run": true}}),
+    );
+    assert_eq!(r["result"]["enter"], false, "{r}");
+    let r = ask(
+        json!({"id": 3, "method": "activate", "params": {"id": "app:firefox.desktop", "inside": true, "dry_run": true}}),
+    );
+    assert_eq!(r["result"]["enter"], true, "{r}");
     let r = ask(json!({"id": 4, "method": "run", "params": {"text": "ls -l", "dry_run": true}}));
     assert_eq!(
         r["result"]["ran"],
