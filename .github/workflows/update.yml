@@ -16,12 +16,13 @@
 # was; the log shows what broke.
 #
 # Commits are made in Livio's name, like every other commit in this repository.
+#
+# Since 17.12.2026 the repository lives on Forgejo in the homelab and GitHub is its push mirror:
+# a commit pushed here would be overwritten by the next mirror push. The weekly run is off until
+# the update runs on the runner of Forgejo; this file stays as the description of the steps.
 name: Update
 
 on:
-  schedule:
-    # Mondays 03:41 UTC, after the nightly install test
-    - cron: "41 3 * * 1"
   workflow_dispatch:
 
 permissions:
