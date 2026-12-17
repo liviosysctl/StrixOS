@@ -9,10 +9,13 @@
 // `widgets arrange` (ipc); Done on the shelf, or the same again, ends it.
 // The layout is ~/.config/strix/widgets.json, watched, so a change by hand or by the assistant
 // shows at once:
-//   [{ "id": "system", "type": "system", "col": 0, "row": 0, "w": 4, "h": 2 }]
+//   [{ "id": "system", "type": "system", "screen": "DP-1", "col": 0, "row": 0, "w": 4, "h": 2 }]
+// Every screen has its grid and shows the entries that name it in `screen`; an entry without one,
+// or of a screen that is not connected, stands on the first. The file, the arranging and the timer
+// are the same for all screens (DeskBoard).
 // An entry may bring a `source`, a QML file whose root is a Widget, and `props` for it: that is
 // how a widget from outside comes onto the desktop. Until the file exists the desktop shows the
-// system and what is playing, at its left edge.
+// system and what is playing, at the left edge of the first screen.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -24,40 +27,14 @@ import Strix
 Item {
     id: root
 
-    property bool arranging: false
-    property var layout: []
+    /// The screen this grid stands on
+    required property ShellScreen screen
+    readonly property string screenName: screen ? screen.name : ""
+    /// The first screen also shows what belongs to no screen that is connected
+    readonly property bool first: screen === Quickshell.screens[0]
     /// The plate on the desktop and the item it fills: the widgets stand on it frosted
     property url backdrop
     property Item backdropArea: null
-
-    // The timer runs here, not in its widget, so it goes on while the widget is off the desktop
-    property int timerTotal: 25 * 60
-    property int timerLeft: timerTotal
-    property bool timerRunning: false
-    /// A running job for the lens of the desktop: its share from 0 to 1 (below 0: none), who, what
-    readonly property real job: timerRunning || timerLeft < timerTotal ? 1 - timerLeft / timerTotal : -1
-    readonly property string jobTitle: "Timer"
-    readonly property string jobText: root.clock(timerLeft) + (timerRunning ? " left" : " left, paused")
-    function clock(seconds) { return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0") }
-    /// Sets the timer to `seconds` while it stands, a minute at least
-    function setTimer(seconds) {
-        if (root.timerRunning) return
-        root.timerTotal = Math.max(60, Math.round(seconds / 60) * 60)
-        root.timerLeft = root.timerTotal
-    }
-    function resetTimer() { root.timerRunning = false; root.timerLeft = root.timerTotal }
-    Timer {
-        interval: 1000
-        repeat: true
-        running: root.timerRunning
-        onTriggered: {
-            root.timerLeft -= 1
-            if (root.timerLeft > 0) return
-            root.timerRunning = false
-            root.timerLeft = root.timerTotal
-            Quickshell.execDetached(["notify-send", "--app-name=Timer", "The timer is over", root.clock(root.timerTotal) + " have passed"])
-        }
-    }
 
     /// An amount of bytes as its number and its unit
     function amount(bytes) {
@@ -78,38 +55,7 @@ Item {
     // A right click on the desktop, or on a widget, starts and ends the arranging
     TapHandler {
         acceptedButtons: Qt.RightButton
-        onTapped: root.arranging = !root.arranging
-    }
-    /// What the file held when it was last read or written: its own echo changes nothing
-    property string written: ""
-
-    IpcHandler {
-        target: "widgets"
-        function arrange(): void { root.arranging = !root.arranging }
-        function isArranging(): bool { return root.arranging }
-        function count(): int { return root.layout.length }
-        /// start, pause or reset the timer
-        function timer(what: string): void {
-            if (what === "start") root.timerRunning = true
-            else if (what === "pause") root.timerRunning = false
-            else if (what === "reset") root.resetTimer()
-        }
-    }
-
-    FileView {
-        id: store
-        path: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/strix/widgets.json"
-        printErrors: false
-        watchChanges: true
-        onFileChanged: reload()
-        onLoadFailed: root.layout = [{ id: "system", type: "system", col: 0, row: 0, w: 4, h: 2 }, { id: "playing", type: "playing", col: 0, row: 2, w: 4, h: 2 }]
-        onLoaded: {
-            if (text() === root.written) return
-            root.written = text()
-            let read = []
-            try { read = JSON.parse(text()) } catch (e) {}
-            root.layout = Array.isArray(read) ? read : []
-        }
+        onTapped: DeskBoard.arranging = !DeskBoard.arranging
     }
 
     // A figure as the widgets show it: what it is, small, over the value in the serif with its unit.
@@ -311,7 +257,7 @@ Item {
             readonly property string art: player ? player.trackArtUrl : ""
             readonly property real length: player && player.lengthSupported ? player.length : 0
             readonly property real position: player && player.positionSupported ? player.position : 0
-            function time(s) { return root.clock(Math.max(0, Math.floor(s))) }
+            function time(s) { return DeskBoard.clock(Math.max(0, Math.floor(s))) }
             padding: shape === "small" ? 0 : Theme.space2
             // MPRIS tells no position as it runs: ask again each second while it plays
             Timer { interval: 1000; repeat: true; running: !!widget.player && widget.player.isPlaying; onTriggered: widget.player.positionChanged() }
@@ -656,19 +602,19 @@ Item {
         id: timer
         Widget {
             id: widget
-            readonly property string state: root.timerRunning ? "Running" : root.timerLeft < root.timerTotal ? "Paused" : "Turn the dial to set it"
+            readonly property string state: DeskBoard.timerRunning ? "Running" : DeskBoard.timerLeft < DeskBoard.timerTotal ? "Paused" : "Turn the dial to set it"
             component Face: Dial {
                 id: face
                 property bool large: false
-                seconds: root.timerLeft
-                running: root.timerRunning
-                onTurned: (seconds) => root.setTimer(seconds)
-                onPressed: root.timerRunning = !root.timerRunning
+                seconds: DeskBoard.timerLeft
+                running: DeskBoard.timerRunning
+                onTurned: (seconds) => DeskBoard.setTimer(seconds)
+                onPressed: DeskBoard.timerRunning = !DeskBoard.timerRunning
                 Column {
                     anchors.centerIn: parent
                     spacing: 2
-                    Label { anchors.horizontalCenter: parent.horizontalCenter; text: root.clock(root.timerLeft); textStyle: face.large ? "emblem" : "title"; color: Theme.text }
-                    Icon { anchors.horizontalCenter: parent.horizontalCenter; name: root.timerRunning ? "pause" : "play"; color: Theme.textMuted; size: 14 }
+                    Label { anchors.horizontalCenter: parent.horizontalCenter; text: DeskBoard.clock(DeskBoard.timerLeft); textStyle: face.large ? "emblem" : "title"; color: Theme.text }
+                    Icon { anchors.horizontalCenter: parent.horizontalCenter; name: DeskBoard.timerRunning ? "pause" : "play"; color: Theme.textMuted; size: 14 }
                 }
             }
             Loader {
@@ -685,13 +631,13 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width - x
                         spacing: Theme.space1
-                        Label { width: parent.width; text: root.timerRunning || root.timerLeft < root.timerTotal ? root.clock(root.timerLeft) + " left" : root.clock(root.timerTotal); textStyle: "subtitle"; color: Theme.text; elide: Text.ElideRight }
+                        Label { width: parent.width; text: DeskBoard.timerRunning || DeskBoard.timerLeft < DeskBoard.timerTotal ? DeskBoard.clock(DeskBoard.timerLeft) + " left" : DeskBoard.clock(DeskBoard.timerTotal); textStyle: "subtitle"; color: Theme.text; elide: Text.ElideRight }
                         Label { width: parent.width; text: widget.state; textStyle: "caption"; color: Theme.textMuted; wrapMode: Text.Wrap }
                         Item { width: 1; height: Theme.space2 }
                         Row {
                             spacing: Theme.space1
-                            Button { variant: "primary"; text: root.timerRunning ? "Pause" : "Start"; onClicked: root.timerRunning = !root.timerRunning }
-                            IconButton { iconName: "rotate-cw"; enabled: root.timerLeft < root.timerTotal; onClicked: root.resetTimer() }
+                            Button { variant: "primary"; text: DeskBoard.timerRunning ? "Pause" : "Start"; onClicked: DeskBoard.timerRunning = !DeskBoard.timerRunning }
+                            IconButton { iconName: "rotate-cw"; enabled: DeskBoard.timerLeft < DeskBoard.timerTotal; onClicked: DeskBoard.resetTimer() }
                         }
                     }
                 }
@@ -714,13 +660,13 @@ Item {
                             model: widget.shape === "large" ? [5, 15, 25, 45] : []
                             Button {
                                 required property int modelData
-                                variant: root.timerTotal === modelData * 60 && !root.timerRunning ? "default" : "quiet"
-                                enabled: !root.timerRunning
+                                variant: DeskBoard.timerTotal === modelData * 60 && !DeskBoard.timerRunning ? "default" : "quiet"
+                                enabled: !DeskBoard.timerRunning
                                 text: modelData + " min"
-                                onClicked: root.setTimer(modelData * 60)
+                                onClicked: DeskBoard.setTimer(modelData * 60)
                             }
                         }
-                        IconButton { iconName: "rotate-cw"; enabled: root.timerLeft < root.timerTotal; onClicked: root.resetTimer() }
+                        IconButton { iconName: "rotate-cw"; enabled: DeskBoard.timerLeft < DeskBoard.timerTotal; onClicked: DeskBoard.resetTimer() }
                     }
                 }
             }
@@ -916,8 +862,8 @@ Item {
 
     WidgetGrid {
         anchors.fill: parent
-        arranging: root.arranging
-        onDone: root.arranging = false
+        arranging: DeskBoard.arranging
+        onDone: DeskBoard.arranging = false
         backdrop: root.backdrop
         backdropArea: root.backdropArea
         types: ({
@@ -929,11 +875,7 @@ Item {
             storage: { name: "Storage", w: 2, h: 2, minW: 2, minH: 2, maxW: 4, maxH: 2, component: storage },
             network: { name: "Network", w: 4, h: 2, minW: 2, minH: 2, maxW: 6, maxH: 4, component: network }
         })
-        layout: root.layout
-        onChanged: (layout) => {
-            root.layout = layout
-            root.written = JSON.stringify(layout, null, 2) + "\n"
-            store.setText(root.written)
-        }
+        layout: DeskBoard.on(root.screenName, root.first)
+        onChanged: (layout) => DeskBoard.keep(root.screenName, root.first, layout)
     }
 }

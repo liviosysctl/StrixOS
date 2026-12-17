@@ -4,7 +4,7 @@
 // first login, what an update brought, what the system did on its own (a start that went back, a
 // backup that failed) and the frame times, built from the QML module of StrixUI (import Strix).
 // The colors are the session's theme (strix-theme session); the plate on the desktop changes every
-// 10 minutes within its album. Widgets stand on a grid on the wallpaper (DeskWidgets).
+// 10 minutes within its album. Widgets stand on a grid on the wallpaper of every screen (DeskWidgets).
 //
 // Installed as /etc/xdg/quickshell/strix and started by the user service strix-shell:
 //   qs -c strix

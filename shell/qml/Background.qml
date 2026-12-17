@@ -134,9 +134,9 @@ Variants {
                 // It steps back while a new plate fades in, and comes back on it
                 opacity: incoming.visible ? 0 : 1
                 Behavior on opacity { NumberAnimation { duration: Theme.durSlow } }
-                value: widgets.item ? widgets.item.job : -1
-                title: widgets.item && widgets.item.job >= 0 ? widgets.item.jobTitle : ""
-                text: widgets.item && widgets.item.job >= 0 ? widgets.item.jobText : ""
+                value: DeskBoard.job
+                title: DeskBoard.job >= 0 ? DeskBoard.jobTitle : ""
+                text: DeskBoard.job >= 0 ? DeskBoard.jobText : ""
             }
 
             // Over the picture
@@ -144,17 +144,17 @@ Variants {
                 anchors.fill: parent
                 screen: window.modelData
             }
-            // The widgets on their grid, clear of the top bar and the dock: on the first screen
-            // only, as there is one layout and one way to arrange it
-            Loader {
-                id: widgets
+            // The widgets on their grid, clear of the top bar and the dock: every screen has its
+            // grid and its part of the one layout (DeskBoard)
+            DeskWidgets {
                 anchors.fill: parent
                 anchors.topMargin: Theme.barHeight + Theme.space4
                 anchors.bottomMargin: Theme.space7
                 anchors.leftMargin: Theme.space4
                 anchors.rightMargin: Theme.space4
-                active: window.modelData === Quickshell.screens[0]
-                sourceComponent: DeskWidgets { backdrop: base.source; backdropArea: god }
+                screen: window.modelData
+                backdrop: base.source
+                backdropArea: god
             }
         }
 
