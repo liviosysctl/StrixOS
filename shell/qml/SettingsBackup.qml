@@ -78,8 +78,10 @@ SettingsPage {
         }
     }
 
+    // Only with a backup set up: before, there is nothing to bring back
     SettingGroup {
         title: "Bringing back"
+        visible: page.state !== "off"
         SettingRow {
             visible: (page.state === "failed" || page.state === "waiting" || page.state === "ok") && (page.status.message || "") !== ""
             width: parent.width

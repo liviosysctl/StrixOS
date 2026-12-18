@@ -42,7 +42,12 @@ Column {
 
     function describe(key) {
         const where = key.app ? "In " + key.app : "Every window"
-        const does = key.kind === "keys" ? key.value : key.kind === "run" ? "Runs " + key.value : "Hyprland, " + key.value
+        // In words, not as code: the keys it sends, the program it starts, or that it acts on the
+        // window or the desk ({id} in a command is the name of the distribution)
+        const program = key.kind === "run" ? String(key.value).replace(/\{id\}/g, "strix").trim().split(/\s+/)[0] : ""
+        const does = key.kind === "keys" ? "Presses " + key.value
+            : key.kind === "run" ? "Starts " + program
+            : "Acts on the window or the desk"
         return where + " · " + does
     }
 

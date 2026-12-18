@@ -38,15 +38,9 @@ SettingsPage {
             wrapMode: Text.WordWrap
             textStyle: "body"
             color: Theme.textMuted
-            text: "The Strix app on the phone sends files, links and the clipboard to this desktop and back, "
-                + "controls what plays, works as touchpad and keyboard, and locks or wakes the desktop. "
-                + "It hears when a long command in a terminal ends, of notifications while the screen is locked "
-                + "and of logins over SSH, and it follows and starts the update. "
-                + "It shows how busy the desktop is, its desks and windows, and macro keys for the window in front. "
-                + "Notes and files it leaves for this desktop wait in the inbox of the phone's panel; "
-                + "it takes entries of the clipboard history and finds, opens and fetches files of the home folder. "
-                + "Text it photographs lands on the clipboard here, and the phone can be this desktop's microphone. "
-                + "The two talk directly, at home and over Tailscale."
+            // What it is in two lines; everything it can do shows in the app itself
+            text: "The Strix app makes the phone a remote for this desktop: files, links and the clipboard "
+                + "both ways, what plays, touchpad and keyboard, and what happens here. At home and over Tailscale."
         }
         SettingRow {
             width: parent.width

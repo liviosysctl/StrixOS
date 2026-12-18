@@ -225,8 +225,10 @@ SettingsPage {
         }
     }
 
+    // Only once there is something to show: a locked keyring has nothing behind it to list
     SettingGroup {
         title: "Keys"
+        visible: page.unlocked || page.problem !== ""
         Label {
             visible: page.problem !== ""
             width: parent.width

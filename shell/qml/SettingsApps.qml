@@ -34,14 +34,44 @@ SettingsPage {
         set.running = true
     }
 
-    SettingGroup {
-        Label {
-            width: parent.width
-            wrapMode: Text.WordWrap
-            textStyle: "caption"
-            color: Theme.textMuted
-            text: "What opens when you open something. Only the apps that can open it are offered."
+    // Each kind is a row with its apps side by side, the one in use marked; a kind only one app
+    // can open names it and offers nothing to choose. Two groups, so the page has two columns.
+    component Kinds: SettingGroup {
+        id: group
+        property var kinds: []
+        Repeater {
+            model: group.kinds
+            SettingRow {
+                id: kind
+                required property var modelData
+                width: parent.width
+                title: modelData.title
+                text: modelData.apps.length === 1 ? "Only this app can open it" : ""
+                Segmented {
+                    visible: kind.modelData.apps.length > 1
+                    model: kind.modelData.apps.map(a => a.name)
+                    currentIndex: Math.max(0, kind.modelData.apps.findIndex(a => a.id === kind.modelData.current))
+                    onActivated: index => {
+                        const app = kind.modelData.apps[index]
+                        if (app.id !== kind.modelData.current) page.choose(kind.modelData.kind, app.id)
+                    }
+                }
+                Label {
+                    visible: kind.modelData.apps.length === 1
+                    text: kind.modelData.apps.length === 1 ? kind.modelData.apps[0].name : ""
+                    textStyle: "label"
+                    color: Theme.textMuted
+                }
+            }
         }
+    }
+
+    readonly property var offered: page.kinds.filter(k => k.apps.length > 0)
+    readonly property var media: ["images", "video", "music", "pdf"]
+
+    Kinds {
+        title: "Links and files"
+        kinds: page.offered.filter(k => page.media.indexOf(k.kind) < 0)
         Label {
             visible: page.error !== ""
             width: parent.width
@@ -50,32 +80,10 @@ SettingsPage {
             color: Theme.error
             text: page.error
         }
-        Repeater {
-            model: page.kinds.filter(k => k.apps.length > 0)
-
-            Column {
-                id: kind
-                required property var modelData
-                width: parent.width
-                spacing: Theme.space1
-                topPadding: Theme.space2
-
-                Label { textStyle: "label"; color: Theme.text; text: kind.modelData.title }
-                Flow {
-                    width: parent.width
-                    spacing: Theme.space2
-                    Repeater {
-                        model: kind.modelData.apps
-                        Chip {
-                            required property var modelData
-                            plate: true
-                            on: modelData.id === kind.modelData.current
-                            text: modelData.name
-                            onClicked: if (!on) page.choose(kind.modelData.kind, modelData.id)
-                        }
-                    }
-                }
-            }
-        }
+    }
+    Kinds {
+        title: "Pictures and sound"
+        visible: kinds.length > 0
+        kinds: page.offered.filter(k => page.media.indexOf(k.kind) >= 0)
     }
 }

@@ -60,7 +60,8 @@ SettingsPage {
             width: parent.width
             title: "Wi-Fi"
             text: !Networking.wifiHardwareEnabled ? "Switched off by a key or the airplane mode"
-                : page.wifi === null ? "No Wi-Fi on this machine" : ""
+                : page.wifi === null ? "No Wi-Fi on this machine"
+                : !Networking.wifiEnabled ? "Off; turn it on to see the networks around" : ""
             Switch {
                 checked: Networking.wifiEnabled
                 enabled: Networking.wifiHardwareEnabled && page.wifi !== null
@@ -75,8 +76,10 @@ SettingsPage {
         }
     }
 
+    // The networks around, while Wi-Fi is on
     SettingGroup {
         title: "Networks"
+        visible: page.wifi !== null && Networking.wifiEnabled
         aside: Pager { id: networkPages; count: Networking.wifiEnabled ? page.networks.length : 0; per: 8 }
         Label {
             visible: page.error !== ""
@@ -171,6 +174,12 @@ SettingsPage {
                     }
                 }
             }
+        }
+        EmptyState {
+            visible: page.networks.length === 0 && page.asking === ""
+            width: parent.width
+            title: "Searching for networks."
+            text: "The networks in reach show up here, the strongest first."
         }
     }
 }

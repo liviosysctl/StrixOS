@@ -1,7 +1,10 @@
 // A page of Settings: its groups (SettingGroup) in two columns of nearly the same height, in their
-// order, the first ones on the left; one column where the page is narrow (the welcome). Nothing on
-// a page scrolls: a long list turns pages in its own group (Pager).
+// order, the first ones on the left; one column where the page is narrow (the welcome) or shows a
+// single group, which then takes the whole width. Nothing on a page scrolls: a long list turns
+// pages in its own group (Pager).
 // The page holds its services (Process, FileView and the like) beside its groups.
+// The groups stay children of the page and are only moved: taking them out and back in (into
+// columns) left a group that showed again later undrawn.
 import QtQuick
 import Strix
 
@@ -10,53 +13,49 @@ Item {
 
     /// The gap between two groups
     property real spacing: Theme.space3
-    default property alias content: pool.data
-    readonly property int columns: width >= 720 ? 2 : 1
+    default property alias content: root.data
+    /// Two columns where the page is wide and has more than one group to show
+    readonly property int columns: width >= 720 && shown > 1 ? 2 : 1
+    /// The groups that show
+    property int shown: 0
     /// The groups, in their order
     property var groups: []
+    readonly property real columnWidth: root.columns === 2 ? (root.width - root.spacing) / 2 : root.width
 
-    implicitHeight: Math.max(left.implicitHeight, right.implicitHeight)
+    implicitHeight: 0
 
-    // Where the groups are made, before they are set in their columns
-    Item { id: pool; visible: false; width: left.width }
-    Column {
-        id: left
-        width: root.columns === 2 ? (root.width - root.spacing) / 2 : root.width
-        spacing: root.spacing
-    }
-    Column {
-        id: right
-        x: left.width + root.spacing
-        width: left.width
-        spacing: root.spacing
-        visible: root.columns === 2
-    }
-
-    /// Splits the groups where the two columns come out nearest in height, keeping their order
+    /// Sets the groups in their columns, split where the two come out nearest in height
     function place() {
-        const h = root.groups.map(g => g.visible ? g.height + root.spacing : 0)
-        let split = root.groups.length
+        const showing = root.groups.filter(g => g.visible)
+        root.shown = showing.length
+        const h = showing.map(g => g.height + root.spacing)
+        let split = showing.length
         if (root.columns === 2) {
             const total = h.reduce((a, b) => a + b, 0)
             let best = Infinity
             let above = 0
-            for (let i = 0; i <= root.groups.length; i++) {
+            for (let i = 0; i <= showing.length; i++) {
                 const worse = Math.max(above, total - above)
-                if (worse < best) { best = worse; split = i }
-                if (i < root.groups.length) above += h[i]
+                // On a tie the left column takes more: a page never starts in its right half
+                if (worse < best || (worse === best && above >= total - above)) { best = worse; split = i }
+                if (i < showing.length) above += h[i]
             }
         }
-        const wanted = root.groups.map((g, i) => i < split ? left : right)
-        if (root.groups.every((g, i) => g.parent === wanted[i])) return
-        // Again in their order: a group that moves comes first or last in its column
-        root.groups.forEach(g => g.parent = pool)
-        root.groups.forEach((g, i) => g.parent = wanted[i])
+        let left = 0
+        let right = 0
+        showing.forEach((g, i) => {
+            g.width = root.columnWidth
+            if (i < split) { g.x = 0; g.y = left; left += h[i] }
+            else { g.x = root.columnWidth + root.spacing; g.y = right; right += h[i] }
+        })
+        root.implicitHeight = Math.max(0, Math.max(left, right) - root.spacing)
     }
     Timer { id: later; interval: 0; onTriggered: root.place() }
     onColumnsChanged: later.restart()
+    onWidthChanged: later.restart()
     Component.onCompleted: {
         const found = []
-        for (const c of pool.children) found.push(c)
+        for (const c of root.children) found.push(c)
         for (const g of found) {
             g.heightChanged.connect(later.restart)
             g.visibleChanged.connect(later.restart)

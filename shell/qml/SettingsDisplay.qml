@@ -130,27 +130,49 @@ SettingsPage {
         stdout: StdioCollector { onStreamFinished: page.night = text.trim() === "on" }
     }
 
+    /// The screen shown on the page: one at a time, chosen at the head of the group
+    property int at: 0
+
     SettingGroup {
         title: "Screens"
+        aside: Segmented {
+            visible: page.screens.length > 1
+            model: page.screens.map(s => s.name)
+            currentIndex: Math.min(page.at, page.screens.length - 1)
+            onActivated: index => page.at = index
+        }
         Repeater {
             model: page.screens
             Column {
                 id: screen
                 required property var modelData
+                required property int index
+                visible: index === Math.min(page.at, page.screens.length - 1)
                 readonly property var own: page.chosen[modelData.name] || ({})
                 readonly property bool off: !!own.off
                 readonly property var others: page.screens.filter(s => s.name !== modelData.name && !(page.chosen[s.name] || {}).off)
                 width: parent.width
                 spacing: Theme.space2
 
-                Label { textStyle: "heading"; color: Theme.text; text: screen.modelData.title; topPadding: Theme.space2 }
+                Column {
+                    width: parent.width
+                    topPadding: Theme.space2
+                    Label { width: parent.width; textStyle: "heading"; color: Theme.text; text: screen.modelData.title; elide: Text.ElideRight }
+                    Label {
+                        textStyle: "caption"
+                        color: Theme.textMuted
+                        text: screen.off ? screen.modelData.name + " · off"
+                            : screen.modelData.name + " · " + screen.modelData.width + " × " + screen.modelData.height
+                                + (screen.modelData.rate ? " · " + Math.round(screen.modelData.rate) + " Hz" : "")
+                    }
+                }
 
                 SettingRow {
                     // The last screen that is on stays on
                     visible: page.screens.length > 1
                     width: parent.width
                     title: "On"
-                    text: screen.modelData.name + (screen.off ? "" : " · " + screen.modelData.width + " × " + screen.modelData.height)
+                    text: screen.others.length === 0 && !screen.off ? "The last screen that is on stays on" : ""
                     Switch {
                         checked: !screen.off
                         enabled: screen.off || screen.others.length > 0
@@ -208,7 +230,7 @@ SettingsPage {
                     visible: !screen.off
                     width: parent.width
                     title: "Adaptive sync"
-                    text: "The screen waits for the next picture: no tearing in games and videos, where the screen can do it"
+                    text: "No tearing in games and videos"
                     Segmented {
                         // Hyprland: 0 off, 2 only for a window in full screen, 1 always
                         readonly property var values: [0, 2, 1]
@@ -221,7 +243,7 @@ SettingsPage {
                     visible: !screen.off && screen.others.length > 0 && !screen.own.mirror
                     width: parent.width
                     title: "Place"
-                    text: "Where it stands beside the other screens"
+                    text: "Beside the other screens"
                     Segmented {
                         model: ["Auto", "Left", "Right", "Above", "Below"]
                         currentIndex: Math.max(0, page.places.indexOf(screen.own.place || "auto"))

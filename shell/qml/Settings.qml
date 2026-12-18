@@ -291,7 +291,12 @@ Scope {
                                 pageIn.direction = now >= content.lastIndex ? 1 : -1
                                 content.lastIndex = now
                                 pageIn.restart()
-                                pageCut.play(0, Theme.space6)
+                                // With less motion the page is simply there: the engraving would
+                                // hold it under its layer
+                                if (!Theme.reducedMotion) pageCut.play(0, Theme.space6)
+                                // A new page starts with every page in the lists again
+                                finder.text = ""
+                                homeFinder.text = ""
                             }
                         }
                         ParallelAnimation {
@@ -302,23 +307,37 @@ Scope {
                         }
                         spacing: Theme.space4
 
-                        // The head of the page: its state, large, where it tells one, else its name
+                        // The head of the page: always its name, so the place is never in doubt;
+                        // its state, where it tells one, stands in the line beside it
                         PageHead {
                             id: head
                             width: parent.width
                             readonly property var about: root.pages.find(p => p.id === root.page)
-                                || { title: "Settings", about: root.version + ". Search finds every single setting by its name." }
+                                || { title: "Settings", about: root.version }
                             readonly property Item now: settingsWindow.stateOf(root.page)
-                            readonly property string told: now && now.reading ? now.reading : ""
-                            reading: told || about.title
-                            unit: told && now.unit ? now.unit : ""
-                            caption: told ? (now.caption || about.title) : about.about
+                            readonly property string told: now && now.reading
+                                ? now.reading + (now.unit ? " " + now.unit : "")
+                                    + (now.caption && now.caption !== about.title ? " · " + now.caption : "")
+                                : ""
+                            reading: about.title
+                            caption: told || about.about
+                        }
+
+                        // The first page finds a page from its head, as the list at the side does
+                        SearchField {
+                            id: homeFinder
+                            visible: root.page === "home"
+                            width: Math.min(parent.width, 420)
+                            placeholderText: "Find a page"
+                            onTextChanged: root.find = text.trim().toLowerCase()
+                            onAccepted: if (root.found.length > 0) { root.page = root.found[0].id; text = "" }
+                            Keys.onEscapePressed: text !== "" ? text = "" : root.open = false
                         }
 
                         // ------------------------------------------------ the first page
                         // Every page as a tile with its state where it tells one, in its group
                         Row {
-                            visible: root.page === "home"
+                            visible: root.page === "home" && root.found.length > 0
                             width: parent.width
                             spacing: Theme.space4
                             Repeater {
@@ -330,7 +349,7 @@ Scope {
                                     spacing: Theme.space2
                                     Label { textStyle: "aside"; color: Theme.textMuted; text: group.modelData.title; bottomPadding: Theme.space1 }
                                     Repeater {
-                                        model: root.pages.filter(p => p.group === group.modelData.id)
+                                        model: root.found.filter(p => p.group === group.modelData.id)
                                         PageLink {
                                             required property var modelData
                                             width: group.width
@@ -341,6 +360,13 @@ Scope {
                                     }
                                 }
                             }
+                        }
+
+                        Label {
+                            visible: root.page === "home" && root.found.length === 0
+                            textStyle: "caption"
+                            color: Theme.textMuted
+                            text: "No page by that name. Search (Super Space) finds every single setting."
                         }
 
                         SettingsThemes {

@@ -27,8 +27,9 @@ SettingsPage {
         title: "Bluetooth"
         SettingRow {
             width: parent.width
-            title: "Bluetooth"
-            text: page.adapter === null ? "No Bluetooth on this machine" : ""
+            title: "On"
+            text: page.adapter === null ? "No Bluetooth on this machine"
+                : !page.adapter.enabled ? "Turn it on to pair and connect devices" : ""
             Switch {
                 enabled: page.adapter !== null
                 checked: !!(page.adapter && page.adapter.enabled)
@@ -47,8 +48,10 @@ SettingsPage {
         }
     }
 
+    // The devices, while Bluetooth is on
     SettingGroup {
         title: "Devices"
+        visible: !!(page.adapter && page.adapter.enabled)
         aside: Pager { id: devicePages; count: page.adapter && page.adapter.enabled ? page.devices.length : 0; per: 8 }
         Repeater {
             model: page.adapter && page.adapter.enabled ? page.devices.slice(devicePages.from, devicePages.to) : []
@@ -81,6 +84,20 @@ SettingsPage {
                     }
                 }
             }
+        }
+        EmptyState {
+            visible: !page.devices.some(d => d.paired) && !(page.adapter && page.adapter.discovering)
+            width: parent.width
+            title: "No device paired yet."
+            text: "Put the device into pairing mode, then search for it here."
+            action: "Find devices"
+            onTriggered: page.adapter.discovering = true
+        }
+        EmptyState {
+            visible: !page.devices.some(d => d.paired) && !!(page.adapter && page.adapter.discovering) && page.devices.length === 0
+            width: parent.width
+            title: "Searching."
+            text: "Devices in pairing mode nearby show up here."
         }
     }
 }

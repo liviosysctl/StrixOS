@@ -13,7 +13,7 @@ SettingsPage {
     readonly property bool heard: !!(page.sink && page.sink.audio)
     readonly property string reading: !page.heard ? "None" : page.sink.audio.muted ? "Muted" : String(Math.round(page.sink.audio.volume * 100))
     readonly property string unit: page.heard && !page.sink.audio.muted ? "%" : ""
-    readonly property string caption: page.heard ? "Volume, " + (page.sink.description || page.sink.nickname || page.sink.name) : "No output"
+    readonly property string caption: page.heard ? (page.sink.description || page.sink.nickname || page.sink.name) : "No output"
 
     readonly property var devices: Pipewire.nodes.values.filter(n => n.audio && !n.isStream)
     readonly property var outputs: page.devices.filter(n => n.isSink)
@@ -21,34 +21,74 @@ SettingsPage {
 
     PwObjectTracker { objects: page.devices }
 
-    component Device: SettingRow {
+    // A device: its whole name and whether it is in use on the first line, its volume over the
+    // full width under it, so a long name is never cut for the slider
+    component Device: Item {
+        id: device
         required property var node
         required property bool chosen
         property bool output: true
+        /// Set by the group: the last row draws no line under it
+        property bool last: false
+        readonly property real level: node.audio ? node.audio.volume : 0
+        readonly property bool muted: !!(node.audio && node.audio.muted)
         width: parent.width
-        title: node.description || node.nickname || node.name
-        text: chosen ? "In use" : ""
-        Row {
-            spacing: Theme.space3
-            Slider {
-                width: 200
-                from: 0
-                to: 1
-                value: node.audio ? node.audio.volume : 0
-                onMoved: if (node.audio) node.audio.volume = value
-            }
-            IconButton {
-                iconName: node.audio && node.audio.muted ? "x" : "volume-2"
-                onClicked: if (node.audio) node.audio.muted = !node.audio.muted
-            }
-            Button {
-                visible: !chosen
-                text: "Use"
-                onClicked: {
-                    if (output) Pipewire.preferredDefaultAudioSink = node
-                    else Pipewire.preferredDefaultAudioSource = node
+        implicitHeight: Math.ceil((lines.implicitHeight + 2 * Theme.space3) / Theme.space1) * Theme.space1
+
+        Column {
+            id: lines
+            y: Theme.space3
+            width: parent.width
+            spacing: Theme.space2
+            Item {
+                width: parent.width
+                height: Math.max(words.implicitHeight, use.height)
+                Column {
+                    id: words
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width - (use.visible ? use.width + Theme.space3 : 0)
+                    Label { width: parent.width; text: device.node.description || device.node.nickname || device.node.name; textStyle: "label"; elide: Text.ElideRight }
+                    Label { width: parent.width; visible: device.chosen; text: device.output ? "The sound plays here" : "Listened to"; textStyle: "caption"; color: Theme.accentText }
+                }
+                Button {
+                    id: use
+                    visible: !device.chosen
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Use"
+                    onClicked: {
+                        if (device.output) Pipewire.preferredDefaultAudioSink = device.node
+                        else Pipewire.preferredDefaultAudioSource = device.node
+                    }
                 }
             }
+            Row {
+                width: parent.width
+                spacing: Theme.space3
+                IconButton {
+                    id: mute
+                    anchors.verticalCenter: parent.verticalCenter
+                    iconName: device.muted ? "x" : "volume-2"
+                    onClicked: if (device.node.audio) device.node.audio.muted = !device.node.audio.muted
+                }
+                Slider {
+                    anchors.verticalCenter: parent.verticalCenter
+                    // The slider shows its value itself
+                    width: parent.width - mute.width - parent.spacing
+                    from: 0
+                    to: 1
+                    value: device.level
+                    onMoved: if (device.node.audio) device.node.audio.volume = value
+                }
+            }
+        }
+
+        Rectangle {
+            visible: !device.last
+            anchors.bottom: parent.bottom
+            width: parent.width
+            height: Theme.lineHair
+            color: Theme.border
         }
     }
 
@@ -76,7 +116,7 @@ SettingsPage {
             width: parent.width
             last: true
             title: "Sounds of the desktop"
-            text: "A soft sound when the screen locks and unlocks, for a message, a capture and a wrong password, in the key of the god"
+            text: "A soft sound for locking, a message, a capture and a wrong password, in the key of the god"
             Switch {
                 checked: Desktop.sounds
                 onToggled: {
