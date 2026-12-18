@@ -9,7 +9,9 @@
 -- which is read last; Settings writes monitors.lua and keys.lua beside it. Measures and motion come from the design system StrixUI
 -- (surfaces.md, motion.md).
 
-hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" })
+-- The highest refresh rate of the largest size: what a screen calls preferred is often 60 Hz,
+-- also on one that can do 144
+hl.monitor({ output = "", mode = "highrr", position = "auto", scale = "auto" })
 
 -- A laptop's own Full HD screen: Hyprland's "auto" takes 150 % there, which leaves 1280 x 720 and
 -- makes everything large and tight. 125 % instead (1536 x 864). Other screens keep "auto", and
@@ -22,7 +24,7 @@ for card = 0, 3 do
             local mode = file:read("l")
             file:close()
             if mode == "1920x1080" or mode == "1920x1200" then
-                hl.monitor({ output = name, mode = "preferred", position = "auto", scale = 1.25 })
+                hl.monitor({ output = name, mode = "highrr", position = "auto", scale = 1.25 })
             end
         end
     end
@@ -37,6 +39,8 @@ hl.config({
         border_size = 1,
         layout = "dwindle",
         resize_on_border = true,
+        -- A game that asks for it may show a picture at once instead of waiting for the screen
+        allow_tearing = true,
         -- Saturnus until the theme engine has written theme.lua
         col = { active_border = "rgb(712829)", inactive_border = "rgb(2f2c28)" },
     },
@@ -62,6 +66,9 @@ hl.config({
         disable_splash_rendering = true,
         focus_on_activate = true,
         background_color = 0x0b0a09,
+        -- Adaptive sync for a window in full screen (a game, a video), where the screen can do it;
+        -- Settings › Display changes it for each screen
+        vrr = 2,
     },
     ecosystem = { no_update_news = true, no_donation_nag = true },
 })

@@ -55,6 +55,23 @@ in
       powerOnBoot = false;
     };
 
+    # Names through systemd-resolved: Tailscale answers only for its own (the tailnet, ts.net) and
+    # everything else goes straight to the DNS server of the network. Without it Tailscale takes
+    # /etc/resolv.conf for itself while it is on, and every name waits for it (up to seconds).
+    services.resolved = lib.mkIf tailscale {
+      enable = lib.mkDefault true;
+      settings.Resolve.LLMNR = lib.mkDefault "false";
+    };
+    networking.networkmanager.dns = lib.mkIf tailscale (lib.mkDefault "systemd-resolved");
+
+    # Fair queueing and BBR, as on a server: downloads keep the line full without the latency of
+    # everything else (a game, a call) climbing with them
+    boot.kernelModules = [ "tcp_bbr" ];
+    boot.kernel.sysctl = {
+      "net.core.default_qdisc" = lib.mkDefault "fq";
+      "net.ipv4.tcp_congestion_control" = lib.mkDefault "bbr";
+    };
+
     # Tailscale, off until it is turned on in the Wi-Fi panel; the main user may do that
     services.tailscale = lib.mkIf (!cfg.live) {
       enable = lib.mkDefault true;

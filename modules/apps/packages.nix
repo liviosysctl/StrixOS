@@ -68,6 +68,10 @@ in
       );
 
       programs.steam.enable = lib.mkIf steam true;
+      # Games under Proton trip the kernel's split-lock check, which then slows them down on
+      # purpose (SteamOS turns it off too); GameMode for the games that ask for it
+      boot.kernel.sysctl."kernel.split_lock_mitigate" = lib.mkIf steam 0;
+      programs.gamemode.enable = lib.mkIf steam true;
 
       nixpkgs.config.allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) unfreeNames;
     }

@@ -95,7 +95,7 @@ SettingsPage {
             }
             const parts = [
                 "output = " + JSON.stringify(output),
-                "mode = " + JSON.stringify(c.size ? c.size + (c.rate ? "@" + c.rate : "") : "preferred"),
+                "mode = " + JSON.stringify(c.size ? c.size + (c.rate ? "@" + c.rate : "") : "highrr"),
                 "position = " + JSON.stringify(c.place || "auto"),
                 // Not chosen: the scale it has now, which may be the one Strix gives a laptop
                 "scale = " + (c.scale || (page.screens.find(m => m.name === output) || {}).scale || JSON.stringify("auto"))
@@ -213,7 +213,7 @@ SettingsPage {
                         // Hyprland: 0 off, 2 only for a window in full screen, 1 always
                         readonly property var values: [0, 2, 1]
                         model: ["Off", "Full screen", "Always"]
-                        currentIndex: Math.max(0, values.indexOf(screen.own.vrr === undefined ? 0 : screen.own.vrr))
+                        currentIndex: Math.max(0, values.indexOf(screen.own.vrr === undefined ? 2 : screen.own.vrr))
                         onActivated: index => page.set(screen.modelData.name, "vrr", values[index])
                     }
                 }
