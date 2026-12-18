@@ -95,7 +95,7 @@ SettingsPage {
             }
             const parts = [
                 "output = " + JSON.stringify(output),
-                "mode = " + JSON.stringify(c.size ? c.size + (c.rate ? "@" + c.rate : "") : "highrr"),
+                "mode = " + JSON.stringify(c.size ? c.size + (c.rate ? "@" + c.rate : "") : "highres"),
                 "position = " + JSON.stringify(c.place || "auto"),
                 // Not chosen: the scale it has now, which may be the one Strix gives a laptop
                 "scale = " + (c.scale || (page.screens.find(m => m.name === output) || {}).scale || JSON.stringify("auto"))

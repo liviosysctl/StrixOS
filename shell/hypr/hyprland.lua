@@ -10,8 +10,9 @@
 -- (surfaces.md, motion.md).
 
 -- The highest refresh rate of the largest size: what a screen calls preferred is often 60 Hz,
--- also on one that can do 144
-hl.monitor({ output = "", mode = "highrr", position = "auto", scale = "auto" })
+-- also on one that can do 144. Not "highrr": that takes the highest rate of any size, and some
+-- screens list 800 x 600 at 60.3 Hz above their own 2560 x 1440 at 59.95 Hz
+hl.monitor({ output = "", mode = "highres", position = "auto", scale = "auto" })
 
 -- A laptop's own Full HD screen: Hyprland's "auto" takes 150 % there, which leaves 1280 x 720 and
 -- makes everything large and tight. 125 % instead (1536 x 864). Other screens keep "auto", and
@@ -24,7 +25,7 @@ for card = 0, 3 do
             local mode = file:read("l")
             file:close()
             if mode == "1920x1080" or mode == "1920x1200" then
-                hl.monitor({ output = name, mode = "highrr", position = "auto", scale = 1.25 })
+                hl.monitor({ output = name, mode = "highres", position = "auto", scale = 1.25 })
             end
         end
     end
