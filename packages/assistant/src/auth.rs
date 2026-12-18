@@ -90,9 +90,10 @@ fn client(cfg: &Config) -> &str {
     cfg.client.as_deref().unwrap_or("strix-devices")
 }
 
-/// The name in the access token (it is a JWT; its signature is checked by the servers)
-fn user_of(access: &str) -> String {
-    let Some(part) = access.split('.').nth(1) else {
+/// The name in a token (a JWT; its signature is checked by the servers). Authelia's access
+/// tokens carry only the subject; the ID token has the user name.
+fn user_of(jwt: &str) -> String {
+    let Some(part) = jwt.split('.').nth(1) else {
         return String::new();
     };
     let Some(bytes) = base64url(part) else {
@@ -130,18 +131,23 @@ fn base64url(s: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
-fn token_from(v: &Value, old_refresh: Option<String>) -> Result<Token, String> {
+fn token_from(v: &Value, old: Option<&Token>) -> Result<Token, String> {
     let access = v["access_token"]
         .as_str()
         .ok_or("no access token in the answer")?
         .to_string();
     Ok(Token {
-        user: user_of(&access),
+        user: v["id_token"]
+            .as_str()
+            .map(user_of)
+            .filter(|u| !u.is_empty())
+            .or(old.map(|t| t.user.clone()))
+            .unwrap_or_else(|| user_of(&access)),
         access,
         refresh: v["refresh_token"]
             .as_str()
             .map(str::to_string)
-            .or(old_refresh),
+            .or(old.and_then(|t| t.refresh.clone())),
         until: now() + v["expires_in"].as_u64().unwrap_or(300),
     })
 }
@@ -232,5 +238,5 @@ pub fn refresh(cfg: &Config, t: &Token) -> Result<Token, String> {
         ],
     )
     .map_err(|(c, v)| format!("refresh {c}: {v}"))?;
-    token_from(&v, t.refresh.clone())
+    token_from(&v, Some(t))
 }
