@@ -1,0 +1,68 @@
+# Every week and on demand: move main to the newest versions, on the runner of the homelab
+# (DEG-CI-01). The update is committed locally first (the install test needs a committed tree for
+# the machine lock), then nix flake check and the install test run. Only when both pass is the
+# commit pushed to Forgejo, and from there by the mirror to GitHub. A red run leaves main as it
+# was; the log shows what broke.
+#
+#   nix flake update             nixpkgs, disko, StrixUI and the other inputs
+#   cargo update, in each crate  every folder with a Cargo.lock
+#
+# Commits are made in Livio's name, like every other commit in this repository.
+name: Update
+
+on:
+  schedule:
+    # Mondays 03:41 Zurich time (02:41 UTC in winter), after the nightly install test
+    - cron: "41 2 * * 1"
+  workflow_dispatch:
+
+env:
+  FORGEJO_GIT: http://deg-git-01.strix-lab.ch:3000
+
+jobs:
+  update:
+    runs-on: nix
+    timeout-minutes: 240
+    steps:
+      - name: Checkout
+        run: |
+          auth="Authorization: Basic $(printf 'ci:%s' '${{ github.token }}' | base64 -w0)"
+          git init -q .
+          git config http.extraHeader "$auth"
+          git fetch -q "$FORGEJO_GIT/${{ github.repository }}.git" main
+          git checkout -q -B main FETCH_HEAD
+          git log -1 --format='%h %s'
+
+      - name: Update
+        id: update
+        run: |
+          git config user.name "Liviosysctl"
+          git config user.email "livio.deganutti@pm.me"
+          nix flake update 2>&1 | tee update.log
+          for lock in $(git ls-files '*Cargo.lock'); do
+            (cd "$(dirname "$lock")" && nix shell nixpkgs#cargo -c cargo update 2>&1) | tee -a update.log
+          done
+          if git diff --quiet; then
+            echo "Everything is already up to date."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          {
+            echo "build(nix): update flake inputs and crates"
+            echo
+            grep -E "Updated input|→|Updating|Adding|Removing" update.log | sed 's/^/    /' || true
+          } > message.txt
+          git commit -q -a -F message.txt
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: nix flake check
+        if: steps.update.outputs.changed == 'true'
+        run: nix flake check -L
+
+      - name: Install test
+        if: steps.update.outputs.changed == 'true'
+        run: nix build .#tests.install -L --no-link
+
+      - name: Push
+        if: steps.update.outputs.changed == 'true'
+        run: git push -q "$FORGEJO_GIT/${{ github.repository }}.git" HEAD:main

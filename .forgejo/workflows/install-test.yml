@@ -1,0 +1,44 @@
+# Every night and on demand: the automated install test (L2) on the runner of the homelab
+# (DEG-CI-01, which has KVM). The installer core installs on an empty disk in a VM, then the disk
+# boots on its own; after it the server and a host of Incus, each in a VM.
+#
+# Every test runs even when one before it failed: a broken Clean Root once kept the server tests
+# from running for two weeks.
+name: Install test
+
+on:
+  schedule:
+    # 02:17 Zurich time is 01:17 UTC in winter; the runner reads UTC
+    - cron: "17 1 * * *"
+  workflow_dispatch:
+
+env:
+  FORGEJO_GIT: http://deg-git-01.strix-lab.ch:3000
+
+jobs:
+  install:
+    runs-on: nix
+    timeout-minutes: 240
+    steps:
+      - name: Checkout
+        run: |
+          auth="Authorization: Basic $(printf 'ci:%s' '${{ github.token }}' | base64 -w0)"
+          git init -q .
+          git -c http.extraHeader="$auth" fetch -q --depth=1 "$FORGEJO_GIT/${{ github.repository }}.git" "${{ github.ref }}"
+          git checkout -q --detach FETCH_HEAD
+          git log -1 --format='%h %s'
+
+      - name: Install test
+        run: nix build .#tests.install -L --no-link
+
+      - name: Install test with Clean Root
+        if: ${{ !cancelled() }}
+        run: nix build .#tests.install-clean-root -L --no-link
+
+      - name: Server test
+        if: ${{ !cancelled() }}
+        run: nix build .#tests.server -L --no-link
+
+      - name: Incus test
+        if: ${{ !cancelled() }}
+        run: nix build .#tests.incus -L --no-link

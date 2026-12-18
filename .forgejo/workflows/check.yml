@@ -1,0 +1,35 @@
+# On every push and pull request: the fast checks (L0), on the runner of the homelab (DEG-CI-01,
+# label nix: the jobs run straight on the instance with Nix). Every machine and the ISO evaluate,
+# plus the assertions in tests/eval.nix and the unit tests of every crate.
+#
+# The job clones from Forgejo's own port: git.strix-lab.ch is behind Authelia, which only people
+# pass. The ISO and the releases are still built on GitHub (.github/workflows), from the mirror.
+name: Check
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FORGEJO_GIT: http://deg-git-01.strix-lab.ch:3000
+
+jobs:
+  flake:
+    runs-on: nix
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        run: |
+          auth="Authorization: Basic $(printf 'ci:%s' '${{ github.token }}' | base64 -w0)"
+          git init -q .
+          git -c http.extraHeader="$auth" fetch -q --depth=1 "$FORGEJO_GIT/${{ github.repository }}.git" "${{ github.ref }}"
+          git checkout -q --detach FETCH_HEAD
+          git log -1 --format='%h %s'
+
+      - name: nix flake check
+        run: nix flake check -L --show-trace
