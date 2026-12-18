@@ -1,4 +1,5 @@
-# Every night and on demand: the automated install test (L2). The installer
+# On demand: the automated install test (L2). The nightly run moved to the runner of Forgejo in the
+# homelab on 18.12.2026 (.forgejo/workflows/install-test.yml); GitHub is the push mirror. The installer
 # core installs on an empty disk in a VM, then the disk boots on its own.
 # Takes 15 to 30 minutes, too slow for every push. After it, the server in a VM.
 #
@@ -7,9 +8,6 @@
 name: Install test
 
 on:
-  schedule:
-    # 02:17 UTC, outside the busy hours of the runners
-    - cron: "17 2 * * *"
   workflow_dispatch:
 
 permissions:
