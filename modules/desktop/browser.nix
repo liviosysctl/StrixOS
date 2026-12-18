@@ -20,6 +20,21 @@ let
       Value = true;
       Status = "default";
     };
+    # A new tab shows the home page (browser.startup.homepage, e.g. from ~/.config/strix/browser.toml)
+    # when that is a page of its own and not Firefox's start; Alt+Home opens it as ever. Firefox
+    # keeps the address of a new tab out of its settings, so autoconfig sets it at every start.
+    extraPrefs = ''
+      try {
+        Services.obs.addObserver(function strixNewTab() {
+          Services.obs.removeObserver(strixNewTab, "browser-delayed-startup-finished");
+          const home = Services.prefs.getStringPref("browser.startup.homepage", "").split("|")[0];
+          if (/^(https?|file):/.test(home)) {
+            const { AboutNewTab } = ChromeUtils.importESModule("resource:///modules/AboutNewTab.sys.mjs");
+            AboutNewTab.newTabURL = home;
+          }
+        }, "browser-delayed-startup-finished");
+      } catch (e) {}
+    '';
   };
 in
 {
