@@ -176,7 +176,7 @@ pkgs.testers.runNixOSTest {
             raise
         targets = as_alice("qs -c ${id} ipc show")
         print(targets)
-        for target in ["bar", "lock", "search", "cheatsheet", "notifications"]:
+        for target in ["bar", "lock", "search", "cheatsheet", "notifications", "assistant", "planner"]:
             assert f"target {target}" in targets, target
         machine.wait_for_unit("${id}-search.service", "alice")
         machine.sleep(10)
@@ -184,6 +184,20 @@ pkgs.testers.runNixOSTest {
         image = Image.open(machine.out_dir / "desktop.png").convert("RGB")
         colors = len(image.getcolors(1 << 24) or [])
         assert colors > 200, f"the screen has {colors} colors, the wallpaper is missing"
+
+    with subtest("the sidebar of GLaDOS and the Strix window open"):
+        machine.send_key("meta_l-a")
+        alice_until("qs -c ${id} ipc call assistant isOpen | grep -qx true", timeout=60)
+        machine.sleep(3)
+        machine.screenshot("assistant")
+        machine.send_key("esc")
+        alice_until("qs -c ${id} ipc call assistant isOpen | grep -qx false", timeout=60)
+        as_alice("${id}-planner")
+        alice_until("qs -c ${id} ipc call planner isOpen | grep -qx true", timeout=60)
+        machine.sleep(3)
+        machine.screenshot("planner")
+        machine.send_key("meta_l-w")
+        machine.sleep(2)
 
     with subtest("Search and the cheat sheet open"):
         machine.send_key("meta_l-spc")

@@ -1,7 +1,7 @@
 // The shell of Strix (12-desktop): wallpaper with the clock and the widgets, top bar, dock, lock
 // screen, search, cheat sheet, the overview of the workspaces, notifications, the OSD, the battery warning, the
 // clipboard history, the theme picker, Settings, the password window of polkit, the welcome at the
-// first login, what an update brought, what the system did on its own (a start that went back, a
+// first login, the sidebar of GLaDOS (Assistant), the first Strix app with calendar and to-dos (Planner), what an update brought, what the system did on its own (a start that went back, a
 // backup that failed) and the frame times, built from the QML module of StrixUI (import Strix).
 // The colors are the session's theme (strix-theme session); the plate on the desktop changes every
 // 10 minutes within its album. Widgets stand on a grid on the wallpaper of every screen (DeskWidgets).
@@ -35,6 +35,8 @@ ShellRoot {
     }
     Binding { target: PhoneLink; property: "locked"; value: lock.active }
     SearchPanel {}
+    Assistant {}
+    Planner {}
     Cheatsheet {}
     Notifications { id: notifications }
     VolumeOsd {}

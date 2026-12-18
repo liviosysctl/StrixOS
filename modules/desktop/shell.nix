@@ -73,6 +73,22 @@ let
     categories = [ "Settings" ];
   };
 
+  # The first Strix app on the PC: calendar and to-dos (Planner.qml), among the apps as "Strix"
+  plannerCommand = pkgs.writeShellScriptBin "${id}-planner" ''
+    exec ${lib.getExe' pkgs.quickshell "qs"} -c ${id} ipc call planner open
+  '';
+  plannerEntry = pkgs.makeDesktopItem {
+    name = "${id}-planner";
+    desktopName = "Strix";
+    comment = "Calendar and to-dos of the homelab";
+    exec = "${id}-planner";
+    icon = "x-office-calendar";
+    categories = [
+      "Office"
+      "Calendar"
+    ];
+  };
+
   qmlPath = "/run/current-system/sw/share/${id}-ui/qml";
 
   # The sounds of the desktop, a set for each god (packages/sounds)
@@ -105,6 +121,8 @@ in
       [
         settingsCommand
         settingsEntry
+        plannerCommand
+        plannerEntry
         captureCommand
         monitorCommand
         defaultsCommand

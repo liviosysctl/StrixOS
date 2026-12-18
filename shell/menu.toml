@@ -503,6 +503,14 @@ keys = "Super Space"
 run = ["qs", "-c", "{id}", "ipc", "call", "search", "toggle"]
 
 [[binding]]
+id = "assistant"
+title = "GLaDOS"
+group = "Apps"
+target = "The sidebar: chat, to-dos, notes"
+keys = "Super A"
+run = ["qs", "-c", "{id}", "ipc", "call", "assistant", "toggle"]
+
+[[binding]]
 id = "terminal"
 title = "Terminal"
 group = "Apps"
