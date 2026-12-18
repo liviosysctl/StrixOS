@@ -216,10 +216,12 @@ Column {
     // The groups, the filter and the way to a hotkey of your own
     Item {
         width: parent.width
-        height: Math.max(groupRow.height, tools.height)
+        // The groups take the line under the filter, so they stay on one line
+        height: tools.height + Theme.space2 + groupRow.height
         Flow {
             id: groupRow
-            width: parent.width - tools.width - Theme.space3
+            y: tools.height + Theme.space2
+            width: parent.width
             spacing: Theme.space1
             opacity: page.filter === "" ? 1 : 0.4
             Repeater {
@@ -232,18 +234,22 @@ Column {
                 }
             }
         }
-        Row {
+        // The filter on the left, the way to a hotkey of your own on the right
+        Item {
             id: tools
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Theme.space2
+            width: parent.width
+            height: Math.max(filterField.height, addButton.height)
             SearchField {
                 id: filterField
-                width: 220
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(320, parent.width - addButton.width - Theme.space3)
                 placeholderText: "Filter"
                 onTextChanged: page.filter = text.toLowerCase()
             }
             Button {
+                id: addButton
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
                 iconName: "plus"
                 text: "Add hotkey"
                 // The form has the main action while it is open

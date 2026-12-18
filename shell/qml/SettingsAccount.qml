@@ -69,23 +69,32 @@ SettingsPage {
             color: Theme.textMuted
             text: "The name and the email every commit of yours carries."
         }
-        Row {
+        SettingRow {
             width: parent.width
-            spacing: Theme.space2
+            title: "Name"
             TextField {
                 id: name
-                width: (parent.width - save.width - 2 * Theme.space2) / 2
-                placeholderText: "Name"
+                width: 240
+                placeholderText: "Your full name"
                 onAccepted: save.clicked()
             }
+        }
+        SettingRow {
+            width: parent.width
+            title: "Email"
             TextField {
                 id: email
-                width: (parent.width - save.width - 2 * Theme.space2) / 2
-                placeholderText: "Email"
+                width: 240
+                placeholderText: "you@example.org"
                 onAccepted: save.clicked()
             }
+        }
+        Item {
+            width: parent.width
+            height: save.height
             Button {
                 id: save
+                anchors.right: parent.right
                 text: page.saved !== "" ? page.saved : "Save"
                 variant: "primary"
                 enabled: name.text.trim() !== page.gitName || email.text.trim() !== page.gitEmail

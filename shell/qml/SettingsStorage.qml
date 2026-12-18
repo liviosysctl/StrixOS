@@ -77,7 +77,8 @@ SettingsPage {
                 Button {
                     text: "Empty"
                     variant: "danger"
-                    enabled: !!page.info && page.info.trash.items > 0
+                    // Nothing to empty: no button that does nothing
+                    visible: !!page.info && page.info.trash.items > 0
                     onClicked: empty.running = true
                 }
             }
