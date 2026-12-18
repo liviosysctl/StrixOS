@@ -1,0 +1,23 @@
+[package]
+name = "assistant"
+version = "0.1.0"
+edition = "2024"
+description = "The assistant on the PC: signs the desktop in to the homelab (device flow of Authelia), talks to GLaDOS and the Strix app for the sidebar, the terminal and the apps, and shows the messages of the staff as notifications"
+license = "MIT"
+publish = false
+
+# One program under two names: <id>-assistant (the service of the session, and its commands) and
+# glados (the terminal). packages/assistant/default.nix installs both.
+[[bin]]
+name = "assistant"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "1"
+ureq = { version = "2", features = ["json"] }
+
+[profile.release]
+lto = true
+codegen-units = 1

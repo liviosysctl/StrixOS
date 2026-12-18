@@ -90,8 +90,12 @@ in
   config = lib.mkIf cfg.enable {
     environment.etc."xdg/quickshell/${id}".source = ../../shell/qml;
 
-    # The search service behind Search and the cheat sheet
-    ${id}.search.enable = true;
+    # The search service behind Search and the cheat sheet, and the assistant behind glados and
+    # the sidebar
+    ${id} = {
+      search.enable = true;
+      assistant.enable = true;
+    };
 
     # The password of the lock screen
     security.pam.services."${id}-lock" = { };

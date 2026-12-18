@@ -11,6 +11,7 @@ in
   imports = [
     ./ui.nix
     ./search.nix
+    ./assistant.nix
     ./link.nix
     ./theme.nix
     ./theme-session.nix
