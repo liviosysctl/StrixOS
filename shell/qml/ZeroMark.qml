@@ -1,12 +1,12 @@
-// The mark of Desktop 0 in the bar, left of the dots of the desktops: a ring around a core. On
-// Desktop 0 the core fills and a point circles the ring. A form of our own.
+// The mark of Aperture in the bar, left of the dots of the desktops: a ring around a core. While
+// Aperture is down the core fills and a point circles the ring. A form of our own.
 import QtQuick
 import Strix
 
 Chip {
     id: root
 
-    /// Desktop 0 is the one in front
+    /// Aperture is down
     property bool active: false
     on: active
 

@@ -35,9 +35,9 @@ Usage:
   {name} bindings                      the Hyprland keybindings from MENU_FILE, as Lua
   {name} serve                         the service: socket in $XDG_RUNTIME_DIR/<id>/search.sock
   {name} reload                        ask the running service to read everything again
-  {name} aperture list [--json]        the keys the assistant added to Desktop 0
+  {name} aperture list [--json]        the keys the assistant added to Aperture
   {name} aperture add ID KEYS TITLE (--ask TEXT | --open N | --run WORD...) [--by NAME]
-  {name} aperture remove ID            a key of Desktop 0 the assistant added, and Hyprland reloads
+  {name} aperture remove ID            a key of Aperture the assistant added, and Hyprland reloads
 
 KIND is app, action, setting or command. Paths come from MENU_FILE, SETTINGS_FILE, COMMANDS_DIR
 and the XDG variables; TERMINAL is a JSON list of the terminal and its options.
@@ -246,7 +246,7 @@ fn activate(cfg: Config, id: &str, dry: bool) -> Result<Option<Value>, String> {
     State::new(cfg).handle("activate", &params).map(Some)
 }
 
-/// `aperture list|add|remove`: the keys of the assistant on Desktop 0. After a change Hyprland
+/// `aperture list|add|remove`: the keys of the assistant on Aperture. After a change Hyprland
 /// reads its keys again; the shell sees the file change and shows what came.
 fn desk_command(cfg: Config, args: &[String], as_json: bool) -> Result<Option<Value>, String> {
     let state = State::new(cfg);

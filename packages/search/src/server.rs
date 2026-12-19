@@ -160,7 +160,7 @@ impl State {
                 Some(menu) => crate::bindings::hotkeys(menu).map(|mut rows| {
                     if let Some(dir) = &self.cfg.keys_dir {
                         crate::keys::apply(&mut rows, &crate::keys::load(dir));
-                        // A person's own keys after those of Strix, the keys of Desktop 0 last
+                        // A person's own keys after those of Strix, the keys of Aperture last
                         rows.extend(crate::added::hotkeys(&crate::added::load(dir), |k| {
                             crate::added::target(k, &index, &self.cfg.terminal)
                         }));
@@ -170,7 +170,7 @@ impl State {
                 }),
                 None => Ok(json!([])),
             },
-            // The keys of Desktop 0, for the shell: the global shortcuts it takes and what each does
+            // The keys of Aperture, for the shell: the global shortcuts it takes and what each does
             "desk_keys" => {
                 let mut keys: Vec<crate::bindings::DeskKey> = match &self.cfg.menu {
                     Some(menu) => crate::bindings::read(menu, &self.cfg.id)?
@@ -201,7 +201,7 @@ impl State {
                 };
                 let list = if method == "aperture_add" {
                     let key: crate::aperture::Key = serde_json::from_value(params.clone())
-                        .map_err(|e| format!("a key of Desktop 0: {e}"))?;
+                        .map_err(|e| format!("a key of Aperture: {e}"))?;
                     let mut system = crate::bindings::read(menu, &self.cfg.id)?;
                     system.extend(crate::added::bound(
                         &crate::added::load(dir),
@@ -229,7 +229,7 @@ impl State {
                 } else {
                     None
                 };
-                // The keys the assistant added to Desktop 0 take their combinations too
+                // The keys the assistant added to Aperture take their combinations too
                 let mut bound = crate::bindings::read(menu, &self.cfg.id)?;
                 bound.extend(crate::aperture::bound(
                     &crate::aperture::load(dir),

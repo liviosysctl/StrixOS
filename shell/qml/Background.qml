@@ -3,11 +3,6 @@
 // the theme picker) it changes at once. The clock of the desktop
 // stands on it (DesktopClock), and the lens (Lens): on a plate that carries no ring of its own the
 // plate is brighter inside its circle. The plates of the gods are drawn with their ring.
-//
-// Left of the first desktop lies Desktop 0 (Desks, DeskZero). When a screen shows it, the picture
-// of the god glides out to the right and the desktop of the assistant in from the left, at the
-// pace and on the curve Hyprland glides the windows (shell/hypr/hyprland.lua), so the desktop
-// seems to go on to the left. The guest theme of that desktop has no picture: the god's stays.
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -27,10 +22,7 @@ Variants {
 
         WlrLayershell.layer: WlrLayer.Background
         WlrLayershell.namespace: "strix-wallpaper"
-        // Desktop 0 has keys of its own: while the pointer is on it and no window is, it has the
-        // keyboard like any window; typed into, it holds it until the field lets go
-        WlrLayershell.keyboardFocus: !window.zero ? WlrKeyboardFocus.None
-            : zeroDesk.typing ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
         exclusionMode: ExclusionMode.Ignore
         anchors { top: true; bottom: true; left: true; right: true }
         color: Theme.background
@@ -58,24 +50,12 @@ Variants {
             if (incoming.status === Image.Ready) fadeIn.restart()
         }
 
-        onWantedChanged: if (!Desks.atZero) change(wanted)
-
-        /// This screen shows Desktop 0, and how far the picture has made room for it (0 to 1)
-        readonly property bool zero: Desks.zeroOn(modelData)
-        property real aside: zero ? 1 : 0
-        Behavior on aside {
-            // "workspaces" and its curve "wind" of Hyprland
-            NumberAnimation { duration: Theme.reducedMotion ? 1 : 500; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0.9, 0.1, 1, 1, 1] }
-        }
+        onWantedChanged: change(wanted)
 
         Item {
             id: god
-            x: window.aside * window.width
             width: window.width
             height: window.height
-            // Out of sight behind Desktop 0 it is not drawn at all: every frame of the desk would
-            // draw the whole picture again
-            visible: window.aside < 1
 
             Image {
                 id: base
@@ -156,15 +136,6 @@ Variants {
                 backdrop: base.source
                 backdropArea: god
             }
-        }
-
-        DeskZero {
-            id: zeroDesk
-            x: (window.aside - 1) * window.width
-            width: window.width
-            height: window.height
-            visible: window.aside > 0
-            active: window.zero
         }
     }
 }

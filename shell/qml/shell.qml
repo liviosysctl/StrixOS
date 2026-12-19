@@ -37,6 +37,7 @@ ShellRoot {
     SearchPanel {}
     Assistant {}
     GladosCursor {}
+    Aperture {}
     Planner {}
     Cheatsheet {}
     Notifications { id: notifications }

@@ -1,9 +1,9 @@
-//! The keys the assistant adds to Desktop 0. They are kept in `<config>/<id>/aperture.json` and
+//! The keys the assistant adds to Aperture. They are kept in `<config>/<id>/aperture.json` and
 //! written as `<config>/<id>/aperture.lua`, which Hyprland reads after the other keys
-//! (hyprland.lua): each is bound inside the submap of Desktop 0 to a global shortcut, and the
+//! (hyprland.lua): each is bound inside the submap of Aperture to a global shortcut, and the
 //! shell, which reads the same list (`desk_keys`), shows the key and does what it says.
 //!
-//! A key of the assistant holds Super and Alt like those of Desktop 0 in menu.toml, and it may not
+//! A key of the assistant holds Super and Alt like those of Aperture in menu.toml, and it may not
 //! have the combination of any other key: its own, the system's, one changed in Settings or one a
 //! person added there (added.rs). It does one thing: asks GLaDOS a question (`ask`), opens a plate
 //! (`open`), or runs a command line (`run`). The command line is a list of words, no shell.
@@ -32,7 +32,7 @@ pub struct Key {
     /// A question for GLaDOS
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ask: Option<String>,
-    /// The number of a plate on Desktop 0
+    /// The number of a plate on Aperture
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub open: Option<u32>,
     /// A command line, one word each
@@ -100,7 +100,7 @@ pub fn bound(list: &[Key], distro: &str) -> Vec<Bound> {
         .collect()
 }
 
-/// The rows of the cheat sheet, in the group of Desktop 0
+/// The rows of the cheat sheet, in the group of Aperture
 pub fn hotkeys(list: &[Key]) -> Vec<Hotkey> {
     list.iter()
         .map(|k| Hotkey {
@@ -124,7 +124,7 @@ pub fn hotkeys(list: &[Key]) -> Vec<Hotkey> {
 
 pub fn lua(list: &[Key], distro: &str) -> String {
     let mut out = String::from(
-        "-- Keys the assistant added to Desktop 0 (aperture.json beside this file). Do not edit:\n\
+        "-- Keys the assistant added to Aperture (aperture.json beside this file). Do not edit:\n\
          -- `strix-search aperture add` and `remove` change them.\n",
     );
     out.push_str(&bindings::submap_block(&bound(list, distro)));
@@ -150,7 +150,7 @@ pub fn add(
     let combo = bindings::single_combo(&key.keys)?;
     if !bindings::is_desk_combo(&combo) || bindings::is_mouse(&combo) {
         return Err(format!(
-            "{}: a key of Desktop 0 holds Super and Alt and a key, as Super Alt L",
+            "{}: a key of Aperture holds Super and Alt and a key, as Super Alt L",
             key.keys
         ));
     }
@@ -175,7 +175,7 @@ pub fn remove(dir: &Path, distro: &str, id: &str) -> Result<Vec<Key>, String> {
     let before = list.len();
     list.retain(|k| k.id != id);
     if list.len() == before {
-        return Err(format!("Desktop 0 has no key \"{id}\" of the assistant"));
+        return Err(format!("Aperture has no key \"{id}\" of the assistant"));
     }
     save(dir, &list, distro)?;
     Ok(list)
@@ -357,7 +357,7 @@ mod tests {
         assert_eq!((desk[1].act.as_str(), desk[1].arg.as_str()), ("open", "2"));
         let rows = hotkeys(&list);
         assert_eq!(rows[1].target, "Plate 2");
-        assert_eq!(rows[0].group, "Desktop 0");
+        assert_eq!(rows[0].group, "Aperture");
         // Two keys of the assistant cannot share a combination either
         let twice = Key {
             id: "other".into(),

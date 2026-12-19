@@ -1,16 +1,14 @@
-// The desktops and Hyprland's workspaces. Desktop 0, the desktop of the assistant, lies left of
-// the first one: it is Hyprland's workspace 1, and the desktops people count from 1 are the
-// workspaces from 2 (shell/hypr/hyprland.lua). Everything in the shell that names a desktop asks
-// here for the workspace.
+// The desktops and Hyprland's workspaces: desktop 1 is workspace 1. Everything in the shell
+// that names a desktop asks here for the workspace.
 //
-// While Desktop 0 is in front, the session shows its guest theme (Aperture, the design system of
-// that desktop) instead of the god: terminal, apps and the shell follow, as with every change of theme. The
-// wallpaper makes room for the desktop itself (DeskZero).
+// Aperture, GLaDOS's sheet (Aperture.qml), comes down over the screen in front with Super Page Up
+// and goes up again; it is open or not here. Desktop 0, the workspace left of the first one with
+// its own guest theme, was given up for it on 19.12.2026.
 //
-// Desktop 0 has keys of its own, Super Alt and a key: those of shell/menu.toml and those the
+// Aperture has keys of its own, Super Alt and a key: those of shell/menu.toml and those the
 // assistant added (`strix-search aperture`). Hyprland binds them inside its submap "aperture",
-// which is entered here while Desktop 0 is in front, and hands each to the shell as a global
-// shortcut; the desk in front shows the key and does what it says (DeskZero).
+// which is entered here while Aperture is down, and hands each to the shell as a global shortcut;
+// Aperture does what it says.
 pragma Singleton
 import QtQuick
 import Quickshell
@@ -21,43 +19,33 @@ import Strix.Shell
 Singleton {
     id: root
 
-    /// Hyprland's workspace of Desktop 0
-    readonly property int zero: 1
+    /// The workspace of the desktop with this number (1 is the first): they are the same since
+    /// Desktop 0 went (19.12.2026); everything still asks here
+    function workspace(number) { return number }
+    function number(workspace) { return workspace }
 
-    /// The workspace of the desktop with this number (1 is the first)
-    function workspace(number) { return number + root.zero }
-    /// The number of the desktop on this workspace: 0 for Desktop 0, below for what is none
-    function number(workspace) { return workspace - root.zero }
-
-    /// Desktop 0 is the one in front. Not named onZero: beside the property `zero` QML would read
-    /// that as the handler of a signal and leave the property unset.
-    readonly property bool atZero: !!Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.id === root.zero
-    /// Desktop 0 is what this screen shows
-    function zeroOn(screen) {
-        const monitor = Hyprland.monitorFor(screen)
-        return !!monitor && !!monitor.activeWorkspace && monitor.activeWorkspace.id === root.zero
+    /// Aperture, GLaDOS's sheet, is down (Aperture.qml), and on which screen
+    property bool apertureOpen: false
+    property var apertureScreen: null
+    function toggleAperture() {
+        if (!root.apertureOpen) {
+            const name = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
+            root.apertureScreen = Quickshell.screens.find(s => s.name === name) || Quickshell.screens[0] || null
+        }
+        root.apertureOpen = !root.apertureOpen
     }
-
-    function goZero() { Hyprland.dispatch("hl.dsp.focus({ workspace = " + root.zero + " })") }
+    /// Kept for the bar and the rail: their mark of Aperture
+    readonly property bool atZero: root.apertureOpen
+    function goZero() { root.toggleAperture() }
     function go(number) { Hyprland.dispatch("hl.dsp.focus({ workspace = " + root.workspace(number) + " })") }
 
-    /// The guest theme follows a moment later: a session passes Desktop 0 as it starts, and a
-    /// quick way across it should not turn every app twice. The keys follow at once.
-    onAtZeroChanged: { settle.restart(); root.submap(); if (root.atZero) root.wake() }
+    onApertureOpenChanged: root.submap()
 
-    /// Nobody has moved the pointer or pressed a key on Desktop 0 for a while: what moves there on
-    /// its own (the breath of the lens, the running marks, the ring of ZeroMark) ends its round and
-    /// holds still. A screen with anything moving is drawn again every frame, all of it, and
-    /// Hyprland blurs behind the bar again each time: for a desk nobody uses, that is all waste.
+    /// Nothing on the shell rests any more on its own; kept for what still asks
     property bool resting: false
-    /// Someone uses Desktop 0: it moves again, and rests some seconds after the last time
-    function wake() {
-        if (root.resting) root.resting = false
-        rest.restart()
-    }
-    Timer { id: rest; interval: 10000; onTriggered: root.resting = true }
+    function wake() {}
 
-    function submap() { Hyprland.dispatch("hl.dsp.submap(\"" + (root.atZero ? "aperture" : "reset") + "\")") }
+    function submap() { Hyprland.dispatch("hl.dsp.submap(\"" + (root.apertureOpen ? "aperture" : "reset") + "\")") }
 
     /// The keys of Desktop 0: { name, keys, title, act, arg, run, by }
     property var keys: []
@@ -129,36 +117,17 @@ Singleton {
             if (event.name === "configreloaded") root.submap()
         }
     }
-    Timer {
-        id: settle
-        interval: 120
-        onTriggered: session.call("visit", { visit: root.atZero }, () => {})
-    }
-
-    Backend {
-        id: session
-        service: "theme"
-        // The session's service is not there yet: ask again, for half a minute. What it refuses
-        // goes to the journal.
-        onFailed: (method, message) => {
-            if (method !== "visit") return
-            if (message !== "not connected") console.warn("Desktop 0: the guest theme does not follow: " + message)
-            else if (again.left > 0) again.restart()
-        }
-    }
-    Timer {
-        id: again
-        property int left: 30
-        interval: 1000
-        onTriggered: { left--; settle.restart() }
-    }
-
-    // A shell that starts again says where it is: the guest may still be up from before
-    Component.onCompleted: { settle.restart(); root.submap(); root.loadKeys() }
+    // The guest theme of the old Desktop 0 may still be up from before: it goes
+    Backend { id: session; service: "theme"; onFailed: () => {} }
+    Component.onCompleted: { session.call("visit", { visit: false }, () => {}); root.submap(); root.loadKeys() }
 
     // For scripts and the assistant: what the keys do, without the keys
     IpcHandler {
         target: "aperture"
+        function toggle(): void { root.toggleAperture() }
+        function show(): void { if (!root.apertureOpen) root.toggleAperture() }
+        function hide(): void { root.apertureOpen = false }
+        function isOpen(): bool { return root.apertureOpen }
         function ask(text: string): void { root.pressed({ name: "", keys: "", title: "Ask GLaDOS", act: "ask", arg: text, run: [] }) }
         function open(plate: int): void { root.pressed({ name: "", keys: "", title: "Open a plate", act: "open", arg: String(plate), run: [] }) }
         function back(): void { root.pressed({ name: "", keys: "", title: "Back to the desk", act: "back", arg: "", run: [] }) }

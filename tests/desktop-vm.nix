@@ -199,6 +199,20 @@ pkgs.testers.runNixOSTest {
         machine.send_key("meta_l-w")
         machine.sleep(2)
 
+    with subtest("Aperture comes down from the top and goes up again"):
+        machine.send_key("meta_l-pgup")
+        alice_until("qs -c ${id} ipc call aperture isOpen | grep -qx true", timeout=60)
+        machine.sleep(2)
+        machine.screenshot("aperture")
+        # Super Alt 2 opens the second tile as its detail; Escape closes it, then Aperture
+        machine.send_key("meta_l-alt-2")
+        machine.sleep(2)
+        machine.screenshot("aperture-detail")
+        machine.send_key("esc")
+        machine.sleep(1)
+        machine.send_key("esc")
+        alice_until("qs -c ${id} ipc call aperture isOpen | grep -qx false", timeout=60)
+
     with subtest("Search and the cheat sheet open"):
         machine.send_key("meta_l-spc")
         try:

@@ -23,15 +23,15 @@
 //! stands for, with 0 as 10: Super 0 is the tenth workspace.
 //!
 //!
-//! A binding with `submap = "aperture"` is a key of Desktop 0 only: Hyprland binds it inside the
-//! submap of that name, which the shell enters while Desktop 0 is in front, and every other key
+//! A binding with `submap = "aperture"` is a key of Aperture only: Hyprland binds it inside the
+//! submap of that name, which the shell enters while Aperture is in front, and every other key
 //! is bound for every submap (hyprland.lua). It holds Super and Alt, so it never takes a key
 //! that is typed and never one of the rest of the system, and instead of run or hypr it has
-//! `desk`, what Desktop 0 does: ask, open {number}, back, question, replay. Hyprland hands it
+//! `desk`, what Aperture does: ask, open {number}, back, question, replay. Hyprland hands it
 //! to the shell as a global shortcut (`hl.dsp.global("<id>:<name>")`), which shows the key and
 //! does it. The assistant adds keys of its own the same way (aperture.rs).
 //!
-//! A key of everywhere may name a `desk` beside its `hypr`: on Desktop 0 with no window in
+//! A key of everywhere may name a `desk` beside its `hypr`: on Aperture with no window in
 //! front, the desk does that instead (Super W closes the open plate where there is no window to
 //! close). Hyprland decides in the key itself and falls back to the dispatcher whenever it
 //! cannot tell.
@@ -91,15 +91,15 @@ pub struct Binding {
     /// Works on the lock screen too (volume, brightness)
     #[serde(default)]
     pub locked: bool,
-    /// Only on Desktop 0: "aperture"
+    /// Only on Aperture: "aperture"
     pub submap: Option<String>,
-    /// What Desktop 0 does, for a key of its submap: "ask", "open {number}", "back", ...
+    /// What Aperture does, for a key of its submap: "ask", "open {number}", "back", ...
     /// Beside `hypr`, for a key of everywhere: what the desk does instead while no window is
     /// in front there ("close")
     pub desk: Option<String>,
 }
 
-/// The submap of Desktop 0, which the shell enters while it is in front
+/// The submap of Aperture, which the shell enters while it is in front
 pub const APERTURE: &str = "aperture";
 
 #[derive(Deserialize, Clone)]
@@ -120,15 +120,15 @@ pub struct Bound {
     pub description: String,
     pub repeat: bool,
     pub locked: bool,
-    /// Bound inside this submap only (Desktop 0)
+    /// Bound inside this submap only (Aperture)
     pub submap: Option<String>,
     /// The key as the cheat sheet writes it ("Super Alt 3")
     pub shown: String,
-    /// For a key of Desktop 0: the name of its global shortcut and what the desk does
+    /// For a key of Aperture: the name of its global shortcut and what the desk does
     pub desk: Option<DeskKey>,
 }
 
-/// A key of Desktop 0 as the shell takes it: Hyprland passes it on as the global shortcut
+/// A key of Aperture as the shell takes it: Hyprland passes it on as the global shortcut
 /// `<distro>:<name>`, and the shell shows `keys` and does `act` (with `arg`), or runs `run`
 #[derive(Debug, PartialEq, Clone, Default, Serialize)]
 pub struct DeskKey {
@@ -146,13 +146,13 @@ pub struct DeskKey {
     pub by: Option<String>,
 }
 
-/// What a key of Desktop 0 may do; `run` only for the keys of the assistant (aperture.rs)
+/// What a key of Aperture may do; `run` only for the keys of the assistant (aperture.rs)
 pub const DESK_ACTS: [&str; 5] = ["ask", "open", "back", "question", "replay"];
 
 /// What the desk may do in place of a key of everywhere, while no window is in front
 pub const FRONT_ACTS: [&str; 1] = ["close"];
 
-/// The dispatcher of a key of everywhere that Desktop 0 takes over: with no window in front and
+/// The dispatcher of a key of everywhere that Aperture takes over: with no window in front and
 /// the submap of the desk active, its global shortcut; otherwise, and whenever Hyprland cannot
 /// say, the dispatcher it always had
 pub fn without_window(distro: &str, name: &str, dispatcher: &str) -> String {
@@ -163,12 +163,12 @@ pub fn without_window(distro: &str, name: &str, dispatcher: &str) -> String {
     )
 }
 
-/// The dispatcher of a key of Desktop 0: its global shortcut
+/// The dispatcher of a key of Aperture: its global shortcut
 pub fn global(distro: &str, name: &str) -> String {
     format!("hl.dsp.global({})", lua_string(&format!("{distro}:{name}")))
 }
 
-/// Holds Super and Alt: every key of Desktop 0 does, so none can be one of the rest
+/// Holds Super and Alt: every key of Aperture does, so none can be one of the rest
 pub fn is_desk_combo(combo: &str) -> bool {
     let mods: Vec<&str> = combo.split(" + ").collect();
     mods.contains(&"SUPER") && mods.contains(&"ALT")
@@ -529,10 +529,10 @@ pub struct Hotkey {
     /// Only inside one view, e.g. "picker"
     #[serde(skip_serializing_if = "Option::is_none")]
     pub scope: Option<String>,
-    /// Only on Desktop 0 ("aperture"): it cannot be changed in Settings
+    /// Only on Aperture ("aperture"): it cannot be changed in Settings
     #[serde(skip_serializing_if = "Option::is_none")]
     pub submap: Option<String>,
-    /// Who added it: a key of Desktop 0 the assistant or the person made
+    /// Who added it: a key of Aperture the assistant or the person made
     #[serde(skip_serializing_if = "Option::is_none")]
     pub by: Option<String>,
     /// Added in Settings › Hotkeys: it can be removed, it has no keys of Strix to go back to
@@ -554,8 +554,8 @@ const SHEET_ORDER: [&str; 8] = [
     "Clipboard",
     "System",
 ];
-/// The keys of Desktop 0 come last, after every other group
-pub const DESK_GROUP: &str = "Desktop 0";
+/// The keys of Aperture come last, after every other group
+pub const DESK_GROUP: &str = "Aperture";
 
 /// Every key as the cheat sheet shows it: actions under the top group of the menu they sit in,
 /// bindings under their own group, written as in the file ("Super 1–9" stays one row).
@@ -625,7 +625,7 @@ pub fn hotkeys(path: &Path) -> Result<Vec<Hotkey>, String> {
     Ok(rows)
 }
 
-/// The Lua file Hyprland requires: the keys of everywhere, then those of Desktop 0 in its submap
+/// The Lua file Hyprland requires: the keys of everywhere, then those of Aperture in its submap
 pub fn lua(bound: &[Bound]) -> String {
     let mut out = String::from(
         "-- The keybindings, made by `strix-search bindings` from menu.toml. Do not edit:\n\
@@ -638,7 +638,7 @@ pub fn lua(bound: &[Bound]) -> String {
     out
 }
 
-/// The keys of Desktop 0 among `bound`, inside its submap; nothing without any
+/// The keys of Aperture among `bound`, inside its submap; nothing without any
 pub fn submap_block(bound: &[Bound]) -> String {
     let inner: String = bound
         .iter()
@@ -649,12 +649,12 @@ pub fn submap_block(bound: &[Bound]) -> String {
         return String::new();
     }
     format!(
-        "\n-- Desktop 0 only: the shell enters this submap while it is in front\nhl.define_submap({}, function()\n{inner}end)\n",
+        "\n-- Aperture only: the shell enters this submap while it is in front\nhl.define_submap({}, function()\n{inner}end)\n",
         lua_string(APERTURE)
     )
 }
 
-/// One `[[binding]]` of Desktop 0: a global shortcut for each of its keys
+/// One `[[binding]]` of Aperture: a global shortcut for each of its keys
 fn desk_binding(
     b: &Binding,
     mods: &str,
@@ -667,10 +667,10 @@ fn desk_binding(
         ));
     }
     if b.run.is_some() || b.hypr.is_some() {
-        return Err("a key of Desktop 0 has desk, not run or hypr".into());
+        return Err("a key of Aperture has desk, not run or hypr".into());
     }
     let Some(desk) = &b.desk else {
-        return Err("a key of Desktop 0 needs desk".into());
+        return Err("a key of Aperture needs desk".into());
     };
     let mut words = desk.split_whitespace();
     let act = words.next().unwrap_or_default();
@@ -682,10 +682,10 @@ fn desk_binding(
     for key in list {
         let combo = combo(mods, key);
         if !is_desk_combo(&combo) {
-            return Err("a key of Desktop 0 holds Super and Alt".into());
+            return Err("a key of Aperture holds Super and Alt".into());
         }
         if is_mouse(&combo) {
-            return Err("a key of Desktop 0 is a key, no mouse button".into());
+            return Err("a key of Aperture is a key, no mouse button".into());
         }
         let name = if list.len() == 1 {
             b.id.clone()
@@ -1094,7 +1094,7 @@ run = ["x"]
 [[binding]]
 id = "desk-open"
 title = "Open plate"
-group = "Desktop 0"
+group = "Aperture"
 target = "Plate"
 keys = "Super Alt 1–9"
 submap = "aperture"
@@ -1103,7 +1103,7 @@ desk = "open {number}"
 [[binding]]
 id = "desk-ask"
 title = "Ask GLaDOS"
-group = "Desktop 0"
+group = "Aperture"
 target = "GLaDOS"
 keys = "Super Alt Space"
 submap = "aperture"
@@ -1143,7 +1143,7 @@ run = ["ghostty"]
         assert!(desk0.trim_end().ends_with("end)"), "{text}");
 
         let rows = hotkeys(&p).unwrap();
-        assert_eq!(rows.last().unwrap().group, "Desktop 0");
+        assert_eq!(rows.last().unwrap().group, "Aperture");
         assert_eq!(rows.last().unwrap().submap.as_deref(), Some("aperture"));
         assert_eq!(rows[0].submap, None);
     }
@@ -1157,7 +1157,7 @@ run = ["ghostty"]
             ("Super Alt Drag", "ask", "", "no mouse"),
         ] {
             let p = file(&format!(
-                "[[binding]]\nid = \"d\"\ntitle = \"D\"\ngroup = \"Desktop 0\"\nkeys = \"{keys}\"\nsubmap = \"aperture\"\ndesk = \"{desk}\"\n{extra}\n"
+                "[[binding]]\nid = \"d\"\ntitle = \"D\"\ngroup = \"Aperture\"\nkeys = \"{keys}\"\nsubmap = \"aperture\"\ndesk = \"{desk}\"\n{extra}\n"
             ));
             let e = read(&p, "strix").unwrap_err();
             assert!(e.contains(problem), "{keys} {desk}: {e}");

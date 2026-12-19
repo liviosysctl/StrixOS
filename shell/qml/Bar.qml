@@ -307,18 +307,17 @@ Scope {
                     current: Desks.number(Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : Desks.workspace(1)) - 1
                     used: Hyprland.workspaces.values.filter(w => Desks.number(w.id) > 0).map(w => Desks.number(w.id) - 1)
                     onActivated: index => Desks.go(index + 1)
-                    // The wheel goes to the desktop before or after; before the first lies Desktop 0
+                    // The wheel goes to the desktop before or after
                     WheelHandler {
                         acceptedDevices: PointerDevice.Mouse
                         onWheel: event => {
                             const to = parent.current + (event.angleDelta.y > 0 ? -1 : 1)
                             if (event.angleDelta.y === 0) return
-                            if (to === -1) Desks.goZero()
-                            else if (to >= 0 && to < parent.count) parent.activated(to)
+                            if (to >= 0 && to < parent.count) parent.activated(to)
                         }
                     }
                 }
-                // Desktop 0 has its own mark left of them
+                // The mark of Aperture left of them: it brings GLaDOS's sheet down
                 ZeroMark {
                     anchors { right: desks.left; rightMargin: Theme.space2; verticalCenter: desks.verticalCenter }
                     active: Desks.atZero

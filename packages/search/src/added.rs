@@ -5,7 +5,7 @@
 //!
 //! A new one comes without keys: Settings records them right after (`set_keys`). No combination
 //! is taken twice: not one of a key of Strix as it is now (changed in Settings or not), of the
-//! assistant on Desktop 0, or of another one of these.
+//! assistant on Aperture, or of another one of these.
 //!
 //! An app or an action starts through Search (`<id>-search activate ID`), the way Search starts
 //! it, so the key stays right when the app is updated and its command line changes.

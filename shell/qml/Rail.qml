@@ -106,7 +106,7 @@ PanelWindow {
             width: parent.width
             spacing: Theme.space2
 
-            // Desktop 0 and Search
+            // Aperture and Search
             Part {
                 turn: 0
                 PieceKey {
@@ -133,8 +133,7 @@ PanelWindow {
                     readonly property int current: Desks.number(Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : Desks.workspace(1))
                     onWheeled: delta => {
                         const to = current + (delta > 0 ? -1 : 1)
-                        if (to === 0) Desks.goZero()
-                        else if (to >= 1 && to <= count) Desks.go(to)
+                        if (to >= 1 && to <= count) Desks.go(to)
                     }
                     Column {
                         Repeater {
