@@ -1,11 +1,12 @@
 // The sidebar of GLaDOS (Super A): a sheet at the right edge over the dimmed desktop with three
-// views, Chat, To-dos and Notes. Everything goes through strix-assistant (Backend "assistant"),
+// views, Chat, To-dos, Notes and Staff. Everything goes through strix-assistant (Backend "assistant"),
 // which holds the sign-in to the homelab and talks to GLaDOS and the backend of the Strix app.
 //
 // Chat: one conversation at a time, "New" starts another. What GLaDOS wants to do and may not do
 // on her own (delete, unlink) waits as an Approval under her answer. To-dos: the open ones, a tick
 // closes one, the field adds one. Notes: the newest twenty, the field adds one (first line the
-// title). Signed out, the sheet offers the sign-in: the code shows here and the browser opens.
+// title). Staff: the messages of GLaDOS, the cores and the turrets not acknowledged yet, "Got it"
+// acknowledges one. Signed out, the sheet offers the sign-in: the code shows here and the browser opens.
 // Esc or a click beside it closes it.
 import QtQuick
 import Quickshell
@@ -19,7 +20,7 @@ Scope {
     id: root
 
     property bool open: false
-    /// 0 Chat, 1 To-dos, 2 Notes
+    /// 0 Chat, 1 To-dos, 2 Notes, 3 Staff
     property int view: 0
     property var status: null
     readonly property bool signedIn: root.status !== null && root.status.signed_in === true
@@ -32,6 +33,19 @@ Scope {
 
     property var todos: []
     property var notes: []
+    property var messages: []
+    readonly property var names: ({
+        glados: "GLaDOS", wheatley: "Wheatley", anxiety: "Anxiety Core", anger: "Anger Core",
+        morality: "Morality Core", curiosity: "Curiosity Core", space: "Space Core",
+        adventure: "Adventure Core", turrets: "Turrets", atlas: "Atlas", pbody: "P-body"
+    })
+    function loadMessages() {
+        assistant.call("messages", { limit: 50 }, r => root.messages = (r || []).filter(m => !m.acked_at))
+    }
+    function ack(id) {
+        root.messages = root.messages.filter(m => m.id !== id)
+        assistant.call("ack", { id: id }, () => {})
+    }
     property string error: ""
 
     function show(which) {
@@ -55,6 +69,7 @@ Scope {
             root.login = null
             if (root.view === 1) root.loadTodos()
             if (root.view === 2) root.loadNotes()
+            if (root.view === 3) root.loadMessages()
         })
     }
     onViewChanged: if (root.open) root.refresh()
@@ -153,6 +168,7 @@ Scope {
         function chat(): void { root.show(0) }
         function todos(): void { root.show(1) }
         function notes(): void { root.show(2) }
+        function staff(): void { root.show(3) }
         function isOpen(): bool { return root.open }
     }
 
@@ -218,7 +234,7 @@ Scope {
                 Segmented {
                     width: parent.width
                     visible: root.signedIn
-                    model: ["Chat", "To-dos", "Notes"]
+                    model: ["Chat", "To-dos", "Notes", "Staff"]
                     currentIndex: root.view
                     onActivated: index => root.view = index
                 }
@@ -471,6 +487,60 @@ Scope {
                                     color: Theme.textFaint
                                     text: note.modelData.key + " · " + root.when(note.modelData.updated_at)
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ---------------------------------------------------------- Staff
+            Flickable {
+                visible: root.signedIn && root.view === 3
+                anchors { top: head.bottom; bottom: parent.bottom; left: parent.left; right: parent.right; margins: Theme.space5 }
+                contentHeight: staffColumn.implicitHeight
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                Column {
+                    id: staffColumn
+                    width: parent.width
+                    spacing: Theme.space4
+                    Label {
+                        visible: root.messages.length === 0
+                        textStyle: "body"
+                        color: Theme.textMuted
+                        text: "Nothing new from the staff."
+                    }
+                    Repeater {
+                        model: root.messages
+                        Column {
+                            id: message
+                            required property var modelData
+                            width: staffColumn.width
+                            spacing: Theme.space1
+                            Label {
+                                textStyle: "caption"
+                                color: message.modelData.channel === "anger" || message.modelData.channel === "turrets" ? Theme.error : Theme.accentText
+                                text: (root.names[message.modelData.channel] || message.modelData.channel) + " · " + root.when(message.modelData.created_at)
+                            }
+                            Label {
+                                width: parent.width
+                                wrapMode: Text.WordWrap
+                                textStyle: "body"
+                                color: Theme.text
+                                text: message.modelData.text
+                            }
+                            Label {
+                                width: parent.width
+                                visible: message.modelData.detail !== ""
+                                wrapMode: Text.WordWrap
+                                textStyle: "caption"
+                                color: Theme.textMuted
+                                text: message.modelData.detail
+                            }
+                            Button {
+                                variant: "quiet"
+                                text: "Got it"
+                                onClicked: root.ack(message.modelData.id)
                             }
                         }
                     }
