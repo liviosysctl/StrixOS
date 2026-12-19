@@ -255,6 +255,18 @@ impl State {
                 let id = p.get("id").and_then(Value::as_i64).ok_or("ack needs id")?;
                 self.app("POST", &format!("/messages/{id}/ack"), &[], None)
             }
+            // Desktop 0: the plates of the board, and waking the PC (from another machine)
+            "board" => self.app("GET", "/board", &[], None),
+            "board_remove" => {
+                let id = p.get("id").and_then(Value::as_i64).ok_or("board_remove needs id")?;
+                self.app("DELETE", &format!("/board/{id}"), &[], None)
+            }
+            "search" => self.app(
+                "GET",
+                "/search",
+                &[("q", need("q")?), ("limit", "8".into())],
+                None,
+            ),
             other => Err(format!("unknown method {other}")),
         }
     }

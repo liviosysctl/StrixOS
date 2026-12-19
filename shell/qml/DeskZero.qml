@@ -3,13 +3,15 @@
 // GLaDOS and a few plates on its grid. The bar of this desktop is the rail (Rail), in the first
 // column of cells.
 //
-// The plates are examples, nothing stands behind them yet: this is the place, the assistant
-// moves in later and then builds its own. What works already is what a plate can do: a task is
-// ticked anywhere along its line, the plate with more to show grows where it stands while the
-// others make room, smaller where they must, and the question on smoked glass opens its details
-// as a popup over the dimmed room and goes when it is answered.
-// The larger view of the facility is a wall of signs, one for every instance, with the pictograms
-// of the networks it lives in and may reach.
+// GLaDOS lives here (through strix-assistant, the service of the session): the greeting says
+// what is open, the to-dos and today's appointments come from the backend of the Strix app (a
+// tick closes a to-do), the processor, memory and disk are this machine's, and the field asks
+// GLaDOS: her answer speaks from the smoked glass, and what she may not do on her own waits
+// there as a question. The board is hers: the plates she puts there (board_put: a to-do list,
+// the next days, one item, a search, the staff's messages, a text) come in with "GLaDOS put a
+// plate" and a way back. Signed out, the greeting says how to sign in.
+// The facility is still an example (the homelab part, roadmap no. 12): a wall of signs, one
+// for every instance, with the pictograms of the networks it lives in and may reach.
 //
 // The desk is the person's to arrange: a plate is dragged by its head and pulled at its corner,
 // and where it is let go it stays, also after a restart (~/.config/strix/desk.json).
@@ -30,6 +32,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Strix
+import Strix.Shell
 import Aperture
 
 Item {
@@ -93,7 +96,7 @@ Item {
         case "question":
             if (question.visible && question.shown > 0) {
                 chord.show(key.keys, key.title)
-                details.open = true
+                root.decide(true)
             } else {
                 chord.show(key.keys, "No question waits", true)
             }
@@ -121,6 +124,134 @@ Item {
         }
     }
 
+    // ---------------------------------------------------------------- What GLaDOS knows
+    Backend {
+        id: assistant
+        service: "assistant"
+        onFailed: (method, message) => {
+            if (method === "status") root.signedIn = false
+            else if (method === "chat" || method === "confirm") root.answered({ reply: "That did not work: " + message })
+        }
+    }
+    property bool signedIn: false
+    property var openTodos: []
+    property var todayEvents: []
+    property int staffOpen: 0
+    property var plates: []
+    /// The plates already seen, so only a new one of GLaDOS says so
+    property var seenPlates: null
+    property string conversation: ""
+    property var pending: []
+
+    function load() {
+        assistant.call("status", {}, r => {
+            root.signedIn = !!(r && r.signed_in)
+            if (!root.signedIn) return
+            assistant.call("items", { kind: "todo", status: "open", limit: 50 }, list => root.openTodos = list || [])
+            const from = new Date(clock.date.getFullYear(), clock.date.getMonth(), clock.date.getDate())
+            const to = new Date(from.getTime() + 24 * 3600 * 1000)
+            assistant.call("calendar", { from: from.toISOString(), to: to.toISOString() }, list =>
+                root.todayEvents = (list || []).filter(i => i.kind === "event").sort((a, b) => (a.starts_at || "").localeCompare(b.starts_at || "")))
+            assistant.call("messages", { limit: 50 }, list => root.staffOpen = (list || []).filter(m => !m.acked_at).length)
+            assistant.call("board", {}, list => root.boardArrived(list || []))
+        })
+    }
+    function boardArrived(list) {
+        if (root.seenPlates !== null) {
+            const fresh = list.filter(p => root.seenPlates.indexOf(p.id) < 0 && p.created_by === "glados")
+            if (fresh.length > 0) {
+                placed.plate = fresh[fresh.length - 1]
+                placed.visible = true
+                placed.come()
+                placedTimer.restart()
+            }
+        }
+        root.seenPlates = list.map(p => p.id)
+        root.plates = list
+    }
+    function tick(item) {
+        root.openTodos = root.openTodos.filter(t => t.key !== item.key)
+        assistant.call("item_update", { key: item.key, status: "done" }, () => {})
+    }
+    function say(text) {
+        if (!root.signedIn) {
+            root.answered({ reply: "Sign in first: Super A opens the sidebar, and it shows the code." })
+            return
+        }
+        ask.thinking = true
+        const params = { text: text }
+        if (root.conversation !== "") params.conversation = root.conversation
+        assistant.call("chat", params, r => root.answered(r))
+    }
+    function answered(r) {
+        ask.thinking = false
+        ask.text = ""
+        root.asking = false
+        ask.release()
+        if (r.conversation) root.conversation = r.conversation
+        root.pending = r.pending || []
+        const said = (r.reply || "").replace(/\*\*|`/g, "")
+        reply.voice = said.length > 420 ? said.slice(0, 417) + " …" : said
+        reply.visible = said !== ""
+        if (reply.visible) { reply.come(); replyTimer.restart() }
+        if (root.pending.length > 0) { question.visible = true; question.come() }
+        // What she did may have changed the plates
+        root.load()
+    }
+    function decide(approve) {
+        question.leave()
+        root.pending = []
+        ask.thinking = true
+        assistant.call("confirm", { conversation: root.conversation, approve: approve }, r => root.answered(r))
+    }
+    Timer { interval: 60000; running: root.active; repeat: true; triggeredOnStart: true; onTriggered: root.load() }
+
+    // This machine: processor and memory from /proc, the disk of the home folder from df
+    property real cpuShare: 0
+    property var cpuLast: null
+    property real memUsed: 0
+    property real diskShare: 0
+    FileView { id: stat; path: "/proc/stat"; printErrors: false }
+    FileView { id: meminfo; path: "/proc/meminfo"; printErrors: false }
+    Timer {
+        interval: 3000
+        running: root.active
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: {
+            stat.reload()
+            meminfo.reload()
+            const cpu = (stat.text().split("\n")[0] || "").trim().split(/\s+/).slice(1).map(Number)
+            if (cpu.length >= 5) {
+                const idle = cpu[3] + cpu[4], total = cpu.reduce((a, b) => a + b, 0)
+                if (root.cpuLast && total > root.cpuLast.total) root.cpuShare = Math.max(0, 1 - (idle - root.cpuLast.idle) / (total - root.cpuLast.total))
+                root.cpuLast = { idle: idle, total: total }
+            }
+            const mem = {}
+            for (const line of meminfo.text().split("\n")) {
+                const m = line.match(/^(\w+):\s+(\d+)/)
+                if (m) mem[m[1]] = Number(m[2]) * 1024
+            }
+            if (mem.MemTotal) root.memUsed = mem.MemTotal - (mem.MemAvailable || 0)
+            if (!df.running) df.running = true
+        }
+    }
+    Process {
+        id: df
+        command: ["df", "--output=pcent", Quickshell.env("HOME")]
+        stdout: StdioCollector { onStreamFinished: { const n = parseInt((text.split("\n")[1] || "").trim()); if (!isNaN(n)) root.diskShare = n / 100 } }
+    }
+
+    function when(iso) { return iso ? Qt.formatDateTime(new Date(iso), "HH:mm") : "" }
+    readonly property string summary: {
+        if (!root.signedIn) return "Not signed in. Super A opens the sidebar for that."
+        const parts = []
+        parts.push(root.openTodos.length === 0 ? "No to-do is open" : root.openTodos.length + (root.openTodos.length === 1 ? " to-do is open" : " to-dos are open"))
+        parts.push(root.todayEvents.length === 0 ? "nothing in the calendar today" : root.todayEvents.length + (root.todayEvents.length === 1 ? " appointment today" : " appointments today"))
+        if (root.staffOpen > 0) parts.push(root.staffOpen + " from the staff")
+        return parts.join(", ") + "."
+    }
+
     SystemClock { id: clock; precision: SystemClock.Minutes }
     readonly property int hour: clock.date.getHours()
 
@@ -145,7 +276,15 @@ Item {
     Component.onCompleted: if (active) desk.arrive()
 
     // Where the person put the plates: read when the shell starts and when another screen wrote it
-    readonly property var kept: [todos, today, cpu, memory, disk, facility, askPlate]
+    readonly property var fixed: [todos, today, cpu, memory, disk, facility, askPlate]
+    readonly property var kept: {
+        const all = root.fixed.slice()
+        for (let i = 0; i < boardPlates.count; i++) {
+            const plate = boardPlates.itemAt(i)
+            if (plate) all.push(plate)
+        }
+        return all
+    }
     FileView {
         id: store
         path: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/strix/desk.json"
@@ -153,14 +292,15 @@ Item {
         watchChanges: true
         onFileChanged: reload()
         onLoaded: {
-            let places = {}
-            try { places = JSON.parse(text()).plates || {} } catch (e) { return }
-            for (const plate of root.kept) {
-                const to = places[plate.name]
-                const whole = Array.isArray(to) && to.length === 4 && to.every(Number.isInteger) && to[0] >= 1 && to[1] >= 0 && to[2] >= 1 && to[3] >= 1
-                if (whole && !plate.held && to.join() !== [plate.cellX, plate.cellY, plate.cellW, plate.cellH].join()) plate.take(to)
-            }
+            try { root.places = JSON.parse(text()).plates || {} } catch (e) { return }
+            for (const plate of root.kept) root.restore(plate)
         }
+    }
+    property var places: ({})
+    function restore(plate) {
+        const to = root.places[plate.name]
+        const whole = Array.isArray(to) && to.length === 4 && to.every(Number.isInteger) && to[0] >= 1 && to[1] >= 0 && to[2] >= 1 && to[3] >= 1
+        if (whole && !plate.held && to.join() !== [plate.cellX, plate.cellY, plate.cellW, plate.cellH].join()) plate.take(to)
     }
     function keep() {
         const places = {}
@@ -179,7 +319,7 @@ Item {
 
         Greeting {
             cellX: 1
-            lines: [root.hour >= 5 && root.hour < 12 ? "Good morning." : root.hour >= 12 && root.hour < 18 ? "Good afternoon." : "Good evening.", "Nothing is connected yet."]
+            lines: [root.hour >= 5 && root.hour < 12 ? "Good morning." : root.hour >= 12 && root.hour < 18 ? "Good afternoon." : "Good evening.", root.summary]
             date: Qt.formatDateTime(clock.date, "dddd, d MMMM")
             time: Qt.formatDateTime(clock.date, "HH:mm")
         }
@@ -188,32 +328,55 @@ Item {
             id: todos
             name: "todos"
             cellX: 1; cellY: 2; cellW: 3; cellH: 3
-            index: "01"; title: "To-dos"; status: "Example"
-            Entry { checkable: true; checked: true; text: "Water the plants" }
-            Entry { checkable: true; text: "Answer the letter" }
-            Entry { checkable: true; text: "Renew the library card" }
-            Entry { checkable: true; text: "Tidy the desk" }
-            Entry { checkable: true; text: "Back up the phone" }
+            index: "01"; title: "To-dos"; status: root.signedIn ? root.openTodos.length + " open" : "Signed out"
+            Repeater {
+                model: root.openTodos.slice(0, 5)
+                Entry {
+                    required property var modelData
+                    checkable: true
+                    text: modelData.title
+                    end: modelData.due ? Qt.formatDateTime(new Date(modelData.due), "d MMM") : ""
+                    endCode: true
+                    onToggled: checked => { if (checked) root.tick(modelData) }
+                }
+            }
+            Entry { visible: root.signedIn && root.openTodos.length === 0; quiet: true; text: "Nothing open." }
             Rule {}
-            Entry { quiet: true; text: "Due this week"; end: "2"; endCode: true }
+            Entry {
+                quiet: true
+                text: "Due this week"
+                endCode: true
+                end: {
+                    const week = clock.date.getTime() + 7 * 24 * 3600 * 1000
+                    return String(root.openTodos.filter(t => t.due && new Date(t.due).getTime() <= week).length)
+                }
+            }
         }
         Plate {
             id: today
             name: "today"
             cellX: 4; cellY: 2; cellW: 3; cellH: 2
-            index: "02"; title: "Today"; status: "Now"; tone: "accent"
-            Entry { code: "13:00"; text: "Class"; end: "until 16:30"; now: true }
-            Entry { code: "17:00"; text: "Laundry" }
-            Entry { code: "19:30"; text: "Training" }
+            index: "02"; title: "Today"; status: Qt.formatDateTime(clock.date, "ddd d"); tone: "accent"
+            Repeater {
+                model: root.todayEvents.slice(0, 4)
+                Entry {
+                    required property var modelData
+                    code: modelData.all_day ? "all day" : root.when(modelData.starts_at)
+                    text: modelData.title
+                    end: modelData.ends_at && !modelData.all_day ? "until " + root.when(modelData.ends_at) : ""
+                    now: !modelData.all_day && new Date(modelData.starts_at) <= clock.date && (!modelData.ends_at || new Date(modelData.ends_at) > clock.date)
+                }
+            }
+            Entry { visible: root.todayEvents.length === 0; quiet: true; text: root.signedIn ? "Nothing in the calendar." : "Sign in to see the calendar." }
         }
-        Plate { id: cpu; name: "cpu"; cellX: 4; cellY: 4; cellW: 1; cellH: 1; Numeral { value: "17%"; unit: "CPU" } }
-        Plate { id: memory; name: "memory"; cellX: 5; cellY: 4; cellW: 1; cellH: 1; Numeral { value: "7.4"; unit: "GiB" } }
-        Plate { id: disk; name: "disk"; cellX: 6; cellY: 4; cellW: 1; cellH: 1; Numeral { value: "62%"; unit: "Disk" } }
+        Plate { id: cpu; name: "cpu"; cellX: 4; cellY: 4; cellW: 1; cellH: 1; Numeral { value: Math.round(root.cpuShare * 100) + "%"; unit: "CPU" } }
+        Plate { id: memory; name: "memory"; cellX: 5; cellY: 4; cellW: 1; cellH: 1; Numeral { value: (root.memUsed / 1073741824).toFixed(1); unit: "GiB" } }
+        Plate { id: disk; name: "disk"; cellX: 6; cellY: 4; cellW: 1; cellH: 1; Numeral { value: Math.round(root.diskShare * 100) + "%"; unit: "Disk" } }
         Plate {
             id: facility
             name: "facility"
             cellX: 7; cellY: 2; cellW: 4; cellH: 3
-            index: "03"; title: "Facility"; status: "Online"; tone: "success"
+            index: "03"; title: "Facility"; status: "Example"; tone: "success"
             // Four signs beside each other, two rows of them, and the networks over them
             openW: 13; openH: 10
 
@@ -323,12 +486,26 @@ Item {
                 width: parent.width
                 placeholder: "Ask GLaDOS"
                 symbol: "corner-down-left"
-                // Nobody answers yet: the field thinks for a moment and gives the keyboard back
-                onAccepted: { thinking = true; thought.restart() }
+                onAccepted: text => { if (text.trim() !== "" && !thinking) root.say(text.trim()) }
                 onDismissed: root.asking = false
                 onTypingChanged: if (!typing) root.asking = false
                 onTextChanged: Desks.wake()
-                Timer { id: thought; interval: 2400; onTriggered: { ask.thinking = false; ask.text = ""; root.asking = false; ask.release() } }
+            }
+        }
+
+        // The board: GLaDOS's plates, below the others; where Livio puts them they stay (desk.json)
+        Repeater {
+            id: boardPlates
+            model: root.plates
+            BoardPlate {
+                required property var modelData
+                required property int index
+                plate: modelData
+                backend: assistant
+                active: root.active
+                cellX: 1 + (index % 4) * 3
+                cellY: 6 + Math.floor(index / 4) * 2
+                Component.onCompleted: root.restore(this)
             }
         }
 
@@ -357,86 +534,47 @@ Item {
 
         SmokedGlass {
             id: question
+            visible: false
             who: "GLaDOS asks for approval"
-            title: "Deploy to git-01"
-            code: "server-base, 3 commits"
+            title: root.pending.map(p => p.summary).join("; ")
             asks: true
-            opens: details
             onGone: visible = false
-            Pill { text: "Deny"; onGlass: true; onClicked: question.leave() }
-            Pill { text: "Approve"; go: true; onClicked: question.leave() }
+            Pill { text: "Deny"; onGlass: true; onClicked: root.decide(false) }
+            Pill { text: "Approve"; go: true; onClicked: root.decide(true) }
         }
-        Plate {
-            id: details
-            origin: question
-            openW: 12; openH: 7
-            title: "Deploy to git-01"; status: "Waits for you"; tone: "go"
-            note: "Three commits of server-base go to the instance below"
 
-            // Either answer closes the popup; the glass it shrinks back to then goes
-            function answer() {
-                open = false
-                answered.restart()
-            }
-            Timer { id: answered; interval: Ap.ms(Ap.durMove) + 60; onTriggered: question.leave() }
+        // Her answer, for a while
+        SmokedGlass {
+            id: reply
+            visible: false
+            y: Ap.space3 + (question.visible ? question.height + Ap.space3 : 0)
+            who: "GLaDOS"
+            speaking: ask.thinking
+            onGone: visible = false
+            Timer { id: replyTimer; interval: 30000; onTriggered: reply.leave() }
+            Pill { text: "Thanks"; onGlass: true; onClicked: reply.leave() }
+        }
 
-            more: Item {
-                anchors.fill: parent
-                readonly property var target: root.instances[1]
-
-                Row {
-                    width: parent.width
-                    height: parent.height - Ap.control - Ap.space4
-                    spacing: Ap.space5
-                    // The instance it concerns, as on the wall of the facility
-                    Sign {
-                        width: 4 * Ap.cell - Ap.space2
-                        height: parent.height
-                        number: 2
-                        total: root.instances.length
-                        name: parent.parent.target.name
-                        role: parent.parent.target.role
-                        status: "Online"
-                        tone: "success"
-                        names: root.networks
-                        lit: [parent.parent.target.net]
-                        near: parent.parent.target.near
-                        Entry { text: "Memory"; end: "1.6 of 4 GiB"; endCode: true; Meter { value: 0.4; width: 64 } }
-                        Entry { text: "Runs"; end: "a41c9e2"; endCode: true }
-                    }
-                    Column {
-                        width: (parent.width - 4 * Ap.cell + Ap.space2 - 2 * parent.spacing) / 2
-                        Type { style: "label"; text: "Commits" }
-                        Entry { code: "a41c9e2"; text: "Pin the base image" }
-                        Entry { code: "7d03f1b"; text: "Add the backup timer" }
-                        Entry { code: "e98a224"; text: "Raise the log limit" }
-                        Item { width: 1; height: Ap.space4 }
-                        Type { style: "label"; text: "From" }
-                        Pair { label: "Repository"; value: "server-base"; code: true }
-                        Pair { label: "Branch"; value: "main"; code: true }
-                    }
-                    Column {
-                        width: (parent.width - 4 * Ap.cell + Ap.space2 - 2 * parent.spacing) / 2
-                        Type { style: "label"; text: "After the deploy" }
-                        Entry { checkable: true; option: true; checked: true; text: "Restart the service" }
-                        Entry { checkable: true; option: true; checked: true; text: "Keep the old release for a day" }
-                        Entry { checkable: true; option: true; text: "Tell me when it is done" }
-                    }
-                }
-                Row {
-                    anchors { right: parent.right; bottom: parent.bottom }
-                    spacing: Ap.space3
-                    Pill { text: "Deny"; onClicked: details.answer() }
-                    Pill { text: "Approve"; go: true; onClicked: details.answer() }
-                }
-                Row {
-                    anchors.bottom: parent.bottom
-                    height: Ap.control
-                    spacing: Ap.space2
-                    Core { anchors.verticalCenter: parent.verticalCenter; size: 20; still: true }
-                    Type { anchors.verticalCenter: parent.verticalCenter; style: "caption"; text: "GLaDOS asks for approval. An example: nothing is deployed."; color: Ap.textMuted }
+        // A plate GLaDOS put on the board, and the way back
+        SmokedGlass {
+            id: placed
+            property var plate: null
+            visible: false
+            y: Ap.space3 + (question.visible ? question.height + Ap.space3 : 0)
+            who: "GLaDOS put a plate"
+            title: plate ? plate.title : ""
+            code: plate ? plate.kind : ""
+            onGone: visible = false
+            Timer { id: placedTimer; interval: 12000; onTriggered: placed.leave() }
+            Pill {
+                text: "Undo"
+                onGlass: true
+                onClicked: {
+                    if (placed.plate) assistant.call("board_remove", { id: placed.plate.id }, () => root.load())
+                    placed.leave()
                 }
             }
+            Pill { text: "Keep"; go: true; onClicked: placed.leave() }
         }
     }
 
