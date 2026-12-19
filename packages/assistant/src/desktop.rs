@@ -15,9 +15,84 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-/// The tools that run without a yes
+/// The tools that run without a yes: looking, pointing, and arranging Aperture (Livio puts a tile
+/// back as quickly)
 pub fn free(name: &str) -> bool {
-    matches!(name, "desktop_look" | "desktop_point")
+    matches!(name, "desktop_look" | "desktop_point" | "desktop_tiles" | "desktop_arrange")
+}
+
+/// Where Aperture keeps its tiles (shell/qml/Aperture.qml): { tiles: { id: {x, y, w, h} }, hidden }
+fn grid_file() -> PathBuf {
+    let base = env::var("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| PathBuf::from(env::var("HOME").unwrap_or_default()).join(".config"));
+    base.join(config::id()).join("aperture-grid.json")
+}
+
+fn tile_ok(id: &str) -> bool {
+    matches!(id, "glados" | "todos" | "today" | "system" | "staff")
+        || id.strip_prefix("board-").is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
+}
+
+fn tiles() -> Result<String, String> {
+    let grid: Value = fs::read_to_string(grid_file())
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_else(|| json!({ "tiles": {}, "hidden": [] }));
+    Ok(json!({
+        "columns": 12,
+        "tiles": grid["tiles"],
+        "hidden": grid["hidden"],
+        "limits": {
+            "glados": "w 4-12, h 2-6", "todos": "w 2-6, h 2-8", "today": "w 2-6, h 2-8",
+            "system": "w 2-6, h 1-3", "staff": "w 3-12, h 2-6", "board-*": "w 2-8, h 2-8"
+        },
+        "note": "A tile without a place here stands where Aperture put it; open Aperture once to see all."
+    })
+    .to_string())
+}
+
+/// One tile moved, sized, hidden or shown; Aperture sees the file change and makes room
+fn arrange(input: &Value) -> Result<String, String> {
+    let id = input["tile"].as_str().unwrap_or("");
+    if !tile_ok(id) {
+        return Err(format!("no tile {id}"));
+    }
+    let path = grid_file();
+    let mut grid: Value = fs::read_to_string(&path)
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_else(|| json!({ "tiles": {}, "hidden": [] }));
+    if !grid["tiles"].is_object() {
+        grid["tiles"] = json!({});
+    }
+    if !grid["hidden"].is_array() {
+        grid["hidden"] = json!([]);
+    }
+    let mut place = grid["tiles"][id].clone();
+    if !place.is_object() {
+        place = json!({ "x": 0, "y": 0, "w": 3, "h": 3 });
+    }
+    for (k, lo, hi) in [("x", 0, 11), ("y", 0, 99), ("w", 1, 12), ("h", 1, 12)] {
+        if let Some(v) = input[k].as_i64() {
+            place[k] = json!(v.clamp(lo, hi));
+        }
+    }
+    grid["tiles"][id] = place;
+    if let Some(hide) = input["hidden"].as_bool() {
+        let mut hidden: Vec<Value> = grid["hidden"].as_array().cloned().unwrap_or_default();
+        hidden.retain(|h| h != id);
+        if hide && !id.starts_with("board-") {
+            hidden.push(json!(id));
+        }
+        grid["hidden"] = Value::Array(hidden);
+    }
+    // Aperture applies it as if Livio had dragged it: this mark tells it which one
+    grid["moved"] = json!(id);
+    let text = serde_json::to_string_pretty(&grid).map_err(|e| e.to_string())? + "\n";
+    let tmp = path.with_extension("json.tmp");
+    fs::write(&tmp, text).and_then(|_| fs::rename(&tmp, &path)).map_err(|e| format!("cannot write the grid: {e}"))?;
+    Ok("arranged".into())
 }
 
 /// Whether there is a desktop to act on
@@ -178,12 +253,14 @@ fn keys_args(keys: &str) -> Result<Vec<String>, String> {
 
 /// Run one tool; the text goes back to GLaDOS ("error: …" when it failed)
 pub fn run(name: &str, input: &Value, label: &str) -> String {
-    if name != "desktop_look" {
+    if !matches!(name, "desktop_look" | "desktop_tiles" | "desktop_arrange") {
         point(name, input, label, false);
     }
     let r: Result<String, String> = match name {
         "desktop_look" => Ok(look()),
         "desktop_point" => Ok("pointed".into()),
+        "desktop_tiles" => tiles(),
+        "desktop_arrange" => arrange(input),
         "desktop_open" => {
             let words: Vec<String> = input["command"]
                 .as_str()
@@ -237,6 +314,14 @@ mod tests {
         assert_eq!(super::keys_args("Return").unwrap(), ["-k", "Return"]);
         assert!(super::keys_args("ctrl+;rm").is_err());
         assert!(super::keys_args("hyper+a").is_err());
+    }
+
+    #[test]
+    fn tiles() {
+        assert!(super::tile_ok("todos"));
+        assert!(super::tile_ok("board-12"));
+        assert!(!super::tile_ok("board-"));
+        assert!(!super::tile_ok("../x"));
     }
 
     #[test]

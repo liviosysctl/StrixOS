@@ -283,15 +283,35 @@ Scope {
         path: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/strix/aperture-grid.json"
         printErrors: false
         atomicWrites: true
+        // GLaDOS arranges too (desktop_arrange in strix-assistant): she writes the file with the
+        // tile she moved, and it is applied as if it had been dragged, the others making room
+        watchChanges: true
+        onFileChanged: reload()
         onLoaded: {
-            try {
-                const j = JSON.parse(text())
-                root.saved = { tiles: j.tiles || {}, hidden: Array.isArray(j.hidden) ? j.hidden : [] }
-            } catch (e) {}
-            root.savedRead = true
+            let j
+            try { j = JSON.parse(text()) } catch (e) { j = {} }
+            const hidden = Array.isArray(j.hidden) ? j.hidden : []
+            if (!root.savedRead) {
+                root.saved = { tiles: j.tiles || {}, hidden: hidden }
+                root.savedRead = true
+                root.rebuild()
+                return
+            }
+            // Our own writes carry no mark: nothing to do
+            if (!j.moved) return
+            const id = j.moved, to = (j.tiles || {})[id]
+            root.saved = { tiles: Object.assign({}, root.saved.tiles, j.tiles || {}), hidden: hidden }
             root.rebuild()
+            if (to && root.layout.some(t => t.id === id)) {
+                let next = Grid.resize(root.layout, id, to.w, to.h, root.columns)
+                const at = next.find(t => t.id === id)
+                next = Grid.move(next, id, to.x === undefined ? at.x : to.x, to.y === undefined ? at.y : to.y, root.columns)
+                root.layout = next
+            }
+            root.save()
         }
-        onLoadFailed: { root.savedRead = true; root.rebuild() }
+        // No file yet: write the first layout, so there is one to watch
+        onLoadFailed: { root.savedRead = true; root.rebuild(); root.save() }
     }
 
     // ================================================================== The keys of Aperture

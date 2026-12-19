@@ -92,6 +92,24 @@ hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
 -- Desktop 1 is workspace 1. GLaDOS's sheet Aperture is no workspace: it comes down over the
 -- screen in front (Super Page Up, shell/qml/Aperture.qml). Desktop 0 left of the first desktop
 -- was given up for it on 19.12.2026.
+--
+-- Desktop 1 is on the leftmost screen, desktop 2 on the next: Hyprland would hand the first
+-- workspace to the screen it found first, which is not always the left one. At the start every
+-- screen gets its number by its place from the left, as its default and on the screen.
+hl.on("hyprland.start", function()
+    pcall(function()
+        local screens = hl.get_monitors()
+        table.sort(screens, function(a, b) return a.x < b.x or (a.x == b.x and a.y < b.y) end)
+        for i, screen in ipairs(screens) do
+            hl.workspace_rule({ workspace = tostring(i), monitor = screen.name, default = true })
+        end
+        for i, screen in ipairs(screens) do
+            pcall(function() screen:set_workspace(i) end)
+        end
+        -- The session starts on desktop 1
+        hl.dispatch(hl.dsp.focus({ workspace = 1 }))
+    end)
+end)
 
 hl.curve("wind", { type = "bezier", points = { { 0.05, 0.9 }, { 0.1, 1.0 } } })
 hl.curve("win-in", { type = "bezier", points = { { 0.1, 1.0 }, { 0.1, 1.0 } } })

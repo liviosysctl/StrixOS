@@ -209,6 +209,15 @@ pkgs.testers.runNixOSTest {
         machine.sleep(2)
         machine.screenshot("aperture-detail")
         machine.send_key("esc")
+        # GLaDOS arranges a tile (desktop_arrange writes the file with a mark): the to-dos go to the
+        # top left and grow, the others make room
+        machine.sleep(1)
+        import base64
+        grid = base64.b64encode(b'{"tiles":{"todos":{"x":0,"y":0,"w":6,"h":3}},"hidden":[],"moved":"todos"}').decode()
+        target = "/home/alice/.config/${id}/aperture-grid.json"
+        machine.succeed(f"echo {grid} | base64 -d > {target}.tmp && chown alice {target}.tmp && mv {target}.tmp {target}")
+        machine.sleep(2)
+        machine.screenshot("aperture-arranged")
         machine.sleep(1)
         machine.send_key("esc")
         alice_until("qs -c ${id} ipc call aperture isOpen | grep -qx false", timeout=60)
