@@ -6,7 +6,7 @@
 // on her own (delete, unlink) waits as an Approval under her answer. To-dos: the open ones, a tick
 // closes one, the field adds one. Notes: the newest twenty, the field adds one (first line the
 // title). Staff: the messages of GLaDOS, the cores and the turrets not acknowledged yet, "Got it"
-// acknowledges one. Signed out, the sheet offers the sign-in: the code shows here and the browser opens.
+// acknowledges one, "Answer" opens a new chat with the message as its context. Signed out, the sheet offers the sign-in: the code shows here and the browser opens.
 // Esc or a click beside it closes it.
 import QtQuick
 import Quickshell
@@ -98,12 +98,30 @@ Scope {
     }
 
     // ------------------------------------------------------------------ Chat
+    // A message of the staff Livio answers: it goes along with his first words, and counts as read
+    property var replyTo: null
+    function quote(m) {
+        return (root.names[m.channel] || m.channel) + ", " + root.when(m.created_at)
+            + ": \u201c" + m.text + "\u201d" + (m.detail ? " (" + m.detail + ")" : "")
+    }
+    function reply(m) {
+        root.newChat()
+        root.replyTo = m
+        root.view = 0
+        chatField.forceActiveFocus()
+    }
     function say(text) {
         text = text.trim()
         if (text === "" || root.thinking) return
+        let sent = text
+        if (root.replyTo) {
+            sent = "[Livio answers this message of the staff: " + root.quote(root.replyTo) + "]\n" + text
+            root.ack(root.replyTo.id)
+            root.replyTo = null
+        }
         root.turns = root.turns.concat([{ role: "user", text: text }])
         root.thinking = true
-        const params = { text: text }
+        const params = { text: sent }
         if (root.conversation !== "") params.conversation = root.conversation
         assistant.call("chat", params, r => root.answered(r))
     }
@@ -125,6 +143,7 @@ Scope {
         root.conversation = ""
         root.turns = []
         root.error = ""
+        root.replyTo = null
     }
 
     // ------------------------------------------------------------------ To-dos and notes
@@ -280,7 +299,7 @@ Scope {
 
                 Flickable {
                     id: chatList
-                    anchors { top: parent.top; bottom: chatField.top; left: parent.left; right: parent.right; bottomMargin: Theme.space3 }
+                    anchors { top: parent.top; bottom: replyBar.top; left: parent.left; right: parent.right; bottomMargin: Theme.space3 }
                     contentHeight: turnsColumn.implicitHeight
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
@@ -361,6 +380,29 @@ Scope {
                             color: Theme.textMuted
                             text: "GLaDOS is thinking …"
                         }
+                    }
+                }
+
+                Row {
+                    id: replyBar
+                    anchors { bottom: chatField.top; left: parent.left; right: parent.right; bottomMargin: root.replyTo ? Theme.space2 : 0 }
+                    height: root.replyTo ? implicitHeight : 0
+                    visible: !!root.replyTo
+                    spacing: Theme.space2
+                    Label {
+                        width: parent.width - dropReply.width - parent.spacing
+                        anchors.verticalCenter: parent.verticalCenter
+                        wrapMode: Text.WordWrap
+                        maximumLineCount: 3
+                        elide: Text.ElideRight
+                        textStyle: "caption"
+                        color: Theme.textMuted
+                        text: root.replyTo ? "Answer to " + root.quote(root.replyTo) : ""
+                    }
+                    IconButton {
+                        id: dropReply
+                        iconName: "x"
+                        onClicked: root.replyTo = null
                     }
                 }
 
@@ -537,10 +579,18 @@ Scope {
                                 color: Theme.textMuted
                                 text: message.modelData.detail
                             }
-                            Button {
-                                variant: "quiet"
-                                text: "Got it"
-                                onClicked: root.ack(message.modelData.id)
+                            Row {
+                                spacing: Theme.space2
+                                Button {
+                                    variant: "quiet"
+                                    text: "Got it"
+                                    onClicked: root.ack(message.modelData.id)
+                                }
+                                Button {
+                                    variant: "quiet"
+                                    text: "Answer"
+                                    onClicked: root.reply(message.modelData)
+                                }
                             }
                         }
                     }
