@@ -5,6 +5,7 @@
 mod auth;
 mod cli;
 mod config;
+mod desktop;
 mod names;
 mod render;
 mod server;

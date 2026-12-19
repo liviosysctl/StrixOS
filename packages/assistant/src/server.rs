@@ -6,11 +6,12 @@
 //!
 //! Methods: `status`, `login`, `logout`; `chat`, `confirm`, `conversations`, `transcript`,
 //! `actions` (GLaDOS); `items`, `item`, `item_create`, `item_update`, `item_delete`, `calendar`,
-//! `messages`, `ack` (the Strix app).
+//! `messages`, `ack` (the Strix app). GLaDOS's desktop tools run here (desktop.rs).
 
 use crate::{
     auth::{self, Pending, Poll, Token},
     config::{self, Config},
+    desktop,
 };
 use serde_json::{Value, json};
 use std::{
@@ -29,6 +30,8 @@ pub struct State {
     cfg: Config,
     token: Mutex<Option<Token>>,
     pending: Mutex<Option<Pending>>,
+    /// The desktop's calls that wait for Livio's yes: the conversation and the calls
+    waiting: Mutex<Option<(String, Vec<Value>)>>,
 }
 
 type Res = Result<Value, String>;
@@ -176,6 +179,60 @@ impl State {
         Ok(json!({ "code": p.code, "url": p.url, "url_complete": p.url_complete }))
     }
 
+    /// GLaDOS's answer, after the desktop's calls that need no yes ran; the rest waits for Livio
+    fn drive(&self, mut reply: Value) -> Res {
+        for _ in 0..12 {
+            let pending: Vec<Value> = reply["pending"].as_array().cloned().unwrap_or_default();
+            let conversation = reply["conversation"].as_str().unwrap_or("").to_string();
+            if pending.is_empty() {
+                return Ok(reply);
+            }
+            let all_free = pending
+                .iter()
+                .all(|w| w["client"] == true && desktop::free(w["tool"].as_str().unwrap_or("")));
+            if !all_free {
+                if let Some(w) = pending.iter().find(|w| w["client"] == true) {
+                    desktop::point(
+                        w["tool"].as_str().unwrap_or(""),
+                        &w["input"],
+                        w["summary"].as_str().unwrap_or(""),
+                        true,
+                    );
+                }
+                if let Ok(mut slot) = self.waiting.lock() {
+                    *slot = Some((conversation, pending));
+                }
+                return Ok(reply);
+            }
+            let results = Self::run_desktop(&pending, true);
+            let earlier = reply["actions"].clone();
+            reply = self.glados(
+                "POST",
+                &format!("/chat/{conversation}/confirm"),
+                Some(&json!({ "approve": true, "results": results, "desktop": true })),
+            )?;
+            // What GLaDOS did before she looked stays in the list
+            if let (Some(before), Some(after)) = (earlier.as_array(), reply["actions"].as_array()) {
+                let all: Vec<Value> = before.iter().chain(after.iter()).cloned().collect();
+                reply["actions"] = Value::Array(all);
+            }
+        }
+        Ok(reply)
+    }
+
+    /// The desktop's calls among those waiting: all of them with a yes, else only the free ones
+    fn run_desktop(waiting: &[Value], approve: bool) -> Value {
+        let mut results = serde_json::Map::new();
+        for w in waiting.iter().filter(|w| w["client"] == true) {
+            let tool = w["tool"].as_str().unwrap_or("");
+            if approve || desktop::free(tool) {
+                let out = desktop::run(tool, &w["input"], w["summary"].as_str().unwrap_or(""));
+                results.insert(w["id"].as_str().unwrap_or("").to_string(), json!(out));
+            }
+        }
+        Value::Object(results)
+    }
+
     fn dispatch(self: &Arc<Self>, method: &str, p: &Value) -> Res {
         let s = |k: &str| p.get(k).and_then(Value::as_str).map(str::to_string);
         let need = |k: &str| s(k).ok_or(format!("{method} needs {k}"));
@@ -191,20 +248,28 @@ impl State {
             }
             // GLaDOS
             "chat" => {
-                let mut body = json!({ "text": need("text")? });
+                let mut body = json!({ "text": need("text")?, "desktop": desktop::present() });
                 if let Some(c) = s("conversation") {
                     body["conversation"] = json!(c);
                 }
-                self.glados("POST", "/chat", Some(&body))
+                let reply = self.glados("POST", "/chat", Some(&body))?;
+                self.drive(reply)
             }
             "confirm" => {
                 let id = need("conversation")?;
                 let approve = p.get("approve").and_then(Value::as_bool).unwrap_or(false);
-                self.glados(
+                let waiting = match self.waiting.lock().ok().and_then(|mut w| w.take()) {
+                    Some((conv, calls)) if conv == id => calls,
+                    _ => vec![],
+                };
+                let results = Self::run_desktop(&waiting, approve);
+                desktop::hide();
+                let reply = self.glados(
                     "POST",
                     &format!("/chat/{id}/confirm"),
-                    Some(&json!({ "approve": approve })),
-                )
+                    Some(&json!({ "approve": approve, "results": results, "desktop": desktop::present() })),
+                )?;
+                self.drive(reply)
             }
             "conversations" => self.glados("GET", "/conversations", None),
             "transcript" => self.glados("GET", &format!("/conversations/{}", need("id")?), None),
@@ -380,6 +445,7 @@ pub fn serve() -> Result<(), String> {
     let state = Arc::new(State {
         token: Mutex::new(auth::load()),
         pending: Mutex::new(None),
+        waiting: Mutex::new(None),
         cfg,
     });
     eprintln!("listening on {}", socket.display());

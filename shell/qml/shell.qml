@@ -36,6 +36,7 @@ ShellRoot {
     Binding { target: PhoneLink; property: "locked"; value: lock.active }
     SearchPanel {}
     Assistant {}
+    GladosCursor {}
     Planner {}
     Cheatsheet {}
     Notifications { id: notifications }
