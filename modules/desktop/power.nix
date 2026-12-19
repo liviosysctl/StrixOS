@@ -69,9 +69,33 @@ in
         With an external screen connected nothing happens either way. Settings › Power shows it.
       '';
     };
+    wakeOnLan = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Wired network ports wake the machine on a magic packet, from sleep and from off (when
+        the firmware lets them). The homelab wakes the PC this way (strix-wake on DEG-HV-01).
+      '';
+    };
   };
 
   config = lib.mkIf cfg.enable {
+    # Wake-on-LAN on the wired ports on the PCI bus (onboard or a card; USB adapters keep their
+    # own setting). A .link file replaces the defaults of 99-default.link for what it matches,
+    # so the naming policies of that file come along.
+    systemd.network.links."50-${id}-wake-on-lan" = lib.mkIf cfg.wakeOnLan {
+      matchConfig = {
+        Type = "ether";
+        Path = "pci-*";
+      };
+      linkConfig = {
+        NamePolicy = "keep kernel database onboard slot path";
+        AlternativeNamesPolicy = "database onboard slot path mac";
+        MACAddressPolicy = "persistent";
+        WakeOnLan = "magic";
+      };
+    };
+
     # The battery in the bar and the power profiles of Settings
     services.upower.enable = true;
     services.power-profiles-daemon.enable = true;
