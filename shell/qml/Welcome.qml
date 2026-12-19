@@ -40,8 +40,10 @@ Scope {
     function finish(withKeys) {
         root.open = false
         if (PhoneLink.status.pairing) PhoneLink.stopPairing()
-        Quickshell.execDetached(["mkdir", "-p", Quickshell.env("HOME") + "/.local/state/strix"])
-        seen.setText("")
+        // touch, not FileView.setText(""): an empty text left the mark unwritten, and the welcome
+        // came back after every update
+        const dir = root.mark.substring(0, root.mark.lastIndexOf("/"))
+        Quickshell.execDetached(["sh", "-c", 'mkdir -p "$1" && touch "$2"', "sh", dir, root.mark])
         if (withKeys) Quickshell.execDetached(["qs", "-c", "strix", "ipc", "call", "cheatsheet", "toggle"])
     }
     function go(to) {
