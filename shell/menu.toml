@@ -577,6 +577,15 @@ hypr = "hl.dsp.window.close()"
 # On Desktop 0 with no window in front it closes the open plate instead
 desk = "close"
 
+# A window that no longer answers (a hung game) ignores Close window: this ends its program
+[[binding]]
+id = "force-quit"
+title = "Force quit window"
+group = "Windows"
+target = "Window"
+keys = "Super Shift Q"
+hypr = "hl.dsp.window.kill()"
+
 [[binding]]
 id = "full-screen"
 title = "Full screen"
