@@ -75,7 +75,7 @@ fn show(mut r: Value) -> Result<String, String> {
         }
         let reply = r["reply"].as_str().unwrap_or("");
         if !reply.is_empty() {
-            println!("{}", reply);
+            println!("{}", crate::render::markdown(reply));
         }
         let pending = r["pending"].as_array().cloned().unwrap_or_default();
         if pending.is_empty() {

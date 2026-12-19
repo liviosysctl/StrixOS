@@ -6,6 +6,7 @@ mod auth;
 mod cli;
 mod config;
 mod names;
+mod render;
 mod server;
 
 use std::{env, path::Path, process::ExitCode};

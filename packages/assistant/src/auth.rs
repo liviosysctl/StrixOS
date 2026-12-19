@@ -107,6 +107,12 @@ fn user_of(jwt: &str) -> String {
         .to_string()
 }
 
+#[test]
+fn subjects() {
+    assert!(looks_like_subject("289afe18-090a-4dc6-aff8-8d853cafcbe3"));
+    assert!(!looks_like_subject("Livio"));
+}
+
 fn base64url(s: &str) -> Option<Vec<u8>> {
     let mut out = vec![];
     let mut buf = 0u32;
@@ -150,6 +156,35 @@ fn token_from(v: &Value, old: Option<&Token>) -> Result<Token, String> {
             .or(old.and_then(|t| t.refresh.clone())),
         until: now() + v["expires_in"].as_u64().unwrap_or(300),
     })
+}
+
+/// A subject, not a name: Authelia's subjects are UUIDs
+fn looks_like_subject(user: &str) -> bool {
+    user.len() == 36 && user.chars().all(|c| c.is_ascii_hexdigit() || c == '-')
+}
+
+/// The user name from the userinfo endpoint, when the ID token did not carry it (Authelia puts
+/// `preferred_username` there and not into the ID token by default)
+fn with_name(cfg: &Config, mut t: Token) -> Token {
+    if !t.user.is_empty() && !looks_like_subject(&t.user) {
+        return t;
+    }
+    let Some(issuer) = cfg.issuer.as_deref() else {
+        return t;
+    };
+    let info = ureq::get(&format!("{issuer}/api/oidc/userinfo"))
+        .set("Authorization", &format!("Bearer {}", t.access))
+        .call()
+        .ok()
+        .and_then(|r| r.into_json::<Value>().ok());
+    if let Some(name) = info
+        .as_ref()
+        .and_then(|v| v["preferred_username"].as_str().or(v["name"].as_str()))
+        .filter(|n| !n.is_empty())
+    {
+        t.user = name.to_string();
+    }
+    t
 }
 
 fn post_form(url: &str, form: &[(&str, &str)]) -> Result<Value, (u16, Value)> {
@@ -208,7 +243,7 @@ pub fn poll(cfg: &Config, p: &Pending) -> Poll {
     ];
     match post_form(&token, &form) {
         Ok(v) => match token_from(&v, None) {
-            Ok(t) => Poll::Done(t),
+            Ok(t) => Poll::Done(with_name(cfg, t)),
             Err(e) => Poll::Failed(e),
         },
         Err((_, v)) => match v["error"].as_str() {
@@ -238,5 +273,5 @@ pub fn refresh(cfg: &Config, t: &Token) -> Result<Token, String> {
         ],
     )
     .map_err(|(c, v)| format!("refresh {c}: {v}"))?;
-    token_from(&v, Some(t))
+    token_from(&v, Some(t)).map(|t| with_name(cfg, t))
 }
