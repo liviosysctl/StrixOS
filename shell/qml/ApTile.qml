@@ -98,7 +98,7 @@ Item {
         Behavior on opacity { SequentialAnimation { PauseAnimation { duration: tile.editing ? 160 : 0 } NumberAnimation { duration: 80 } } }
         x: parent.width - width - ApStyle.px(4)
         y: ApStyle.px(4)
-        width: ApStyle.px(22)
+        width: ApStyle.px(26)
         height: width
         bare: true
         symbol: "x"

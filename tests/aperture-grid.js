@@ -143,8 +143,9 @@ test("free finds the first place from the top left", () => {
 
 // ------------------------------------------------------------------ The layout on the slide
 
-// The slide as Aperture has it: GLaDOS hangs at the upper left, the core at the upper right,
-// the title is at the lower right, and the building takes a diagonal band
+// A slide with cells of its own: where GLaDOS hangs at the upper left, the core at the upper
+// right, the title at the lower right, and a diagonal band through the middle (the building
+// took those before it learnt to take what the notes leave; the rules hold for any such cells)
 const building = [[3, 1], [4, 1], [2, 2], [3, 2], [4, 2], [5, 2], [2, 3], [3, 3], [4, 3], [5, 3], [6, 3], [7, 3],
     [3, 4], [4, 4], [5, 4], [6, 4], [7, 4], [8, 4], [4, 5], [5, 5], [6, 5], [7, 5], [8, 5], [6, 6], [7, 6]].map(([x, y]) => ({ x: x, y: y, w: 1, h: 1 }))
 const fixed = [{ x: 0, y: 0, w: 3, h: 4 }, { x: 9, y: 0, w: 3, h: 2 }, { x: 9, y: 6, w: 3, h: 2 }]
@@ -239,6 +240,139 @@ test("where the full slide has no room for a note, another grows smaller in whol
     const out = G.settle([{ id: "a", x: 0, y: 0, w: 3, h: 4, minW: 3, minH: 2 }, { id: "b", x: 5, y: 0, w: 3, h: 2, minW: 3, minH: 2 }], 12, narrow)
     sound(out, 12, narrow)
     assert.deepStrictEqual([at(out, "a").h, at(out, "b").y, at(out, "b").h], [2, 2, 2])
+})
+
+// ------------------------------------------------------------------ The building takes what the notes leave
+
+// The building of the rig's lab: eight networks and the test chamber, measured as ApScene
+// measures it, seen at the angle of the picture in three dimensions
+const nets = [3, 3, 5, 4, 2, 3, 1, 1]
+const parts = nets.map((n, i) => ({ net: "net" + i, list: new Array(n).fill(0) })).concat([{ net: "test chamber", list: [], chamber: true }])
+const measures = { gap: 0.4, pad: 0.7, deep: 2.4, wallH: 1.7, baseH: 0.45, street: 1.5, belt: 1.2, chamberW: 3.6 }
+const fall = { ux: 0.7071, uy: 0.4082, zy: 0.8165 }
+const buildings = [2, 3, 4].map(r => G.rooms(parts, measures, r, fall))
+const own = [{ x: 0, y: 0, w: 2, h: 4 }, { x: 9, y: 0, w: 3, h: 2 }, { x: 9, y: 6, w: 3, h: 2 }]
+const keep = own.concat([{ x: 9, y: 2, w: 3, h: 4 }])
+const open = G.house(g, [], buildings, { keep: keep })
+const sheet = { blocked: own, rows: 8, house: { grid: g, buildings: buildings, keep: keep, least: open.k * 0.6 } }
+const notes = [
+    { id: "todos", x: 0, y: 4, w: 3, h: 4, minW: 3, minH: 2, maxW: 6, maxH: 8 },
+    { id: "today", x: 9, y: 2, w: 3, h: 3, minW: 3, minH: 2, maxW: 6, maxH: 8 },
+    { id: "system", x: 6, y: 0, w: 3, h: 3, minW: 3, minH: 2, maxW: 6, maxH: 4 },
+    { id: "facility", x: 3, y: 0, w: 3, h: 1, minW: 3, minH: 1, maxW: 12, maxH: 8 },
+    { id: "staff", x: 3, y: 6, w: 3, h: 2, minW: 3, minH: 2, maxW: 12, maxH: 6 }
+]
+/// The building as the sheet draws it among these notes, and whether its outline keeps off them
+const drawn = layout => G.house(g, layout, buildings, { keep: keep })
+const clearOf = (layout, h) => {
+    const poly = G.outline(buildings[h.b], G.rect(g, h.x, h.y, h.w, h.h), h.part)
+    return layout.concat(keep).every(t => {
+        const r = G.rect(g, t.x, t.y, t.w, t.h)
+        return !G.convexMeet(poly, [{ x: r.x, y: r.y }, { x: r.x + r.width, y: r.y }, { x: r.x + r.width, y: r.y + r.height }, { x: r.x, y: r.y + r.height }])
+    })
+}
+
+test("the rooms of a building fill its rectangle as ApScene fills its item, in its middle", () => {
+    const b = buildings[0], r = G.rect(g, 2, 1, 7, 6), f = G.fit(b, r)
+    const xs = [b.left, b.right].map(x => f.ox + x * f.k), ys = [b.top, b.bottom].map(y => f.oy + y * f.k)
+    assert.ok(Math.abs((xs[0] - r.x) - (r.x + r.width - xs[1])) < 0.01, "centred across")
+    assert.ok(Math.abs((ys[0] - r.y) - (r.y + r.height - ys[1])) < 0.01, "centred down")
+    assert.ok(xs[0] >= r.x - 0.01 && xs[1] <= r.x + r.width + 0.01 && ys[0] >= r.y - 0.01 && ys[1] <= r.y + r.height + 0.01)
+    // Drawn smaller, it keeps its middle
+    const half = G.fit(b, r, 0.5)
+    assert.ok(Math.abs(half.k - f.k / 2) < 1e-9)
+    assert.ok(Math.abs((half.ox + (b.left + b.right) / 2 * half.k) - (f.ox + (b.left + b.right) / 2 * f.k)) < 0.01)
+})
+
+test("the cells under an outline are those it lies on, with its air around them", () => {
+    const r = G.rect(g, 4, 2, 2, 2)
+    const box = [{ x: r.x + 10, y: r.y + 10 }, { x: r.x + r.width - 10, y: r.y + 10 }, { x: r.x + r.width - 10, y: r.y + r.height - 10 }, { x: r.x + 10, y: r.y + r.height - 10 }]
+    const bits = m => { const out = []; for (let n = 0; n < 96; n++) if (m[n >> 5] & (1 << (n & 31))) out.push((n % 12) + "," + Math.floor(n / 12)); return out.sort() }
+    assert.deepStrictEqual(bits(G.covered(g, box, 0)), ["4,2", "4,3", "5,2", "5,3"])
+    // 40 pixels of air reach across the gutter into the neighbours, the corners too
+    assert.strictEqual(bits(G.covered(g, box, 40)).length, 16)
+    assert.deepStrictEqual(bits(G.maskOf(g, [{ x: 4, y: 2, w: 2, h: 2 }])), ["4,2", "4,3", "5,2", "5,3"])
+})
+
+test("on the first layout the building is as large as before and touches no note", () => {
+    const h = drawn(notes)
+    assert.ok(h.k > 40, "k " + h.k)
+    assert.ok(clearOf(notes, h))
+})
+
+test("the building never lies on a note, wherever the notes stand", () => {
+    let layout = notes
+    for (const [id, x, y] of [["staff", 9, 2], ["todos", 6, 5], ["system", 0, 4], ["facility", 6, 7], ["today", 3, 0]]) {
+        layout = G.move(layout, id, x, y, 12, sheet)
+        sound(layout, 12, sheet)
+        const h = drawn(layout)
+        assert.ok(h && clearOf(layout, h), "after " + id)
+        assert.ok(h.k >= sheet.house.least - 1e-9, "it keeps its least scale after " + id)
+    }
+})
+
+test("the building goes where the notes leave room, near the middle", () => {
+    // A wall of notes right of the middle: the building stands left of it
+    const wall = [{ id: "a", x: 6, y: 0, w: 3, h: 8 }]
+    const h = drawn(wall)
+    assert.ok(h && h.x + h.w <= 6 && clearOf(wall, h), JSON.stringify(h))
+    // On the empty slide it stands about the middle of the columns it may take
+    assert.ok(Math.abs(open.x + open.w / 2 - 4.5) <= 1.5, JSON.stringify(open))
+})
+
+test("a note grows larger and smaller, and the building gives way as far as it can", () => {
+    for (const n of notes) {
+        const t = at(notes, n.id)
+        const larger = G.resize(notes, n.id, t.w, t.h + 1, 12, sheet)
+        const wider = G.resize(notes, n.id, t.w + 1, t.h, 12, sheet)
+        assert.ok(at(larger, n.id).h > t.h || at(wider, n.id).w > t.w, n.id + " grows")
+        sound(larger, 12, sheet)
+        sound(wider, 12, sheet)
+    }
+    for (const id of ["todos", "today", "system"]) {
+        const t = at(notes, id)
+        assert.strictEqual(at(G.resize(notes, id, t.w, t.h - 1, 12, sheet), id).h, t.h - 1, id + " grows smaller")
+    }
+    // As large as it asks, the building shrinks to its least and no further
+    const huge = G.resize(notes, "todos", 6, 8, 12, sheet)
+    sound(huge, 12, sheet)
+    assert.ok(drawn(huge).k >= sheet.house.least - 1e-9)
+})
+
+test("a note goes to most free places of the slide; where it would crowd out the building it lands nearest", () => {
+    let landed = 0, places = 0
+    for (let y = 0; y + 2 <= 8; y++)
+        for (let x = 0; x + 3 <= 12; x++) {
+            if (!G.fits({ x: x, y: y, w: 3, h: 2 }, [], 12, sheet)) continue
+            places++
+            const out = G.move(notes, "staff", x, y, 12, sheet)
+            sound(out, 12, sheet)
+            assert.ok(G.roomy(out, sheet), "the building keeps its room at " + x + "," + y)
+            if (at(out, "staff").x === x && at(out, "staff").y === y) landed++
+        }
+    assert.ok(landed / places > 0.6, landed + " of " + places)
+})
+
+test("a note dropped on another trades places with it", () => {
+    const out = G.move(notes, "staff", 9, 2, 12, sheet)
+    sound(out, 12, sheet)
+    assert.deepStrictEqual([at(out, "staff").x, at(out, "staff").y], [9, 2])
+    // The day takes the place the staff left, a row higher where it is taller
+    assert.deepStrictEqual([at(out, "today").x, at(out, "today").y], [3, 5])
+    for (const id of ["todos", "system", "facility"]) assert.ok(G.same([at(out, id)], [at(notes, id)]), id + " stayed")
+})
+
+test("a new plate leaves the building its room", () => {
+    const r = G.room(notes, { w: 3, h: 3, minW: 3, minH: 2 }, 12, sheet)
+    const out = notes.concat([{ id: "plate", x: r.x, y: r.y, w: r.w, h: r.h }])
+    if (r.y + r.h <= 8) { sound(out, 12, sheet); assert.ok(G.roomy(out, sheet)) }
+})
+
+test("the ways to draw the building are worked out once for a grid", () => {
+    assert.strictEqual(G.spots(g, buildings), G.spots(g, buildings))
+    const t = Date.now()
+    for (let i = 0; i < 20; i++) G.move(notes, "staff", i % 9, (i * 3) % 7, 12, sheet)
+    assert.ok(Date.now() - t < 2000, "twenty moves took " + (Date.now() - t) + " ms")
 })
 
 // ------------------------------------------------------------------ Notes at a machine

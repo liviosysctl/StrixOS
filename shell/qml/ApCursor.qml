@@ -58,7 +58,8 @@ Item {
             capStyle: ShapePath.RoundCap
             fillColor: "transparent"
             startX: hand.home.x; startY: hand.home.y
-            PathQuad { x: hand.tipX; y: hand.tipY; controlX: (hand.home.x + hand.tipX) / 2; controlY: Math.min(hand.home.y, hand.tipY) - ApStyle.px(40) }
+            // Never a straight line: Qt 6.12 dashes a quad folded onto a vertical line for ever
+            PathQuad { x: hand.tipX; y: hand.tipY; controlX: (hand.home.x + hand.tipX) / 2 + ApStyle.px(16); controlY: Math.min(hand.home.y, hand.tipY) - ApStyle.px(40) }
         }
     }
 

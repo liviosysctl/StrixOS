@@ -28,6 +28,7 @@ Text {
     color: ApStyle.ink
     font.family: ApStyle.sans
     font.pixelSize: Math.round(ApStyle.px(size))
+    font.variableAxes: ({ "wdth": ApStyle.plain })
     lineHeight: 1.1
     renderType: Text.NativeRendering
     text: "<span style=\"font-size:" + Math.round(ApStyle.px(leadSize)) + "px; font-weight:700; font-style:italic; color:" + hex(tone) + "\">"

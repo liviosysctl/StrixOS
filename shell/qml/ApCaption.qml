@@ -39,25 +39,35 @@ Item {
             width: ApStyle.px(178)
             spacing: ApStyle.px(8)
             ApText { width: parent.width; kind: "title"; size: 24; color: Qt.lighter(caption.tint, 1.25); text: caption.who }
-            // The meter: it moves while the voice is heard
+            // The meter: it moves while the voice is heard. Its columns are cells of lamps, as
+            // the clocks and indicator boards of the test chambers are made: the unlit cells
+            // stay faintly there
             Row {
-                spacing: ApStyle.px(3)
-                height: ApStyle.px(16)
+                spacing: ApStyle.px(2)
+                height: ApStyle.px(18)
                 Repeater {
                     model: 16
-                    Rectangle {
+                    Column {
+                        id: bar
                         required property int index
                         property real level: 0.15
+                        readonly property int lit: Math.max(1, Math.round(level * 5))
                         anchors.bottom: parent.bottom
-                        width: ApStyle.px(4)
-                        height: Math.max(ApStyle.px(2), parent.height * level)
-                        color: index < 12 ? ApStyle.glass : caption.tint
-                        Behavior on level { NumberAnimation { duration: 90 } }
+                        spacing: Math.max(1, Math.round(ApStyle.u))
+                        Repeater {
+                            model: 5
+                            Rectangle {
+                                required property int index
+                                width: ApStyle.px(4)
+                                height: Math.max(2, Math.round(3 * ApStyle.u))
+                                color: 4 - index < bar.lit ? (bar.index < 12 ? ApStyle.glass : caption.tint) : ApStyle.alpha(ApStyle.glass, 0.12)
+                            }
+                        }
                         Timer {
-                            interval: 95 + index * 3
+                            interval: 95 + bar.index * 3
                             running: caption.visible
                             repeat: true
-                            onTriggered: parent.level = caption.speaking ? 0.2 + Math.random() * 0.8 * (1 - index / 26) : 0.12
+                            onTriggered: bar.level = caption.speaking ? 0.2 + Math.random() * 0.8 * (1 - bar.index / 26) : 0.12
                         }
                     }
                 }

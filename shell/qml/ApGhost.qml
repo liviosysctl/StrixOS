@@ -1,9 +1,12 @@
 // The place of a figure in three dimensions while it is still coming: a pale plate on the slide
-// (or a disc, for a figure that hangs: GLaDOS, a core) with a band of light that runs slowly
-// across it. The sheet comes down with these alone, so the slide moves without a stall; the
-// figures are loaded one after the other once it stands (ApStage.wave) and come in over their
-// ghost, which then fades.
+// (or a disc, for a figure that hangs: GLaDOS, a core) with the mark of the house faint in its
+// middle, as the screens of the test chambers show it while they wait, and a band of light that
+// runs slowly across it. The sheet comes down with these alone, so the slide moves without a
+// stall; the figures are loaded one after the other once it stands (ApStage.wave) and come in
+// over their ghost, which then fades.
 import QtQuick
+import QtQuick.Shapes
+import Aperture
 
 Item {
     id: ghost
@@ -29,6 +32,23 @@ Item {
             loops: Animation.Infinite
             NumberAnimation { to: 0.45; duration: 700; easing.type: Easing.InOutSine }
             NumberAnimation { to: 1; duration: 700; easing.type: Easing.InOutSine }
+        }
+        // The mark of the house, faint, a third of the plate at most
+        Shape {
+            readonly property real drawn: Math.min(ApStyle.px(56), Math.min(plate.width, plate.height) * 0.34)
+            x: (plate.width - drawn) / 2
+            y: (plate.height - drawn) / 2
+            width: 24
+            height: 24
+            scale: drawn / 24
+            transformOrigin: Item.TopLeft
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeColor: "transparent"
+                fillColor: ApStyle.alpha(ApStyle.ink, 0.1)
+                fillRule: ShapePath.WindingFill
+                PathSvg { path: Pictograms.path("aperture") }
+            }
         }
         Rectangle {
             id: band

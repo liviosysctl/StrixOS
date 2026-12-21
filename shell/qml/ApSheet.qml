@@ -52,27 +52,77 @@ Item {
     function cells(x, y, w, h) { return Grid.rect(sheet.grid, x, y, w, h) }
     /// The places of the slide's own things, in cells. GLaDOS and the core hang from the ceiling
     /// down into theirs; the cards of the stage and what GLaDOS answers stand in theirs while
-    /// they are there, and the notes under them step back.
+    /// they are there, and the notes under them step back. The building has no place of its own:
+    /// it takes what the notes leave (`house` below).
     readonly property var regions: ({
         glados: { x: 0, y: 0, w: 2, h: 4 },
         hanger: { x: 9, y: 0, w: 3, h: 2 },
-        building: { x: 2, y: 1, w: 7, h: 6 },
         stage: { x: 9, y: 2, w: 3, h: 4 },
         answer: { x: 0, y: 4, w: 3, h: 4 },
         title: { x: 9, y: 6, w: 3, h: 2 }
     })
     function region(name) { const r = sheet.regions[name]; return sheet.cells(r.x, r.y, r.w, r.h) }
-    /// The cells the notes may not take: where GLaDOS and the core hang, the title, and every
-    /// cell the building covers as it is drawn now
-    readonly property var blocked: {
-        const out = [sheet.regions.glados, sheet.regions.hanger, sheet.regions.title]
-        return out.concat(Grid.cellsUnder(sheet.grid, scene.outline, Math.round(2 * sheet.u)))
+    /// The cells the notes may not take: where GLaDOS and the core hang, and the title
+    readonly property var blocked: [sheet.regions.glados, sheet.regions.hanger, sheet.regions.title]
+
+    // ------------------------------------------------------------------ The building's place
+    // The building takes what the notes leave and draws itself to fit (ApGrid.house): of every
+    // way to draw it on the free cells, the largest, and of those about as large the one nearest
+    // the middle. Notes may stand in the empty corners of its picture, never on it. Besides the
+    // notes it keeps off where GLaDOS and the core hang, the title, and the column where the
+    // stage builds its cards. It asks one thing of the notes: no move and no size that leaves it
+    // smaller than three fifths of what it is on the empty slide.
+    readonly property var houseKeep: [sheet.regions.glados, sheet.regions.hanger, sheet.regions.title, sheet.regions.stage]
+    readonly property real houseLeast: {
+        const open = Grid.house(sheet.grid, [], scene.buildings, { keep: sheet.houseKeep })
+        return open ? open.k * 0.6 : 0
     }
     Binding {
         target: sheet.ap
         property: "slide"
-        value: ({ blocked: sheet.blocked, rows: sheet.gridRows, fixed: [sheet.regions.glados, sheet.regions.hanger, sheet.regions.title] })
+        value: ({ blocked: sheet.blocked, rows: sheet.gridRows, fixed: sheet.blocked,
+            house: { grid: sheet.grid, buildings: scene.buildings, keep: sheet.houseKeep, least: sheet.houseLeast } })
     }
+    /// Where the building stands among the notes as they stand, { x, y, w, h, part, rows } in
+    /// cells; where it has no room at all, where it would stand on the empty slide
+    function houseOf(layout) {
+        return Grid.house(sheet.grid, layout || [], scene.buildings, { keep: sheet.houseKeep })
+            || Grid.house(sheet.grid, [], scene.buildings, { keep: sheet.houseKeep })
+    }
+    readonly property var house: sheet.houseOf(sheet.ap.shown)
+    /// Its rectangle on the slide: the block it is fitted to, made smaller around its middle by
+    /// the part of the scale it is drawn at, so the building fills it as ApScene fills its item
+    function houseRect(h) {
+        if (!h) return sheet.cells(2, 1, 7, 6)
+        const r = sheet.cells(h.x, h.y, h.w, h.h)
+        if (!h.part || h.part >= 1) return r
+        const b = scene.buildings.find(o => o.rows === h.rows)
+        if (!b) return r
+        const k = Grid.fit(b, r, h.part).k
+        const w = k * (b.right - b.left + 1), hh = k * (b.bottom - b.top + 0.4)
+        return Qt.rect(r.x + (r.width - w) / 2, r.y + (r.height - hh) / 2, w, hh)
+    }
+    /// Where the building is on its way to while a note is held or after the notes moved: where
+    /// it will stand among the notes as they are about to stand, drawn as it is drawn now
+    /// (its rows as they are) and fitted into its place there
+    readonly property var houseNext: sheet.ap.preview ? sheet.houseOf(sheet.ap.preview) : sheet.house
+    readonly property var houseSeen: {
+        const r = sheet.houseRect(sheet.houseNext)
+        const f = scene.fitIn(r.width, r.height)
+        return { k: f.k, x: r.x + f.ox, y: r.y + f.oy }
+    }
+    /// The scale and origin it is seen at, on its way: the picture of the building as it is
+    /// drawn now is scaled and moved there (ApScene draws it anew only where it stands), so the
+    /// building glides to its next place without being drawn anew on the way
+    property real seenK: houseSeen.k
+    property real seenX: houseSeen.x
+    property real seenY: houseSeen.y
+    /// It glides while the notes are arranged, and for a moment when tidying or GLaDOS moved them
+    readonly property bool houseGlides: sheet.ap.editing || houseGlide.running
+    Timer { id: houseGlide; interval: 400 }
+    Behavior on seenK { enabled: sheet.houseGlides; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+    Behavior on seenX { enabled: sheet.houseGlides; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+    Behavior on seenY { enabled: sheet.houseGlides; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
     /// Where the grid is felt: the corners of what has just landed light up on their crosses
     signal landed(var rect, int delay)
     function land(r, delay) { sheet.landed(r, delay || 0) }
@@ -80,6 +130,7 @@ Item {
     Connections {
         target: sheet.ap
         function onArranged(id) {
+            houseGlide.restart()
             const t = sheet.ap.shown.find(o => o.id === id)
             if (t) sheet.land(sheet.cells(t.x, t.y, t.w, t.h), 240)
         }
@@ -156,7 +207,7 @@ Item {
                 const at = scene.at(u, v, z)
                 plan.push({ x: scene.x + at.x, y: scene.y + at.y })
             }
-        return { grid: sheet.grid, things: out, outline: scene.outline, plan: Grid.hull(plan), blocked: sheet.blocked }
+        return { grid: sheet.grid, things: out, outline: scene.outline, plan: Grid.hull(plan), blocked: sheet.blocked, house: sheet.house }
     }
 
     /// The QML file of GLaDOS's figure in three dimensions, or nothing (ApGlados)
@@ -377,32 +428,25 @@ Item {
     }
 
     // ------------------------------------------------------------------ The drawing
-    // The building takes its region of the grid and draws itself as large as that holds, in the
-    // middle of it. Its outline (the base, the floor and the walls as they fall on the slide)
-    // says which cells it covers: no note may stand there.
+    // The building stands where the notes leave it room (`house` above) and draws itself as
+    // large as that holds, in the middle of it, in as many rows as the place suits. Its outline
+    // (the base, the floor and the walls as they fall on the slide) is what the notes keep clear.
     ApScene {
         id: scene
         // The test chamber's own sounds, from the game: the gun, the portals, the button, a landing
         onSounded: name => ApStage.sound(name === "press" || name === "land" ? name : "portal-" + name)
-        readonly property rect home: { const r = sheet.region("building"); return Qt.rect(r.x, r.y, r.width, r.height) }
+        readonly property rect home: sheet.houseRect(sheet.house)
         x: home.x
         y: home.y
         width: home.width
         height: home.height
-        readonly property var outline: {
-            const p = scene.plan
-            if (!p || p.rooms.length === 0) return []
-            // A little wider than the plan: the picture in three dimensions draws its base and
-            // the hatch at the end of the belt a little beyond it
-            const points = []
-            for (const u of [-0.2, p.maxU + 0.8])
-                for (const v of [-0.2, p.maxV])
-                    for (const z of [-scene.baseH, scene.wallH]) {
-                        const at = scene.at(u, v, z)
-                        points.push({ x: scene.x + at.x, y: scene.y + at.y })
-                    }
-            return Grid.hull(points)
-        }
+        rows: sheet.house ? sheet.house.rows : 0
+        // On its way to its next place it is the picture of where it is, scaled and moved
+        transform: [
+            Scale { origin.x: scene.plan.ox; origin.y: scene.plan.oy; xScale: sheet.seenK / scene.plan.k; yScale: sheet.seenK / scene.plan.k },
+            Translate { x: sheet.seenX - scene.x - scene.plan.ox; y: sheet.seenY - scene.y - scene.plan.oy }
+        ]
+        readonly property var outline: scene.arrangement ? scene.arrangement.outline.map(p => ({ x: scene.x + scene.plan.ox + p.x * scene.plan.k, y: scene.y + scene.plan.oy + p.y * scene.plan.k })) : []
         ap: sheet.ap
         machine: sheet.machine
         // While a note is carried over it, the building does not answer the pointer
@@ -676,6 +720,8 @@ Item {
         Loader {
             id: three
             anchors.fill: parent
+            // Made over several frames, so the sheet keeps moving meanwhile
+            asynchronous: true
             active: sheet.gladosModel !== "" && ApStage.wave >= 1
             visible: glados.figure
             opacity: status === Loader.Ready ? 1 : 0
@@ -996,20 +1042,30 @@ Item {
                         || ((caption.up || ApStage.playing) && meets(caption.home))
                     opacity: yields ? 0 : 1
                     Behavior on opacity { NumberAnimation { duration: 260 } }
+                    // The cells it was last carried to: the layout is worked out anew only when the
+                    // pointer enters other cells, not at every pixel it moves
+                    property string carried: ""
                     onGrabbed: {
                         sheet.ap.held = modelData
                         sheet.ap.preview = sheet.ap.shown
                         sheet.wanted = { x: place.x, y: place.y, w: place.w, h: place.h }
+                        carried = ""
                     }
                     onDragged: (px, py) => {
                         const c = Grid.column(sheet.grid, sheet.grid.left + px), r = Grid.row(sheet.grid, sheet.grid.top + py)
-                        sheet.reach({ x: Math.max(0, Math.min(sheet.ap.columns - place.w, c)), y: Math.max(0, r), w: place.w, h: place.h })
-                        sheet.step(Grid.move(sheet.ap.shown, modelData, c, r, sheet.ap.columns, sheet.ap.slide))
+                        const to = { x: Math.max(0, Math.min(sheet.ap.columns - place.w, c)), y: Math.max(0, r), w: place.w, h: place.h }
+                        if (JSON.stringify(to) === carried) return
+                        carried = JSON.stringify(to)
+                        sheet.reach(to)
+                        sheet.step(Grid.move(sheet.ap.shown, modelData, to.x, to.y, sheet.ap.columns, sheet.ap.slide))
                     }
                     onSized: (pw, ph) => {
                         const w = (pw + sheet.grid.gap) / sheet.grid.pitchX, h = (ph + sheet.grid.gap) / sheet.grid.pitchY
-                        sheet.reach({ x: place.x, y: place.y, w: Math.max(1, Math.min(sheet.ap.columns - place.x, Math.round(w))), h: Math.max(1, Math.round(h)) })
-                        sheet.step(Grid.resize(sheet.ap.shown, modelData, w, h, sheet.ap.columns, sheet.ap.slide))
+                        const to = { x: place.x, y: place.y, w: Math.max(1, Math.min(sheet.ap.columns - place.x, Math.round(w))), h: Math.max(1, Math.round(h)) }
+                        if (JSON.stringify(to) === carried) return
+                        carried = JSON.stringify(to)
+                        sheet.reach(to)
+                        sheet.step(Grid.resize(sheet.ap.shown, modelData, to.w, to.h, sheet.ap.columns, sheet.ap.slide))
                     }
                     onReleased: {
                         const moved = !!sheet.ap.preview && !Grid.same(sheet.ap.preview, sheet.ap.shown)

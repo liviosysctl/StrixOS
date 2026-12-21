@@ -115,7 +115,7 @@ Scope {
     // (ApStage.wave starts at nothing: see Component.onCompleted above)
     Timer {
         id: waves
-        interval: 140
+        interval: 320
         repeat: true
         running: root.open && root.drop >= 0.999 && ApStage.wave < 4
         onTriggered: ApStage.wave += 1

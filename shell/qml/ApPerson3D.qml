@@ -200,6 +200,7 @@ Node {
             y: man.lift * man.tall
             scale: Qt.vector3d(man.k, man.k, man.k)
             Loader3D {
+                asynchronous: true
                 id: figure
                 source: man.model
                 active: man.model !== "" && there.text() !== ""

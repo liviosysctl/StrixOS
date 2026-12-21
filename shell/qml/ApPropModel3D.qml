@@ -34,6 +34,7 @@ Node {
     }
     scale: Qt.vector3d(metre, metre, metre)
     Loader3D {
+        asynchronous: true
         id: model
         active: prop.active && prop.entry !== null
         source: prop.entry ? prop.dir + prop.name + "/" + prop.entry.file : ""

@@ -199,6 +199,7 @@ View3D {
 
     // ------------------------------------------------------------------ This machine
     Loader3D {
+        asynchronous: true
         active: prop.kind === "machine"
         sourceComponent: Node {
             // The piece of floor it stands over
@@ -322,6 +323,7 @@ View3D {
 
     // ------------------------------------------------------------------ The way out
     Loader3D {
+        asynchronous: true
         active: prop.kind === "door"
         sourceComponent: Node {
             id: way
@@ -471,6 +473,7 @@ View3D {
 
     // ------------------------------------------------------------------ The day
     Loader3D {
+        asynchronous: true
         active: prop.kind === "rail"
         sourceComponent: Node {
             id: rail

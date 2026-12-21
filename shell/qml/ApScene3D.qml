@@ -233,6 +233,7 @@ View3D {
             property bool blue: false
             property bool orange: false
             Loader3D {
+                asynchronous: true
                 active: machine.away
                 sourceComponent: Node {
                     ApPortal3D { eulerRotation.x: -90; size: 1.9 * view.s; open: machine.blue }
@@ -799,6 +800,7 @@ View3D {
                 turret.item.wingR.x = r.right + 7.2 * wings
             }
             Loader3D {
+                asynchronous: true
                 id: turret
                 eulerRotation.y: 90
                 source: view.scene.turretModel

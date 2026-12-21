@@ -1,7 +1,9 @@
 // What a note of the slide says (ApTile, ApSheet), by its kind, written and drawn as the
 // investment slides of Aperture do it: the first words heavy and slanted, the text running on
-// after them, and beside it a picture in three dimensions that carries the figures. No frames,
-// no plates, no tables. The same content serves the note on the slide and its detail: on the
+// after them, and beside it a picture in three dimensions that carries the figures. From the
+// signs of the test chambers it takes the rule it hangs under, the tall figures of a count and
+// the row of square tiles that light for what applies (ApIcon). No frames, no plates, no
+// tables. The same content serves the note on the slide and its detail: on the
 // slide it shows as much as its room holds, in the detail everything, with what can be done.
 //   todos     how many are open and which are due; each with its number, and the same number
 //             on a box in the corridor that leads to the way out
@@ -28,8 +30,44 @@ Item {
     /// The first words of the note were pressed: its detail is wanted
     signal expand()
     /// Where the leader of the note begins (to this machine in the building, to the building):
-    /// a place in the note, or left of it where there is none
-    readonly property point anchor: !detail && body.item && body.item.anchor !== undefined ? body.item.anchor : Qt.point(-1, -1)
+    /// a place in the note, or left of it where there is none; none while the note has not
+    /// come on yet (see the rule below), so no leader hangs from a note that is not there
+    readonly property point anchor: !detail && drawn >= 1 && body.item && body.item.anchor !== undefined && body.item.anchor.x >= 0
+        ? Qt.point(body.item.anchor.x, body.y + body.item.anchor.y) : Qt.point(-1, -1)
+
+    // ------------------------------------------------------------------ The rule of the sign
+    // Every note on the slide hangs under a rule, as the signs of the test chambers set theirs:
+    // a dark line across its width, with the words below it. When the sheet has come down
+    // (ApStage.wave) the rule is drawn from the left and the note comes on under it as a sign
+    // does: it flickers once and stands. Notes further right and lower come a little later.
+    readonly property real ruleGap: detail ? 0 : ApStyle.px(16)
+    readonly property bool lit: ApStage.wave >= 1
+    /// How far the rule is drawn, and how much the note under it is lit
+    property real drawn: lit ? 1 : 0
+    property real glow: lit ? 1 : 0
+    onLitChanged: {
+        if (detail) return
+        flicker.stop()
+        drawn = 0
+        glow = 0
+        if (lit) flicker.start()
+    }
+    SequentialAnimation {
+        id: flicker
+        PauseAnimation { duration: Math.min(700, 45 * ((root.tile.x || 0) + 1.5 * (root.tile.y || 0))) }
+        NumberAnimation { target: root; property: "drawn"; to: 1; duration: 260; easing.type: Easing.OutCubic }
+        NumberAnimation { target: root; property: "glow"; to: 0.85; duration: 40 }
+        NumberAnimation { target: root; property: "glow"; to: 0.12; duration: 50 }
+        NumberAnimation { target: root; property: "glow"; to: 0.7; duration: 40 }
+        NumberAnimation { target: root; property: "glow"; to: 0.3; duration: 70 }
+        NumberAnimation { target: root; property: "glow"; to: 1; duration: 160; easing.type: Easing.OutCubic }
+    }
+    Rectangle {
+        visible: !root.detail
+        width: root.width * root.drawn
+        height: Math.max(2, Math.round(2 * ApStyle.u))
+        color: ApStyle.alpha(ApStyle.ink, 0.82)
+    }
     /// How high everything it has to show is: the detail is as high as that
     readonly property real wanted: body.item ? body.item.implicitHeight : 0
 
@@ -64,6 +102,38 @@ Item {
         HoverHandler { enabled: !root.detail; cursorShape: Qt.PointingHandCursor }
         TapHandler { enabled: !root.detail; onTapped: root.expand() }
     }
+    // The head of a note that counts something, as the sign of a test chamber sets its number:
+    // the count in two tall figures, and the words beside them (ApNote). Without a count (signed
+    // out) the words stand alone. Its figures or its first words open the detail.
+    component Sign: Item {
+        id: sign
+        /// The count, as two figures or more; empty for none
+        property string figure: ""
+        property alias lead: words.lead
+        property alias said: words.said
+        property alias alarm: words.alarm
+        width: parent ? parent.width - root.headRoom : 0
+        height: Math.max(count.visible ? count.y + count.baselineOffset + ApStyle.px(6) : 0, words.implicitHeight)
+        ApText {
+            id: count
+            visible: sign.figure !== ""
+            // The figures stand on the rule's distance below it, their tops level with the
+            // first words' capitals
+            y: -ApStyle.px(13)
+            kind: "numeral"
+            elide: Text.ElideNone
+            text: sign.figure
+        }
+        ApNote {
+            id: words
+            x: count.visible ? count.width + ApStyle.px(12) : 0
+            width: parent.width - x
+        }
+        HoverHandler { enabled: !root.detail; cursorShape: Qt.PointingHandCursor }
+        TapHandler { enabled: !root.detail; onTapped: root.expand() }
+    }
+    // A count as a chamber sets it: two figures at least
+    function figures(n) { return n < 10 ? "0" + n : String(n) }
     // One row of a list
     component Line: Item {
         id: line
@@ -79,17 +149,15 @@ Item {
         signal ticked()
         width: parent ? parent.width : 0
         height: root.rowHeight
-        Rectangle {
+        // A tile of the sign: under the pointer it shows the tick it would get, pressed it lights
+        ApIcon {
             id: box
             property bool done: false
             visible: line.check
             anchors.verticalCenter: parent.verticalCenter
-            width: ApStyle.px(20)
-            height: width
-            radius: width / 2
-            color: done ? ApStyle.ink : boxHover.hovered ? ApStyle.theme : "transparent"
-            border.width: ApStyle.leader
-            border.color: ApStyle.ink
+            size: ApStyle.px(20)
+            lamp: done ? "done" : "lit"
+            symbol: done || boxHover.hovered ? "check" : ""
             HoverHandler { id: boxHover; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: { box.done = true; leave.start() } }
             Timer { id: leave; interval: 220; onTriggered: line.ticked() }
@@ -210,6 +278,7 @@ Item {
         }
         Loader {
             id: figure
+            asynchronous: true
             anchors.centerIn: parent
             width: face.size * 1.16
             height: width
@@ -238,15 +307,17 @@ Item {
 
     Flickable {
         anchors.fill: parent
-        contentHeight: body.height
+        contentHeight: body.y + body.height
         clip: root.detail
         interactive: root.detail && contentHeight > height
         boundsBehavior: Flickable.StopAtBounds
 
         Loader {
             id: body
+            y: root.ruleGap
+            opacity: root.glow
             width: parent.width
-            height: root.detail ? (item ? item.implicitHeight : 0) : root.height
+            height: root.detail ? (item ? item.implicitHeight : 0) : root.height - root.ruleGap
             sourceComponent: root.kind === "todos" ? todos : root.kind === "today" ? today : root.kind === "system" ? system
                 : root.kind === "facility" ? facility : root.kind === "staff" ? staff : board
         }
@@ -277,11 +348,11 @@ Item {
             implicitHeight: root.detail ? head.height + ApStyle.px(10) + Math.max(list.height, corridor.height) + ApStyle.px(10)
                 : head.height + ApStyle.px(10) + list.height + ApStyle.px(16) + corridor.height + ApStyle.px(10)
 
-            Head {
+            Sign {
                 id: head
-                lead: !root.ap.signedIn ? "Signed out." : root.words(todo.open) + (todo.open === 1 ? " to-do" : " to-dos")
+                figure: root.ap.signedIn ? root.figures(todo.open) : ""
+                lead: !root.ap.signedIn ? "Signed out." : todo.open === 1 ? "To-do" : "To-dos"
                 said: !root.ap.signedIn ? "Super A opens the sidebar for that."
-                    : todo.open === 0 ? "between you and the way out."
                     : (todo.open === 1 ? "stands" : "stand") + " between you and the way out."
                         + (todo.late === 0 && todo.due > 0 ? " " + root.words(todo.due) + (todo.due === 1 ? " is" : " are") + " due today." : "")
                 alarm: !root.ap.signedIn || todo.late === 0 ? ""
@@ -301,27 +372,19 @@ Item {
                         readonly property string state: todo.state(modelData)
                         width: list.width
                         height: root.rowHeight
-                        // Its number, as on its box in the corridor: a press ticks it off
-                        Rectangle {
+                        // Its number on a tile of the sign, as on its box in the corridor: orange
+                        // when it was due before today, lined in orange when it is due today;
+                        // under the pointer it shows the tick it would get, and a press ticks it off
+                        ApIcon {
                             id: station
                             property bool done: false
                             anchors.verticalCenter: parent.verticalCenter
-                            width: ApStyle.px(27)
-                            height: width
-                            radius: width / 2
-                            color: done ? ApStyle.ink : stationHover.hovered ? ApStyle.theme : ApStyle.paper
-                            border.width: ApStyle.leader
-                            border.color: ApStyle.ink
-                            ApText {
-                                visible: !station.done
-                                anchors.centerIn: parent
-                                anchors.horizontalCenterOffset: -ApStyle.px(1)
-                                kind: "title"
-                                size: 16
-                                elide: Text.ElideNone
-                                text: step.index + 1
-                            }
-                            Symbol { visible: station.done; anchors.centerIn: parent; name: "check"; size: parent.width * 0.66; stroke: 2; color: ApStyle.paper }
+                            size: ApStyle.px(26)
+                            lamp: done ? "done" : step.state === "late" ? "alert" : "lit"
+                            border.color: step.state === "due" && !done ? ApStyle.orange : ApStyle.hair
+                            border.width: done || step.state === "late" ? 0 : step.state === "due" ? ApStyle.leader : ApStyle.line
+                            symbol: done || stationHover.hovered ? "check" : ""
+                            text: step.index + 1
                             HoverHandler { id: stationHover; cursorShape: Qt.PointingHandCursor }
                             TapHandler { onTapped: { station.done = true; leave.start() } }
                             Timer { id: leave; interval: 220; onTriggered: root.ap.tick(step.modelData) }
@@ -361,6 +424,7 @@ Item {
             // the door at its end, and someone on the way there
             Loader {
                 id: corridor
+                asynchronous: true
                 readonly property real room: root.detail ? ApStyle.px(250) : todo.height - list.y - list.height - ApStyle.px(6)
                 readonly property bool fits: room >= ApStyle.px(96)
                 active: fits && ApStage.wave >= 4
@@ -402,18 +466,18 @@ Item {
             function at(e) { return e.title + " at " + root.clock(e.starts_at) }
             implicitHeight: rail.y + rail.height + ApStyle.px(34) + week.height + ApStyle.px(10)
 
-            // The time, and the day beside it
-            ApText { id: time; y: -ApStyle.px(8); kind: "display"; elide: Text.ElideNone; text: Qt.formatDateTime(root.ap.now, "HH:mm") }
+            // The time in the tall figures of a chamber number, the day beside it
+            ApText { id: time; y: -ApStyle.px(13); kind: "numeral"; elide: Text.ElideNone; text: Qt.formatDateTime(root.ap.now, "HH:mm") }
             Column {
-                x: time.width + ApStyle.px(16)
+                x: time.width + ApStyle.px(14)
                 anchors.bottom: time.baseline
-                anchors.bottomMargin: -ApStyle.px(3)
+                anchors.bottomMargin: -ApStyle.px(2)
                 ApText { kind: "title"; text: Qt.formatDateTime(root.ap.now, "dddd") }
                 ApText { kind: "small"; color: ApStyle.inkSoft; text: Qt.formatDateTime(root.ap.now, "d MMMM yyyy") }
             }
             Head {
                 id: head
-                y: time.y + time.height - ApStyle.px(4)
+                y: time.y + time.height - ApStyle.px(10)
                 lead: !root.ap.signedIn ? "No calendar" : day.running ? day.running.title : day.coming.length > 0 ? day.coming[0].title
                     : root.ap.today.length > 0 ? "Nothing more" : "Nothing"
                 said: {
@@ -432,6 +496,7 @@ Item {
             // The day (ApProp3D): a block for every appointment, and someone standing at now
             Loader {
                 id: rail
+                asynchronous: true
                 // In the detail it runs across the whole width
                 readonly property real room: root.detail ? day.width * 150 / 446 : day.height - head.y - head.height - ApStyle.px(10) - ApStyle.px(24)
                 readonly property bool fits: room >= ApStyle.px(70)
@@ -557,6 +622,7 @@ Item {
             // Its three parts in three dimensions (ApProp3D), on the right
             Loader {
                 id: picture
+                asynchronous: true
                 y: head.height + ApStyle.px(4)
                 height: Math.max(ApStyle.px(60), (root.detail ? ApStyle.px(320) : stack.height - y))
                 width: Math.min(stack.width * 0.56, height * 215 / 312)
@@ -635,11 +701,13 @@ Item {
                         text: part.what.name
                     }
                     ApText { id: unit; x: part.nameX - width - ApStyle.px(10); anchors.baseline: share.baseline; kind: "title"; elide: Text.ElideNone; color: part.high ? ApStyle.orangeText : ApStyle.ink; text: "%" }
+                    // How full it is in the tall figures of a chamber number
                     ApText {
                         id: share
                         x: unit.x - width - ApStyle.px(4)
                         y: part.to.y - height * 0.56
-                        kind: "lead"
+                        kind: "numeral"
+                        size: 46
                         elide: Text.ElideNone
                         color: part.high ? ApStyle.orangeText : ApStyle.ink
                         text: Math.round(part.what.value * 100)
@@ -706,16 +774,45 @@ Item {
             /// The leader to the building begins under its words
             readonly property point anchor: root.ap.assets.length > 0 ? Qt.point(ApStyle.px(2), head.height + ApStyle.px(7)) : Qt.point(-1, -1)
 
-            Head {
-                id: head
+            Sign {
+                id: sign
+                figure: root.ap.assets.length > 0 ? root.figures(root.ap.assets.length) : ""
                 lead: root.ap.assets.length === 0 ? (root.ap.signedIn ? "No machine" : "Signed out.")
-                    : root.ap.assets.length + (root.ap.assets.length === 1 ? " machine" : " machines")
+                    : root.ap.assets.length === 1 ? "Machine" : "Machines"
                 said: root.ap.assets.length === 0 ? (root.ap.signedIn ? "is known yet." : "The house is dark.")
                     : "in " + root.lower(root.words(plant.networks)) + (plant.networks === 1 ? " network. " : " networks. ")
                         + (plant.up === root.ap.assets.length ? "All run." : plant.up + " run.")
                 alarm: plant.down.length === 0 ? ""
                     : plant.down.length <= 2 ? plant.down.map(a => (a.data && a.data.name) || a.title).join(" and ") + (plant.down.length === 1 ? " is down." : " are down.")
                     : root.words(plant.down.length) + " are down."
+            }
+            // Its networks as the row of pictograms of a chamber sign, in the order the building
+            // has its rooms: on a pale tile where any of it runs, orange where a machine is down,
+            // faint where nothing of it is watched. A network the design system has no
+            // pictogram for shows its initial.
+            Row {
+                id: nets
+                // Only where the note has room for it under its sign
+                visible: root.ap.assets.length > 0 && (root.detail || sign.height + ApStyle.px(10 + 26) <= plant.height)
+                y: sign.height + ApStyle.px(10)
+                spacing: ApStyle.px(5)
+                Repeater {
+                    model: plant.wards
+                    ApIcon {
+                        required property var modelData
+                        readonly property var at: modelData.machines.map(a => plant.state(a))
+                        size: ApStyle.px(26)
+                        pictogram: Pictograms.path(modelData.name) !== "" ? modelData.name : ""
+                        text: pictogram === "" ? modelData.name.charAt(0).toUpperCase() : ""
+                        lamp: at.indexOf("down") >= 0 ? "alert" : at.indexOf("up") >= 0 ? "lit" : "off"
+                    }
+                }
+            }
+            /// The head: the sign and its row of networks
+            Item {
+                id: head
+                width: parent.width
+                height: nets.visible ? nets.y + nets.height : sign.height
             }
             Column {
                 id: lists
@@ -755,7 +852,17 @@ Item {
                                     Item {
                                         width: parent.width
                                         height: ApStyle.px(34)
-                                        ApText { id: wardName; anchors.verticalCenter: parent.verticalCenter; kind: "title"; text: ward.modelData.name }
+                                        // The room's pictogram, as in the row under the sign
+                                        ApIcon {
+                                            id: wardMark
+                                            readonly property var at: ward.modelData.machines.map(a => plant.state(a))
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            size: ApStyle.px(24)
+                                            pictogram: Pictograms.path(ward.modelData.name) !== "" ? ward.modelData.name : ""
+                                            text: pictogram === "" ? ward.modelData.name.charAt(0).toUpperCase() : ""
+                                            lamp: at.indexOf("down") >= 0 ? "alert" : at.indexOf("up") >= 0 ? "lit" : "off"
+                                        }
+                                        ApText { id: wardName; x: wardMark.width + ApStyle.px(10); anchors.verticalCenter: parent.verticalCenter; kind: "title"; text: ward.modelData.name }
                                         Repeater {
                                             model: ward.index === 0 ? ["processor", "memory", "disk"] : []
                                             ApText {

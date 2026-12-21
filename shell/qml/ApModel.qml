@@ -4,10 +4,12 @@
 // of figures with its file ~/.config/strix/aperture-grid.json. Nothing here draws.
 //
 // The grid has 12 columns and, on the slide, 8 rows; a figure has a size in whole cells inside its
-// limits. The slide (ApSheet) says which cells are its own (where GLaDOS hangs, the building, the
-// title): no figure stands there. Arranging drags and sizes them, the others make room in whole
-// cells (ApGrid.js). GLaDOS arranges too (desktop_arrange in strix-assistant): she writes the file
-// with the figure she moved. One press tidies everything back onto the first layout.
+// limits. The slide (ApSheet) says which cells are its own (where GLaDOS and the core hang, the
+// title): no figure stands there. The building takes what the figures leave, and asks only that
+// they leave it enough (ApGrid.house). Arranging drags and sizes them, the others make room in
+// whole cells or trade places (ApGrid.js). GLaDOS arranges too (desktop_arrange in
+// strix-assistant): she writes the file with the figure she moved. One press tidies everything
+// back onto the first layout.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -332,11 +334,11 @@ Scope {
     readonly property int columns: 12
     /// What each kind may be: its size at first and its limits, in cells. The smallest is the
     /// smallest at which its content still holds, looked at on every screen: two columns are
-    /// too narrow for any of them (the first words break, the figures leave the note), the day
-    /// wants three rows for the labels of its rail.
+    /// too narrow for any of them (the first words break, the figures leave the note); the day
+    /// in two rows is its clock and what comes next, without the rail.
     readonly property var kinds: ({
         todos: { title: "To-dos", x: 0, y: 4, w: 3, h: 4, minW: 3, minH: 2, maxW: 6, maxH: 8 },
-        today: { title: "Today", x: 9, y: 2, w: 3, h: 3, minW: 3, minH: 3, maxW: 6, maxH: 8 },
+        today: { title: "Today", x: 9, y: 2, w: 3, h: 3, minW: 3, minH: 2, maxW: 6, maxH: 8 },
         system: { title: "This machine", x: 6, y: 0, w: 3, h: 3, minW: 3, minH: 2, maxW: 6, maxH: 4 },
         facility: { title: "The facility", x: 3, y: 0, w: 3, h: 1, minW: 3, minH: 1, maxW: 12, maxH: 8 },
         staff: { title: "The staff", x: 3, y: 6, w: 3, h: 2, minW: 3, minH: 2, maxW: 12, maxH: 6 },
@@ -350,15 +352,15 @@ Scope {
     property var specs: []
     /// Where they stand: [{ id, x, y, w, h, minW, ... }]
     property var layout: []
-    /// What the slide takes itself and how many rows it has ({ blocked, rows, fixed }, ApGrid.js):
-    /// the sheet says it; null where there is no sheet. `fixed` is what never changes (where
-    /// GLaDOS hangs, the title), `blocked` that and the cells the building covers as it is now.
+    /// What the slide takes itself and how many rows it has ({ blocked, rows, fixed, house },
+    /// ApGrid.js): the sheet says it; null where there is no sheet. `fixed` and `blocked` are
+    /// where GLaDOS and the core hang and the title, `house` what the building asks of the notes.
     property var slide: null
-    /// The slide without the building: what the chosen layout keeps clear of
+    /// The slide without what the building asks: what a layout that was chosen keeps clear of
     readonly property var frame: root.slide ? { blocked: root.slide.fixed, rows: root.slide.rows } : null
     /// Where the tiles stand on the slide: the layout, with any tile that would stand on the
-    /// slide's own things moved to the nearest free cells (the building grows with the lab).
-    /// The layout itself keeps the places that were chosen.
+    /// slide's own things moved to the nearest free cells. The layout itself keeps the places
+    /// that were chosen.
     readonly property var shown: root.slide ? Grid.settle(root.layout, root.columns, root.slide) : root.layout
     /// While a tile is dragged or sized: where everything would stand
     property var preview: null
@@ -402,7 +404,10 @@ Scope {
         layout = Grid.settle(layout, root.columns, root.frame)
         for (const s of specs) {
             if (layout.some(t => t.id === s.id)) continue
-            const at = Grid.room(layout, s, root.columns, root.slide)
+            // A note brought back goes to its first place where that is free, else where there is room
+            const home = { id: s.id, x: s.x, y: s.y, w: s.w, h: s.h }
+            const back = s.kind !== "board" && root.slide && Grid.fits(home, layout, root.columns, root.slide) && Grid.roomy(layout.concat([home]), root.slide)
+            const at = back ? home : Grid.room(layout, s, root.columns, root.slide)
             layout.push({ id: s.id, x: at.x, y: at.y, w: at.w, h: at.h, minW: s.minW, minH: s.minH, maxW: s.maxW, maxH: s.maxH })
         }
         root.specs = specs

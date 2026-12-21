@@ -119,59 +119,66 @@ Item {
     // How a point of the building falls on the picture: a unit to the right and down the
     // picture for each unit along u, along v and up. The picture in three dimensions is seen
     // at the true angle of the isometric view, the drawing at the flatter one of 2 to 1.
-    readonly property var fall: solid ? { ux: 0.7071, uy: 0.4082, zy: 0.8165 } : { ux: 0.866, uy: 0.5, zy: 1 }
+    readonly property var fall: solid ? solidFall : flatFall
 
     /// The most boxes in one room: a net with more takes several rooms, side by side
     readonly property int most: 8
-    /// How much of the item's height the house may take from its back wall to its front edge.
-    /// The notes of the slide stand before and behind it, so it has to stay a band that runs
-    /// from the back left to the front right, however many rows it has
-    property real band: 0.607
-    /// The rooms in rows, and the scale and the origin with which the building fills the item.
-    /// Two rows as long as that is enough; with more machines the house gets another row where
-    /// that keeps the boxes larger, so it grows in both directions and not only in length
-    readonly property var plan: {
-        const parts = []
+    /// The measures of the building for ApGrid.rooms
+    readonly property var measures: ({ gap: scene.gap, pad: scene.pad, deep: scene.deep, wallH: scene.wallH, baseH: scene.baseH,
+        street: scene.street, belt: scene.belt, chamberW: scene.chamberW })
+    /// The rooms of the house in order: a room per network, more where a network has more than
+    /// `most` machines
+    readonly property var parts: {
+        const out = []
         for (const g of scene.groups) {
             const n = Math.ceil(g.list.length / scene.most), each = Math.ceil(g.list.length / n)
-            for (let i = 0; i < n; i++) parts.push({ net: g.net, list: g.list.slice(i * each, (i + 1) * each) })
+            for (let i = 0; i < n; i++) out.push({ net: g.net, list: g.list.slice(i * each, (i + 1) * each) })
         }
-        if (parts.length === 0) return { rooms: [], k: 1, ox: 0, oy: 0, maxU: 0, maxV: 0, rows: 0 }
-        // The test chamber, where the portals show what is loading, is the last room of the
-        // house: in front, by the conveyor. Only the picture in three dimensions has it
-        if (scene.solid) parts.push({ net: "test chamber", list: [], chamber: true })
-        const wide = p => p.chamber ? scene.chamberW : p.list.length * (1 + scene.gap) - scene.gap + 2 * scene.pad
-        const all = parts.reduce((n, p) => n + wide(p), 0)
-        const f = scene.fall
-        const lay = rows => {
-            const rooms = []
-            let u = 0, row = 0, done = 0
-            for (const p of parts) {
-                const w = wide(p)
-                // The next row begins when this one has its share of the length; every other
-                // row stands back a little
-                if (row < rows - 1 && done > 0 && done + w / 2 > all * (row + 1) / rows) { row += 1; u = row % 2 ? 1.2 : 0 }
-                rooms.push({ net: p.net, list: p.list, u: u, v: row * (scene.deep + scene.street), w: w, row: row, chamber: !!p.chamber })
-                u += w
-                done += w
-            }
-            const maxU = Math.max(...rooms.map(r => r.u + r.w)) + 0.6
-            const maxV = Math.max(...rooms.map(r => r.v + scene.deep)) + 0.6 + scene.belt
-            // The corners of the base decide how wide and high the picture is
-            const left = -maxV * f.ux, right = maxU * f.ux
-            const top = -(scene.wallH + 0.6) * f.zy, bottom = (maxU + maxV) * f.uy + scene.baseH * f.zy
-            const k = Math.min(scene.width / (right - left + 1), scene.height / (bottom - top + 0.4),
-                scene.height * scene.band / ((maxV + scene.wallH + scene.baseH) * f.zy))
-            return { rooms: rooms, k: k, maxU: maxU, maxV: maxV, rows: row + 1,
-                ox: (scene.width - (right - left) * k) / 2 - left * k, oy: (scene.height - (bottom - top) * k) / 2 - top * k }
-        }
-        let best = lay(Math.min(2, parts.length))
-        // One more row only where the house gets clearly larger by it
-        for (let rows = 3; rows <= Math.min(parts.length, 8); rows++) {
+        return out
+    }
+    /// The picture in three dimensions will not come (Qt Quick 3D is missing): the drawing stays
+    readonly property bool flat: three.status === Loader.Error
+    /// The house as the slide arranges it: in two, three or four rows, each as the picture in
+    /// three dimensions draws it (with the test chamber, in front by the conveyor) unless that
+    /// will not come. The sheet chooses among them where it puts the building (ApGrid.house), so
+    /// its place does not change when the picture in three dimensions takes over from its ghost.
+    readonly property var buildings: {
+        if (scene.parts.length === 0) return []
+        const all = scene.parts.concat(scene.flat ? [] : [{ net: "test chamber", list: [], chamber: true }])
+        const m = Object.assign({}, scene.measures, { belt: scene.flat ? 0 : 1.2 })
+        const out = []
+        for (let rows = Math.min(2, all.length); rows <= Math.min(4, all.length); rows++) out.push(Grid.rooms(all, m, rows, scene.flat ? scene.flatFall : scene.solidFall))
+        return out
+    }
+    readonly property var solidFall: ({ ux: 0.7071, uy: 0.4082, zy: 0.8165 })
+    readonly property var flatFall: ({ ux: 0.866, uy: 0.5, zy: 1 })
+    /// In how many rows the sheet wants the house (ApGrid.house); 0 lets it choose by its size
+    property int rows: 0
+    /// The rooms in rows, at a scale of one: the test chamber, where the portals show what is
+    /// loading, is the last room of the house, in front by the conveyor; only the picture in
+    /// three dimensions has it. It changes only with the rooms and their rows, not with the size
+    readonly property var arrangement: {
+        if (scene.parts.length === 0) return null
+        const all = scene.parts.concat(scene.solid ? [{ net: "test chamber", list: [], chamber: true }] : [])
+        const lay = rows => Grid.rooms(all, scene.measures, rows, scene.fall)
+        if (scene.rows > 0) return lay(Math.min(scene.rows, all.length))
+        // Unasked: two rows as long as that is enough; with more machines the house gets
+        // another row where that keeps the boxes clearly larger
+        let best = lay(Math.min(2, all.length))
+        for (let rows = 3; rows <= Math.min(all.length, 8); rows++) {
             const more = lay(rows)
-            if (more.k > best.k * 1.04) best = more
+            if (Grid.fit(more, Qt.rect(0, 0, scene.width, scene.height)).k > Grid.fit(best, Qt.rect(0, 0, scene.width, scene.height)).k * 1.04) best = more
         }
         return best
+    }
+    /// The scale and the origin with which the house fills a rectangle of w × h in its middle
+    function fitIn(w, h) { return scene.arrangement ? Grid.fit(scene.arrangement, Qt.rect(0, 0, w, h)) : { k: 1, ox: 0, oy: 0 } }
+    /// The rooms in rows, and the scale and the origin with which the building fills the item
+    readonly property var plan: {
+        const a = scene.arrangement
+        if (!a) return { rooms: [], k: 1, ox: 0, oy: 0, maxU: 0, maxV: 0, rows: 0 }
+        const f = scene.fitIn(scene.width, scene.height)
+        return { rooms: a.rooms, k: f.k, ox: f.ox, oy: f.oy, maxU: a.maxU, maxV: a.maxV, rows: a.rows }
     }
     /// The box of a machine by its name (DEG-CI-01, CI-01 or what stands on it), or null
     function find(machine) {
@@ -270,6 +277,7 @@ Item {
         // Once the sheet stands (ApStage.wave). Qt Quick 3D may be missing: then this fails and
         // the drawing below stays
         readonly property bool wanted: ApStage.wave >= 2
+        asynchronous: true
         onWantedChanged: setSource(wanted ? Qt.resolvedUrl("ApScene3D.qml") : "", { scene: scene })
         Component.onCompleted: if (wanted) setSource(Qt.resolvedUrl("ApScene3D.qml"), { scene: scene })
         opacity: scene.shown ? 1 : 0
@@ -548,7 +556,7 @@ Item {
         property real typed: 0
         NumberAnimation { id: written; target: mark; property: "typed"; from: 0; to: 1; duration: 500 + (mark.last ? mark.last.note.length * 30 : 0) }
         anchors.fill: parent
-        opacity: cue !== null && box ? 1 : 0
+        opacity: cue !== null && box && !scene.quiet ? 1 : 0
         visible: opacity > 0.01
         Behavior on opacity { NumberAnimation { duration: 260 } }
 
@@ -668,8 +676,9 @@ Item {
             readonly property point foot: scene.at(modelData.u + 0.5, modelData.v + 0.5, 0)
             // The stage speaks of this very machine: its own note stands there then
             readonly property string marked: mark.cue !== null && mark.box !== null ? ((mark.box.asset.data && mark.box.asset.data.name) || mark.box.asset.title || "") : ""
-            // Not before the building stands: its place is the building's
-            opacity: (marked !== "" && marked === name) || !scene.shown ? 0 : 1
+            // Not before the building stands: its place is the building's; and not while a note
+            // is carried, when the building may be on its way elsewhere
+            opacity: (marked !== "" && marked === name) || !scene.shown || scene.quiet ? 0 : 1
             Behavior on opacity { NumberAnimation { duration: 200 } }
             Rectangle {
                 id: alarm

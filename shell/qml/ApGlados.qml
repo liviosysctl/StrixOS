@@ -424,6 +424,7 @@ Item {
         DirectionalLight { eulerRotation: Qt.vector3d(-35, -25, 0); brightness: 1.7 }
         DirectionalLight { eulerRotation: Qt.vector3d(25, 150, 0); brightness: 0.5 }
         Loader3D {
+            asynchronous: true
             id: loader
             source: g.model
             active: g.model.toString() !== ""

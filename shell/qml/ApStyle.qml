@@ -86,6 +86,12 @@ Singleton {
 
     readonly property string sans: "Archivo"
     readonly property string mono: "IBM Plex Mono"
+    /// The widths of Archivo (its axis `wdth`, 62 to 125), for the condensed grotesque Aperture
+    /// sets its interface and its signs in: what names something, what is read, and the tall
+    /// figures of a chamber number
+    readonly property real narrow: 80
+    readonly property real plain: 90
+    readonly property real tall: 62
 
     function alpha(colour, opacity) { return Qt.rgba(colour.r, colour.g, colour.b, opacity) }
     function two(n) { return n < 10 ? "0" + n : "" + n }

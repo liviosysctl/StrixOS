@@ -416,6 +416,7 @@ Item {
             eulerRotation.y: -90
 
             Loader3D {
+                asynchronous: true
                 id: hanger
                 active: !core.portrait
                 source: Qt.resolvedUrl("mount/Mount.qml")
@@ -426,6 +427,7 @@ Item {
                 eulerRotation: Qt.vector3d(core.roll + core.shakeX, core.yaw, core.pitch + core.shakeZ)
             }
             Loader3D {
+                asynchronous: true
                 id: figure
                 source: core.model
                 active: core.model.toString() !== ""
