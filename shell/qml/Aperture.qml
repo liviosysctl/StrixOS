@@ -49,7 +49,7 @@ Scope {
     // Settings › Sound switches the voice off
     Binding { target: ApVoice; property: "enabled"; value: Desktop.voice }
     // The voices are ready before the first line: at the start, and whenever the sheet opens
-    Component.onCompleted: ApVoice.warm()
+    Component.onCompleted: { ApVoice.warm(); ApStage.wave = 0 }
     onOpenChanged: if (open) ApVoice.warm()
     Connections {
         target: ApStage
@@ -112,7 +112,7 @@ Scope {
 
     // The figures come once the sheet stands, one after the other, so it comes down without a
     // stall (ApStage.wave, ApGhost); they go when it has gone, and leave the graphics card free
-    Component.onCompleted: ApStage.wave = 0
+    // (ApStage.wave starts at nothing: see Component.onCompleted above)
     Timer {
         id: waves
         interval: 140
