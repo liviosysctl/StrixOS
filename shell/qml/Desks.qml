@@ -28,6 +28,8 @@ Singleton {
     property bool apertureOpen: false
     property var apertureScreen: null
     function toggleAperture() {
+        // Not over a game (Play)
+        if (!root.apertureOpen && Play.active) return
         if (!root.apertureOpen) {
             const name = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
             root.apertureScreen = Quickshell.screens.find(s => s.name === name) || Quickshell.screens[0] || null

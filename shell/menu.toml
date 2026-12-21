@@ -465,6 +465,15 @@ words = ["silence", "quiet", "mute", "notifications"]
 keys = "Super Shift N"
 run = ["qs", "-c", "{id}", "ipc", "call", "notifications", "quiet"]
 
+[[action]]
+id = "game-mode"
+title = "Game mode"
+group = "system"
+symbol = "gamepad-2"
+words = ["game", "play", "gaming", "steam", "aperture", "staff", "quiet"]
+keys = "Super Shift G"
+run = ["qs", "-c", "{id}", "ipc", "call", "play", "toggle"]
+
 # ------------------------------------------------------------------ Learn
 
 [[action]]

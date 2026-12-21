@@ -13,6 +13,8 @@ Singleton {
     readonly property var list: server.trackedNotifications.values
     readonly property int count: list.length
     property bool quiet: false
+    /// No popups but critical ones: by hand (quiet) or while Livio plays (Play), then silent
+    readonly property bool hushed: quiet || Play.active
     /// The panel with every message (Super N, the bell of the bar): one of Popups
     readonly property bool open: Popups.current === "notifications"
     /// The last forty messages that came, newest first, also the ones sent away since: the
@@ -38,7 +40,7 @@ Singleton {
         onNotification: n => {
             n.tracked = true
             // A sound for what pops up: quiet keeps it silent unless the message is critical
-            if (!root.quiet || n.urgency === NotificationUrgency.Critical)
+            if (!Play.active && (!root.quiet || n.urgency === NotificationUrgency.Critical))
                 Sounds.play(root.sound(n))
             root.history = [{ id: n.id, app: n.appName, summary: n.summary, body: n.body, at: Date.now() }]
                 .concat(root.history).slice(0, 40)

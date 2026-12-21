@@ -50,7 +50,7 @@ Scope {
             readonly property real lx: root.px - modelData.x
             readonly property real ly: root.py - modelData.y
             readonly property bool here: lx >= 0 && ly >= 0 && lx < modelData.width && ly < modelData.height
-            visible: presence.present && here
+            visible: presence.present && here && !Play.active
             WlrLayershell.namespace: "strix-glados-cursor"
             WlrLayershell.layer: WlrLayer.Overlay
             exclusionMode: ExclusionMode.Ignore

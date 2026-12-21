@@ -28,7 +28,7 @@ Singleton {
     /// Reads `text` aloud in the voice of `who` (glados, wheatley, turrets ...), not before `wait`
     /// seconds are over; false when there is no voice
     function speak(text, wait, who) {
-        if (!voice.enabled || voice.program === "" || String(text).trim() === "") return false
+        if (!voice.enabled || Play.active || voice.program === "" || String(text).trim() === "") return false
         // A name of the staff is a word; anything else is read by GLaDOS
         const name = /^[a-z0-9-]+$/.test(String(who || "")) ? String(who) : "glados"
         voice.next = [voice.program, "--voice", name, "--wait", String(Math.max(0, Number(wait) || 0)), "--", String(text)]
@@ -40,7 +40,7 @@ Singleton {
     /// Starts the model behind the voices that are cast after a reference, where there is one,
     /// so the first line does not have to wait for it (packages/say, voice.py)
     function warm() {
-        if (voice.enabled && voice.program !== "") Quickshell.execDetached([voice.program, "--warm"])
+        if (voice.enabled && !Play.active && voice.program !== "") Quickshell.execDetached([voice.program, "--warm"])
     }
     function launch() {
         voice.began = false

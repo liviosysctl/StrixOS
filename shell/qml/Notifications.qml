@@ -36,7 +36,7 @@ PanelWindow {
             const known = new Set(win.fresh)
             const last = Notifs.list[Notifs.list.length - 1]
             win.fresh = win.fresh.filter(n => Notifs.list.indexOf(n) >= 0)
-            if (last && !known.has(last) && (!Notifs.quiet || last.urgency === NotificationUrgency.Critical))
+            if (last && !known.has(last) && (!Notifs.hushed || last.urgency === NotificationUrgency.Critical))
                 win.fresh = win.fresh.concat([last])
         }
     }
@@ -89,7 +89,7 @@ PanelWindow {
                     }
                     // the panel keeps them; a popup leaves after its time, a critical one never
                     Timer {
-                        running: !Notifs.open && modelData.urgency !== NotificationUrgency.Critical
+                        running: !Notifs.open && (modelData.urgency !== NotificationUrgency.Critical || Play.active)
                         interval: modelData.expireTimeout > 0 ? modelData.expireTimeout * 1000 : 6000
                         onTriggered: note.leave(() => win.fresh = win.fresh.filter(n => n !== modelData))
                     }

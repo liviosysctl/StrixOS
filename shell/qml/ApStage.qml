@@ -115,6 +115,8 @@ Singleton {
     function play(cues) {
         const list = (Array.isArray(cues) ? cues : []).filter(c => c && stage.known.indexOf(c.scene) >= 0).slice(0, 12)
         if (list.length === 0) return 0
+        // While Livio plays nothing comes down onto his game (Play)
+        if (Play.active && !Desks.apertureOpen) return 0
         if (list.some(c => c.scene !== "say" && c.scene !== "wait")) stage.sheetWanted()
         stage.queue = stage.queue.concat(list)
         leave.stop()
@@ -266,6 +268,11 @@ Singleton {
     // A mark on a machine does not stay for ever
     Timer { id: calm; interval: 14000; onTriggered: if (!stage.playing) stage.focus = null }
     Timer { id: unload; onTriggered: stage.load = null }
+    // A game starts: whoever is down on the desktop goes up at once (Play)
+    Connections {
+        target: Play
+        function onActiveChanged() { if (Play.active && !Desks.apertureOpen) stage.stop() }
+    }
 
     // ------------------------------------------------------------------ card
     property int serial: 0

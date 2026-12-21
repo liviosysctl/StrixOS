@@ -125,16 +125,28 @@ Scope {
     property bool settled: false
     /// Says what is new since the last look: an alert, a message of the staff. Nothing at the
     /// first load: what was there before the session is not news.
+    /// News came while Livio played (Play): said in one line when the game is over
+    property bool missed: false
     function announce() {
         if (!root.settled) return
         const now = root.alerts.map(a => a.id).concat(root.staff.map(m => "msg-" + m.id))
         if (root.announced === null) { root.announced = now; return }
+        if (Play.active && !root.open) { root.missed = true; return }
         const cues = []
         for (const a of root.alerts)
             if (root.announced.indexOf(a.id) < 0) cues.push({ scene: "say", who: a.who, text: a.text, mood: "alert" })
         for (const m of root.staff)
             if (root.announced.indexOf("msg-" + m.id) < 0) cues.push({ scene: "say", who: m.channel || "glados", text: m.text || "", mood: "calm" })
         root.announced = now
+        const after = root.missed
+        root.missed = false
+        // After a game, one line of GLaDOS instead of everyone at once
+        if (after && cues.length > 1) {
+            const newest = cues[cues.length - 1]
+            const text = "While you played, " + cues.length + " things came in. The newest: " + newest.text
+            ApStage.play([{ scene: "say", who: "glados", text: text.length > 220 ? text.slice(0, 219) + "…" : text, mood: "calm" }])
+            return
+        }
         // Not a queue of old news: the newest three
         if (cues.length > 0) ApStage.play(cues.slice(-3))
     }
@@ -245,7 +257,7 @@ Scope {
             })
         })
     }
-    Timer { interval: 30000; running: !root.open; repeat: true; triggeredOnStart: true; onTriggered: root.watch() }
+    Timer { interval: 30000; running: !root.open && !Play.active; repeat: true; triggeredOnStart: true; onTriggered: root.watch() }
     Timer { id: placedTimer; interval: 12000; onTriggered: root.placed = null }
 
     // This machine
