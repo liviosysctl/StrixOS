@@ -93,7 +93,7 @@ SettingsPage {
             Switch {
                 checked: !!(page.themeState && page.themeState.keep)
                 enabled: page.themeState !== null
-                onToggled: themes.call("keep", { keep: checked }, s => page.themeState = s)
+                onToggled: { Sounds.switched(checked); themes.call("keep", { keep: checked }, s => page.themeState = s) }
             }
         }
     }
@@ -107,7 +107,7 @@ SettingsPage {
             Switch {
                 checked: !!(page.themeState && page.themeState.effect)
                 enabled: page.themeState !== null
-                onToggled: themes.call("effect", { effect: checked }, s => page.themeState = s)
+                onToggled: { Sounds.switched(checked); themes.call("effect", { effect: checked }, s => page.themeState = s) }
             }
         }
         SettingRow {
@@ -116,7 +116,7 @@ SettingsPage {
             text: "Time and date beside the god, and what plays with its sound as bars"
             Switch {
                 checked: Desktop.clock
-                onToggled: Desktop.set("clock", checked)
+                onToggled: { Sounds.switched(checked); Desktop.set("clock", checked) }
             }
         }
     }
@@ -167,8 +167,11 @@ SettingsPage {
                         Switch {
                             checked: !!modelData.cycle
                             enabled: page.admin
-                            onToggled: page.run("sudo strix-theme repos cycle " + page.quoted(modelData.url)
-                                + (checked ? " on" : " off"))
+                            onToggled: {
+                                Sounds.switched(checked)
+                                page.run("sudo strix-theme repos cycle " + page.quoted(modelData.url)
+                                    + (checked ? " on" : " off"))
+                            }
                         }
                     }
                     Row {

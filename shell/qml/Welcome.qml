@@ -253,7 +253,7 @@ Scope {
                             Switch {
                                 checked: !!(root.picker && root.picker.state && root.picker.state.keep)
                                 enabled: !!root.picker
-                                onToggled: root.picker.keep(checked)
+                                onToggled: { Sounds.switched(checked); root.picker.keep(checked) }
                             }
                         }
                     }
@@ -320,6 +320,7 @@ Scope {
                                 checked: root.tailnet
                                 enabled: !setTailnet.running
                                 onToggled: {
+                                    Sounds.switched(checked)
                                     root.tailnet = checked
                                     setTailnet.command = ["strix-tailnet", checked ? "on" : "off"]
                                     setTailnet.running = true

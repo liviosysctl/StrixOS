@@ -258,12 +258,21 @@ pub fn poll(cfg: &Config, p: &Pending) -> Poll {
     }
 }
 
-pub fn refresh(cfg: &Config, t: &Token) -> Result<Token, String> {
-    let (_, token) = endpoints(cfg)?;
+/// Why a refresh failed. `rejected`: the server answered and will not take the refresh token any
+/// more, so the sign-in is over. Anything else (no network yet after a start, the server down)
+/// says nothing about the sign-in: it stays, and the next call tries again.
+pub struct RefreshError {
+    pub rejected: bool,
+    pub message: String,
+}
+
+pub fn refresh(cfg: &Config, t: &Token) -> Result<Token, RefreshError> {
+    let fail = |rejected: bool, message: String| RefreshError { rejected, message };
+    let (_, token) = endpoints(cfg).map_err(|e| fail(false, e))?;
     let r = t
         .refresh
         .as_deref()
-        .ok_or("no refresh token; sign in again")?;
+        .ok_or_else(|| fail(true, "no refresh token; sign in again".into()))?;
     let v = post_form(
         &token,
         &[
@@ -272,6 +281,24 @@ pub fn refresh(cfg: &Config, t: &Token) -> Result<Token, String> {
             ("client_id", client(cfg)),
         ],
     )
-    .map_err(|(c, v)| format!("refresh {c}: {v}"))?;
-    token_from(&v, Some(t)).map(|t| with_name(cfg, t))
+    .map_err(|(c, v)| fail(rejected(c), format!("refresh {c}: {v}")))?;
+    token_from(&v, Some(t))
+        .map(|t| with_name(cfg, t))
+        .map_err(|e| fail(false, e))
+}
+
+/// The answers with which a server ends a sign-in: 400 (invalid_grant) and 401. A 5xx, a proxy's
+/// 502 or no answer at all (0) are the server's trouble, not the token's.
+fn rejected(status: u16) -> bool {
+    status == 400 || status == 401
+}
+
+#[test]
+fn only_a_refusal_ends_the_sign_in() {
+    assert!(rejected(400));
+    assert!(rejected(401));
+    // No answer, a proxy without its server, the server in trouble: the sign-in stays
+    assert!(!rejected(0));
+    assert!(!rejected(502));
+    assert!(!rejected(503));
 }

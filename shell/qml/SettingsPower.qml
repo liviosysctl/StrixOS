@@ -112,7 +112,7 @@ SettingsPage {
                 + ". A battery that stays on the cable lasts years longer this way."
             Switch {
                 checked: page.limit.on === true
-                onToggled: page.setLimit(checked)
+                onToggled: { Sounds.switched(checked); page.setLimit(checked) }
             }
         }
         SettingRow {
@@ -175,7 +175,7 @@ SettingsPage {
             text: "After logging in, the apps that were open come back, each on its desktop, a terminal in its folder"
             Switch {
                 checked: Desktop.restore
-                onToggled: Desktop.set("restore", checked)
+                onToggled: { Sounds.switched(checked); Desktop.set("restore", checked) }
             }
         }
         SettingRow {

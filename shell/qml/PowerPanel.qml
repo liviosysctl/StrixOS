@@ -108,6 +108,7 @@ QuickPanel {
             text: "Night light"
             checked: root.night
             onToggled: {
+                Sounds.switched(checked)
                 root.night = checked
                 Quickshell.execDetached(["strix-nightlight", checked ? "on" : "off"])
             }
@@ -121,7 +122,7 @@ QuickPanel {
             anchors.verticalCenter: parent.verticalCenter
             text: "Stay awake"
             checked: root.awake
-            onToggled: root.stayAwake(checked)
+            onToggled: { Sounds.switched(checked); root.stayAwake(checked) }
         }
     }
     ListRow { width: parent.width; iconName: "settings"; text: "Power settings"; onClicked: root.settings("power") }

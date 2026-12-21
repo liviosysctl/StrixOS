@@ -51,6 +51,8 @@ Singleton {
     property var keys: []
     property string appid: "strix"
     /// A key of Desktop 0 was pressed: the desk in front shows it and does it
+    /// Cues for the stage of Aperture arrived over IPC, as JSON
+    signal staged(string cues)
     signal pressed(var key)
     /// The assistant added a key: the desk says so, with a way back
     signal added(var key)
@@ -128,6 +130,8 @@ Singleton {
         function show(): void { if (!root.apertureOpen) root.toggleAperture() }
         function hide(): void { root.apertureOpen = false }
         function isOpen(): bool { return root.apertureOpen }
+        /// Plays cues on the stage of Aperture (ApStage): a JSON list of scenes
+        function play(cues: string): void { root.staged(cues) }
         function ask(text: string): void { root.pressed({ name: "", keys: "", title: "Ask GLaDOS", act: "ask", arg: text, run: [] }) }
         function open(plate: int): void { root.pressed({ name: "", keys: "", title: "Open a plate", act: "open", arg: String(plate), run: [] }) }
         function back(): void { root.pressed({ name: "", keys: "", title: "Back to the desk", act: "back", arg: "", run: [] }) }

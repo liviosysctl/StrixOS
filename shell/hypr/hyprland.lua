@@ -99,12 +99,16 @@ hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
 hl.on("hyprland.start", function()
     pcall(function()
         local screens = hl.get_monitors()
-        table.sort(screens, function(a, b) return a.x < b.x or (a.x == b.x and a.y < b.y) end)
+        table.sort(screens, function(a, b)
+            return a.x < b.x or (a.x == b.x and a.y < b.y)
+        end)
         for i, screen in ipairs(screens) do
             hl.workspace_rule({ workspace = tostring(i), monitor = screen.name, default = true })
         end
         for i, screen in ipairs(screens) do
-            pcall(function() screen:set_workspace(i) end)
+            pcall(function()
+                screen:set_workspace(i)
+            end)
         end
         -- The session starts on desktop 1
         hl.dispatch(hl.dsp.focus({ workspace = 1 }))

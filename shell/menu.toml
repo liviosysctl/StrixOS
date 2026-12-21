@@ -506,7 +506,7 @@ run = ["qs", "-c", "{id}", "ipc", "call", "search", "toggle"]
 id = "aperture"
 title = "Aperture"
 group = "Apps"
-target = "GLaDOS's sheet from the top: to-dos, today, the staff, her plates"
+target = "GLaDOS's sheet from the top: to-dos, today, the facility, the staff, her plates"
 keys = "Super PageUp"
 run = ["qs", "-c", "{id}", "ipc", "call", "aperture", "toggle"]
 

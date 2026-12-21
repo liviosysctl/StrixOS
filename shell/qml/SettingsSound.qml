@@ -114,14 +114,29 @@ SettingsPage {
         title: "The desktop"
         SettingRow {
             width: parent.width
-            last: true
+            last: ApVoice.program === ""
             title: "Sounds of the desktop"
-            text: "A soft sound for locking, a message, a capture and a wrong password, in the key of the god"
+            text: "Soft, short sounds for locking, messages, the volume, switches, panels and devices, in the key of the god"
             Switch {
                 checked: Desktop.sounds
                 onToggled: {
                     Desktop.set("sounds", checked)
                     if (checked) Sounds.play("notify")
+                }
+            }
+        }
+        // Only where the machine has the voice (desktop.voice, packages/say)
+        SettingRow {
+            visible: ApVoice.program !== ""
+            width: parent.width
+            last: true
+            title: "Voice of Aperture"
+            text: "What GLaDOS and the staff announce is read aloud after a gong, by a voice made on this machine"
+            Switch {
+                checked: Desktop.voice
+                onToggled: {
+                    Desktop.set("voice", checked)
+                    if (checked) ApStage.play([{ scene: "say", who: "glados", text: "The voice is on." }])
                 }
             }
         }

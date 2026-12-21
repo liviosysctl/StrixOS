@@ -65,15 +65,28 @@ PanelWindow {
                     required property var modelData
                     width: column.width
 
+                    /// Which of the staff sent it, or "": then its face stands where the symbol is
+                    readonly property string staff: Staff.sender(modelData)
+
                     // It arrives from the edge of the screen, cut in from there, and goes by folding
                     // into a line of light (Notification in StrixUI)
-                    iconName: modelData.urgency === NotificationUrgency.Critical ? "triangle-alert" : "bell"
+                    iconName: staff !== "" ? "" : modelData.urgency === NotificationUrgency.Critical ? "triangle-alert" : "bell"
                     title: modelData.summary
                     body: modelData.body
                     time: modelData.appName
                     urgency: modelData.urgency === NotificationUrgency.Critical ? "critical" : "normal"
                     actions: modelData.actions.map(a => a.text)
                     onAction: index => modelData.actions[index].invoke()
+                    // The face of who sent it, in the place of the symbol and a little larger,
+                    // reaching into the margin; what is critical shows it alarmed
+                    StaffMark {
+                        visible: note.staff !== ""
+                        who: note.staff || "glados"
+                        mood: note.modelData.urgency === NotificationUrgency.Critical ? "alert" : Staff.mood(who)
+                        size: 24
+                        x: Theme.space2
+                        y: Theme.space3 - 2
+                    }
                     // the panel keeps them; a popup leaves after its time, a critical one never
                     Timer {
                         running: !Notifs.open && modelData.urgency !== NotificationUrgency.Critical
@@ -109,7 +122,8 @@ PanelWindow {
                             anchors.verticalCenter: parent.verticalCenter
                             textStyle: "label"
                             color: Theme.text
-                            text: Notifs.earlier.length > 0 ? "Earlier" : Notifs.count > 0 ? "Nothing earlier" : "No messages"
+                            text: Notifs.earlier.length > 0 ? "Earlier" : Notifs.count > 0 ? "Nothing earlier" : cake ? "No messages. The cake is a lie." : "No messages"
+                            readonly property bool cake: Egg.chance("notifications", 12)
                         }
                         Button {
                             visible: Notifs.earlier.length > 0 || Notifs.count > 0

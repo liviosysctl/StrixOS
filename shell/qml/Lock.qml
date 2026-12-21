@@ -23,6 +23,10 @@ Scope {
     property string password: ""
     /// What is typed, the same on every screen
     property string typed: ""
+    /// Nobody has typed for a minute and a half: the turret's question stands in the empty field
+    property bool idle: false
+    onTypedChanged: { idle = false; stillThere.restart() }
+    Timer { id: stillThere; interval: 90000; running: true; onTriggered: root.idle = true }
     /// Password fields with the keyboard, one per screen at most
     property int focused: 0
     property string error: ""
@@ -59,8 +63,9 @@ Scope {
         root.tries = 0
         root.password = ""
         root.leaving = false
-        sessionLock.locked = true
+        // The sound first: what folds back as the lock comes up then says nothing over it (Sounds)
         Sounds.play("lock")
+        sessionLock.locked = true
     }
 
     function tryUnlock(text) {
@@ -104,7 +109,7 @@ Scope {
             Sounds.play("error")
             if (root.tries >= 3) {
                 root.wait = 30
-                root.error = "Too many tries"
+                root.error = "Too many tries. I don't hate you."
             } else {
                 root.error = "Wrong password"
             }
@@ -287,7 +292,7 @@ Scope {
                                         id: field
                                         width: parent.width
                                         echoMode: TextInput.Password
-                                        placeholderText: root.wait > 0 ? "Try again in " + root.wait + " s" : "Password"
+                                        placeholderText: root.wait > 0 ? "Try again in " + root.wait + " s" : root.idle ? "Are you still there?" : "Password"
                                         enabled: !root.busy && root.wait === 0
                                         error: root.error
                                         // The keyboard may be on any screen: what one field takes, all show

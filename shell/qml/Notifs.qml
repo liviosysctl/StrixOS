@@ -20,6 +20,15 @@ Singleton {
     property var history: []
     readonly property var earlier: history.filter(h => !list.some(n => n.id === h.id))
 
+    /// The sound of a message (Sounds): a capture and the timer of the desktop (DeskBoard) have
+    /// their own; what is critical sounds twice, a battery almost empty (BatteryWatch) and a
+    /// version that did not start (SystemWatch) among them
+    function sound(n) {
+        if (n.appName === "Capture") return "capture"
+        if (n.appName === "Timer") return "timer"
+        return n.urgency === NotificationUrgency.Critical ? "urgent" : "notify"
+    }
+
     NotificationServer {
         id: server
         keepOnReload: false
@@ -30,7 +39,7 @@ Singleton {
             n.tracked = true
             // A sound for what pops up: quiet keeps it silent unless the message is critical
             if (!root.quiet || n.urgency === NotificationUrgency.Critical)
-                Sounds.play(n.appName === "Capture" ? "capture" : "notify")
+                Sounds.play(root.sound(n))
             root.history = [{ id: n.id, app: n.appName, summary: n.summary, body: n.body, at: Date.now() }]
                 .concat(root.history).slice(0, 40)
             PhoneLink.notified(n.appName, n.summary, n.body)

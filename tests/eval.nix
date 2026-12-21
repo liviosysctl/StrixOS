@@ -256,6 +256,13 @@ in
       builtin = "${self.inputs.strixui}/design-system/themes";
     }).dir;
 
+  # The grid of Aperture's slide: where things may stand and how they make room for each other
+  # (shell/qml/ApGrid.js), run as the plain JavaScript it is
+  aperture-grid = pkgs.runCommand "check-aperture-grid" { nativeBuildInputs = [ pkgs.nodejs ]; } ''
+    node ${./aperture-grid.js} ${../shell/qml/ApGrid.js}
+    touch $out
+  '';
+
   # The design system on the machine, and its QML module loads in Quickshell:
   # every component of the gallery, Strix.Shell, the theme from the engine's
   # tokens. Any QML warning or error fails the check.
@@ -407,7 +414,9 @@ in
         weston --backend=headless --socket=wl-check --width=1280 --height=800 > weston.log 2>&1 &
         for _ in $(seq 50); do [ -S $XDG_RUNTIME_DIR/wl-check ] && break; sleep 0.2; done
         export WAYLAND_DISPLAY=wl-check XDG_CONFIG_DIRS=$TMPDIR/xdg QT_QPA_PLATFORM=wayland
-        QML_IMPORT_PATH=${ui}/share/${branding.id}-ui/qml timeout 30 qs -c ${branding.id} > log.txt 2>&1 &
+        # The modules the session gives the shell: with Qt Quick 3D, for the figures of Aperture
+        QML_IMPORT_PATH=${ui}/share/${branding.id}-ui/qml:${pkgs.qt6.qtquick3d}/lib/qt-6/qml \
+          timeout 30 qs -c ${branding.id} > log.txt 2>&1 &
         shell=$!
         # What is only built when it opens: every page of Settings, the welcome, the news, the
         # frame times. Their mistakes land in the same log

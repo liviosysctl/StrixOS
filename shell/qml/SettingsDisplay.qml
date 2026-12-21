@@ -176,7 +176,7 @@ SettingsPage {
                     Switch {
                         checked: !screen.off
                         enabled: screen.off || screen.others.length > 0
-                        onToggled: page.set(screen.modelData.name, "off", !checked)
+                        onToggled: { Sounds.switched(checked); page.set(screen.modelData.name, "off", !checked) }
                     }
                 }
                 SettingRow {
@@ -282,6 +282,7 @@ SettingsPage {
             Switch {
                 checked: page.night
                 onToggled: {
+                    Sounds.switched(checked)
                     page.night = checked
                     Quickshell.execDetached(["strix-nightlight", checked ? "on" : "off"])
                 }

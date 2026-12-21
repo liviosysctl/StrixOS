@@ -15,13 +15,16 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-/// The tools that run without a yes: looking, pointing, and arranging Aperture (Livio puts a tile
-/// back as quickly)
+/// The tools that run without a yes: looking, pointing, arranging Aperture (Livio puts a tile
+/// back as quickly) and showing something on its stage (it changes nothing)
 pub fn free(name: &str) -> bool {
-    matches!(name, "desktop_look" | "desktop_point" | "desktop_tiles" | "desktop_arrange")
+    matches!(
+        name,
+        "desktop_look" | "desktop_point" | "desktop_tiles" | "desktop_arrange" | "desktop_show"
+    )
 }
 
-/// Where Aperture keeps its tiles (shell/qml/Aperture.qml): { tiles: { id: {x, y, w, h} }, hidden }
+/// Where Aperture keeps its figures (shell/qml/ApModel.qml): { sheet, tiles: { id: {x, y, w, h} }, hidden }
 fn grid_file() -> PathBuf {
     let base = env::var("XDG_CONFIG_HOME")
         .map(PathBuf::from)
@@ -30,8 +33,10 @@ fn grid_file() -> PathBuf {
 }
 
 fn tile_ok(id: &str) -> bool {
-    matches!(id, "glados" | "todos" | "today" | "system" | "staff")
-        || id.strip_prefix("board-").is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
+    matches!(id, "todos" | "today" | "system" | "facility" | "staff")
+        || id
+            .strip_prefix("board-")
+            .is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
 }
 
 fn tiles() -> Result<String, String> {
@@ -44,8 +49,8 @@ fn tiles() -> Result<String, String> {
         "tiles": grid["tiles"],
         "hidden": grid["hidden"],
         "limits": {
-            "glados": "w 4-12, h 2-6", "todos": "w 2-6, h 2-8", "today": "w 2-6, h 2-8",
-            "system": "w 2-6, h 1-3", "staff": "w 3-12, h 2-6", "board-*": "w 2-8, h 2-8"
+            "todos": "w 2-6, h 2-8", "today": "w 2-6, h 2-8", "system": "w 2-6, h 2-3",
+            "facility": "w 4-12, h 3-8", "staff": "w 3-12, h 2-6", "board-*": "w 2-8, h 2-8"
         },
         "note": "A tile without a place here stands where Aperture put it; open Aperture once to see all."
     })
@@ -91,8 +96,46 @@ fn arrange(input: &Value) -> Result<String, String> {
     grid["moved"] = json!(id);
     let text = serde_json::to_string_pretty(&grid).map_err(|e| e.to_string())? + "\n";
     let tmp = path.with_extension("json.tmp");
-    fs::write(&tmp, text).and_then(|_| fs::rename(&tmp, &path)).map_err(|e| format!("cannot write the grid: {e}"))?;
+    fs::write(&tmp, text)
+        .and_then(|_| fs::rename(&tmp, &path))
+        .map_err(|e| format!("cannot write the grid: {e}"))?;
     Ok("arranged".into())
+}
+
+/// Where the shell looks for what the stage of Aperture is to play (shell/qml/Aperture.qml)
+fn stage_file() -> Option<PathBuf> {
+    env::var("XDG_RUNTIME_DIR").ok().map(|d| {
+        PathBuf::from(d)
+            .join(config::id())
+            .join("aperture-stage.json")
+    })
+}
+
+/// What GLaDOS wants to show, as the scenes the director of the service picked for it
+/// (`cues`): the shell sees the file change and plays them (shell/qml/ApStage.qml). Every list
+/// has an id, so one that was played is not played again.
+fn show(input: &Value) -> Result<String, String> {
+    let path = stage_file().ok_or("no session to show it in")?;
+    show_to(&path, input)
+}
+
+fn show_to(path: &std::path::Path, input: &Value) -> Result<String, String> {
+    let cues = input["cues"]
+        .as_array()
+        .filter(|c| !c.is_empty())
+        .ok_or("nothing to show: no scenes")?;
+    let at = now_ms() as u64;
+    let body = json!({ "id": at.to_string(), "at": at, "cues": cues });
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir).map_err(|e| format!("cannot write the cues: {e}"))?;
+    }
+    // Written beside and moved over, so the shell never reads half a list
+    let tmp = path.with_extension("json.tmp");
+    fs::write(&tmp, body.to_string() + "\n")
+        .and_then(|_| fs::rename(&tmp, path))
+        .map_err(|e| format!("cannot write the cues: {e}"))?;
+    let scenes: Vec<&str> = cues.iter().filter_map(|c| c["scene"].as_str()).collect();
+    Ok(format!("showing on Aperture: {}", scenes.join(", ")))
 }
 
 /// Whether there is a desktop to act on
@@ -101,9 +144,11 @@ pub fn present() -> bool {
 }
 
 fn cursor_file() -> Option<PathBuf> {
-    env::var("XDG_RUNTIME_DIR")
-        .ok()
-        .map(|d| PathBuf::from(d).join(config::id()).join("glados-cursor.json"))
+    env::var("XDG_RUNTIME_DIR").ok().map(|d| {
+        PathBuf::from(d)
+            .join(config::id())
+            .join("glados-cursor.json")
+    })
 }
 
 fn now_ms() -> u128 {
@@ -180,7 +225,9 @@ fn target(name: &str, input: &Value) -> Option<(i64, i64)> {
 /// Put GLaDOS's cursor at what a call is about; `asks` while it waits for Livio
 pub fn point(name: &str, input: &Value, label: &str, asks: bool) {
     let Some(file) = cursor_file() else { return };
-    let Some((x, y)) = target(name, input) else { return };
+    let Some((x, y)) = target(name, input) else {
+        return;
+    };
     let body = json!({ "x": x, "y": y, "label": label, "asks": asks, "at": now_ms() as u64 });
     let _ = fs::write(file, body.to_string());
 }
@@ -188,7 +235,10 @@ pub fn point(name: &str, input: &Value, label: &str, asks: bool) {
 /// The cursor leaves
 pub fn hide() {
     if let Some(file) = cursor_file() {
-        let _ = fs::write(file, json!({ "hidden": true, "at": now_ms() as u64 }).to_string());
+        let _ = fs::write(
+            file,
+            json!({ "hidden": true, "at": now_ms() as u64 }).to_string(),
+        );
     }
 }
 
@@ -217,12 +267,20 @@ fn wtype(args: &[String]) -> Result<String, String> {
         .args(args)
         .status()
         .map_err(|e| format!("wtype: {e}"))?;
-    if st.success() { Ok("done".into()) } else { Err("wtype failed".into()) }
+    if st.success() {
+        Ok("done".into())
+    } else {
+        Err("wtype failed".into())
+    }
 }
 
 /// "ctrl+shift+t" as wtype's arguments
 fn keys_args(keys: &str) -> Result<Vec<String>, String> {
-    let parts: Vec<&str> = keys.split('+').map(str::trim).filter(|p| !p.is_empty()).collect();
+    let parts: Vec<&str> = keys
+        .split('+')
+        .map(str::trim)
+        .filter(|p| !p.is_empty())
+        .collect();
     let (key, mods) = parts.split_last().ok_or("no key")?;
     let mut mods_named = vec![];
     for m in mods {
@@ -253,7 +311,10 @@ fn keys_args(keys: &str) -> Result<Vec<String>, String> {
 
 /// Run one tool; the text goes back to GLaDOS ("error: …" when it failed)
 pub fn run(name: &str, input: &Value, label: &str) -> String {
-    if !matches!(name, "desktop_look" | "desktop_tiles" | "desktop_arrange") {
+    if !matches!(
+        name,
+        "desktop_look" | "desktop_tiles" | "desktop_arrange" | "desktop_show"
+    ) {
         point(name, input, label, false);
     }
     let r: Result<String, String> = match name {
@@ -261,6 +322,7 @@ pub fn run(name: &str, input: &Value, label: &str) -> String {
         "desktop_point" => Ok("pointed".into()),
         "desktop_tiles" => tiles(),
         "desktop_arrange" => arrange(input),
+        "desktop_show" => show(input),
         "desktop_open" => {
             let words: Vec<String> = input["command"]
                 .as_str()
@@ -282,10 +344,17 @@ pub fn run(name: &str, input: &Value, label: &str) -> String {
                     .map_err(|e| format!("could not start: {e}"))
             }
         }
-        "desktop_focus" => address(input).and_then(|a| dispatch(&format!("hl.dsp.focus({{ window = \"address:{a}\" }})"))),
-        "desktop_close" => address(input).and_then(|a| dispatch(&format!("hl.dsp.window.close({{ window = \"address:{a}\" }})"))),
+        "desktop_focus" => address(input)
+            .and_then(|a| dispatch(&format!("hl.dsp.focus({{ window = \"address:{a}\" }})"))),
+        "desktop_close" => address(input).and_then(|a| {
+            dispatch(&format!(
+                "hl.dsp.window.close({{ window = \"address:{a}\" }})"
+            ))
+        }),
         "desktop_workspace" => match input["number"].as_i64() {
-            Some(n) if (1..=20).contains(&n) => dispatch(&format!("hl.dsp.focus({{ workspace = {n} }})")),
+            Some(n) if (1..=20).contains(&n) => {
+                dispatch(&format!("hl.dsp.focus({{ workspace = {n} }})"))
+            }
             _ => Err("a workspace is a number from 1 to 20".into()),
         },
         "desktop_type" => match input["text"].as_str() {
@@ -309,7 +378,9 @@ mod tests {
     fn keys() {
         assert_eq!(
             super::keys_args("ctrl+shift+t").unwrap(),
-            ["-M", "ctrl", "-M", "shift", "-k", "t", "-m", "shift", "-m", "ctrl"]
+            [
+                "-M", "ctrl", "-M", "shift", "-k", "t", "-m", "shift", "-m", "ctrl"
+            ]
         );
         assert_eq!(super::keys_args("Return").unwrap(), ["-k", "Return"]);
         assert!(super::keys_args("ctrl+;rm").is_err());
@@ -325,8 +396,41 @@ mod tests {
     }
 
     #[test]
+    fn nothing_to_show_is_an_error() {
+        let path = std::env::temp_dir().join(format!("stage-none-{}.json", std::process::id()));
+        assert!(super::show_to(&path, &json!({ "show": "words only" })).is_err());
+        assert!(super::show_to(&path, &json!({ "cues": [] })).is_err());
+        assert!(!path.exists());
+        assert!(super::free("desktop_show"));
+    }
+
+    #[test]
+    fn the_cues_reach_the_file_the_shell_reads() {
+        let dir = std::env::temp_dir().join(format!("stage-{}", std::process::id()));
+        let path = dir.join("aperture-stage.json");
+        let input = json!({ "show": "tell him", "cues": [
+            { "scene": "say", "who": "glados", "text": "DEG-CI-01 is down." },
+            { "scene": "focus", "machine": "DEG-CI-01" },
+        ] });
+        assert_eq!(
+            super::show_to(&path, &input).unwrap(),
+            "showing on Aperture: say, focus"
+        );
+        let read: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(read["cues"], input["cues"]);
+        assert!(read["id"].as_str().is_some_and(|id| !id.is_empty()));
+        assert!(read["at"].as_u64().is_some());
+        assert!(!dir.join("aperture-stage.json.tmp").exists());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
     fn addresses() {
-        assert_eq!(super::address(&json!({ "window": "0x61ab" })).unwrap(), "0x61ab");
+        assert_eq!(
+            super::address(&json!({ "window": "0x61ab" })).unwrap(),
+            "0x61ab"
+        );
         assert!(super::address(&json!({ "window": "0x61\" })" })).is_err());
         assert!(super::address(&json!({})).is_err());
     }

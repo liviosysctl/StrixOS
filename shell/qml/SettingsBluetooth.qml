@@ -33,7 +33,7 @@ SettingsPage {
             Switch {
                 enabled: page.adapter !== null
                 checked: !!(page.adapter && page.adapter.enabled)
-                onToggled: page.adapter.enabled = checked
+                onToggled: { Sounds.switched(checked); page.adapter.enabled = checked }
             }
         }
         SettingRow {
@@ -43,7 +43,7 @@ SettingsPage {
             text: page.adapter && page.adapter.discovering ? "Searching; put the device into pairing mode" : ""
             Switch {
                 checked: !!(page.adapter && page.adapter.discovering)
-                onToggled: page.adapter.discovering = checked
+                onToggled: { Sounds.switched(checked); page.adapter.discovering = checked }
             }
         }
     }

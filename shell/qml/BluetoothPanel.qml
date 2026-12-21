@@ -32,7 +32,7 @@ QuickPanel {
     aside: Switch {
         enabled: root.adapter !== null
         checked: root.on
-        onToggled: root.adapter.enabled = checked
+        onToggled: { Sounds.switched(checked); root.adapter.enabled = checked }
     }
 
     QuickHint {

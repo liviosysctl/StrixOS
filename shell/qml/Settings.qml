@@ -474,7 +474,7 @@ Scope {
                                     width: parent.width
                                     title: "Frame times"
                                     text: "How long each frame of the shell takes, at the bottom left, to find what stutters"
-                                    Switch { checked: Frames.shown; onToggled: Frames.shown = checked }
+                                    Switch { checked: Frames.shown; onToggled: { Sounds.switched(checked); Frames.shown = checked } }
                                 }
                             }
                         }

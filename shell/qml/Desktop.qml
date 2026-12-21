@@ -3,6 +3,7 @@
 //   clock    date and time on the picture, with what is playing under it (Background; Themes)
 //   sounds   the sounds of the desktop (Sounds; Sound)
 //   restore  the apps of the last session open again after logging in (strix-session; Power)
+//   voice    what Aperture announces is read aloud, where the machine has the voice (ApVoice; Sound)
 pragma Singleton
 import QtQuick
 import Quickshell
@@ -14,10 +15,11 @@ Singleton {
     property bool clock: true
     property bool sounds: true
     property bool restore: true
+    property bool voice: true
 
     function set(key, on) {
         root[key] = on
-        store.setText(JSON.stringify({ clock: root.clock, sounds: root.sounds, restore: root.restore }, null, 2) + "\n")
+        store.setText(JSON.stringify({ clock: root.clock, sounds: root.sounds, restore: root.restore, voice: root.voice }, null, 2) + "\n")
     }
 
     FileView {
@@ -32,6 +34,7 @@ Singleton {
             root.clock = read.clock !== false
             root.sounds = read.sounds !== false
             root.restore = read.restore !== false
+            root.voice = read.voice !== false
         }
     }
 }

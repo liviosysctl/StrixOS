@@ -16,6 +16,10 @@ Singleton {
     property string current: ""
     /// The screen it is on
     property string screen: ""
+    /// One of them is open. Opening and folding back sound like a breath (Sounds); one that takes
+    /// the place of another says nothing
+    readonly property bool open: root.current !== ""
+    onOpenChanged: Sounds.play(root.open ? "open" : "close")
 
     function show(name, screen) {
         root.screen = screen

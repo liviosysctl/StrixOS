@@ -93,6 +93,8 @@ let
 
   # The sounds of the desktop, a set for each god (packages/sounds)
   sounds = pkgs.callPackage ../../packages/sounds { };
+  # The voice that reads the lines of Aperture's stage aloud (packages/say), where it is wanted
+  say = pkgs.callPackage ../../packages/say { };
 
   # PATH for user services that start programs: the user's profiles, the setuid wrappers, the system
   sessionPath = lib.concatStringsSep ":" [
@@ -171,10 +173,13 @@ in
         # Programs started from here (Search, the bar, the keys) need the session's commands on
         # PATH: NixOS gives a user service only a handful of tools
         PATH = lib.mkForce sessionPath;
-        QML_IMPORT_PATH = qmlPath;
+        # With Qt Quick 3D, for GLaDOS's figure in Aperture (ApGlados.qml)
+        QML_IMPORT_PATH = "${qmlPath}:${pkgs.qt6.qtquick3d}/lib/qt-6/qml";
         # The owl in the colors of every theme, for the lock screen and Settings (Owl.qml)
         STRIX_LOGOS = "${config.${id}.theme.logos}";
         STRIX_SOUNDS = "${sounds}/share/${id}-sounds";
+        # Empty without the voice: the lines are then only written (ApVoice.qml)
+        STRIX_SAY = lib.optionalString cfg.voice (lib.getExe say);
         # The welcome at the first login (Welcome.qml); not on the ISO, and off for tests
         STRIX_WELCOME = if cfg.welcome && !cfg.live then "1" else "0";
       };

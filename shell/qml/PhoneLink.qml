@@ -59,6 +59,8 @@ Singleton {
             if (t.state === "delivered") return
             list.unshift(t)
         } else {
+            // A file sent from here has reached the phone
+            if (t.state === "delivered" && list[i].state !== "delivered") Sounds.play("done")
             list[i] = Object.assign({}, list[i], t)
         }
         root.transfers = list.slice(0, 6)

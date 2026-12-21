@@ -5,7 +5,8 @@
 // Chat: one conversation at a time, "New" starts another. What GLaDOS wants to do and may not do
 // on her own (delete, unlink) waits as an Approval under her answer. To-dos: the open ones, a tick
 // closes one, the field adds one. Notes: the newest twenty, the field adds one (first line the
-// title). Staff: the messages of GLaDOS, the cores and the turrets not acknowledged yet, "Got it"
+// title); a to-do one of the staff filed says so. Staff: the messages of GLaDOS, the cores and the
+// turrets not acknowledged yet, each beside the face of who wrote it (StaffMark), "Got it"
 // acknowledges one, "Answer" opens a new chat with the message as its context. Signed out, the sheet offers the sign-in: the code shows here and the browser opens.
 // Esc or a click beside it closes it.
 import QtQuick
@@ -20,6 +21,7 @@ Scope {
     id: root
 
     property bool open: false
+    onOpenChanged: Sounds.play(root.open ? "open" : "close")
     /// 0 Chat, 1 To-dos, 2 Notes, 3 Staff
     property int view: 0
     property var status: null
@@ -34,18 +36,21 @@ Scope {
     property var todos: []
     property var notes: []
     property var messages: []
-    readonly property var names: ({
-        glados: "GLaDOS", wheatley: "Wheatley", anxiety: "Anxiety Core", anger: "Anger Core",
-        morality: "Morality Core", curiosity: "Curiosity Core", space: "Space Core",
-        adventure: "Adventure Core", turrets: "Turrets", atlas: "Atlas", pbody: "P-body"
-    })
+    readonly property var names: Staff.names
     function loadMessages() {
-        assistant.call("messages", { limit: 50 }, r => root.messages = (r || []).filter(m => !m.acked_at))
+        assistant.call("messages", { limit: 50 }, r => {
+            root.messages = (r || []).filter(m => !m.acked_at)
+            Staff.waiting = root.messages
+        })
     }
     function ack(id) {
         root.messages = root.messages.filter(m => m.id !== id)
+        Staff.acknowledged(id)
         assistant.call("ack", { id: id }, () => {})
     }
+    // The bar shows that she is at work on what he asked while this is closed (StaffSign)
+    Binding { target: Staff; property: "working"; value: root.thinking }
+    Binding { target: Staff; property: "watched"; value: root.open }
     property string error: ""
 
     function show(which) {
@@ -159,6 +164,7 @@ Scope {
         assistant.call("item_create", { kind: "todo", title: text }, () => root.loadTodos())
     }
     function done(key) {
+        Sounds.play("done")
         root.todos = root.todos.filter(t => t.key !== key)
         assistant.call("item_update", { key: key, status: "done" }, () => {})
     }
@@ -374,11 +380,16 @@ Scope {
                             }
                         }
 
-                        Label {
+                        Row {
                             visible: root.thinking
-                            textStyle: "caption"
-                            color: Theme.textMuted
-                            text: "GLaDOS is thinking …"
+                            spacing: Theme.space2
+                            StaffMark { who: "glados"; mood: "curious"; size: 20; anchors.verticalCenter: parent.verticalCenter }
+                            Label {
+                                anchors.verticalCenter: parent.verticalCenter
+                                textStyle: "caption"
+                                color: Theme.textMuted
+                                text: "GLaDOS is thinking …"
+                            }
                         }
                     }
                 }
@@ -409,7 +420,9 @@ Scope {
                 TextField {
                     id: chatField
                     anchors { bottom: parent.bottom; left: parent.left; right: parent.right }
-                    placeholderText: root.thinking ? "Wait for her." : "Write to GLaDOS"
+                    placeholderText: root.thinking ? "Wait for her." : rare ? "Help us help you help us all." : "Write to GLaDOS"
+                    // Now and then the Enrichment Center's thanks, once per opening
+                    readonly property bool rare: Egg.chance("assistant", 8)
                     enabled: !root.thinking
                     onAccepted: { root.say(text); text = "" }
                 }
@@ -468,6 +481,8 @@ Scope {
                                         text: [todo.modelData.due ? "due " + root.when(todo.modelData.due) : "",
                                                todo.modelData.list || "", todo.modelData.key].filter(s => s).join(" · ")
                                     }
+                                    // One of the staff filed it
+                                    StaffByline { who: Staff.writer(todo.modelData.created_by || "") }
                                 }
                             }
                         }
@@ -554,42 +569,54 @@ Scope {
                     }
                     Repeater {
                         model: root.messages
-                        Column {
+                        Item {
                             id: message
                             required property var modelData
                             width: staffColumn.width
-                            spacing: Theme.space1
-                            Label {
-                                textStyle: "caption"
-                                color: message.modelData.channel === "anger" || message.modelData.channel === "turrets" ? Theme.error : Theme.accentText
-                                text: (root.names[message.modelData.channel] || message.modelData.channel) + " · " + root.when(message.modelData.created_at)
+                            height: Math.max(face.height, said.implicitHeight)
+                            // Who wrote it, beside what it wrote
+                            StaffMark {
+                                id: face
+                                who: message.modelData.channel
+                                size: 32
                             }
-                            Label {
-                                width: parent.width
-                                wrapMode: Text.WordWrap
-                                textStyle: "body"
-                                color: Theme.text
-                                text: message.modelData.text
-                            }
-                            Label {
-                                width: parent.width
-                                visible: message.modelData.detail !== ""
-                                wrapMode: Text.WordWrap
-                                textStyle: "caption"
-                                color: Theme.textMuted
-                                text: message.modelData.detail
-                            }
-                            Row {
-                                spacing: Theme.space2
-                                Button {
-                                    variant: "quiet"
-                                    text: "Got it"
-                                    onClicked: root.ack(message.modelData.id)
+                            Column {
+                                id: said
+                                x: face.width + Theme.space3
+                                width: parent.width - x
+                                spacing: Theme.space1
+                                Label {
+                                    textStyle: "caption"
+                                    color: message.modelData.channel === "anger" || message.modelData.channel === "turrets" ? Theme.error : Theme.accentText
+                                    text: (root.names[message.modelData.channel] || message.modelData.channel) + " · " + root.when(message.modelData.created_at)
                                 }
-                                Button {
-                                    variant: "quiet"
-                                    text: "Answer"
-                                    onClicked: root.reply(message.modelData)
+                                Label {
+                                    width: parent.width
+                                    wrapMode: Text.WordWrap
+                                    textStyle: "body"
+                                    color: Theme.text
+                                    text: message.modelData.text
+                                }
+                                Label {
+                                    width: parent.width
+                                    visible: message.modelData.detail !== ""
+                                    wrapMode: Text.WordWrap
+                                    textStyle: "caption"
+                                    color: Theme.textMuted
+                                    text: message.modelData.detail
+                                }
+                                Row {
+                                    spacing: Theme.space2
+                                    Button {
+                                        variant: "quiet"
+                                        text: "Got it"
+                                        onClicked: root.ack(message.modelData.id)
+                                    }
+                                    Button {
+                                        variant: "quiet"
+                                        text: "Answer"
+                                        onClicked: root.reply(message.modelData)
+                                    }
                                 }
                             }
                         }

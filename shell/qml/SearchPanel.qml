@@ -152,7 +152,10 @@ Scope {
         function ready(): bool { return root.open && input.field.activeFocus }
     }
 
-    onOpenChanged: if (!open) { input.text = ""; root.trail = [] }
+    onOpenChanged: {
+        Sounds.play(open ? "open" : "close")
+        if (!open) { input.text = ""; root.trail = [] }
+    }
 
     // Opening and closing: the panel drops 8px into place from 97% while the scrim fades
     Presence {

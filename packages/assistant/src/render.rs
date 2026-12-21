@@ -36,11 +36,23 @@ impl Style {
 
 /// The width to wrap at
 fn width() -> usize {
-    let cols = std::env::var("COLUMNS").ok().and_then(|c| c.parse().ok()).or_else(|| {
-        let tty = std::fs::File::open("/dev/tty").ok()?;
-        let out = std::process::Command::new("stty").arg("size").stdin(tty).output().ok()?;
-        String::from_utf8(out.stdout).ok()?.split_whitespace().nth(1)?.parse().ok()
-    });
+    let cols = std::env::var("COLUMNS")
+        .ok()
+        .and_then(|c| c.parse().ok())
+        .or_else(|| {
+            let tty = std::fs::File::open("/dev/tty").ok()?;
+            let out = std::process::Command::new("stty")
+                .arg("size")
+                .stdin(tty)
+                .output()
+                .ok()?;
+            String::from_utf8(out.stdout)
+                .ok()?
+                .split_whitespace()
+                .nth(1)?
+                .parse()
+                .ok()
+        });
     cols.unwrap_or(80).clamp(40, 100)
 }
 
@@ -52,19 +64,20 @@ fn words(text: &str, base: Style) -> Vec<(String, Style)> {
     let mut glued = false;
     let chars: Vec<char> = text.chars().collect();
     let mut i = 0;
-    let push = |word: &mut String, style: Style, glued: &mut bool, out: &mut Vec<(String, Style)>| {
-        if word.is_empty() {
-            return;
-        }
-        if *glued && let Some(last) = out.last_mut() {
-            // A style change inside a word (e.g. **Paperless**:) keeps it one word
-            last.0.push_str(&format!("{RESET}{}{}", style.ansi(), word));
-        } else {
-            out.push((format!("{}{}", style.ansi(), word), style));
-        }
-        word.clear();
-        *glued = true;
-    };
+    let push =
+        |word: &mut String, style: Style, glued: &mut bool, out: &mut Vec<(String, Style)>| {
+            if word.is_empty() {
+                return;
+            }
+            if *glued && let Some(last) = out.last_mut() {
+                // A style change inside a word (e.g. **Paperless**:) keeps it one word
+                last.0.push_str(&format!("{RESET}{}{}", style.ansi(), word));
+            } else {
+                out.push((format!("{}{}", style.ansi(), word), style));
+            }
+            word.clear();
+            *glued = true;
+        };
     while i < chars.len() {
         let c = chars[i];
         if c == '`' {
@@ -75,7 +88,10 @@ fn words(text: &str, base: Style) -> Vec<(String, Style)> {
             push(&mut word, style, &mut glued, &mut out);
             style.bold = !style.bold;
             i += 2;
-        } else if !style.code && c == '*' && (style.italic || chars.get(i + 1).is_some_and(|n| !n.is_whitespace())) {
+        } else if !style.code
+            && c == '*'
+            && (style.italic || chars.get(i + 1).is_some_and(|n| !n.is_whitespace()))
+        {
             push(&mut word, style, &mut glued, &mut out);
             style.italic = !style.italic;
             i += 1;
@@ -176,9 +192,26 @@ fn format(text: &str, width: usize) -> String {
             out.push('\n');
         } else if let Some(h) = t.strip_prefix('#') {
             let h = h.trim_start_matches('#').trim();
-            wrap(h, Style { bold: true, ..Default::default() }, "", "", width, &mut out);
+            wrap(
+                h,
+                Style {
+                    bold: true,
+                    ..Default::default()
+                },
+                "",
+                "",
+                width,
+                &mut out,
+            );
         } else if let Some(q) = t.strip_prefix('>') {
-            wrap(q.trim(), Style::default(), &format!("{DIM}│{RESET} "), &format!("{DIM}│{RESET} "), width, &mut out);
+            wrap(
+                q.trim(),
+                Style::default(),
+                &format!("{DIM}│{RESET} "),
+                &format!("{DIM}│{RESET} "),
+                width,
+                &mut out,
+            );
         } else if matches!(t, "---" | "***" | "___") {
             out.push_str(&format!("{DIM}{}{RESET}\n", "─".repeat(width.min(40))));
         } else if let Some((indent, marker, rest)) = item(line) {

@@ -484,6 +484,8 @@ Scope {
                             on: root.awake
                             onClicked: { Popups.close(); root.stayAwake(!root.awake) }
                         }
+                        // Who of the staff is at work or waits for an answer, while one is
+                        StaffSign {}
                         Chip {
                             plate: false
                             iconName: "bell"

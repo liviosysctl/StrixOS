@@ -65,7 +65,7 @@ SettingsPage {
             Switch {
                 checked: Networking.wifiEnabled
                 enabled: Networking.wifiHardwareEnabled && page.wifi !== null
-                onToggled: Networking.wifiEnabled = checked
+                onToggled: { Sounds.switched(checked); Networking.wifiEnabled = checked }
             }
         }
         SettingRow {

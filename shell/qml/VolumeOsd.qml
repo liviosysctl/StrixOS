@@ -1,6 +1,8 @@
 // The answer to the volume and brightness keys (Osd in StrixUI): a pill at the bottom centre that
 // leaves by itself after 1.5 seconds. Volume follows the default output of PipeWire; brightness
 // goes through here (ipc: osd brightness 5%+), because the backlight tells nobody it changed.
+// A step of the volume also ticks, so the ear knows how loud it is now; brightness is seen and
+// stays silent.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -63,8 +65,17 @@ Scope {
             + Math.round(volume * 100) + "%" + (muted ? ", muted" : ""))
         root.kind = "volume"
         root.flash()
+        if (!muted) root.tick()
     }
     onSinkChanged: { root.lastSink = null; root.heard() }
+
+    // The tick of a step. While a key is held or a slider dragged it comes a few times a second
+    // at most (Sounds); the level the volume comes to rest on is always heard
+    function tick() {
+        if (Sounds.play("volume")) rest.stop()
+        else rest.restart()
+    }
+    Timer { id: rest; interval: 200; onTriggered: Sounds.play("volume") }
 
     Connections {
         target: root.sink ? root.sink.audio : null

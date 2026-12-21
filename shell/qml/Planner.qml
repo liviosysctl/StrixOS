@@ -130,6 +130,7 @@ Scope {
         return null
     }
     function setDone(key, done) {
+        if (done) Sounds.play("done")
         root.todos = root.todos.filter(t => t.key !== key)
         assistant.call("item_update", { key: key, status: done ? "done" : "open" }, () => {})
     }
@@ -300,6 +301,8 @@ Scope {
                                                 text: [todo.modelData.due ? "due " + Qt.formatDateTime(new Date(todo.modelData.due), "ddd d MMM") : "",
                                                        todo.modelData.list || "", todo.modelData.key].filter(s => s).join(" · ")
                                             }
+                                            // One of the staff filed it
+                                            StaffByline { who: Staff.writer(todo.modelData.created_by || "") }
                                         }
                                         IconButton {
                                             id: bin

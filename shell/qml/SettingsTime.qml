@@ -87,6 +87,7 @@ SettingsPage {
             Switch {
                 checked: page.ntp
                 onToggled: {
+                    Sounds.switched(checked)
                     change.command = ["timedatectl", "set-ntp", checked ? "true" : "false"]
                     change.running = true
                 }

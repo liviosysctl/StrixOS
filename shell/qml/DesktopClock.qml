@@ -44,6 +44,14 @@ Item {
             color: Theme.textMuted
             text: Qt.formatDateTime(clock.date, "dddd, d MMMM")
         }
+        // A day the lab remembers, twice a year
+        Label {
+            anchors.right: parent.right
+            visible: Egg.occasion !== ""
+            textStyle: "caption"
+            color: Theme.textMuted
+            text: Egg.occasion
+        }
 
         // What is playing: it comes and goes with the music
         Item {

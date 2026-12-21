@@ -1,8 +1,8 @@
 // The password an app needs for more rights (polkit): changing the machine's theme, mounting a
 // drive of another user, Settings writing for the machine. Quickshell is the polkit agent of the
 // session; this is its window, in the middle over a scrim, with the keyboard to itself until it is
-// answered. Enter allows, Esc cancels. A wrong password shakes the field and asks again; several
-// requests are answered one after the other.
+// answered. Enter allows, Esc cancels. A wrong password shakes the field, sounds as on the lock
+// screen and asks again; several requests are answered one after the other.
 import QtQuick
 import Quickshell
 import Quickshell.Services.Polkit
@@ -30,6 +30,7 @@ Scope {
             root.error = "Wrong password"
             field.text = ""
             field.shake()
+            Sounds.play("error")
         }
     }
 

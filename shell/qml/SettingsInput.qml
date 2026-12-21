@@ -84,29 +84,29 @@ SettingsPage {
             width: parent.width
             title: "Acceleration"
             text: "Off moves the pointer exactly as far as the hand, at any speed"
-            Switch { checked: !page.value("flat", false); onToggled: page.set("flat", !checked) }
+            Switch { checked: !page.value("flat", false); onToggled: { Sounds.switched(checked); page.set("flat", !checked) } }
         }
         SettingRow {
             width: parent.width
             title: "Natural scrolling with the mouse"
             text: "The page follows the wheel"
-            Switch { checked: page.value("mouseNatural", false); onToggled: page.set("mouseNatural", checked) }
+            Switch { checked: page.value("mouseNatural", false); onToggled: { Sounds.switched(checked); page.set("mouseNatural", checked) } }
         }
         SettingRow {
             width: parent.width
             title: "Tap to click"
-            Switch { checked: page.value("tap", true); onToggled: page.set("tap", checked) }
+            Switch { checked: page.value("tap", true); onToggled: { Sounds.switched(checked); page.set("tap", checked) } }
         }
         SettingRow {
             width: parent.width
             title: "Natural scrolling on the touchpad"
             text: "The page follows the fingers"
-            Switch { checked: page.value("touchpadNatural", true); onToggled: page.set("touchpadNatural", checked) }
+            Switch { checked: page.value("touchpadNatural", true); onToggled: { Sounds.switched(checked); page.set("touchpadNatural", checked) } }
         }
         SettingRow {
             width: parent.width
             title: "Touchpad off while typing"
-            Switch { checked: page.value("whileTyping", true); onToggled: page.set("whileTyping", checked) }
+            Switch { checked: page.value("whileTyping", true); onToggled: { Sounds.switched(checked); page.set("whileTyping", checked) } }
         }
     }
 }

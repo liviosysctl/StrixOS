@@ -105,7 +105,7 @@ SettingsPage {
                 Switch {
                     checked: page.notices[modelData.kind] !== false
                     enabled: PhoneLink.running
-                    onToggled: PhoneLink.call("notices.set", { kind: modelData.kind, on: checked }, result => page.notices = result)
+                    onToggled: { Sounds.switched(checked); PhoneLink.call("notices.set", { kind: modelData.kind, on: checked }, result => page.notices = result) }
                 }
             }
         }

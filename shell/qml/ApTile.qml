@@ -1,10 +1,13 @@
-// A tile on the Aperture grid (Aperture.qml). It stands on its cells and glides when the layout
-// changes. Arranging (the pencil in the head of Aperture) makes the tiles movable: the whole tile
-// is the handle, the corner at the lower right sets the size in whole cells, a ghost shows where
-// it lands while the others make room live, and nothing moves by accident outside arranging. The
-// arrow in its head opens the detail over the grid instead of pushing the others aside.
+// A note on the slide of Aperture (ApSheet): what it says (ApContent) stands on the slide as it
+// is, with no plate and no head; its first words open its detail. It stands on its cells of the
+// slide's grid (ApGrid.js): its upper left corner on a cross, its size in whole cells, and it
+// glides from cell to cell when the layout changes. Arranging (at the foot of the slide) makes
+// the notes movable: each shows the room it takes, the whole note is the handle, the corner at
+// the lower right sets the size. Held, it goes from cell to cell under the pointer, always
+// where it would land, while the others make room; nothing moves by accident outside arranging.
 import QtQuick
-import Strix
+import Aperture
+import "ApGrid.js" as Grid
 
 Item {
     id: tile
@@ -12,16 +15,17 @@ Item {
     required property var ap
     /// { id, kind, title, x, y, w, h, minW, minH, maxW, maxH, plate }
     required property var spec
-    /// Its place now (the preview while something is dragged, else the layout)
+    /// Its place now (the preview while something is dragged, else the layout), in cells
     required property var place
-    required property real cellW
-    required property real cellH
-    required property real gap
+    /// The grid of the slide (ApGrid.geometry); the tile stands in a board that begins at its
+    /// upper left corner
+    required property var grid
     property bool editing: false
-    /// Its number for Super Alt and a digit, in reading order
+    /// Its number, in reading order: for the caption and for Super Alt and a digit
     property int number: 0
 
     signal grabbed()
+    /// Where it is dragged to, and the size it is dragged to, in pixels of the board
     signal dragged(real px, real py)
     signal sized(real pw, real ph)
     signal released()
@@ -29,127 +33,106 @@ Item {
     signal remove()
 
     readonly property bool held: moveDrag.active || sizeDrag.active
-    readonly property real homeX: place.x * (cellW + gap)
-    readonly property real homeY: place.y * (cellH + gap)
-    readonly property real homeW: place.w * cellW + (place.w - 1) * gap
-    readonly property real homeH: place.h * cellH + (place.h - 1) * gap
+    /// Where the leader to what it is about begins, in the note; `leads` says whether it has one
+    readonly property point anchor: Qt.point(content.x + content.anchor.x, content.y + content.anchor.y)
+    readonly property bool leads: content.anchor.x >= 0
+    /// Its cells in pixels of the board
+    readonly property var home: Grid.rect(grid, place.x, place.y, place.w, place.h)
 
-    // While it is dragged it follows the pointer; else it stands on its cells
-    property real dragDX: 0
-    property real dragDY: 0
-    property real sizeDW: 0
-    property real sizeDH: 0
-    x: homeX + (moveDrag.active ? dragDX : 0)
-    y: homeY + (moveDrag.active ? dragDY : 0)
-    width: sizeDrag.active ? Math.max(cellW, sizeStartW + sizeDW) : homeW
-    height: sizeDrag.active ? Math.max(cellH, sizeStartH + sizeDH) : homeH
+    // Where it stood and how large it was when it was taken: the pointer moves from there
+    property real startX: 0
+    property real startY: 0
+    property real startW: 0
+    property real startH: 0
+    x: home.x - grid.left
+    y: home.y - grid.top
+    width: home.width
+    height: home.height
     z: held ? 10 : 0
-    property real sizeStartW: 0
-    property real sizeStartH: 0
 
-    Behavior on x { enabled: !tile.held; NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutCubic } }
-    Behavior on y { enabled: !tile.held; NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutCubic } }
-    Behavior on width { enabled: !tile.held; NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutCubic } }
-    Behavior on height { enabled: !tile.held; NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutCubic } }
+    // From cell to cell: quick while it is held, a glide when the layout changes
+    Behavior on x { NumberAnimation { duration: tile.held ? 110 : 240; easing.type: Easing.OutCubic } }
+    Behavior on y { NumberAnimation { duration: tile.held ? 110 : 240; easing.type: Easing.OutCubic } }
+    Behavior on width { NumberAnimation { duration: tile.held ? 110 : 240; easing.type: Easing.OutCubic } }
+    Behavior on height { NumberAnimation { duration: tile.held ? 110 : 240; easing.type: Easing.OutCubic } }
 
+    // The plate it stands on
     Rectangle {
-        id: face
+        id: plate
         anchors.fill: parent
-        radius: Theme.radiusLg
-        color: Theme.surfaceRaised
-        border.width: tile.editing ? Theme.lineBold : Theme.lineHair
-        border.color: tile.held ? Theme.accent : tile.editing ? Theme.borderStrong : Theme.border
-        scale: tile.held ? 1.015 : 1
-        Behavior on scale { NumberAnimation { duration: Theme.durFast } }
+        // A note stands on the slide as it is; only while arranging it shows what it takes, on
+        // paper above the lines of the grid, so no line runs through its words
+        opacity: tile.editing ? 1 : 0
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+        color: ApStyle.alpha(ApStyle.plate, 0.85)
+        border.width: tile.held ? ApStyle.leader : ApStyle.line
+        border.color: tile.held ? ApStyle.orange : ApStyle.edge
     }
 
-    // The head: number, title, what it is about, and its buttons
-    Item {
-        id: head
-        x: Theme.space3
-        y: Theme.space2
-        width: parent.width - 2 * Theme.space3
-        height: Theme.control
-        Label {
-            id: numberLabel
-            visible: tile.number > 0 && tile.number < 10
-            anchors.verticalCenter: parent.verticalCenter
-            textStyle: "code"
-            color: Theme.textFaint
-            text: tile.number
-        }
-        Label {
-            x: numberLabel.visible ? numberLabel.width + Theme.space2 : 0
-            width: buttons.x - x - Theme.space2
-            anchors.verticalCenter: parent.verticalCenter
-            textStyle: "label"
-            elide: Text.ElideRight
-            text: tile.spec.title
-        }
-        Row {
-            id: buttons
-            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-            spacing: Theme.space1
-            IconButton {
-                visible: !tile.editing
-                iconName: "arrow-up-right"
-                onClicked: tile.expand()
-            }
-            IconButton {
-                visible: tile.editing
-                iconName: "x"
-                danger: true
-                onClicked: tile.remove()
-            }
-        }
-    }
-
+    // What it says stands 14 units inside its cells on every side
     ApContent {
-        x: Theme.space3
-        y: head.y + head.height + Theme.space1
-        width: parent.width - 2 * Theme.space3
-        height: parent.height - y - Theme.space3
+        id: content
+        readonly property real inset: ApStyle.px(14)
+        x: inset
+        y: inset
+        width: parent.width - 2 * inset
+        // This machine draws its parts as high as it may and as wide as that makes them, with
+        // their figures to the left: on a narrow, high note (three columns of a screen of 16:10)
+        // the figures would leave it, so its drawing is only as high as its width lets it be
+        height: tile.spec.kind === "system" ? Math.min(parent.height - 2 * inset, ApStyle.px(60) + Math.max(0, width - ApStyle.px(225)) * 312 / 215) : parent.height - 2 * inset
         ap: tile.ap
         // Its size as it stands now: the content shows as much as that holds
         tile: Object.assign({}, tile.spec, { w: tile.place.w, h: tile.place.h })
-        clip: true
         // Arranging is not using: the content takes no clicks then
         enabled: !tile.editing
+        onExpand: tile.expand()
+    }
+    // Arranging: the key that takes it off the slide, on the upper line of its frame at the
+    // right end, where it covers none of its words
+    ApButton {
+        z: 3
+        opacity: tile.editing ? 1 : 0
+        visible: opacity > 0
+        // The cross comes in over the last 80 ms of the plate
+        Behavior on opacity { SequentialAnimation { PauseAnimation { duration: tile.editing ? 160 : 0 } NumberAnimation { duration: 80 } } }
+        x: parent.width - width - ApStyle.px(4)
+        y: ApStyle.px(4)
+        width: ApStyle.px(22)
+        height: width
+        bare: true
+        symbol: "x"
+        onClicked: tile.remove()
     }
 
-    // Arranging: the tile is the handle
+    // Arranging: the figure is the handle
     DragHandler {
         id: moveDrag
         enabled: tile.editing
         target: null
         dragThreshold: 4
         onActiveChanged: {
-            if (active) { tile.dragDX = 0; tile.dragDY = 0; tile.grabbed() }
+            if (active) { tile.startX = tile.home.x - tile.grid.left; tile.startY = tile.home.y - tile.grid.top; tile.grabbed() }
             else tile.released()
         }
-        onTranslationChanged: {
-            tile.dragDX = translation.x
-            tile.dragDY = translation.y
-            tile.dragged(tile.homeX + translation.x, tile.homeY + translation.y)
-        }
+        onTranslationChanged: tile.dragged(tile.startX + translation.x, tile.startY + translation.y)
     }
     HoverHandler { enabled: tile.editing; cursorShape: moveDrag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor }
 
     // The corner that sets the size
     Item {
         visible: tile.editing
-        width: 28
-        height: 28
+        width: ApStyle.px(26)
+        height: width
         anchors { right: parent.right; bottom: parent.bottom }
-        Canvas {
-            anchors.fill: parent
-            onPaint: {
-                const g = getContext("2d")
-                g.reset()
-                g.strokeStyle = Theme.textMuted
-                g.lineWidth = 2
-                g.lineCap = "round"
-                for (const o of [8, 14, 20]) { g.beginPath(); g.moveTo(width - 6, height - o); g.lineTo(width - o, height - 6); g.stroke() }
+        Repeater {
+            model: 3
+            Rectangle {
+                required property int index
+                anchors { right: parent.right; bottom: parent.bottom; rightMargin: ApStyle.px(7); bottomMargin: ApStyle.px(7) + index * ApStyle.px(5) }
+                width: ApStyle.px(14) - index * ApStyle.px(5)
+                height: ApStyle.line
+                color: ApStyle.inkFaint
             }
         }
         HoverHandler { cursorShape: Qt.SizeFDiagCursor }
@@ -158,14 +141,10 @@ Item {
             target: null
             dragThreshold: 2
             onActiveChanged: {
-                if (active) { tile.sizeStartW = tile.homeW; tile.sizeStartH = tile.homeH; tile.sizeDW = 0; tile.sizeDH = 0; tile.grabbed() }
+                if (active) { tile.startW = tile.home.width; tile.startH = tile.home.height; tile.grabbed() }
                 else tile.released()
             }
-            onTranslationChanged: {
-                tile.sizeDW = translation.x
-                tile.sizeDH = translation.y
-                tile.sized(tile.sizeStartW + translation.x, tile.sizeStartH + translation.y)
-            }
+            onTranslationChanged: tile.sized(tile.startW + translation.x, tile.startH + translation.y)
         }
     }
 }

@@ -52,6 +52,17 @@ in
       '';
     };
 
+    voice = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Voices for Aperture: the lines of its stage (what GLaDOS and the staff announce) are read
+        aloud after a gong, each in the voice of who speaks, made on this machine
+        (packages/say). It brings Piper and its readers, about 160 MB of voices and a good
+        gigabyte in all; without it the lines are only written.
+      '';
+    };
+
     live = lib.mkOption {
       type = lib.types.bool;
       default = false;

@@ -82,7 +82,7 @@ QuickPanel {
     aside: Switch {
         checked: Networking.wifiEnabled
         enabled: Networking.wifiHardwareEnabled && root.wifi !== null
-        onToggled: Networking.wifiEnabled = checked
+        onToggled: { Sounds.switched(checked); Networking.wifiEnabled = checked }
     }
 
     QuickHint {
@@ -207,6 +207,7 @@ QuickPanel {
             checked: root.tailnet
             enabled: !setTailnet.running
             onToggled: {
+                Sounds.switched(checked)
                 root.tailnet = checked
                 setTailnet.command = ["strix-tailnet", checked ? "on" : "off"]
                 setTailnet.running = true

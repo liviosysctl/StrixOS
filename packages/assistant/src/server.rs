@@ -49,11 +49,18 @@ impl State {
                 *slot = Some(n.clone());
                 Ok(n.access)
             }
-            Err(e) => {
+            // Only a refresh token the server refuses ends the sign-in. Without an answer (the
+            // network not up yet after a start, the server down) it stays, and the next call
+            // tries again: forgetting it there signed Livio out at every other start.
+            Err(e) if e.rejected => {
                 *slot = None;
                 auth::forget();
-                Err(format!("signed out ({e}); run `glados login`"))
+                Err(format!("signed out ({}); run `glados login`", e.message))
             }
+            Err(e) => Err(format!(
+                "the sign-in server does not answer ({})",
+                e.message
+            )),
         }
     }
 
@@ -320,10 +327,15 @@ impl State {
                 let id = p.get("id").and_then(Value::as_i64).ok_or("ack needs id")?;
                 self.app("POST", &format!("/messages/{id}/ack"), &[], None)
             }
-            // Desktop 0: the plates of the board, and waking the PC (from another machine)
+            // Aperture: the plates of the board, and the facility (every machine of the inventory
+            // with what the monitoring says about it)
             "board" => self.app("GET", "/board", &[], None),
+            "homelab" => self.app("GET", "/homelab/assets", &[], None),
             "board_remove" => {
-                let id = p.get("id").and_then(Value::as_i64).ok_or("board_remove needs id")?;
+                let id = p
+                    .get("id")
+                    .and_then(Value::as_i64)
+                    .ok_or("board_remove needs id")?;
                 self.app("DELETE", &format!("/board/{id}"), &[], None)
             }
             "search" => self.app(
@@ -404,9 +416,24 @@ fn watch_messages(state: Arc<State>) {
                         } else {
                             "normal"
                         };
-                        let _ = std::process::Command::new("notify-send")
-                            .args(["--app-name", "GLaDOS", "--urgency", urgency, &title, &body])
-                            .status();
+                        // The shell shows the face of who sent it (Staff.qml reads the hint);
+                        // other readers get the portrait as the icon where one is installed
+                        let channel = m["channel"].as_str().unwrap_or("glados");
+                        let mut cmd = std::process::Command::new("notify-send");
+                        cmd.args(["--app-name", "GLaDOS", "--urgency", urgency]);
+                        cmd.arg(format!("--hint=string:x-strix-staff:{channel}"));
+                        if let Some(icon) = std::env::var_os("XDG_DATA_HOME")
+                            .map(std::path::PathBuf::from)
+                            .or_else(|| {
+                                std::env::var_os("HOME")
+                                    .map(|h| std::path::PathBuf::from(h).join(".local/share"))
+                            })
+                            .map(|d| d.join("strix/icons").join(format!("{channel}.png")))
+                            .filter(|p| p.is_file())
+                        {
+                            cmd.arg(format!("--icon={}", icon.display()));
+                        }
+                        let _ = cmd.args([&title, &body]).status();
                     }
                 }
                 if let Some(n) = newest.or(seen.or(Some(0))) {

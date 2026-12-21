@@ -35,7 +35,12 @@ rustPlatform.buildRustPackage {
     makeWrapper $out/bin/.assistant $out/bin/${branding.id}-assistant \
       --inherit-argv0 \
       --set-default ASSISTANT_ID ${branding.id} \
-      --prefix PATH : ${lib.makeBinPath [ libnotify wtype ]}
+      --prefix PATH : ${
+        lib.makeBinPath [
+          libnotify
+          wtype
+        ]
+      }
     makeWrapper $out/bin/.assistant $out/bin/glados \
       --inherit-argv0 \
       --set-default ASSISTANT_ID ${branding.id} \
