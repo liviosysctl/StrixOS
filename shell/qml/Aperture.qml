@@ -50,7 +50,7 @@ Scope {
     Binding { target: ApVoice; property: "enabled"; value: Desktop.voice }
     // The voices are ready before the first line: at the start, and whenever the sheet opens
     Component.onCompleted: { ApVoice.warm(); ApStage.wave = 0 }
-    onOpenChanged: if (open) ApVoice.warm()
+    onOpenChanged: { if (open) ApVoice.warm(); else ApStage.wave = 0 }
     Connections {
         target: ApStage
         // The closing ding and the voices and steps of Atlas and P-body are only the game's:
@@ -120,6 +120,9 @@ Scope {
         running: root.open && root.drop >= 0.999 && ApStage.wave < 4
         onTriggered: ApStage.wave += 1
     }
+    // They go as soon as the sheet starts to leave, while its window is still shown: Qt Quick 3D
+    // crashes when a texture drawn from an item is made or destroyed in a hidden window
+    // (onOpenChanged above)
     Connections {
         target: presence
         function onPresentChanged() { if (!presence.present) ApStage.wave = 0 }
