@@ -213,8 +213,12 @@ Item {
             anchors.centerIn: parent
             width: face.size * 1.16
             height: width
-            active: face.live && face.isCore && root.ap.coreModel !== ""
+            active: face.live && face.isCore && root.ap.coreModel !== "" && ApStage.wave >= 3
             visible: face.solid
+            opacity: status === Loader.Ready ? 1 : 0
+            scale: status === Loader.Ready ? 1 : 0.94
+            Behavior on opacity { NumberAnimation { duration: 380; easing.type: Easing.OutCubic } }
+            Behavior on scale { NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
             // Qt Quick 3D may be missing: then the icon below stays
             source: active ? Qt.resolvedUrl("ApCore3D.qml") : ""
             onLoaded: { item.portrait = true; item.model = root.ap.coreModel }
@@ -358,16 +362,22 @@ Item {
             Loader {
                 id: corridor
                 readonly property real room: root.detail ? ApStyle.px(250) : todo.height - list.y - list.height - ApStyle.px(6)
-                active: room >= ApStyle.px(96)
-                visible: active
+                readonly property bool fits: room >= ApStyle.px(96)
+                active: fits && ApStage.wave >= 4
+                visible: fits
+                opacity: status === Loader.Ready ? 1 : 0
+                scale: status === Loader.Ready ? 1 : 0.94
+                Behavior on opacity { NumberAnimation { duration: 380; easing.type: Easing.OutCubic } }
+                Behavior on scale { NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
                 x: root.detail ? todo.width * 5 / 8 + ApStyle.px(24) : 0
                 y: root.detail ? list.y : todo.height - height
-                height: active ? (root.detail ? width * 168 / 446 : Math.min(room, ApStyle.px(196), todo.width * 168 / 446)) : 0
+                height: fits ? (root.detail ? width * 168 / 446 : Math.min(room, ApStyle.px(196), todo.width * 168 / 446)) : 0
                 width: root.detail ? todo.width * 3 / 8 - ApStyle.px(24) : Math.min(todo.width, height * 446 / 168)
                 // Qt Quick 3D may be missing: then the list stands alone
                 source: active ? Qt.resolvedUrl("ApProp3D.qml") : ""
                 onLoaded: item.kind = "door"
             }
+            ApGhost { x: corridor.x; y: corridor.y; width: corridor.width; height: corridor.height; waiting: corridor.fits && corridor.status !== Loader.Ready }
             Binding { target: corridor.item; property: "open"; value: todo.open; when: corridor.status === Loader.Ready }
             Binding { target: corridor.item; property: "manned"; value: root.ap.signedIn; when: corridor.status === Loader.Ready }
             Binding { target: corridor.item; property: "live"; value: root.ap.open; when: corridor.status === Loader.Ready }
@@ -424,14 +434,20 @@ Item {
                 id: rail
                 // In the detail it runs across the whole width
                 readonly property real room: root.detail ? day.width * 150 / 446 : day.height - head.y - head.height - ApStyle.px(10) - ApStyle.px(24)
-                active: room >= ApStyle.px(70)
-                visible: active
+                readonly property bool fits: room >= ApStyle.px(70)
+                active: fits && ApStage.wave >= 4
+                visible: fits
+                opacity: status === Loader.Ready ? 1 : 0
+                scale: status === Loader.Ready ? 1 : 0.94
+                Behavior on opacity { NumberAnimation { duration: 380; easing.type: Easing.OutCubic } }
+                Behavior on scale { NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
                 y: head.y + head.height + ApStyle.px(10)
                 width: root.detail ? day.width : Math.min(day.width, ApStyle.px(700))
-                height: active ? Math.min(room, width * 150 / 446) : 0
+                height: fits ? Math.min(room, width * 150 / 446) : 0
                 source: active ? Qt.resolvedUrl("ApProp3D.qml") : ""
                 onLoaded: item.kind = "rail"
             }
+            ApGhost { x: rail.x; y: rail.y; width: rail.width; height: rail.height; waiting: rail.fits && rail.status !== Loader.Ready }
             Binding { target: rail.item; property: "dayFrom"; value: day.from; when: rail.status === Loader.Ready }
             Binding { target: rail.item; property: "dayTo"; value: day.to; when: rail.status === Loader.Ready }
             Binding { target: rail.item; property: "hour"; value: day.nowAt; when: rail.status === Loader.Ready }
@@ -546,9 +562,15 @@ Item {
                 width: Math.min(stack.width * 0.56, height * 215 / 312)
                 x: stack.width - width
                 // Qt Quick 3D may be missing: then the three figures stand alone
-                source: Qt.resolvedUrl("ApProp3D.qml")
+                active: ApStage.wave >= 4
+                source: active ? Qt.resolvedUrl("ApProp3D.qml") : ""
+                opacity: status === Loader.Ready ? 1 : 0
+                scale: status === Loader.Ready ? 1 : 0.94
+                Behavior on opacity { NumberAnimation { duration: 380; easing.type: Easing.OutCubic } }
+                Behavior on scale { NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
                 onLoaded: item.kind = "machine"
             }
+            ApGhost { x: picture.x; y: picture.y; width: picture.width; height: picture.height; waiting: picture.status !== Loader.Ready }
             Binding { target: picture.item; property: "shares"; value: stack.parts.map(p => p.value); when: stack.solid }
             Binding { target: picture.item; property: "live"; value: root.ap.open; when: stack.solid }
             // The detail: what stands behind the three figures, as a list beside the picture

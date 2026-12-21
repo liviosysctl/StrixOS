@@ -110,6 +110,21 @@ Scope {
         }
     }
 
+    // The figures come once the sheet stands, one after the other, so it comes down without a
+    // stall (ApStage.wave, ApGhost); they go when it has gone, and leave the graphics card free
+    Component.onCompleted: ApStage.wave = 0
+    Timer {
+        id: waves
+        interval: 140
+        repeat: true
+        running: root.open && root.drop >= 0.999 && ApStage.wave < 4
+        onTriggered: ApStage.wave += 1
+    }
+    Connections {
+        target: presence
+        function onPresentChanged() { if (!presence.present) ApStage.wave = 0 }
+    }
+
     HyprlandFocusGrab {
         windows: [overlay]
         active: root.open

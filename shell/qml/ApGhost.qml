@@ -1,0 +1,54 @@
+// The place of a figure in three dimensions while it is still coming: a pale plate on the slide
+// (or a disc, for a figure that hangs: GLaDOS, a core) with a band of light that runs slowly
+// across it. The sheet comes down with these alone, so the slide moves without a stall; the
+// figures are loaded one after the other once it stands (ApStage.wave) and come in over their
+// ghost, which then fades.
+import QtQuick
+
+Item {
+    id: ghost
+    /// The figure should be there and is not yet
+    property bool waiting: false
+    /// A disc instead of a plate
+    property bool round: false
+    visible: opacity > 0.01
+    opacity: waiting ? 1 : 0
+    Behavior on opacity { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+
+    Rectangle {
+        id: plate
+        anchors.centerIn: parent
+        width: ghost.round ? Math.min(ghost.width, ghost.height) * 0.62 : ghost.width
+        height: ghost.round ? width : ghost.height
+        radius: ghost.round ? width / 2 : 0
+        color: ApStyle.alpha(ApStyle.ink, 0.045)
+        clip: true
+        // A disc breathes instead: the band would show past its round edge
+        SequentialAnimation on opacity {
+            running: ghost.visible && ghost.round
+            loops: Animation.Infinite
+            NumberAnimation { to: 0.45; duration: 700; easing.type: Easing.InOutSine }
+            NumberAnimation { to: 1; duration: 700; easing.type: Easing.InOutSine }
+        }
+        Rectangle {
+            id: band
+            visible: !ghost.round
+            width: plate.width * 0.45
+            height: plate.height
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0) }
+                GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, 0.45) }
+                GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0) }
+            }
+            NumberAnimation on x {
+                running: ghost.visible && !ghost.round
+                loops: Animation.Infinite
+                from: -band.width
+                to: plate.width
+                duration: 1400
+                easing.type: Easing.InOutSine
+            }
+        }
+    }
+}

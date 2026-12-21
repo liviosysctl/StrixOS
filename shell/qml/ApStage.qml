@@ -53,6 +53,11 @@ Singleton {
     property var cards: []
     /// { label, kind, machine }
     property var load: null
+    /// How many of the sheet's figures in three dimensions may be there: Aperture counts it up one
+    /// by one once the sheet stands, and back to nothing when it has gone (ApGhost stands in
+    /// meanwhile). 1 GLaDOS, 2 the building, 3 the core of the staff note, 4 the small pictures
+    /// of the notes. Without Aperture (the rig) all at once.
+    property int wave: 9
     /// The kind of a wait by the words of its label, for a load that does not say its kind
     function loadKind(label) {
         const t = String(label || "").toLowerCase()

@@ -672,11 +672,16 @@ Item {
         width: glados.width
         height: glados.height
         z: 27
+        ApGhost { anchors.fill: parent; round: true; waiting: sheet.gladosModel !== "" && three.status !== Loader.Ready }
         Loader {
             id: three
             anchors.fill: parent
-            active: sheet.gladosModel !== ""
+            active: sheet.gladosModel !== "" && ApStage.wave >= 1
             visible: glados.figure
+            opacity: status === Loader.Ready ? 1 : 0
+            scale: status === Loader.Ready ? 1 : 0.94
+            Behavior on opacity { NumberAnimation { duration: 380; easing.type: Easing.OutCubic } }
+            Behavior on scale { NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
             // Qt Quick 3D may be missing: then this fails and the lens stays
             source: active ? Qt.resolvedUrl("ApGlados.qml") : ""
             onLoaded: item.model = sheet.gladosModel
@@ -737,7 +742,8 @@ Item {
 
             Item {
                 id: lens
-                visible: !glados.figure
+                // While her figure is still coming its ghost stands there instead
+                visible: !glados.figure && (sheet.gladosModel === "" || three.status === Loader.Error)
                 readonly property real leanX: (glados.look.x) * ApStyle.px(7)
                 readonly property real leanY: (glados.look.y - 0.3) * ApStyle.px(7)
                 property real atX: leanX

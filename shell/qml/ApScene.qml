@@ -111,6 +111,11 @@ Item {
     /// The picture in three dimensions (ApScene3D), where Qt Quick 3D is there; else the
     /// building is drawn here, in lines
     readonly property bool solid: three.status === Loader.Ready
+    /// The building in three dimensions is not only loaded but drawn: its first frames take a
+    /// moment after loading, and the ghost stays until then
+    property bool shown: false
+    onSolidChanged: if (solid) firstFrames.restart(); else { firstFrames.stop(); shown = false }
+    Timer { id: firstFrames; interval: 450; onTriggered: scene.shown = true }
     // How a point of the building falls on the picture: a unit to the right and down the
     // picture for each unit along u, along v and up. The picture in three dimensions is seen
     // at the true angle of the isometric view, the drawing at the flatter one of 2 to 1.
@@ -262,14 +267,33 @@ Item {
     Loader {
         id: three
         anchors.fill: parent
-        // Qt Quick 3D may be missing: then this fails and the drawing below stays
-        Component.onCompleted: setSource(Qt.resolvedUrl("ApScene3D.qml"), { scene: scene })
+        // Once the sheet stands (ApStage.wave). Qt Quick 3D may be missing: then this fails and
+        // the drawing below stays
+        readonly property bool wanted: ApStage.wave >= 2
+        onWantedChanged: setSource(wanted ? Qt.resolvedUrl("ApScene3D.qml") : "", { scene: scene })
+        Component.onCompleted: if (wanted) setSource(Qt.resolvedUrl("ApScene3D.qml"), { scene: scene })
+        opacity: scene.shown ? 1 : 0
+        scale: scene.shown ? 1 : 0.94
+        Behavior on opacity { NumberAnimation { duration: 380; easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
     }
 
     Canvas {
         id: canvas
         anchors.fill: parent
-        visible: !scene.solid
+        // Without Qt Quick 3D the building as drawn; while the 3D one is still coming, the same
+        // drawing as its ghost, faint and breathing
+        visible: !scene.shown
+        onVisibleChanged: if (visible) requestPaint()
+        readonly property bool ghost: three.status !== Loader.Error
+        opacity: ghost ? breath : 1
+        property real breath: 0.3
+        SequentialAnimation on breath {
+            running: canvas.visible && canvas.ghost
+            loops: Animation.Infinite
+            NumberAnimation { to: 0.16; duration: 800; easing.type: Easing.InOutSine }
+            NumberAnimation { to: 0.3; duration: 800; easing.type: Easing.InOutSine }
+        }
         onPaint: {
             const ctx = getContext("2d")
             ctx.reset()
@@ -644,7 +668,8 @@ Item {
             readonly property point foot: scene.at(modelData.u + 0.5, modelData.v + 0.5, 0)
             // The stage speaks of this very machine: its own note stands there then
             readonly property string marked: mark.cue !== null && mark.box !== null ? ((mark.box.asset.data && mark.box.asset.data.name) || mark.box.asset.title || "") : ""
-            opacity: marked !== "" && marked === name ? 0 : 1
+            // Not before the building stands: its place is the building's
+            opacity: (marked !== "" && marked === name) || !scene.shown ? 0 : 1
             Behavior on opacity { NumberAnimation { duration: 200 } }
             Rectangle {
                 id: alarm
