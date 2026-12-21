@@ -1,7 +1,9 @@
-// A note of the slide as the investment slides write theirs: its first words heavy and slanted,
-// and the text running on after them in the plain face, on the same line. What is wrong
-// follows in orange.
-//   ApNote { lead: "Seven to-dos"; said: "stand between you and the way out."; alarm: "One is overdue." }
+// A note of the slide as the investment slides write theirs: its first words in the bold
+// condensed face, slanted and a size larger, and the text running on after them in the face that
+// is read, upright, on the same line. What is wrong follows, bold and slanted in the ink (orange
+// is kept for the machine that is down). Its lines are never longer than a reader takes in
+// (`measure`), and the last never holds one word alone.
+//   ApNote { lead: "7 to-dos"; said: "stand between you and the way out."; alarm: "One is overdue." }
 import QtQuick
 
 Text {
@@ -12,26 +14,41 @@ Text {
     property string said: ""
     /// What is wrong, after that
     property string alarm: ""
-    /// The colour of the first words
+    /// The colour of the first words, and of what is wrong
     property color tone: ApStyle.ink
-    property real leadSize: 36
-    property real size: 19
+    property color alarmTone: ApStyle.ink
+    property real leadSize: 24
+    property real size: 17
+    /// The longest line, in units: about 45 letters of the face that is read
+    readonly property real measure: ApStyle.px(size * 20)
 
-    function plain(s) { return ApStyle.whole(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") }
+    function plain(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") }
     function hex(c) {
         const two = v => Math.round(v * 255).toString(16).padStart(2, "0")
         return "#" + two(c.r) + two(c.g) + two(c.b)
     }
+    /// The words after the first ones, the last two of them held together
+    readonly property string after: {
+        const all = [said, alarm].filter(s => s !== "")
+        return all.length === 0 ? "" : ApStyle.unwidowed(all.join("\u0001"))
+    }
 
     textFormat: Text.RichText
     wrapMode: Text.WordWrap
-    color: ApStyle.ink
+    color: ApStyle.inkSoft
     font.family: ApStyle.sans
     font.pixelSize: Math.round(ApStyle.px(size))
-    font.variableAxes: ({ "wdth": ApStyle.plain })
-    lineHeight: 1.1
+    font.variableAxes: ApStyle.univers ? ({}) : ({ "wdth": ApStyle.plain })
+    // About one and a quarter of the size, as the slides set their notes (the faces of the
+    // game keep about one and a half)
+    lineHeight: ApStyle.univers ? 0.86 : 1.1
     renderType: Text.NativeRendering
-    text: "<span style=\"font-size:" + Math.round(ApStyle.px(leadSize)) + "px; font-weight:700; font-style:italic; color:" + hex(tone) + "\">"
-        + plain(lead) + "</span>" + (said !== "" ? "&nbsp;&nbsp;" + plain(said) : "")
-        + (alarm !== "" ? (said !== "" ? " " : "&nbsp;&nbsp;") + "<span style=\"font-weight:700; color:" + hex(ApStyle.orangeText) + "\">" + plain(alarm) + "</span>" : "")
+    text: {
+        const parts = after.split("\u0001")
+        const said = note.said !== "" ? parts[0] : ""
+        const alarm = note.alarm !== "" ? parts[parts.length - 1] : ""
+        return "<span style=\"font-size:" + Math.round(ApStyle.px(leadSize)) + "px; font-weight:700; font-style:italic; color:" + hex(tone) + "\">"
+            + plain(ApStyle.whole(lead)).replace(/ /g, "&nbsp;") + "</span>" + (said !== "" ? "&nbsp; " + plain(said) : "")
+            + (alarm !== "" ? (said !== "" ? " " : "&nbsp; ") + "<span style=\"font-weight:700; font-style:italic; color:" + hex(alarmTone) + "\">" + plain(alarm) + "</span>" : "")
+    }
 }

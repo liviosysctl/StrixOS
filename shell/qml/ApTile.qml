@@ -6,6 +6,7 @@
 // the lower right sets the size. Held, it goes from cell to cell under the pointer, always
 // where it would land, while the others make room; nothing moves by accident outside arranging.
 import QtQuick
+import QtQuick.Shapes
 import Aperture
 import "ApGrid.js" as Grid
 
@@ -56,18 +57,45 @@ Item {
     Behavior on width { NumberAnimation { duration: tile.held ? 110 : 240; easing.type: Easing.OutCubic } }
     Behavior on height { NumberAnimation { duration: tile.held ? 110 : 240; easing.type: Easing.OutCubic } }
 
-    // The plate it stands on
-    Rectangle {
+    // What it takes, while arranging: a dashed outline of its cells with a small square at each
+    // corner to take it by, as a drawing marks what may be moved; solid and blue while it is
+    // held. A note stands on the slide as it is: there is nothing behind its words
+    Item {
         id: plate
         anchors.fill: parent
-        // A note stands on the slide as it is; only while arranging it shows what it takes, on
-        // paper above the lines of the grid, so no line runs through its words
         opacity: tile.editing ? 1 : 0
         visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
-        color: ApStyle.alpha(ApStyle.plate, 0.85)
-        border.width: tile.held ? ApStyle.leader : ApStyle.line
-        border.color: tile.held ? ApStyle.orange : ApStyle.edge
+        readonly property real pen: tile.held ? Math.max(1, Math.round(2 * ApStyle.u)) : ApStyle.line
+        readonly property color ink: tile.held ? ApStyle.blue : ApStyle.alpha(ApStyle.rule, 0.55)
+        Shape {
+            anchors.fill: parent
+            preferredRendererType: Shape.GeometryRenderer
+            ShapePath {
+                strokeColor: plate.ink
+                strokeWidth: plate.pen
+                fillColor: "transparent"
+                strokeStyle: tile.held ? ShapePath.SolidLine : ShapePath.DashLine
+                dashPattern: [6, 4]
+                capStyle: ShapePath.FlatCap
+                startX: plate.pen / 2; startY: plate.pen / 2
+                PathLine { x: plate.width - plate.pen / 2; y: plate.pen / 2 }
+                PathLine { x: plate.width - plate.pen / 2; y: plate.height - plate.pen / 2 }
+                PathLine { x: plate.pen / 2; y: plate.height - plate.pen / 2 }
+                PathLine { x: plate.pen / 2; y: plate.pen / 2 }
+            }
+        }
+        Repeater {
+            model: 4
+            Rectangle {
+                required property int index
+                width: ApStyle.px(7)
+                height: width
+                x: (index % 2 === 0 ? 0 : plate.width) - width / 2
+                y: (index < 2 ? 0 : plate.height) - height / 2
+                color: tile.held ? ApStyle.blue : ApStyle.rule
+            }
+        }
     }
 
     // What it says stands 14 units inside its cells on every side
@@ -88,20 +116,19 @@ Item {
         enabled: !tile.editing
         onExpand: tile.expand()
     }
-    // Arranging: the key that takes it off the slide, on the upper line of its frame at the
-    // right end, where it covers none of its words
+    // Arranging: the word that takes it off the slide, outside its upper right corner, where it
+    // covers none of its words; in the first row, where the bezel is, just inside it
     ApButton {
         z: 3
         opacity: tile.editing ? 1 : 0
         visible: opacity > 0
-        // The cross comes in over the last 80 ms of the plate
+        // The word comes in over the last 80 ms of the outline
         Behavior on opacity { SequentialAnimation { PauseAnimation { duration: tile.editing ? 160 : 0 } NumberAnimation { duration: 80 } } }
-        x: parent.width - width - ApStyle.px(4)
-        y: ApStyle.px(4)
-        width: ApStyle.px(26)
-        height: width
-        bare: true
-        symbol: "x"
+        readonly property bool inside: tile.place.y === 0
+        x: parent.width - width - (inside ? ApStyle.px(10) : -ApStyle.px(2))
+        y: inside ? ApStyle.px(6) : -height - ApStyle.px(1)
+        size: 14
+        text: "Remove"
         onClicked: tile.remove()
     }
 
@@ -125,16 +152,6 @@ Item {
         width: ApStyle.px(26)
         height: width
         anchors { right: parent.right; bottom: parent.bottom }
-        Repeater {
-            model: 3
-            Rectangle {
-                required property int index
-                anchors { right: parent.right; bottom: parent.bottom; rightMargin: ApStyle.px(7); bottomMargin: ApStyle.px(7) + index * ApStyle.px(5) }
-                width: ApStyle.px(14) - index * ApStyle.px(5)
-                height: ApStyle.line
-                color: ApStyle.inkFaint
-            }
-        }
         HoverHandler { cursorShape: Qt.SizeFDiagCursor }
         DragHandler {
             id: sizeDrag

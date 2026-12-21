@@ -1,11 +1,12 @@
 // A tile of a sign of the test chambers, on the slide of Aperture: a square with a pictogram of
 // the design system (Pictograms), a symbol (Symbols) or a figure on it. As the chamber signs
-// light what applies and leave the rest pale, its lamps are told apart by form before colour:
+// light what applies and leave the rest dim, its lamps are told apart by form before colour:
 //   lit    a pale plate with a fine line, the drawing dark: it applies
-//   plain  a dark line around it, the drawing dark: it is there and waits for you
-//   off    no plate, the drawing faint: it does not apply
+//   plain  a fine dark line around it, the drawing dark: it is there and waits for you
+//   off    no plate, a faint line, the drawing faint: it does not apply
 //   alert  an orange plate, the drawing dark: it needs you
-//   done   a dark plate, the drawing pale: it is done (only for a moment, before it goes)
+//   now    a blue plate, the drawing pale: it is happening now
+//   done   a slate plate, the drawing pale: it is done (only for a moment, before it goes)
 //   ApIcon { pictogram: "development"; lamp: "lit" }   ApIcon { text: "3"; lamp: "plain" }
 import QtQuick
 import QtQuick.Shapes
@@ -20,14 +21,14 @@ Rectangle {
     property string lamp: "plain"
     property real size: ApStyle.px(24)
 
-    readonly property color drawing: lamp === "done" ? ApStyle.paper : lamp === "off" ? ApStyle.alpha(ApStyle.ink, 0.38) : ApStyle.ink
+    readonly property color drawing: lamp === "done" || lamp === "now" ? ApStyle.paper : lamp === "off" ? ApStyle.alpha(ApStyle.ink, 0.4) : ApStyle.ink
 
     width: size
     height: size
-    color: lamp === "lit" ? ApStyle.paper : lamp === "alert" ? ApStyle.orange : lamp === "done" ? ApStyle.ink
-        : lamp === "plain" ? ApStyle.alpha(ApStyle.paper, 0.55) : "transparent"
-    border.width: lamp === "plain" ? Math.max(1, Math.round(size / 14)) : lamp === "alert" || lamp === "done" ? 0 : ApStyle.line
-    border.color: lamp === "plain" ? ApStyle.ink : lamp === "off" ? ApStyle.alpha(ApStyle.ink, 0.22) : ApStyle.hair
+    color: lamp === "lit" ? ApStyle.plate : lamp === "alert" ? ApStyle.orange : lamp === "now" ? ApStyle.blue : lamp === "done" ? ApStyle.slate
+        : lamp === "plain" ? ApStyle.alpha(ApStyle.plate, 0.5) : "transparent"
+    border.width: lamp === "alert" || lamp === "done" || lamp === "now" ? 0 : ApStyle.line
+    border.color: lamp === "plain" ? ApStyle.alpha(ApStyle.ink, 0.7) : lamp === "off" ? ApStyle.alpha(ApStyle.ink, 0.2) : ApStyle.hair
     Behavior on color { ColorAnimation { duration: 160 } }
 
     // A pictogram takes five eighths of the tile, as on the signs
@@ -60,7 +61,7 @@ Rectangle {
         visible: tile.text !== "" && tile.pictogram === "" && tile.symbol === ""
         anchors.centerIn: parent
         kind: "code"
-        size: Math.max(10, tile.size / ApStyle.u * 0.58)
+        size: Math.max(10, tile.size / ApStyle.u * 0.62)
         font.weight: Font.Bold
         elide: Text.ElideNone
         color: tile.drawing

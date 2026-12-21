@@ -31,6 +31,36 @@ Item {
             : Grid.label(scene.grid, from, w, h, scene.taken.concat(keep, more || []), scene.bounds, { rise: ApStyle.px(40) })
         return Qt.rect(at.x - scene.x, at.y - scene.y, at.width, at.height)
     }
+    /// A place for a note straight over a point of the drawing, above the building, clear of it,
+    /// of the notes of the slide and of `more`, with the point under its words, so that its
+    /// leader drops straight from under them; or, with `under`, straight below the building, the
+    /// leader rising to the point. Null where there is none.
+    function over(p, w, h, more, under) {
+        if (!scene.arrangement || !scene.grid || scene.plan.rooms.length === 0) return null
+        // The building as the box it stands in, from under its floor to the tops of its walls
+        const corners = []
+        for (const u of [0, scene.plan.maxU]) for (const v of [0, scene.plan.maxV]) for (const z of [-scene.baseH, scene.wallH]) {
+            const c = scene.at(u, v, z)
+            corners.push({ x: scene.x + c.x, y: scene.y + c.y })
+        }
+        const house = Grid.hull(corners)
+        const all = scene.taken.concat(more || [])
+        const gap = ApStyle.px(14), b = scene.bounds
+        // The leader drops from under its words, anywhere between their first and their last
+        const xs = []
+        for (let f = 0; f <= 1; f += 0.25) xs.push(scene.x + p.x - ApStyle.px(10) - f * (w - ApStyle.px(20)))
+        xs.splice(0, xs.length, ...xs.filter(x => x >= b.x && x + w <= b.x + b.width))
+        // The lowest place that is free, nearest to the point
+        const step = ApStyle.px(6) * (under ? 1 : -1)
+        for (let y = scene.y + p.y + (under ? ApStyle.px(30) : -h - ApStyle.px(30)); y >= b.y && y + h <= b.y + b.height; y += step)
+            for (const x of xs) {
+                const r = { x: x, y: y, width: w, height: h }
+                const box = [{ x: x - gap, y: y - gap }, { x: x + w + gap, y: y - gap }, { x: x + w + gap, y: y + h + gap }, { x: x - gap, y: y + h + gap }]
+                if (Grid.convexMeet(box, house) || all.some(t => Grid.meets(t, r, gap))) continue
+                return Qt.rect(x - scene.x, y - scene.y, w, h)
+            }
+        return null
+    }
     /// The notes at machines as they stand now, in the slide's coordinates, for the sheet's log
     readonly property var notes: {
         const out = []
@@ -95,7 +125,7 @@ Item {
     onQuietChanged: if (quiet) scene.pointed = null
     /// Where the leaders of the notes begin: [{ kind, x, y }], in the coordinates of the slide
     /// (of what this stands in). Each runs level out of its note and then straight to the
-    /// place `marks` names for its kind, where a dot ends it.
+    /// place `marks` names for its kind, and ends there. A note far from its place gets none.
     property var leaders: []
     /// The turret rides past now
     signal rideNow()
@@ -220,24 +250,29 @@ Item {
         const mine = boxes.find(b => scene.machine !== "" && ("DEG-" + scene.short(b.asset)).toUpperCase() === scene.machine.toUpperCase()) || boxes[boxes.length - 1]
         const cores = plan.rooms.find(r => r.net === "aperture") || plan.rooms[0]
         const first = plan.rooms[0]
+        // The staff note points at an employee along the conveyor, where they stand about
+        // before their room (ApScene3D): the one nearest to the note
+        const workers = plan.rooms.map((r, i) => ({ r: r, i: i })).filter(o => !o.r.chamber && o.r.row === plan.rows - 1)
+            .map(o => scene.at(o.r.u + o.r.w * (0.3 + 0.4 * ((o.i * 7) % 3) / 2), o.r.v + scene.deep + 0.45 + 0.3 * (o.i % 2), 0.75))
         return {
             system: mine.top,
             facility: scene.at(first.u + first.w * 0.3, first.v, scene.wallH),
-            staff: scene.at(cores.u + cores.w / 2, cores.v + scene.deep, 0)
+            staff: workers.length > 0 ? workers : scene.at(cores.u + cores.w / 2, cores.v + scene.deep, 0)
         }
     }
 
     property var pointed: null
 
-    // A leader from a point to a note in two pieces, up or down and then across, solid or dotted
+    // A leader from a point to a note in two pieces, up or down and then across, solid or dotted:
+    // thin and in the slate of the ink, as the slides draw theirs
     component Leader: Item {
         id: lead
         property point from
         property rect to
-        property color color: ApStyle.orange
+        property color color: ApStyle.rule
         property bool dotted: false
         readonly property var path: Grid.leader({ x: from.x, y: from.y }, { x: to.x, y: to.y, width: to.width, height: to.height })
-        readonly property real dot: ApStyle.px(4)
+        readonly property real dot: Math.max(1, Math.round(2 * ApStyle.u))
         Repeater {
             model: lead.dotted ? 0 : 2
             Rectangle {
@@ -248,17 +283,18 @@ Item {
                 y: Math.min(a.y, b.y) - (a.y === b.y ? height / 2 : 0)
                 width: a.x === b.x ? ApStyle.leader : Math.abs(b.x - a.x)
                 height: a.y === b.y ? ApStyle.leader : Math.abs(b.y - a.y)
+                antialiasing: true
                 color: lead.color
             }
         }
-        // Dotted: a dot every two of its widths along both pieces
+        // Dotted: a dot every three of its widths along both pieces
         readonly property real up: Math.abs(path.corner.y - from.y)
         readonly property real across: Math.abs(path.end.x - path.corner.x)
         Repeater {
-            model: lead.dotted ? Math.floor((lead.up + lead.across) / (2 * lead.dot)) : 0
+            model: lead.dotted ? Math.floor((lead.up + lead.across) / (3 * lead.dot)) : 0
             Rectangle {
                 required property int index
-                readonly property real at: index * 2 * lead.dot
+                readonly property real at: index * 3 * lead.dot
                 readonly property bool first: at < lead.up
                 x: (first ? lead.from.x : lead.path.corner.x + Math.sign(lead.path.end.x - lead.path.corner.x) * (at - lead.up)) - width / 2
                 y: (first ? lead.from.y + Math.sign(lead.path.corner.y - lead.from.y) * at : lead.path.corner.y) - height / 2
@@ -385,9 +421,9 @@ Item {
                     ctx.transform(0.866, 0.5, 0, 1, D.x, D.y)
                     ctx.fillStyle = st === "down" ? "#a34400" : st === "up" ? ink : "rgba(0,0,0,0.45)"
                     ctx.textAlign = "center"
-                    ctx.font = "italic bold " + Math.max(7, Math.round(k * 0.3)) + "px " + ApStyle.sans
+                    ctx.font = "italic bold " + Math.max(7, Math.round(k * 0.3)) + "px '" + ApStyle.sans + "'"
                     ctx.fillText(parts[0] || "", k * 0.58, k * 0.46)
-                    ctx.font = Math.max(6, Math.round(k * 0.24)) + "px " + ApStyle.mono
+                    ctx.font = Math.max(6, Math.round(k * 0.24)) + "px '" + ApStyle.mono + "'"
                     ctx.fillText(parts.slice(1).join("-"), k * 0.58, k * 0.78)
                     ctx.restore()
                 })
@@ -396,7 +432,7 @@ Item {
                 const n = P(u0 + 0.15, v1, 0)
                 ctx.transform(0.866, 0.5, 0, 1, n.x, n.y)
                 ctx.fillStyle = ink
-                ctx.font = "italic bold " + Math.max(8, Math.round(k * 0.3)) + "px " + ApStyle.sans
+                ctx.font = "italic bold " + Math.max(8, Math.round(k * 0.3)) + "px '" + ApStyle.sans + "'"
                 ctx.textAlign = "left"
                 ctx.fillText(r.net, 0, k * 0.42)
                 ctx.restore()
@@ -431,17 +467,17 @@ Item {
         visible: !!box
         x: box ? Math.max(0, Math.min(scene.width - width, box.top.x - width / 2)) : 0
         y: box ? box.top.y - height - scene.plan.k * 0.7 : 0
-        width: said.width + ApStyle.px(24)
-        height: said.height + ApStyle.px(16)
-        color: "#2b2e31"
+        width: said.width + ApStyle.px(22)
+        height: said.height + ApStyle.px(14)
+        color: ApStyle.slateGlass
         Column {
             id: said
             anchors.centerIn: parent
-            spacing: ApStyle.px(2)
-            ApText { kind: "title"; size: 13; color: "#ffffff"; text: scene.pointed ? ((scene.pointed.data && scene.pointed.data.name) || scene.pointed.title || "") : "" }
+            spacing: ApStyle.px(1)
+            ApText { kind: "title"; color: ApStyle.pale; text: scene.pointed ? ((scene.pointed.data && scene.pointed.data.name) || scene.pointed.title || "") : "" }
             ApText {
-                kind: "small"
-                color: "#d4d8db"
+                kind: "legal"
+                color: ApStyle.paleSoft
                 text: {
                     const a = scene.pointed
                     if (!a) return ""
@@ -482,11 +518,18 @@ Item {
         }
         NumberAnimation { id: reachTo; target: lines; property: "reach" }
         /// Each leader as its three points: from the note, the corner, the place
+        /// The longest leader: a note further from its place than this gets none, and the
+        /// place says what it is about by itself
+        readonly property real reachMost: scene.grid ? 4.5 * scene.grid.pitchY : ApStyle.px(560)
         readonly property var routes: {
             const out = []
             for (const a of kept) {
-                const to = scene.marks[a.kind]
-                if (to) out.push({ a: { x: a.x, y: a.y }, b: { x: scene.x + to.x, y: scene.y + to.y } })
+                const at = scene.marks[a.kind]
+                // Of several places, the nearest
+                const far = p => Math.abs(scene.x + p.x - a.x) + Math.abs(scene.y + p.y - a.y)
+                const to = Array.isArray(at) ? at.slice().sort((p, q) => far(p) - far(q))[0] : at
+                if (to && Math.abs(scene.x + to.x - a.x) + Math.abs(scene.y + to.y - a.y) <= reachMost)
+                    out.push({ a: { x: a.x, y: a.y }, b: { x: scene.x + to.x, y: scene.y + to.y } })
             }
             const runs = r => [[r.a, r.c], [r.c, r.b]]
             const across = r => ({ x: r.b.x, y: r.a.y })
@@ -514,9 +557,9 @@ Item {
         onPaint: {
             const ctx = getContext("2d")
             ctx.reset()
-            ctx.strokeStyle = ApStyle.ink
-            ctx.fillStyle = ApStyle.ink
+            ctx.strokeStyle = ApStyle.rule
             ctx.lineWidth = ApStyle.leader
+            ctx.lineCap = "butt"
             for (const r of routes) {
                 const first = Math.hypot(r.c.x - r.a.x, r.c.y - r.a.y), second = Math.hypot(r.b.x - r.c.x, r.b.y - r.c.y)
                 let left = (first + second) * reach
@@ -530,11 +573,13 @@ Item {
                     ctx.lineTo(tip.x, tip.y)
                     ctx.stroke()
                 }
-                ctx.beginPath()
-                // The dot itself goes into the note in the last fifth, so that none stays behind
-                // where a note is moved from while they are arranged
-                if (reach > 0) ctx.arc(tip.x, tip.y, ApStyle.dot / 2 * Math.min(1, reach * 5), 0, 2 * Math.PI)
-                ctx.fill()
+                // It ends in a dot on what it is about
+                if (reach >= 1) {
+                    ctx.fillStyle = ApStyle.rule
+                    ctx.beginPath()
+                    ctx.arc(r.b.x, r.b.y, ApStyle.dot / 2, 0, 2 * Math.PI)
+                    ctx.fill()
+                }
             }
         }
     }
@@ -574,7 +619,7 @@ Item {
                 height: 2 * r * scene.fall.uy * 1.414
                 radius: height / 2
                 color: "transparent"
-                border.width: ApStyle.px(3)
+                border.width: ApStyle.leader
                 border.color: mark.tint
                 opacity: (1 - grow) * 0.9
                 SequentialAnimation on grow {
@@ -592,20 +637,19 @@ Item {
         ApText {
             id: wholeNote
             visible: false
-            width: Math.min(implicitWidth, ApStyle.px(380))
-            kind: "body"; size: 18; wrapMode: Text.Wrap; maximumLineCount: 4
-            text: ApStyle.whole(mark.last ? mark.last.note : "")
+            width: Math.min(implicitWidth, ApStyle.px(340))
+            kind: "body"; wrapMode: Text.Wrap; maximumLineCount: 4
+            text: ApStyle.unwidowed(mark.last ? mark.last.note : "")
         }
         Leader {
             dotted: true
-            color: mark.tint
             from: mark.box ? mark.box.top : Qt.point(0, 0)
             to: Qt.rect(plateOf.x, plateOf.y, plateOf.width, plateOf.height)
         }
         Item {
             id: plateOf
             readonly property string name: mark.box ? ((mark.box.asset.data && mark.box.asset.data.name) || mark.box.asset.title || "") : ""
-            readonly property real wide: Math.max(ApStyle.px(200), Math.min(ApStyle.px(420), Math.max(wholeName.implicitWidth, wholeNote.width) + ApStyle.px(4 + 14 + 14)))
+            readonly property real wide: Math.max(ApStyle.px(180), Math.min(ApStyle.px(380), Math.max(wholeName.implicitWidth, wholeNote.width) + ApStyle.px(14 + 14)))
             readonly property real high: wholeName.implicitHeight + ApStyle.px(2) + (wholeNote.text !== "" ? wholeNote.implicitHeight : 0) + 2 * ApStyle.px(14)
             readonly property rect spot: mark.box ? scene.noteAt(mark.box.top, wide, high, mark.box, []) : Qt.rect(0, 0, wide, high)
             x: spot.x
@@ -617,33 +661,29 @@ Item {
             scale: mark.cue ? 1 : 0.9
             transformOrigin: Item.BottomLeft
             Behavior on scale { NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
-            // Paper: pale, square, a fine line around it, no shadow, and a bar down its left
-            // edge, orange for an alert and the colour of the house otherwise
+            // It stands over the drawing on the card of the slides' "FACT:" notes, pale glass
+            // with a light inner edge; what it is about is said by the rings around the machine
             Rectangle {
                 anchors.fill: parent
-                color: ApStyle.plate
-                border.width: ApStyle.line
-                border.color: ApStyle.hair
-                Rectangle {
-                    width: ApStyle.px(4)
-                    height: parent.height
-                    color: mark.last && (mark.last.tone === "alert" || mark.last.tone === "bad") ? ApStyle.orange : ApStyle.theme
-                }
+                radius: ApStyle.cardRound
+                color: ApStyle.card
+                border.width: Math.max(1, Math.round(2 * ApStyle.u))
+                border.color: ApStyle.cardEdge
             }
             Column {
                 id: words
-                x: ApStyle.px(4 + 14)
+                x: ApStyle.px(14)
                 y: ApStyle.px(14)
                 width: parent.width - x - ApStyle.px(14)
                 spacing: ApStyle.px(2)
-                ApText { kind: "title"; elide: Text.ElideNone; text: plateOf.name }
+                ApText { kind: "title"; elide: Text.ElideNone; color: mark.last && (mark.last.tone === "alert" || mark.last.tone === "bad") ? ApStyle.orangeText : ApStyle.ink; text: plateOf.name }
                 ApText {
-                    width: Math.min(implicitWidth, ApStyle.px(380))
+                    width: Math.min(implicitWidth, ApStyle.px(340))
                     kind: "body"
-                    size: 18
+                    color: ApStyle.inkSoft
                     wrapMode: Text.Wrap
                     maximumLineCount: 4
-                    readonly property string all: mark.last ? mark.last.note : ""
+                    readonly property string all: mark.last ? ApStyle.held(mark.last.note) : ""
                     text: ApStyle.wholeTyped(all, Math.ceil(all.length * mark.typed)) + (mark.typed < 1 ? "▌" : "")
                     visible: all !== ""
                 }
@@ -652,8 +692,10 @@ Item {
     }
 
     // ------------------------------------------------------------------ What is down
-    // A machine that is down says so itself: rings around its box, an orange leader up from
-    // it, and its name with the incident that is open for it
+    // A machine that is down says so itself, once on the slide: a fine orange ring spreading on
+    // the floor around its box, and a note in the free ground over the building, its name in
+    // the orange of the fault and the incident that is open for it, with a leader dropping
+    // straight to the top of the box
     Repeater {
         id: faults
         model: scene.boxes.filter(b => b.state === "down").slice(0, 3)
@@ -661,16 +703,27 @@ Item {
             id: fault
             required property var modelData
             required property int index
-            // A free place near its machine, clear of the note of the stage and of the faults before it
-            readonly property rect spot: {
-                const more = []
-                if (mark.visible && mark.box) more.push({ x: scene.x + plateOf.spot.x, y: scene.y + plateOf.spot.y, width: plateOf.spot.width, height: plateOf.spot.height })
+            readonly property real wide: Math.max(ApStyle.px(150), Math.min(ApStyle.px(300), Math.max(faultLead.implicitWidth, faultBody.implicitWidth)))
+            readonly property real high: faultLead.implicitHeight + (faultBody.visible ? faultBody.implicitHeight : 0)
+            /// Over the building, or a free place near its machine: clear of the note of the stage
+            /// and of the faults before it
+            readonly property var more: {
+                const out = []
+                if (mark.visible && mark.box) out.push({ x: scene.x + plateOf.spot.x, y: scene.y + plateOf.spot.y, width: plateOf.spot.width, height: plateOf.spot.height })
                 for (let j = 0; j < index; j++) {
                     const f = faults.itemAt(j)
-                    if (f && f.opacity > 0.5) more.push({ x: scene.x + f.spot.x, y: scene.y + f.spot.y, width: f.spot.width, height: f.spot.height })
+                    if (f && f.opacity > 0.5) out.push({ x: scene.x + f.spot.x, y: scene.y + f.spot.y, width: f.spot.width, height: f.spot.height })
                 }
-                return scene.noteAt(modelData.top, told.width + 2 * ApStyle.px(14), told.height + 2 * ApStyle.px(14), modelData, more)
+                // and of the leaders of the notes
+                for (const r of lines.routes)
+                    for (const [p, q] of [[r.a, r.c], [r.c, r.b]])
+                        out.push({ x: Math.min(p.x, q.x) - 1, y: Math.min(p.y, q.y) - 1, width: Math.abs(q.x - p.x) + 2, height: Math.abs(q.y - p.y) + 2 })
+                return out
             }
+            readonly property var overIt: scene.over(modelData.top, wide, high, more, false)
+            readonly property var underIt: overIt === null ? scene.over(modelData.top, wide, high, more, true) : null
+            readonly property bool straight: overIt !== null || underIt !== null
+            readonly property rect spot: overIt !== null ? overIt : underIt !== null ? underIt : scene.noteAt(modelData.top, wide, high, modelData, more)
             readonly property string name: (modelData.asset.data && modelData.asset.data.name) || modelData.asset.title || ""
             readonly property var incident: scene.ap.incidents.find(i => (i.title || "").indexOf(fault.name) >= 0) || null
             readonly property point foot: scene.at(modelData.u + 0.5, modelData.v + 0.5, 0)
@@ -690,37 +743,34 @@ Item {
                 height: 2 * r * scene.fall.uy * 1.414
                 radius: height / 2
                 color: "transparent"
-                border.width: ApStyle.px(3)
+                border.width: ApStyle.leader
                 border.color: ApStyle.orange
                 opacity: (1 - grow) * 0.9
                 NumberAnimation on grow { running: scene.live && scene.visible; loops: Animation.Infinite; from: 0; to: 1; duration: 1800; easing.type: Easing.OutCubic }
             }
-            Leader { from: fault.modelData.top; to: fault.spot }
-            Rectangle { x: fault.modelData.top.x - width / 2; y: fault.modelData.top.y - height / 2; width: ApStyle.dot; height: width; radius: width / 2; color: ApStyle.orange }
-            Rectangle {
+            // Straight down from under its words to the top of the box, or up to it from under the
+            // building, ending in a dot there
+            Item {
+                visible: fault.straight
+                x: fault.modelData.top.x
+                readonly property real from: fault.overIt !== null ? fault.spot.y + fault.spot.height + ApStyle.px(6) : fault.spot.y - ApStyle.px(6)
+                Rectangle { x: -width / 2; y: Math.min(parent.from, fault.modelData.top.y); width: ApStyle.leader; height: Math.abs(fault.modelData.top.y - parent.from); antialiasing: true; color: ApStyle.rule }
+                Rectangle { x: -width / 2; y: fault.modelData.top.y - height / 2; width: ApStyle.dot; height: width; radius: width / 2; antialiasing: true; color: ApStyle.rule }
+            }
+            Leader { visible: !fault.straight; from: fault.modelData.top; to: fault.spot }
+            Column {
                 x: fault.spot.x
                 y: fault.spot.y
                 Behavior on x { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
                 Behavior on y { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
-                // Paper without a bar: pale, square, a fine line around it, no shadow
-                width: told.width + 2 * ApStyle.px(14)
-                height: told.height + 2 * ApStyle.px(14)
-                color: ApStyle.plate
-                border.width: ApStyle.line
-                border.color: ApStyle.hair
-                Column {
-                    id: told
-                    x: ApStyle.px(14)
-                    y: ApStyle.px(14)
-                    ApText { kind: "title"; elide: Text.ElideNone; color: ApStyle.orangeText; text: ApStyle.whole(fault.name) + " is down" }
-                    ApText {
-                        visible: fault.incident !== null
-                        kind: "small"
-                        elide: Text.ElideNone
-                        color: ApStyle.inkSoft
-                        text: !fault.incident ? "" : (fault.incident.key || "Incident")
-                            + (fault.incident.created_at ? ", since " + Qt.formatDateTime(new Date(fault.incident.created_at), "HH:mm") : "")
-                    }
+                ApText { id: faultLead; kind: "title"; size: 20; elide: Text.ElideNone; color: ApStyle.orangeText; text: ApStyle.whole(fault.name) + " is down" }
+                ApText {
+                    id: faultBody
+                    visible: fault.incident !== null
+                    size: 16
+                    elide: Text.ElideNone
+                    text: !fault.incident ? "" : (fault.incident.key || "Incident")
+                        + (fault.incident.created_at ? ", since " + Qt.formatDateTime(new Date(fault.incident.created_at), "HH:mm") : "") + "."
                 }
             }
         }
@@ -738,19 +788,20 @@ Item {
         Behavior on opacity { NumberAnimation { duration: 240 } }
         x: at.x - width
         y: at.y - height / 2
-        width: sign.implicitWidth + ApStyle.px(26)
-        height: ApStyle.px(36)
-        Rectangle { anchors.fill: parent; color: ApStyle.ink }
+        width: sign.implicitWidth + ApStyle.px(22)
+        height: ApStyle.px(32)
+        Rectangle { anchors.fill: parent; color: ApStyle.slateGlass }
         Row {
             id: sign
             anchors.centerIn: parent
             spacing: ApStyle.px(8)
+            // A lamp of the sign: blue, it is happening now
             Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
-                width: ApStyle.px(8); height: width; radius: width / 2; color: ApStyle.theme
+                width: ApStyle.px(9); height: width; color: ApStyle.blue
                 SequentialAnimation on opacity { loops: Animation.Infinite; running: parent.parent.visible; NumberAnimation { to: 0.25; duration: 500 } NumberAnimation { to: 1; duration: 500 } }
             }
-            ApText { kind: "title"; size: 18; color: ApStyle.paper; text: parent.parent.last ? parent.parent.last.label : "" }
+            ApText { kind: "title"; color: ApStyle.pale; text: parent.parent.last ? parent.parent.last.label : "" }
         }
     }
 }

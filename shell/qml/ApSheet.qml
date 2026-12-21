@@ -9,6 +9,7 @@
 // form with two keys. The first words of a note open its detail over the slide.
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Shapes
 import Aperture
 import "ApGrid.js" as Grid
 
@@ -22,7 +23,11 @@ Item {
     signal closeRequested()
 
     /// The field takes the keyboard
-    function ask() { field.forceActiveFocus() }
+    function ask() {
+        // Her answer stands where the line to ask her is: asking again puts it away
+        if (sheet.ap.reply !== "" && sheet.ap.pending.length === 0) sheet.ap.reply = ""
+        field.forceActiveFocus()
+    }
     /// Escape: one step back; false when there is nothing left but to leave
     /// The turret rides past on the conveyor now
     function ride() { scene.rideNow() }
@@ -51,28 +56,33 @@ Item {
     /// The rectangle of w × h cells from cell (x, y), on the slide
     function cells(x, y, w, h) { return Grid.rect(sheet.grid, x, y, w, h) }
     /// The places of the slide's own things, in cells. GLaDOS and the core hang from the ceiling
-    /// down into theirs; the cards of the stage and what GLaDOS answers stand in theirs while
-    /// they are there, and the notes under them step back. The building has no place of its own:
-    /// it takes what the notes leave (`house` below).
+    /// down into theirs; her own note stands in the row under her (`voice`), and what she
+    /// answers opens there and takes the rows it needs (`answer`); the cards of the stage stand
+    /// in theirs while they are there, and the notes under them step back. The title block
+    /// stands in the last row on the right, as wide as the long name of the programme. The
+    /// building has no place of its own: it takes what the notes leave (`house` below).
     readonly property var regions: ({
         glados: { x: 0, y: 0, w: 2, h: 4 },
+        voice: { x: 0, y: 3, w: 3, h: 1 },
         hanger: { x: 9, y: 0, w: 3, h: 2 },
         stage: { x: 9, y: 2, w: 3, h: 4 },
-        answer: { x: 0, y: 4, w: 3, h: 4 },
-        title: { x: 9, y: 6, w: 3, h: 2 }
+        answer: { x: 0, y: 3, w: 3, h: 5 },
+        title: { x: 7, y: 7, w: 5, h: 1 }
     })
     function region(name) { const r = sheet.regions[name]; return sheet.cells(r.x, r.y, r.w, r.h) }
-    /// The cells the notes may not take: where GLaDOS and the core hang, and the title
-    readonly property var blocked: [sheet.regions.glados, sheet.regions.hanger, sheet.regions.title]
+    /// The cells the notes may not take: where GLaDOS and the core hang, her note, and the title
+    readonly property var blocked: [sheet.regions.glados, sheet.regions.voice, sheet.regions.hanger, sheet.regions.title]
 
     // ------------------------------------------------------------------ The building's place
     // The building takes what the notes leave and draws itself to fit (ApGrid.house): of every
     // way to draw it on the free cells, the largest, and of those about as large the one nearest
     // the middle. Notes may stand in the empty corners of its picture, never on it. Besides the
     // notes it keeps off where GLaDOS and the core hang, the title, and the column where the
-    // stage builds its cards. It asks one thing of the notes: no move and no size that leaves it
-    // smaller than three fifths of what it is on the empty slide.
+    // stage builds its cards; and where her note is narrower than it wants to be (the columns
+    // of a screen of 5:4), the row of her note as well. It asks one thing of the notes: no move
+    // and no size that leaves it smaller than three fifths of what it is on the empty slide.
     readonly property var houseKeep: [sheet.regions.glados, sheet.regions.hanger, sheet.regions.title, sheet.regions.stage]
+        .concat(sheet.region("voice").width < ApStyle.px(400) ? [sheet.regions.voice] : [])
     readonly property real houseLeast: {
         const open = Grid.house(sheet.grid, [], scene.buildings, { keep: sheet.houseKeep })
         return open ? open.k * 0.6 : 0
@@ -170,7 +180,7 @@ Item {
             if (t && !t.yields) add(Qt.rect(t.spot.x, t.spot.y - scroller.contentY, t.spot.width, t.spot.height))
         }
         if (rail.up) add(rail.home)
-        if (callout.shows) add(callout.home)
+        if (callout.shows) add(callout.card)
         if (caption.up || ApStage.playing) add(caption.home)
         add(sheet.region("glados"))
         add(sheet.region("hanger"))
@@ -191,14 +201,16 @@ Item {
         }
         if (callout.shows) add("answer", Qt.rect(callout.x, callout.y, callout.width, callout.height))
         if (caption.up) add("caption", Qt.rect(caption.x, caption.home.y, caption.width, caption.height))
-        add("title", Qt.rect(voice.x, voice.y, voice.width, voice.height))
-        add("ask", Qt.rect(voice.x, voice.y + askLine.y, askLine.width, askLine.height), false)
+        add("voice", Qt.rect(voice.x, voice.y, voice.width, hello.height + askLine.height + ApStyle.px(8)))
+        add("title", Qt.rect(titled.x, titled.y, titled.width, titled.height))
+        const ask = askLine.mapToItem(sheet, 0, 0)
+        add("ask", Qt.rect(ask.x, ask.y, askLine.width, askLine.height), false)
         add("glados", glados.region)
         add("hanger", hanger.home)
         if (tag.on) add("note", Qt.rect(hanger.x + tag.x, hanger.y + tag.y, tag.width, tag.height))
         add("building", Qt.rect(scene.x, scene.y, scene.width, scene.height))
         add("mark", Qt.rect(house.x, house.y, house.width, house.height), false)
-        add("foot", Qt.rect(foot.x, foot.y, keys.x + keys.width, foot.height), false)
+        add("foot", Qt.rect(foot.x, foot.y, footKeys.width, foot.height), false)
         if (detailLayer.value > 0.99) add("detail", detailLayer.to)
         for (const n of scene.notes) add(n.name, n.r, false)
         const p = scene.plan, plan = []
@@ -223,31 +235,151 @@ Item {
     Binding { target: sheet.ap; property: "coreModel"; value: sheet.coreModel }
 
     // ------------------------------------------------------------------ The slide and its frame
-    Rectangle {
+    // The ground: the cool lavender-grey of the slides, with a light behind the drawing that
+    // falls off well before the corners, and a fine grain over it so the fall does not band
+    component Ground: Shape {
+        preferredRendererType: Shape.GeometryRenderer
+        ShapePath {
+            strokeColor: "transparent"
+            fillGradient: RadialGradient {
+                centerX: sheet.width * 0.5
+                centerY: sheet.height * 0.435
+                centerRadius: sheet.width * 0.575
+                focalX: centerX
+                focalY: centerY
+                GradientStop { position: 0; color: ApStyle.groundLight }
+                GradientStop { position: 0.55; color: ApStyle.groundMid }
+                GradientStop { position: 1; color: ApStyle.groundEdge }
+            }
+            PathRectangle { width: sheet.width; height: sheet.height }
+        }
+    }
+    Ground { anchors.fill: parent }
+
+    // The title block of a slide, right-aligned in its width: the name of the programme in the
+    // bold slanted face, the largest words on the slide after the mark; two legal lines in the
+    // small slanted print, no wider than the name; and on one line the copyright and the name
+    // of the place in light slanted capitals
+    component TitleBlock: Column {
+        id: block
+        property string title
+        property string legal
+        property string name
+        spacing: ApStyle.px(3)
+        ApText {
+            id: blockTitle
+            width: parent.width
+            horizontalAlignment: Text.AlignRight
+            kind: "display"
+            fontSizeMode: Text.HorizontalFit
+            minimumPixelSize: ApStyle.px(28)
+            elide: Text.ElideNone
+            text: block.title
+        }
+        ApText {
+            anchors.right: parent.right
+            width: Math.min(parent.width, Math.max(blockTitle.contentWidth, ApStyle.px(420)))
+            horizontalAlignment: Text.AlignRight
+            kind: "legal"
+            size: 15
+            color: ApStyle.inkSoft
+            lineHeight: ApStyle.univers ? 0.95 : 1.05
+            wrapMode: Text.WordWrap
+            maximumLineCount: 2
+            text: ApStyle.unwidowed(block.legal)
+        }
+        Item {
+            width: parent.width
+            height: blockName.height
+            ApText {
+                id: blockName
+                anchors.right: parent.right
+                kind: "caps"
+                elide: Text.ElideNone
+                text: block.name
+            }
+            ApText {
+                anchors { right: blockName.left; rightMargin: ApStyle.px(26); baseline: blockName.baseline }
+                kind: "legal"
+                size: 15
+                color: ApStyle.inkSoft
+                elide: Text.ElideNone
+                text: "© " + new Date().getFullYear() + " All Rights Reserved"
+            }
+        }
+    }
+
+    // The one container of the slides: the rounded card of their "FACT:" notes, a pale glass
+    // with a light inner edge and a soft shadow, what it holds set in from its edge
+    component FactCard: Item {
+        id: fact
+        default property alias content: inside.data
+        readonly property real pad: ApStyle.px(22)
+        implicitHeight: inside.childrenRect.height + 2 * pad
+        Rectangle {
+            anchors.fill: parent
+            radius: ApStyle.cardRound
+            color: ApStyle.card
+            border.width: Math.max(1, Math.round(2 * ApStyle.u))
+            border.color: ApStyle.cardEdge
+            layer.enabled: true
+            layer.effect: MultiEffect {
+                shadowEnabled: true
+                shadowColor: Qt.rgba(0.12, 0.125, 0.157, 0.18)
+                shadowVerticalOffset: ApStyle.px(4)
+                shadowHorizontalOffset: 0
+                shadowBlur: 0.55
+                autoPaddingEnabled: true
+            }
+        }
+        Item {
+            id: inside
+            x: fact.pad
+            y: fact.pad
+            width: fact.width - 2 * fact.pad
+            height: fact.height - 2 * fact.pad
+        }
+    }
+    // The grain: a tile of noise, laid side by side over the ground at a few in a hundred;
+    // drawn once, and again only when the slide changes its size
+    Canvas {
         anchors.fill: parent
-        gradient: Gradient {
-            GradientStop { position: 0; color: ApStyle.slideTop }
-            GradientStop { position: 1; color: ApStyle.slideFoot }
+        opacity: 0.035
+        renderTarget: Canvas.Image
+        renderStrategy: Canvas.Immediate
+        onWidthChanged: requestPaint()
+        onHeightChanged: requestPaint()
+        onPaint: {
+            const ctx = getContext("2d")
+            const n = 192
+            const img = ctx.createImageData(n, n)
+            const d = img.data
+            let seed = 7
+            for (let i = 0; i < d.length; i += 4) {
+                seed = (seed * 16807) % 2147483647
+                const v = seed % 256
+                d[i] = v; d[i + 1] = v; d[i + 2] = v; d[i + 3] = 255
+            }
+            for (let y = 0; y < height; y += n)
+                for (let x = 0; x < width; x += n) ctx.putImageData(img, x, y)
         }
     }
     // A press on the slide takes the keyboard from a field; nothing goes through it
     MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onPressed: sheet.forceActiveFocus(); onWheel: wheel => wheel.accepted = true }
     HoverHandler { id: pointer }
 
-    // The grid on the ground of the slide, under everything. While the slide is read it is only
-    // felt: a small faint cross where the line of a column meets the line of a row, and only on
-    // the empty ground, never through a note, the building, a figure or a plate. When Arrange is
-    // pressed every cross shows and its arms grow along their lines until they meet: the grid
-    // becomes whole lines with its points marked on them, and shrinks back on Done. What lands
-    // lights the crosses that bound its cells, and they fade back; what is held shows its own.
+    // The grid of the slide is not drawn while the slide is read: nothing lies on the ground but
+    // what has a job. While the notes are arranged it shows as the seams of the white wall
+    // panels of a test chamber: a fine white line around every cell. What has landed lights the corners of its cells in blue for a moment; what is held
+    // shows its own.
     Item {
         id: marks
         anchors.fill: parent
         readonly property int columns: sheet.grid.columns
         readonly property int rows: sheet.grid.rows
-        readonly property real arm: Math.max(3, Math.round(5 * sheet.u))
+        readonly property real arm: Math.max(4, Math.round(9 * sheet.u))
         readonly property real pen: Math.max(1, Math.round(sheet.u))
-        /// 0 while the slide is read, 1 while it is arranged: the arms reach their neighbours
+        /// 0 while the slide is read, 1 while it is arranged
         property real open: sheet.ap.editing ? 1 : 0
         Behavior on open {
             NumberAnimation {
@@ -257,69 +389,42 @@ Item {
         }
         /// The cross of the line c and the line r, in pixels of the slide
         function at(c, r) {
-            return Qt.point(c >= columns ? sheet.grid.left + sheet.grid.width - pen : Grid.lineX(sheet.grid, c),
-                r >= rows ? sheet.grid.top + sheet.grid.height - pen : Grid.lineY(sheet.grid, r))
+            return Qt.point(c >= columns ? sheet.grid.left + sheet.grid.width : Grid.lineX(sheet.grid, c) - sheet.grid.gap / 2,
+                r >= rows ? sheet.grid.top + sheet.grid.height : Grid.lineY(sheet.grid, r) - sheet.grid.gap / 2)
         }
-        /// The four crosses that bound the cells of a rectangle of the slide
+        /// The four corners of the cells of a rectangle of the slide
         function bounds(r) {
-            const c = Grid.column(sheet.grid, r.x), y = Grid.row(sheet.grid, r.y)
-            const w = Math.max(1, Math.round((r.width + sheet.grid.gap) / sheet.grid.pitchX))
-            const h = Math.max(1, Math.round((r.height + sheet.grid.gap) / sheet.grid.pitchY))
-            return [at(c, y), at(c + w, y), at(c, y + h), at(c + w, y + h)]
+            return [Qt.point(r.x, r.y), Qt.point(r.x + r.width, r.y), Qt.point(r.x, r.y + r.height), Qt.point(r.x + r.width, r.y + r.height)]
         }
-        /// What a cross at rest keeps clear of, grown by 12 units: every note and plate, who
-        /// hangs in the slide, the title, and the building as it is drawn now
-        readonly property var clear: {
-            const out = sheet.taken.slice()
-            const o = scene.outline
-            if (o && o.length > 0) {
-                const xs = o.map(q => q.x), ys = o.map(q => q.y)
-                const x0 = Math.min(...xs), y0 = Math.min(...ys)
-                out.push({ x: x0, y: y0, width: Math.max(...xs) - x0, height: Math.max(...ys) - y0 })
+        // The panels: each cell, pale, with the seam around it; they come up from the middle of
+        // their cell as the grid opens, row by row
+        Repeater {
+            model: marks.columns * marks.rows
+            Rectangle {
+                required property int index
+                readonly property var cell: sheet.cells(index % marks.columns, Math.floor(index / marks.columns), 1, 1)
+                readonly property real lag: Math.floor(index / marks.columns) * 0.06
+                readonly property real p: Math.max(0, Math.min(1, (marks.open - lag) / (1 - 0.42)))
+                visible: p > 0
+                x: cell.x - sheet.grid.gap / 2 + (1 - p) * sheet.grid.pitchX * 0.04
+                y: cell.y - sheet.grid.gap / 2 + (1 - p) * sheet.grid.pitchY * 0.04
+                width: sheet.grid.pitchX - (1 - p) * sheet.grid.pitchX * 0.08
+                height: sheet.grid.pitchY - (1 - p) * sheet.grid.pitchY * 0.08
+                color: "transparent"
+                border.width: marks.pen
+                border.color: Qt.rgba(1, 1, 1, 0.35 * p)
             }
-            const m = 12 * sheet.u
-            return out.map(r => ({ x: r.x - m, y: r.y - m, width: r.width + 2 * m, height: r.height + 2 * m }))
         }
-        function free(q) {
-            for (const r of clear)
-                if (q.x >= r.x && q.x <= r.x + r.width && q.y >= r.y && q.y <= r.y + r.height) return false
-            return true
-        }
-        // A cross: the arm across drawn whole, the arm down in two halves, so no pixel of its
-        // middle is drawn twice and goes darker
-        component Cross: Item {
+        // A corner of a cell, as two short strokes
+        component Corner: Item {
             property real across: marks.arm
             property real down: marks.arm
-            property color color: ApStyle.hair
-            Rectangle { x: -parent.across; y: 0; width: 2 * parent.across + marks.pen; height: marks.pen; color: parent.color }
-            Rectangle { x: 0; y: -parent.down; width: marks.pen; height: parent.down; color: parent.color }
-            Rectangle { x: 0; y: marks.pen; width: marks.pen; height: parent.down; color: parent.color }
-        }
-        Repeater {
-            model: (marks.columns + 1) * (marks.rows + 1)
-            Item {
-                id: point
-                required property int index
-                readonly property point p: marks.at(index % (marks.columns + 1), Math.floor(index / (marks.columns + 1)))
-                /// At rest it shows only on the empty ground; while arranging always
-                property real shown: marks.free(p) ? 1 : 0
-                Behavior on shown { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-                readonly property real grow: Math.max(point.shown, Math.min(1, marks.open * 2.6))
-                x: p.x
-                y: p.y
-                // The line: the cross at rest, the arms out to the neighbours while arranging
-                Cross {
-                    across: marks.arm * point.grow + (sheet.grid.pitchX / 2 - marks.arm) * marks.open
-                    down: marks.arm * point.grow + (sheet.grid.pitchY / 2 - marks.arm) * marks.open
-                    color: ApStyle.alpha(ApStyle.ink, 0.16 - 0.06 * marks.open)
-                }
-                // The point on the line, while arranging
-                Cross {
-                    opacity: marks.open
-                    visible: opacity > 0
-                    color: ApStyle.alpha(ApStyle.ink, 0.28)
-                }
-            }
+            property real sx: 1
+            property real sy: 1
+            property color color: ApStyle.blue
+            readonly property real w: Math.max(1, Math.round(2 * sheet.u))
+            Rectangle { x: parent.sx > 0 ? 0 : -parent.across; y: parent.sy > 0 ? 0 : -parent.w; width: parent.across; height: parent.w; color: parent.color }
+            Rectangle { x: parent.sx > 0 ? 0 : -parent.w; y: parent.sy > 0 ? 0 : -parent.down; width: parent.w; height: parent.down; color: parent.color }
         }
         // The cells of what is held: where it lands when it is let go
         Repeater {
@@ -327,27 +432,29 @@ Item {
                 const t = sheet.ap.preview.find(o => o.id === sheet.ap.held)
                 return t ? sheet.cells(t.x, t.y - Math.round(scroller.contentY / sheet.grid.pitchY), t.w, t.h) : Qt.rect(0, 0, 0, 0)
             })()) : []
-            Cross {
+            Corner {
                 required property var modelData
+                required property int index
                 x: modelData.x
                 y: modelData.y
-                across: marks.arm * 2.2
-                down: marks.arm * 2.2
-                color: ApStyle.orange
+                sx: index % 2 === 0 ? 1 : -1
+                sy: index < 2 ? 1 : -1
+                across: marks.arm * 1.6
+                down: marks.arm * 1.6
                 Behavior on x { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
                 Behavior on y { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
             }
         }
-        // What has landed: its crosses flare and settle back
+        // What has landed: its corners light and go out
         Component {
             id: flare
-            Cross {
+            Corner {
                 id: one
                 property int delay: 0
                 property real t: 1
-                across: marks.arm * (3.6 - 2.6 * t)
-                down: marks.arm * (3.6 - 2.6 * t)
-                color: ApStyle.alpha(ApStyle.orange, 1 - t)
+                across: marks.arm * (2.2 - 1.2 * t)
+                down: marks.arm * (2.2 - 1.2 * t)
+                color: ApStyle.alpha(ApStyle.blue, 1 - t)
                 SequentialAnimation {
                     running: true
                     PauseAnimation { duration: one.delay }
@@ -358,75 +465,100 @@ Item {
         }
         Connections {
             target: sheet
-            function onLanded(r, delay) { for (const p of marks.bounds(r)) flare.createObject(marks, { x: p.x, y: p.y, delay: delay }) }
+            function onLanded(r, delay) {
+                marks.bounds(r).forEach((p, i) => flare.createObject(marks, { x: p.x, y: p.y, sx: i % 2 === 0 ? 1 : -1, sy: i < 2 ? 1 : -1, delay: delay }))
+            }
         }
     }
 
-    // The frame of the investment slides, light on the ground: a band around the slide, heavy
-    // at two corners, thin where it is notched, with rows of small marks in the notches
-    Item {
+    // The frame of the investment slides: a dark slate bezel around the slide, thick at most of
+    // it and thin where the slide reaches into it, every step and every inner corner cut at
+    // forty-five degrees, and two notches down the right edge where the slide runs to the edge.
+    // It frames and does nothing else; who hangs from the ceiling hangs before it.
+    Shape {
         id: frame
         anchors.fill: parent
-        readonly property real inset: ApStyle.px(12)
-        readonly property real band: ApStyle.px(11)
-        readonly property real heavy: ApStyle.px(20)
-        readonly property real thin: ApStyle.px(4)
-        readonly property real w: width - 2 * inset
-        readonly property real h: height - 2 * inset
-        component Bar: Rectangle { color: ApStyle.frame }
-        // Along the top: heavy at the left, where GLaDOS hangs, then the band with its notch
-        Bar { x: frame.inset; y: frame.inset; width: frame.w * 0.24; height: frame.heavy }
-        Bar { x: frame.inset + frame.w * 0.24; y: frame.inset; width: frame.w * 0.08; height: frame.band }
-        Bar { x: frame.inset + frame.w * 0.32; y: frame.inset; width: frame.w * 0.3; height: frame.thin }
-        Bar { x: frame.inset + frame.w * 0.62; y: frame.inset; width: frame.w * 0.38; height: frame.band }
-        // Along the foot: the notch, and heavy at the right
-        Bar { x: frame.inset; y: parent.height - frame.inset - height; width: frame.w * 0.36; height: frame.band }
-        Bar { x: frame.inset + frame.w * 0.36; y: parent.height - frame.inset - height; width: frame.w * 0.3; height: frame.thin }
-        Bar { x: frame.inset + frame.w * 0.66; y: parent.height - frame.inset - height; width: frame.w * 0.1; height: frame.band }
-        Bar { x: frame.inset + frame.w * 0.76; y: parent.height - frame.inset - height; width: frame.w * 0.24; height: frame.heavy }
-        // Down the sides, between the bands of top and foot
-        Bar { x: frame.inset; y: frame.inset + frame.heavy; width: frame.heavy; height: frame.h * 0.16 }
-        Bar { x: frame.inset; y: frame.inset + frame.heavy + frame.h * 0.16; width: frame.band; height: frame.h * 0.28 - frame.heavy }
-        Bar { x: frame.inset; y: frame.inset + frame.h * 0.44; width: frame.thin; height: frame.h * 0.1 }
-        Bar { x: frame.inset; y: frame.inset + frame.h * 0.54; width: frame.band; height: frame.h * 0.46 - frame.band }
-        Bar { x: parent.width - frame.inset - width; y: frame.inset + frame.band; width: frame.band; height: frame.h * 0.48 - frame.band }
-        Bar { x: parent.width - frame.inset - width; y: frame.inset + frame.h * 0.48; width: frame.thin; height: frame.h * 0.1 }
-        Bar { x: parent.width - frame.inset - width; y: frame.inset + frame.h * 0.58; width: frame.band; height: frame.h * 0.26 }
-        Bar { x: parent.width - frame.inset - width; y: frame.inset + frame.h * 0.84; width: frame.heavy; height: frame.h * 0.16 - frame.heavy }
-        // The marks in the notches
-        Repeater {
-            model: Math.floor(frame.w * 0.3 / ApStyle.px(15))
-            Item {
-                required property int index
-                Bar { x: frame.inset + frame.w * 0.32 + ApStyle.px(6) + index * ApStyle.px(15); y: frame.inset + ApStyle.px(8); width: ApStyle.px(8); height: ApStyle.px(4); opacity: index % 5 === 4 ? 0 : 1 }
-                Bar { x: frame.inset + frame.w * 0.36 + ApStyle.px(6) + index * ApStyle.px(15); y: sheet.height - frame.inset - ApStyle.px(12); width: ApStyle.px(8); height: ApStyle.px(4); opacity: index % 4 === 3 ? 0 : 1 }
+        z: 21
+        preferredRendererType: Shape.CurveRenderer
+        readonly property real thick: ApStyle.px(24)
+        readonly property real thin: ApStyle.px(7)
+        readonly property real mid: ApStyle.px(15)
+        readonly property real cut: ApStyle.px(13)
+        /// The band at the foot on the left, where the keys of the slide are stamped
+        readonly property real band: ApStyle.px(28)
+        /// The five teeth in the top edge at the right, as on the slides: square notches
+        readonly property real tooth: ApStyle.px(10)
+        readonly property var teeth: {
+            const out = [], w = 13 / 1920, gap = 18 / 1920
+            for (let i = 0; i < 5; i++) {
+                const at = 0.893 + i * (w + gap)
+                out.push([at, thick - tooth, true], [at + w, thick, true])
             }
+            return out
         }
-        Repeater {
-            model: 3
-            Item {
-                required property int index
-                Bar { x: frame.inset + ApStyle.px(8); y: frame.inset + frame.h * (0.46 + index * 0.03); width: ApStyle.px(10); height: ApStyle.px(4) }
-                Bar { x: sheet.width - frame.inset - ApStyle.px(18); y: frame.inset + frame.h * (0.5 + index * 0.03); width: ApStyle.px(10); height: ApStyle.px(4) }
+        /// The depth of the bezel along each edge, as [where it begins, its depth], from the
+        /// upper left clockwise; where the depth changes, the step is cut at forty-five degrees,
+        /// or square where a third value says so
+        readonly property var alongTop: [[0, thick], [0.158, thin], [0.452, thick], [0.566, thin], [0.742, thick]].concat(teeth)
+        readonly property var alongRight: [[0, thick], [0.33, 0], [0.365, mid], [0.645, 0], [0.68, thick]]
+        readonly property var alongFoot: [[0, thick], [0.255, thin], [0.56, band]]
+        readonly property var alongLeft: [[0, thin], [0.15, thick], [0.86, thin]]
+        /// The inner outline of the bezel, clockwise
+        readonly property var inner: {
+            const W = width, H = height, c = cut
+            const out = []
+            const depth = (edge, f) => { let d = edge[0][1]; for (const s of edge) if (f >= s[0]) d = s[1]; return d }
+            // An edge from its start to its end, the coordinate along it running from a to b;
+            // put(along, depth) turns that into a point of the slide
+            const walk = (edge, len, put) => {
+                for (let i = 1; i < edge.length; i++) {
+                    const at = edge[i][0] * len, d0 = edge[i - 1][1], d1 = edge[i][1], step = edge[i][2] ? 0 : Math.abs(d1 - d0) / 2
+                    out.push(put(at - step, d0), put(at + step, d1))
+                }
             }
+            const top = alongTop, right = alongRight, foot = alongFoot, left = alongLeft
+            const T0 = depth(top, 0), T1 = depth(top, 1), R0 = depth(right, 0), R1 = depth(right, 1)
+            const F0 = depth(foot, 0), F1 = depth(foot, 1), L0 = depth(left, 0), L1 = depth(left, 1)
+            // Along the top, left to right
+            out.push(Qt.point(L1 + c, T0))
+            walk(top, W, (a, d) => Qt.point(a, d))
+            out.push(Qt.point(W - R0 - c, T1), Qt.point(W - R0, T1 + c))
+            // Down the right
+            walk(right, H, (a, d) => Qt.point(W - d, a))
+            out.push(Qt.point(W - R1, H - F0 - c), Qt.point(W - R1 - c, H - F0))
+            // Along the foot, right to left: its stops are given from the right
+            walk(foot, W, (a, d) => Qt.point(W - a, H - d))
+            out.push(Qt.point(L0 + c, H - F1), Qt.point(L0, H - F1 - c))
+            // Up the left: its stops are given from the foot
+            walk(left, H, (a, d) => Qt.point(d, H - a))
+            out.push(Qt.point(L1, T0 + c), Qt.point(L1 + c, T0))
+            return out
+        }
+        ShapePath {
+            strokeColor: "transparent"
+            fillColor: ApStyle.slate
+            fillRule: ShapePath.OddEvenFill
+            startX: 0; startY: 0
+            PathLine { x: frame.width; y: 0 }
+            PathLine { x: frame.width; y: frame.height }
+            PathLine { x: 0; y: frame.height }
+            PathLine { x: 0; y: 0 }
+            PathPolyline { path: frame.inner }
         }
     }
 
-    // The mark of the house, where the slides have theirs
-    // On the grid: its top on the first row, its end on the last column's
-    Row {
+    // The mark of the house, where the slides have theirs: GLaDOS hangs in the upper left, so it
+    // stands in the upper right, its top a little under the bezel and its end on the last
+    // column's line. A core hangs in the first column of the same cells, so the mark takes the
+    // two columns beside it, about as large as the slides set theirs, and keeps clear of the
+    // core's note in the row below
+    ApMark {
         id: house
-        anchors { right: parent.right; rightMargin: sheet.width - sheet.grid.left - sheet.grid.width; top: parent.top; topMargin: sheet.grid.top }
-        spacing: ApStyle.px(12)
-        Symbol { anchors.verticalCenter: parent.verticalCenter; name: "aperture"; size: ApStyle.px(58); stroke: 1.7; color: ApStyle.ink }
-        Column {
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: -ApStyle.px(3)
-            ApText { id: mark; kind: "display"; size: 38; font.italic: false; font.weight: Font.ExtraBold; font.letterSpacing: ApStyle.px(2.4); elide: Text.ElideNone; text: "APERTURE" }
-            ApText { kind: "small"; font.weight: Font.Medium; font.letterSpacing: ApStyle.px(13.3); elide: Text.ElideNone; text: "HOMELAB" }
-        }
+        anchors { right: parent.right; rightMargin: sheet.width - sheet.grid.left - sheet.grid.width; top: parent.top; topMargin: ApStyle.px(48) }
+        height: Math.min(ApStyle.px(74), sheet.cells(sheet.regions.hanger.x + 1, 0, sheet.regions.hanger.w - 1, 1).width / 4)
+        width: implicitWidth
+        color: ApStyle.slate
     }
-
     // ------------------------------------------------------------------ The drawing
     // The building stands where the notes leave it room (`house` above) and draws itself as
     // large as that holds, in the middle of it, in as many rows as the place suits. Its outline
@@ -576,11 +708,20 @@ Item {
             verticalAlignment: Text.AlignTop
             clip: true
             leadSize: 24
-            tone: ApStyle.orangeText
             lead: hanger.alert ? (sheet.ap.names[hanger.alert.who] || hanger.alert.who) : ""
             said: hanger.alert ? hanger.alert.text : ""
             opacity: on ? Math.max(0, hanger.down * 2 - 1) : 0
             Behavior on opacity { NumberAnimation { duration: 200 } }
+        }
+        // A short leader from the note level across to the rim of the core, where there is room
+        Item {
+            opacity: tag.opacity
+            visible: opacity > 0 && tag.x - x > ApStyle.px(20)
+            readonly property real rim: hanger.column.x + hanger.column.width / 2 + ApStyle.px(64) - hanger.x
+            x: rim
+            y: tag.y + ApStyle.px(15)
+            Rectangle { y: -height / 2; width: tag.x - parent.x - ApStyle.px(8); height: ApStyle.leader; antialiasing: true; color: ApStyle.rule }
+            Rectangle { x: -width / 2; y: -height / 2; width: ApStyle.dot; height: width; radius: width / 2; color: ApStyle.rule }
         }
         TapHandler { enabled: hanger.spoken === null; onTapped: hanger.seen += 1 }
     }
@@ -597,9 +738,22 @@ Item {
         readonly property var home: sheet.region("stage")
         /// The height each card wants, open and folded, by id: they say it themselves
         property var wants: ({})
-        readonly property real foldedH: ApStyle.px(74)
+        readonly property real foldedH: ApStyle.px(64)
         /// Where each card stands in the region: { at, rows, folded, shown }, by its place in the list
         readonly property var plan: Grid.stack(sheet.grid, ApStage.cards.map(c => rail.wants[c.id] || ApStyle.px(200)), rail.foldedH, sheet.regions.stage.h)
+        /// The cards stand one under the other as tall as what they hold, fourteen apart, the
+        /// first on the region's upper line; which fold and which step back the plan says
+        readonly property real gap: ApStyle.px(14)
+        readonly property var tops: {
+            const out = []
+            let y = 0
+            ApStage.cards.forEach((c, i) => {
+                const s = rail.plan[i]
+                out.push(y)
+                if (s && s.shown) y += (s.folded ? rail.foldedH : (rail.wants[c.id] || ApStyle.px(200))) + rail.gap
+            })
+            return out
+        }
         x: home.x
         y: home.y
         z: 24
@@ -612,10 +766,10 @@ Item {
                 required property var modelData
                 required property int index
                 readonly property var spot: rail.plan[index] || { at: 0, rows: 1, folded: false, shown: false }
-                readonly property var cell: sheet.cells(sheet.regions.stage.x, sheet.regions.stage.y + spot.at, sheet.regions.stage.w, spot.rows)
+                readonly property var cell: Qt.rect(rail.x, rail.y + y, width, height)
                 width: rail.width
-                y: cell.y - rail.y
-                height: cell.height
+                y: rail.tops[index] || 0
+                height: Math.min(implicitHeight, rail.height - y)
                 card: modelData
                 folded: spot.folded
                 built: ApStage.builtOf(modelData)
@@ -826,47 +980,40 @@ Item {
         }
 
 
-        // The title of the slide, where the slides have theirs: what GLaDOS says first, bold
-        // and slanted, the state of the house as its small print, the line to ask her, and
-        // the name of this machine in light capitals
-        // Its region of the grid: the title hangs from the upper line, the name stands on the lower
+        // Her own note, in the row under her, as every speaking thing on the slides has its
+        // words beside it: her greeting as its first words, a line of her own after it, and under
+        // them the line to ask her, a hairline with the word for it. What she answers and what
+        // waits for a yes open in the same place, on the card of the slides' "FACT:" notes, and
+        // the note gives way to them. A short leader goes up from it to her.
         Item {
             id: voice
-            readonly property var home: sheet.region("title")
+            readonly property var home: sheet.region("voice")
             x: home.x
             y: home.y
-            width: home.width
+            width: Math.min(home.width, ApStyle.px(400))
             height: home.height
-            ApText {
+            opacity: callout.shows ? 0 : 1
+            visible: opacity > 0
+            Behavior on opacity { NumberAnimation { duration: 160 } }
+            ApNote {
                 id: hello
-                kind: "display"
                 width: parent.width
-                // As large as the slides write it, smaller only where its column is narrower
-                fontSizeMode: Text.HorizontalFit
-                minimumPixelSize: ApStyle.px(30)
-                text: sheet.ap.greeting
-            }
-            ApText {
-                id: summary
-                y: hello.height - ApStyle.px(4)
-                width: parent.width
-                kind: "legal"
-                maximumLineCount: 2
-                wrapMode: Text.WordWrap
-                text: sheet.ap.summary
+                lead: sheet.ap.greeting
+                said: !sheet.ap.signedIn ? "I cannot see the house while you are signed out."
+                    : sheet.ap.thinking ? "I am thinking. Do not rush me." : "Ask, and I will look into it."
             }
             Item {
                 id: askLine
-                y: summary.y + summary.height + ApStyle.px(4)
-                width: parent.width
-                height: ApStyle.px(44)
+                y: hello.height + ApStyle.px(8)
+                width: Math.min(parent.width, ApStyle.px(360))
+                height: ApStyle.px(30)
                 TextInput {
                     id: field
-                    anchors { left: parent.left; right: send.left; rightMargin: ApStyle.px(10); verticalCenter: parent.verticalCenter }
+                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: ApStyle.px(6) }
                     color: ApStyle.ink
-                    selectionColor: Qt.rgba(0, 0, 0, 0.18)
+                    selectionColor: ApStyle.alpha(ApStyle.blue, 0.3)
                     selectedTextColor: ApStyle.ink
-                    font { family: ApStyle.sans; pixelSize: ApStyle.px(22) }
+                    font { family: ApStyle.sans; pixelSize: ApStyle.px(16) }
                     clip: true
                     enabled: !sheet.ap.thinking
                     onAccepted: { if (text.trim() !== "") { sheet.ap.say(text.trim()); text = "" } }
@@ -874,23 +1021,22 @@ Item {
                 }
                 ApText {
                     visible: field.text === ""
-                    anchors { left: field.left; verticalCenter: parent.verticalCenter }
+                    anchors { left: field.left; baseline: field.baseline }
                     kind: "legal"
-                    size: 22
-                    color: ApStyle.inkFaint
+                    size: 15
+                    color: ApStyle.inkSoft
                     text: sheet.ap.thinking ? "GLaDOS thinks …" : "Ask GLaDOS"
                 }
-                Symbol { id: send; anchors { right: parent.right; verticalCenter: parent.verticalCenter } name: "corner-down-left"; size: ApStyle.px(22); stroke: 1.8; color: field.activeFocus ? ApStyle.ink : ApStyle.inkSoft }
-                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: field.activeFocus ? ApStyle.px(4) : ApStyle.leader; color: ApStyle.ink }
-                // While she thinks, a third of the line runs along it
+                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: field.activeFocus ? Math.max(1, Math.round(2 * ApStyle.u)) : ApStyle.line; color: ApStyle.rule }
+                // While she thinks, a third of the line runs along it, blue: it is now
                 Rectangle {
                     property real at: 0
                     visible: sheet.ap.thinking
                     anchors.bottom: parent.bottom
                     x: (parent.width - width) * at
                     width: parent.width / 3
-                    height: ApStyle.px(4)
-                    color: ApStyle.orange
+                    height: Math.max(1, Math.round(2 * ApStyle.u))
+                    color: ApStyle.blue
                     SequentialAnimation on at {
                         running: sheet.ap.thinking && sheet.visible
                         loops: Animation.Infinite
@@ -901,104 +1047,92 @@ Item {
                 TapHandler { onTapped: field.forceActiveFocus() }
                 HoverHandler { cursorShape: Qt.IBeamCursor }
             }
-            ApText {
-                id: name
-                anchors.right: parent.right
-                y: Math.max(askLine.y + askLine.height + ApStyle.px(2), parent.height - height)
-                kind: "caps"
-                elide: Text.ElideNone
-                text: sheet.machine !== "" ? sheet.machine : "APERTURE"
-            }
+        }
+        // The leader from her note, or what opens in its place, up to her
+        Item {
+            id: toHer
+            readonly property real from: callout.shows ? callout.y : voice.y
+            readonly property real to: glados.figure ? sheet.region("voice").y - ApStyle.px(58) : glados.y + glados.size + ApStyle.px(6)
+            visible: sheet.ap.open && from - to > ApStyle.px(8)
+            x: voice.x + Math.min(voice.width * 0.42, ApStyle.px(160))
+            y: to
+            Rectangle { x: -width / 2; y: 0; width: ApStyle.leader; height: toHer.from - toHer.to - ApStyle.px(6); antialiasing: true; color: ApStyle.rule }
+            Rectangle { x: -width / 2; y: -height / 2; width: ApStyle.dot; height: width; radius: width / 2; color: ApStyle.rule }
         }
 
-        // What she answers, and what waits for a yes: smoked glass under her, in her region of
-        // the grid and in as many rows as it needs; the notes it stands on step back
+        // What she answers, and what waits for a yes: on the card of the slides' "FACT:" notes,
+        // where her own note stands, as tall as what it says and in as many rows as that takes;
+        // the notes it stands on step back. Its first word names it, its text is set bold and
+        // slanted as those cards set theirs, and its keys are words.
         Item {
             id: callout
             readonly property bool asks: sheet.ap.pending.length > 0
             readonly property bool shows: asks || sheet.ap.reply !== ""
-            readonly property int rows: Math.min(sheet.regions.answer.h, Grid.rowsFor(sheet.grid, box.implicitHeight))
-            readonly property var home: sheet.cells(sheet.regions.answer.x, sheet.regions.answer.y, sheet.regions.answer.w, rows)
+            readonly property var home: sheet.region("answer")
+            /// What it takes of the slide while it shows
+            readonly property rect card: Qt.rect(x, y, width, height)
             x: home.x
             y: home.y
-            width: home.width
-            height: home.height
+            width: Math.min(home.width, ApStyle.px(400))
+            height: box.implicitHeight
             visible: opacity > 0
             opacity: shows ? 1 : 0
             z: 20
             Behavior on opacity { NumberAnimation { duration: 160 } }
-            Rectangle {
+            FactCard {
                 id: box
                 width: parent.width
                 height: parent.height
-                implicitHeight: said.height + ApStyle.px(callout.asks ? 56 : 44) + actions.height
-                // What waits for a yes is a form, what she says is glass; both stand square on
-                // their cells
-                gradient: Gradient {
-                    GradientStop { position: 0; color: callout.asks ? ApStyle.form : ApStyle.alpha(ApStyle.smokeTop, 0.96) }
-                    GradientStop { position: 1; color: callout.asks ? ApStyle.form : ApStyle.alpha(ApStyle.smoke, 0.96) }
-                }
-                border.width: callout.asks ? ApStyle.line : 0
-                border.color: ApStyle.formLine
-                clip: true
-                // Smoke: what she says has her amber down its left edge, as every spoken line
-                Rectangle { visible: !callout.asks; width: ApStyle.px(4); height: parent.height; color: ApStyle.eye("glados") }
-                // The lines of the form
-                Repeater {
-                    model: callout.asks ? Math.floor((box.height - ApStyle.px(52)) / ApStyle.px(26)) : 0
-                    Rectangle {
-                        required property int index
-                        x: ApStyle.px(24)
-                        y: ApStyle.px(70) + index * ApStyle.px(26)
-                        width: box.width - 2 * x
-                        height: 1
-                        color: ApStyle.formLine
-                    }
-                }
                 Column {
                     id: said
-                    x: ApStyle.px(24)
-                    y: ApStyle.px(16)
-                    width: parent.width - 2 * x
+                    width: parent.width
                     spacing: ApStyle.px(4)
                     ApText {
+                        kind: "title"
+                        size: 16
+                        color: ApStyle.cardInk
+                        text: callout.asks ? "Request:" : "GLaDOS:"
+                    }
+                    ApText {
+                        id: request
                         width: parent.width
                         kind: "title"
-                        size: callout.asks ? 16 : 21
-                        font.italic: !callout.asks
-                        font.letterSpacing: callout.asks ? ApStyle.px(1) : 0
-                        color: callout.asks ? ApStyle.inkSoft : ApStyle.glass
-                        text: callout.asks ? "FORM 12-B · REQUEST FOR APPROVAL" : "GLaDOS"
-                    }
-                    ApText {
-                        visible: callout.asks
-                        width: parent.width
-                        kind: "small"
-                        color: ApStyle.inkFaint
-                        text: "Filed by GLaDOS"
-                    }
-                    Item { visible: callout.asks; width: 1; height: ApStyle.px(4) }
-                    ApText {
-                        width: parent.width
-                        color: callout.asks ? ApStyle.ink : ApStyle.glass
-                        lineHeight: 1.37
+                        color: ApStyle.cardInk
+                        lineHeightMode: Text.FixedHeight
+                        lineHeight: ApStyle.px(20)
                         wrapMode: Text.WordWrap
-                        maximumLineCount: Math.max(3, Math.floor((sheet.cells(0, 0, 1, sheet.regions.answer.h).height - ApStyle.px(110)) / (ApStyle.px(19) * 1.37)))
-                        text: callout.asks ? sheet.ap.pending.map(p => p.summary).join("; ") : sheet.ap.reply
+                        elide: Text.ElideNone
+                        maximumLineCount: Math.max(3, Math.floor((sheet.cells(0, 0, 1, sheet.regions.answer.h).height - ApStyle.px(110)) / ApStyle.px(20)))
+                        text: ApStyle.unwidowed(callout.asks ? sheet.ap.pending.map(p => p.summary).join("; ") + "." : sheet.ap.reply)
                     }
-                }
-                Row {
-                    id: actions
-                    anchors { right: parent.right; bottom: parent.bottom; margins: ApStyle.px(14) }
-                    spacing: ApStyle.px(8)
-                    ApButton { visible: callout.asks; key: true; text: "Deny"; onClicked: sheet.ap.decide(false) }
-                    ApButton { visible: callout.asks; key: true; accent: true; symbol: "check"; text: "Approve"; onClicked: sheet.ap.decide(true) }
-                    ApButton { visible: !callout.asks; onGlass: true; text: "Thanks"; onClicked: sheet.ap.reply = "" }
+                    Item { width: 1; height: ApStyle.px(6) }
+                    Row {
+                        id: actions
+                        anchors.right: parent.right
+                        spacing: ApStyle.px(18)
+                        ApButton { visible: callout.asks; ink: ApStyle.cardInk; text: "Deny"; onClicked: sheet.ap.decide(false) }
+                        ApButton { visible: callout.asks; ink: ApStyle.cardInk; text: "Approve"; onClicked: sheet.ap.decide(true) }
+                        ApButton { visible: !callout.asks; ink: ApStyle.cardInk; text: "Thanks"; onClicked: sheet.ap.reply = "" }
+                    }
                 }
             }
         }
-    }
 
+        // The title block, where the slides have theirs and set as they set it, right-aligned
+        // on the foot of the slide: the name of the programme, the legal lines with the state
+        // of the house in them, and the copyright with the name of this machine in light
+        // capitals on one line
+        TitleBlock {
+            id: titled
+            readonly property var home: sheet.region("title")
+            x: home.x
+            width: home.width
+            y: sheet.height - frame.thick - ApStyle.px(14) - height
+            title: "Domestic Computing Enrichment Initiative"
+            legal: (sheet.machine !== "" ? sheet.machine : "This machine") + " is a registered workstation of Aperture Science dba Aperture Laboratories. " + sheet.ap.summary
+            name: sheet.machine !== "" ? sheet.machine : "APERTURE"
+        }
+    }
     // ------------------------------------------------------------------ The figures
     // The notes stand on the grid of the slide: the board lies on it cell for cell. Only where
     // GLaDOS put more plates than the slide holds does it scroll, a whole row at a time.
@@ -1036,9 +1170,11 @@ Item {
                     /// Where it stands on the slide
                     readonly property var spot: sheet.cells(place.x, place.y, place.w, place.h)
                     function meets(r) { return spot.x < r.x + r.width && r.x < spot.x + spot.width && spot.y < r.y + r.height && r.y < spot.y + spot.height }
+                    /// Whether it meets what it says: its words stand 14 units inside its cells
+                    function covered(r) { const i = ApStyle.px(14); return spot.x + i < r.x + r.width && r.x < spot.x + spot.width - i && spot.y + i < r.y + r.height && r.y < spot.y + spot.height - i }
                     // What stands under the cards of the stage steps back while they are up, and
                     // so does what stands under what GLaDOS answers: the whole note, never a part
-                    readonly property bool yields: (rail.up && meets(rail.home)) || (callout.shows && meets(callout.home))
+                    readonly property bool yields: (rail.up && meets(rail.home)) || (callout.shows && covered(callout.card))
                         || ((caption.up || ApStage.playing) && meets(caption.home))
                     opacity: yields ? 0 : 1
                     Behavior on opacity { NumberAnimation { duration: 260 } }
@@ -1085,8 +1221,8 @@ Item {
         }
     }
 
-    // Where what is held is right now, cell by cell under the hand: a frame of its size, orange
-    // where it lands when it is let go, pale where it cannot stand
+    // Where what is held is right now, cell by cell under the hand: a frame of its size, blue
+    // where it lands when it is let go, faint where it cannot stand
     Item {
         id: over
         readonly property var cellsNow: sheet.wanted
@@ -1108,71 +1244,41 @@ Item {
         Behavior on height { enabled: over.visible; NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
         Rectangle {
             anchors.fill: parent
-            color: ApStyle.alpha(over.lands ? ApStyle.orange : ApStyle.ink, 0.05)
+            color: ApStyle.alpha(over.lands ? ApStyle.blue : ApStyle.ink, 0.06)
             border.width: Math.max(1, Math.round(2 * sheet.u))
-            border.color: ApStyle.alpha(over.lands ? ApStyle.orange : ApStyle.ink, over.lands ? 0.9 : 0.45)
+            border.color: ApStyle.alpha(over.lands ? ApStyle.blue : ApStyle.ink, over.lands ? 0.9 : 0.4)
         }
     }
 
     // ------------------------------------------------------------------ The foot
-    // Small, in the frame: the lamp that says GLaDOS is on the line, and the keys of the slide
+    // Stamped into the band of the bezel at the foot on the left, as the slides mark their
+    // frames: the lamp that says GLaDOS is on the line and the keys of the slide, in small
+    // spaced capitals of a light grey, faint until the pointer comes near them. While a detail
+    // is open its key closes the detail.
     Item {
         id: foot
-        // Under the grid, its first word on the first column's line
-        x: sheet.grid.left
-        y: sheet.grid.top + sheet.grid.height
+        z: 31
+        x: ApStyle.px(60)
+        y: sheet.height - frame.band
         width: sheet.width * 0.5
-        height: sheet.height - y - ApStyle.px(24)
+        height: frame.band
+        readonly property bool near: footNear.hovered
+        HoverHandler { id: footNear }
         Row {
-            id: desk
+            id: footKeys
             anchors.verticalCenter: parent.verticalCenter
-            spacing: ApStyle.px(8)
-            Rectangle {
-                id: lamp
-                anchors.verticalCenter: parent.verticalCenter
-                // The mark of the staff: a dark disc, a dark ring, the lamp in it
-                width: ApStyle.px(12); height: width; radius: width / 2
-                color: ApStyle.smokeTop
-                border.width: ApStyle.px(1.5)
-                border.color: "#3a3f46"
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: parent.width * 0.55; height: width; radius: width / 2
-                    color: !sheet.ap.signedIn ? "#6b7078" : sheet.ap.thinking ? ApStyle.orange : ApStyle.lamp
-                }
-                SequentialAnimation on opacity {
-                    running: sheet.ap.thinking && sheet.visible
-                    loops: Animation.Infinite
-                    alwaysRunToEnd: true
-                    NumberAnimation { to: 0.3; duration: 450 }
-                    NumberAnimation { to: 1; duration: 450 }
-                }
-            }
-            ApText {
-                anchors.verticalCenter: parent.verticalCenter
-                kind: "legal"
-                size: 16
-                color: ApStyle.inkSoft
-                text: !sheet.ap.signedIn ? "GLaDOS is signed out" : sheet.ap.thinking ? "GLaDOS thinks" : "GLaDOS is on the line"
-            }
-        }
-        Row {
-            id: keys
-            anchors { left: desk.right; leftMargin: ApStyle.px(14); verticalCenter: parent.verticalCenter }
-            spacing: ApStyle.px(2)
-            // GLaDOS put a plate: say so, with the way back
-            ApText {
-                visible: !!sheet.ap.placed
-                anchors.verticalCenter: parent.verticalCenter
-                kind: "legal"
-                size: 16
-                color: ApStyle.inkSoft
-                text: sheet.ap.placed ? "GLaDOS put “" + sheet.ap.placed.title + "” here" : ""
-            }
+            spacing: ApStyle.px(30)
             ApButton {
-                visible: !!sheet.ap.placed
-                bare: true
-                text: "Undo"
+                stamp: true
+                lamp: !sheet.ap.signedIn ? "off" : sheet.ap.thinking ? "now" : "on"
+                text: !sheet.ap.signedIn ? "GLaDOS signed out" : sheet.ap.thinking ? "GLaDOS thinks" : "GLaDOS on the line"
+                enabled: true
+            }
+            // GLaDOS put a plate: say so, with the way back
+            ApButton {
+                visible: !!sheet.ap.placed && detailLayer.showing === ""
+                stamp: true
+                text: sheet.ap.placed ? "Undo “" + sheet.ap.placed.title + "”" : ""
                 onClicked: { if (sheet.ap.placed) sheet.ap.removeTile("board-" + sheet.ap.placed.id); sheet.ap.placed = null }
             }
             // Arranging: what was taken away comes back here
@@ -1180,27 +1286,35 @@ Item {
                 model: sheet.ap.editing ? sheet.ap.fixedKinds.filter(k => sheet.ap.saved.hidden.indexOf(k) >= 0) : []
                 ApButton {
                     required property string modelData
-                    bare: true
-                    symbol: "plus"
-                    text: sheet.ap.kinds[modelData].title
+                    stamp: true
+                    text: "Add " + sheet.ap.kinds[modelData].title
                     onClicked: sheet.ap.addTile(modelData)
                 }
             }
-            ApButton { visible: sheet.ap.editing; bare: true; text: "As at first"; onClicked: { sheet.ap.reset(); ApStage.sound("place") } }
+            ApButton { visible: sheet.ap.editing; stamp: true; text: "As at first"; onClicked: { sheet.ap.reset(); ApStage.sound("place") } }
             // Whatever was moved, by hand or by GLaDOS: one press puts it back on its cells
-            ApButton { visible: sheet.ap.untidy; bare: true; text: "Tidy up"; onClicked: { sheet.ap.tidy(); ApStage.sound("place") } }
+            ApButton { visible: sheet.ap.untidy && !sheet.ap.editing && detailLayer.showing === ""; stamp: true; quiet: true; near: foot.near; text: "Tidy up"; onClicked: { sheet.ap.tidy(); ApStage.sound("place") } }
             ApButton {
-                bare: !sheet.ap.editing
-                accent: sheet.ap.editing
-                symbol: sheet.ap.editing ? "check" : "pencil"
+                visible: detailLayer.showing === ""
+                stamp: true
+                quiet: !sheet.ap.editing
+                near: foot.near
                 text: sheet.ap.editing ? "Done" : "Arrange"
                 onClicked: sheet.ap.editing = !sheet.ap.editing
             }
-            ApButton { bare: true; symbol: "x"; text: "Close"; onClicked: sheet.closeRequested() }
+            ApButton {
+                stamp: true
+                quiet: true
+                near: foot.near
+                text: "Close"
+                onClicked: { if (detailLayer.showing !== "" && sheet.ap.expanded !== "") sheet.ap.expanded = ""; else sheet.closeRequested() }
+            }
         }
     }
-
     // ------------------------------------------------------------------ The detail of a figure
+    // A slide of its own over the slide: the ground again inside the bezel, the mark top left,
+    // what the note shows in full in the outlined box of a legend, and the title block of its
+    // programme at the foot. Its key is stamped into the bezel (`foot`).
     Item {
         id: detailLayer
         anchors.fill: parent
@@ -1218,8 +1332,15 @@ Item {
         /// Where the figure stood when it opened, in this layer
         property rect from: Qt.rect(0, 0, 0, 0)
         property string showing: ""
-        /// How high what it shows is
-        readonly property real wanted: shown.item ? shown.item.wanted : ApStyle.px(400)
+        /// How high what it shows is. It is taken after the content has settled, not bound:
+        /// the content's height follows the card's, which follows this
+        property real wanted: ApStyle.px(400)
+        function measure() { if (shown.item) wanted = shown.item.wanted }
+        Connections {
+            target: shown.item
+            ignoreUnknownSignals: true
+            function onWantedChanged() { Qt.callLater(detailLayer.measure) }
+        }
         Connections {
             target: sheet.ap
             function onExpandedChanged() {
@@ -1234,58 +1355,105 @@ Item {
                 }
             }
         }
-        // On the grid too: the middle eight columns, as many rows as it needs, in the middle
+        // On the grid too: the middle eight columns, over the row of the title block, as high
+        // as what it shows and in the middle of that height
         readonly property rect to: {
-            const rows = Math.min(sheet.gridRows, Grid.rowsFor(sheet.grid, Math.max(ApStyle.px(300), detailLayer.wanted + ApStyle.px(96))))
-            const r = sheet.cells(2, Math.floor((sheet.gridRows - rows) / 2), sheet.ap.columns - 4, rows)
-            return Qt.rect(r.x, r.y, r.width, r.height)
+            const most = sheet.cells(2, 0, sheet.ap.columns - 4, sheet.gridRows - 1)
+            const high = Math.min(most.height, Math.max(ApStyle.px(300), detailLayer.wanted + ApStyle.px(60)))
+            return Qt.rect(most.x, most.y + Math.round((most.height - high) / 2), most.width, high)
         }
         function mix(a, b) { return a + (b - a) * detailLayer.value }
+        /// The detail is a slide of its own, with the title block of its programme
+        readonly property var programme: ({
+            facility: { title: "Machine Inventory Initiative", name: "THE FLEET",
+                legal: "Every machine of the house, room by room, with what it is at. Readings are taken by the monitoring and may not be used as evidence." },
+            todos: { title: "Obligation Fulfilment Programme", name: "THE WAY OUT",
+                legal: "Every open to-do, and the line to add one. A to-do ticked off is gone for good, as is the time it took." },
+            today: { title: "Temporal Allocation Schedule", name: "THE WEEK",
+                legal: "Today and the next seven days, as the calendar has them. Appointments are binding." },
+            system: { title: "Workstation Wellness Survey", name: sheet.machine !== "" ? sheet.machine : "THIS MACHINE",
+                legal: "This machine taken apart: what it holds, what it uses and how long it has run without complaint." },
+            staff: { title: "Personnel Communications Record", name: "THE STAFF",
+                legal: "Every message of the staff. A message read is taken off the record and cannot be unread." }
+        })
+        readonly property var told: {
+            const spec = sheet.ap.specOf(detailLayer.showing)
+            const kind = spec ? spec.kind : ""
+            return detailLayer.programme[kind] || { title: (spec && spec.title) || "A plate", name: "GLaDOS", legal: "A plate GLaDOS put on the slide, and the rows it shows." }
+        }
 
-        Rectangle {
+        // The ground of the slide again, inside the bezel: the bezel, the keys stamped into it
+        // and who hangs before it stay
+        Shape {
             anchors.fill: parent
-            // The slide behind it pales, as the ground of the slide
-            color: ApStyle.alpha(ApStyle.slideFoot, 0.80 * detailLayer.value)
+            opacity: detailLayer.value
+            preferredRendererType: Shape.GeometryRenderer
+            ShapePath {
+                strokeColor: "transparent"
+                fillGradient: RadialGradient {
+                    centerX: sheet.width * 0.5
+                    centerY: sheet.height * 0.435
+                    centerRadius: sheet.width * 0.575
+                    focalX: centerX
+                    focalY: centerY
+                    GradientStop { position: 0; color: ApStyle.groundLight }
+                    GradientStop { position: 0.55; color: ApStyle.groundMid }
+                    GradientStop { position: 1; color: ApStyle.groundEdge }
+                }
+                startX: frame.inner.length > 0 ? frame.inner[0].x : 0
+                startY: frame.inner.length > 0 ? frame.inner[0].y : 0
+                PathPolyline { path: frame.inner }
+            }
             MouseArea { anchors.fill: parent; enabled: sheet.ap.expanded !== ""; onClicked: sheet.ap.expanded = "" }
         }
-        // Paper, as every note: pale, square, a fine line around it
+        // The mark where the slides have it, top left
+        ApMark {
+            x: sheet.grid.left
+            y: ApStyle.px(48)
+            height: ApStyle.px(74)
+            width: implicitWidth
+            color: ApStyle.slate
+            opacity: detailLayer.value
+        }
+        TitleBlock {
+            readonly property var home: sheet.region("title")
+            x: home.x
+            width: home.width
+            y: sheet.height - frame.thick - ApStyle.px(14) - height
+            opacity: Math.max(0, (detailLayer.value - 0.5) / 0.5)
+            title: detailLayer.told.title
+            legal: detailLayer.told.legal
+            name: detailLayer.told.name
+        }
+        // What it shows, in the outlined box of a legend: a fine line around it and nothing in it
         Rectangle {
             id: card
             x: detailLayer.mix(detailLayer.from.x, detailLayer.to.x)
             y: detailLayer.mix(detailLayer.from.y, detailLayer.to.y)
             width: detailLayer.mix(detailLayer.from.width, detailLayer.to.width)
             height: detailLayer.mix(detailLayer.from.height, detailLayer.to.height)
-            color: ApStyle.plate
+            color: "transparent"
             border.width: ApStyle.line
-            border.color: ApStyle.edge
+            border.color: ApStyle.rule
             MouseArea { anchors.fill: parent; onClicked: {} }
 
             readonly property var spec: sheet.ap.specOf(detailLayer.showing)
-            readonly property real inset: ApStyle.px(52)
-            ApButton {
-                id: shut
-                z: 2
-                anchors { right: parent.right; rightMargin: ApStyle.px(30); top: parent.top; topMargin: ApStyle.px(34) }
-                bare: true
-                symbol: "x"
-                text: "Close"
-                onClicked: sheet.ap.expanded = ""
-            }
+            readonly property real inset: ApStyle.px(28)
             Loader {
                 id: shown
                 x: card.inset
-                y: ApStyle.px(46)
+                y: ApStyle.px(26)
                 width: parent.width - 2 * card.inset
-                height: parent.height - y - ApStyle.px(40)
+                height: parent.height - y - ApStyle.px(26)
                 // The content comes in over the last 40 % of its growth, so nothing reflows on
                 // the way
                 opacity: Math.max(0, (detailLayer.value - 0.6) / 0.4)
                 active: !!card.spec && detailLayer.visible
+                onLoaded: detailLayer.measure()
                 sourceComponent: ApContent {
                     ap: sheet.ap
                     tile: Object.assign({}, card.spec, { w: 12, h: 8 })
                     detail: true
-                    headRoom: shut.width + ApStyle.px(10)
                 }
             }
         }

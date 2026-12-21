@@ -251,8 +251,10 @@ const parts = nets.map((n, i) => ({ net: "net" + i, list: new Array(n).fill(0) }
 const measures = { gap: 0.4, pad: 0.7, deep: 2.4, wallH: 1.7, baseH: 0.45, street: 1.5, belt: 1.2, chamberW: 3.6 }
 const fall = { ux: 0.7071, uy: 0.4082, zy: 0.8165 }
 const buildings = [2, 3, 4].map(r => G.rooms(parts, measures, r, fall))
-const own = [{ x: 0, y: 0, w: 2, h: 4 }, { x: 9, y: 0, w: 3, h: 2 }, { x: 9, y: 6, w: 3, h: 2 }]
-const keep = own.concat([{ x: 9, y: 2, w: 3, h: 4 }])
+// The sheet's own cells (ApSheet regions): GLaDOS, her note under her, the core, the title along
+// the foot; the building keeps off all but her note, and off the column of the stage's cards
+const own = [{ x: 0, y: 0, w: 2, h: 4 }, { x: 0, y: 3, w: 3, h: 1 }, { x: 9, y: 0, w: 3, h: 2 }, { x: 7, y: 7, w: 5, h: 1 }]
+const keep = own.filter((r, i) => i !== 1).concat([{ x: 9, y: 2, w: 3, h: 4 }])
 const open = G.house(g, [], buildings, { keep: keep })
 const sheet = { blocked: own, rows: 8, house: { grid: g, buildings: buildings, keep: keep, least: open.k * 0.6 } }
 const notes = [

@@ -1,72 +1,81 @@
-// A key on the slide of Aperture: a word or a symbol, square as the frame, flat, one height for
-// all. `accent` is the one thing to do and is orange; the others with a word have a fine line
-// around them, dark on the paper and light on the smoked glass of what GLaDOS says (`onGlass`);
-// `bare` has no line, and its symbol stands on a tile of the signs of the test chambers
-// (ApIcon): pale, and dark under the pointer, as a sign lights what is meant; `key` is a key of
-// the desk, which gives a little when pressed.
-//   ApButton { text: "Arrange"; symbol: "pencil"; bare: true; onClicked: … }   ApButton { symbol: "x"; onClicked: … }
+// A key on the slide of Aperture, as the investment slides would have one: a word and nothing
+// around it. In a note or a card it is a short word in the bold slanted face of the first words
+// (`Deny`, `Approve`, `Thanks`), in the ink of what it stands in, and a hairline runs under it
+// while the pointer is on it. Stamped into the bezel (`stamp`) it is a word of small spaced
+// capitals in the light grey of what is stamped there, lighter under the pointer; `lamp` puts
+// the lamp of the bezel before it: the cyan of the house when it is "on", grey when "off",
+// breathing in blue while it is "now". A `quiet` key stays faint until the pointer comes near
+// (`near`).
+//   ApButton { text: "Approve"; onClicked: … }
+//   ApButton { stamp: true; text: "Arrange"; quiet: true; near: band.hovered; onClicked: … }
 import QtQuick
 import Aperture
 
-Rectangle {
+Item {
     id: root
 
     property string text
-    property string symbol
-    property bool accent: false
-    property bool onGlass: false
-    /// Without a line around it: an arrow in the head of a figure
-    property bool bare: false
-    /// A key of the desk (the foot of the sheet, a form): it stands up from it and goes down
-    /// when pressed
-    property bool key: false
+    property bool stamp: false
+    /// "", "on", "off" or "now"
+    property string lamp: ""
+    /// The size of the word, in units
+    property real size: stamp ? 13 : 15
+    /// The ink of the word, where it stands on something else than the slide
+    property color ink: ApStyle.ink
+    /// Faint until the pointer is near it or on it
+    property bool quiet: false
+    property bool near: false
     signal clicked()
 
     readonly property bool hot: hover.hovered && enabled
-    readonly property color fore: accent ? ApStyle.ink : onGlass ? ApStyle.glass : hot ? ApStyle.ink : ApStyle.inkSoft
-    /// A bare key has its symbol on a tile of the sign; on orange, on glass and inside a line
-    /// around the key it stands alone
-    readonly property bool tiled: symbol !== "" && bare && !accent && !onGlass
+    readonly property bool pressable: text !== ""
 
-    implicitHeight: ApStyle.px(34)
-    implicitWidth: Math.max(implicitHeight, row.width + (tiled ? ApStyle.px(10) : ApStyle.px(28)))
-    radius: 0
-    transform: Translate { y: (root.key || root.tiled) && tap.pressed ? ApStyle.px(1) : 0 }
-    color: accent ? (hot ? Qt.lighter(ApStyle.orange, 1.1) : ApStyle.orange)
-        : onGlass ? (hot ? ApStyle.alpha(ApStyle.glass, 0.14) : "transparent")
-        : hot && !tiled ? ApStyle.paperDeep : "transparent"
-    border.width: accent || bare ? 0 : ApStyle.px(1.5)
-    border.color: onGlass ? Qt.rgba(1, 1, 1, 0.45) : ApStyle.edge
-    opacity: enabled ? 1 : 0.4
+    implicitHeight: stamp ? ApStyle.px(22) : ApStyle.px(26)
+    implicitWidth: row.width + ApStyle.px(4)
+    opacity: !enabled ? 0.35 : quiet && !near && !hot ? 0.55 : 1
+    Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+    transform: Translate { y: tap.pressed ? ApStyle.px(1) : 0 }
 
     Row {
         id: row
-        anchors.centerIn: parent
+        anchors.verticalCenter: parent.verticalCenter
+        x: ApStyle.px(2)
         spacing: ApStyle.px(8)
-        ApIcon {
-            visible: root.tiled
+        // The lamp of the bezel, round as the indicator lights of the test chambers
+        Rectangle {
+            id: light
+            visible: root.lamp !== ""
             anchors.verticalCenter: parent.verticalCenter
-            size: ApStyle.px(24)
-            symbol: root.symbol
-            lamp: root.hot ? "done" : "lit"
-        }
-        Symbol {
-            visible: root.symbol !== "" && !root.tiled
-            anchors.verticalCenter: parent.verticalCenter
-            name: root.symbol
-            size: ApStyle.px(17)
-            color: root.fore
-            stroke: 1.7
+            width: ApStyle.px(7)
+            height: width
+            radius: width / 2
+            color: root.lamp === "on" ? ApStyle.theme : root.lamp === "now" ? ApStyle.blue : ApStyle.stampOff
+            SequentialAnimation on opacity {
+                running: root.lamp === "now" && root.visible
+                loops: Animation.Infinite
+                alwaysRunToEnd: true
+                NumberAnimation { to: 0.3; duration: 450 }
+                NumberAnimation { to: 1; duration: 450 }
+            }
         }
         ApText {
-            visible: root.text !== ""
+            id: word
             anchors.verticalCenter: parent.verticalCenter
-            kind: "title"
-            size: 18
-            color: root.fore
+            kind: root.stamp ? "label" : "title"
+            size: root.size
+            font.letterSpacing: root.stamp ? ApStyle.px(1.6) : 0
+            color: root.stamp ? (root.hot ? ApStyle.pale : ApStyle.stamp) : root.ink
+            elide: Text.ElideNone
             text: root.text
+            Behavior on color { ColorAnimation { duration: 120 } }
+            Rectangle {
+                visible: !root.stamp && root.hot
+                anchors { left: parent.left; right: parent.right; top: parent.baseline; topMargin: ApStyle.px(3) }
+                height: ApStyle.line
+                color: root.ink
+            }
         }
     }
-    HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-    TapHandler { id: tap; enabled: root.enabled; onTapped: root.clicked() }
+    HoverHandler { id: hover; enabled: root.pressable; cursorShape: Qt.PointingHandCursor }
+    TapHandler { id: tap; enabled: root.enabled && root.pressable; onTapped: root.clicked() }
 }

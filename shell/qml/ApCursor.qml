@@ -1,12 +1,12 @@
 // GLaDOS's own pointer on Aperture's sheet (and on the desktop, GladosCursor). The pointer of
 // the desktop is yours, and she never moves it: what she points at and presses, she does with
 // this one. It carries no name: it is a small dark dart, the housing of her head, with her eye
-// in it, the amber lamp in a dark ring that every one of the staff has. Its light rim and a
-// soft shadow keep it seen on the pale slide and on a dark desktop alike; a hairline goes back
-// to where she hangs for as long as it travels. It comes out of her when the stage wants it
+// in it, the amber lamp of her eye in a dark ring. Its light rim and a soft shadow keep it seen
+// on the pale slide and on a dark desktop alike; a dotted hairline in the slate of the ink goes
+// back to where she hangs for as long as it travels. It comes out of her when the stage wants it
 // somewhere (`to`, in the sheet's coordinates), travels in a bow, rests there, and goes home
 // and fades when it is no longer wanted (`wanted`). `press()` is a click: the dart gives, the
-// lamp brightens, and a ring spreads from its tip.
+// lamp brightens, and a fine ring spreads from its tip.
 //   ApCursor { home: Qt.point(300, 320); to: Qt.point(900, 500); wanted: true }
 import QtQuick
 import QtQuick.Effects
@@ -51,7 +51,7 @@ Item {
         Behavior on opacity { NumberAnimation { duration: 420 } }
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
-            strokeColor: hand.tint
+            strokeColor: ApStyle.rule
             strokeWidth: Math.max(1, hand.m(1.2))
             strokeStyle: ShapePath.DashLine
             dashPattern: [2, 5]
@@ -74,7 +74,7 @@ Item {
         radius: width / 2
         color: "transparent"
         border.width: Math.max(1, hand.m(1.5))
-        border.color: hand.tint
+        border.color: ApStyle.rule
         opacity: grow > 0 ? 0.7 * (1 - grow) : 0
     }
     SequentialAnimation {

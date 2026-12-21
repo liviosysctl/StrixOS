@@ -1,19 +1,20 @@
-// Text on the slide of Aperture, in one of its kinds (ApStyle), after the investment slides and
-// the signs of the test chambers: one condensed grotesque, as Aperture sets its interface and
-// its signs, bold and slanted where it names something, plain where it explains. One family
-// and few sizes; nothing on the slide is smaller than `label`, and nothing is set in a mono
-// face. The face is Archivo at a narrow width (ApStyle.narrow), which stands in for the
-// condensed Univers of the game.
-//   display  the title of the slide, heavy and slanted
-//   lead     the first words of a note, heavy and slanted; the text runs on after them
-//   title    a label on a leader, a name: bold and slanted
+// Text on the slide of Aperture, in one of its kinds, after the investment slides: one family,
+// the condensed Univers of the game (ApStyle), in three voices the slides keep apart: 67 Bold
+// Condensed, slanted, for the title and the first words of a note; 57 Condensed, upright, for
+// what is read; and slanted 57 or 47 Light Condensed for the legal lines and the name at the
+// foot. The game has no oblique faces: the slant is the one Qt gives an upright face. Sizes are
+// few and small beside the drawing; nothing but the mark of the house is larger than the title,
+// and a figure stands in its sentence, never alone.
+//   display  the title of the slide
+//   lead     the first words of a note; the text runs on after them (ApNote)
+//   title    a label on a leader, a name
 //   body     running text
-//   small    what stands beside it: a note, a day
-//   legal    the small slanted print under the title
-//   caps     the name in light slanted capitals at the foot
-//   code     a time, a key, the name of a machine: plain, with figures of one width
-//   numeral  a large figure, tall and narrow as the number of a test chamber
-//   label    the word over a part of a sign: small spaced capitals
+//   small    what stands beside it: a time, a day, the ones before
+//   legal    the small slanted print under the title, and the keys of the slide
+//   caps     the name at the foot, in light slanted capitals
+//   code     the name of a machine, an address
+//   numeral  the one figure that stands by itself, the time of day: light, below the title
+//   label    the word over a part of a sign: light, spaced capitals
 import QtQuick
 
 Text {
@@ -21,16 +22,16 @@ Text {
 
     property string kind: "body"
     readonly property var kinds: ({
-        display: { size: 60, weight: Font.ExtraBold, slant: true, tight: -0.4, width: ApStyle.narrow },
-        lead: { size: 36, weight: Font.ExtraBold, slant: true, tight: -0.2, width: ApStyle.narrow },
-        title: { size: 21, weight: Font.Bold, slant: true, tight: 0, width: ApStyle.narrow },
-        body: { size: 19, weight: Font.Normal, slant: false, tight: 0, width: ApStyle.plain },
-        small: { size: 16, weight: Font.Normal, slant: false, tight: 0.1, width: ApStyle.plain },
-        legal: { size: 15, weight: Font.Normal, slant: true, tight: 0.1, width: ApStyle.plain },
-        caps: { size: 36, weight: Font.Light, slant: true, tight: 1, width: ApStyle.narrow },
-        code: { size: 16, weight: Font.DemiBold, slant: false, tight: 0.3, width: ApStyle.plain },
-        numeral: { size: 76, weight: Font.DemiBold, slant: false, tight: -0.5, width: ApStyle.tall },
-        label: { size: 13, weight: Font.DemiBold, slant: false, tight: 1.6, width: ApStyle.plain }
+        display: { size: 46, weight: Font.Bold, slant: true, tight: -0.2, width: ApStyle.narrow },
+        lead: { size: 24, weight: Font.Bold, slant: true, tight: 0, width: ApStyle.narrow },
+        title: { size: 15, weight: Font.Bold, slant: true, tight: 0.1, width: ApStyle.narrow },
+        body: { size: 17, weight: Font.Normal, slant: false, tight: 0, width: ApStyle.plain },
+        small: { size: 15, weight: Font.Normal, slant: false, tight: 0.1, width: ApStyle.plain },
+        legal: { size: 14, weight: Font.Normal, slant: true, tight: 0.1, width: ApStyle.plain },
+        caps: { size: 40, weight: Font.Light, slant: true, tight: 0.6, width: ApStyle.narrow },
+        code: { size: 15, weight: Font.Normal, slant: false, tight: 0.2, width: ApStyle.plain },
+        numeral: { size: 40, weight: Font.Light, slant: false, tight: -0.4, width: ApStyle.tall },
+        label: { size: 12, weight: Font.Normal, slant: false, tight: 1.8, width: ApStyle.plain }
     })
     readonly property var face: kinds[kind] || kinds.body
     /// Another size than the kind's, in units
@@ -42,9 +43,13 @@ Text {
     font.pixelSize: isFinite(size * ApStyle.u) ? Math.max(8, Math.round(size * ApStyle.u)) : 12
     font.weight: face.weight
     font.italic: face.slant
-    font.capitalization: kind === "label" ? Font.AllUppercase : Font.MixedCase
-    font.variableAxes: ({ "wdth": face.width })
+    font.capitalization: kind === "label" || kind === "caps" ? Font.AllUppercase : Font.MixedCase
+    // Only the stand-in has a width to set; the condensed Univers is condensed already
+    font.variableAxes: ApStyle.univers ? ({}) : ({ "wdth": face.width })
     font.features: ({ "tnum": 1 })
+    // The faces of the game keep a wide gap between their lines (about one and a half of their
+    // size); the slides set them closer, at about one and a quarter
+    lineHeight: ApStyle.univers ? 0.85 : 1
     elide: Text.ElideRight
     textFormat: Text.PlainText
     renderType: Text.NativeRendering
