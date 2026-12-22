@@ -129,8 +129,8 @@ Scope {
         function close(): void { root.open = false }
         function isOpen(): bool { return root.open }
         function page(): string { return root.open ? root.page : "" }
-        /// The row that is lit since it was asked for, "" while it is not found
-        function row(): string { return root.open ? root.lit : "" }
+        /// The row that is lit since it was asked for, "" while it is not found or out of sight
+        function row(): string { return root.open && root.window && root.window.shows(root.lit) ? root.lit : "" }
         function repositories(): int { return root.repos.length }
     }
 

@@ -26,6 +26,9 @@ Stage {
         dialogs.item.open()
     }
 
+    /// Whether that row of the page stands in sight
+    function shows(row) { return pane.shows(row) }
+
     Component.onCompleted: { root.settings.window = root; rest.forceActiveFocus() }
     Component.onDestruction: if (root.settings) root.settings.window = null
 
