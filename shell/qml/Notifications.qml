@@ -57,7 +57,8 @@ PanelWindow {
             const last = Notifs.list[Notifs.list.length - 1]
             win.fresh = win.fresh.filter(n => Notifs.list.indexOf(n) >= 0)
             if (last && !known.has(last) && (!Notifs.hushed || last.urgency === NotificationUrgency.Critical))
-                win.fresh = win.fresh.concat([last])
+                // Of the tools for the screen only the last one: a few pictures in a row fill no screen
+                win.fresh = win.fresh.filter(n => n.appName !== "Capture" || last.appName !== "Capture").concat([last])
         }
     }
 
@@ -121,6 +122,19 @@ PanelWindow {
                     actions: buttons.map(a => a.text)
                     onAction: index => buttons[index].invoke()
                     HoverHandler { id: at }
+                    // A message of the tools for the screen shows what was taken, under its words
+                    height: implicitHeight + (shot.wanted ? shot.height + Theme.space3 : 0)
+                    CaptureNote {
+                        id: shot
+                        note: note.modelData
+                        x: Theme.space3
+                        y: note.implicitHeight
+                        width: note.width - 2 * Theme.space3
+                        // Among all the others it takes less room
+                        most: Notifs.open ? 96 : 180
+                        onDone: if (!Notifs.open) note.leave(() => win.fresh = win.fresh.filter(n => n !== note.modelData))
+                    }
+                    readonly property bool atShot: shot.wanted && at.hovered && at.point.position.y >= shot.y
                     readonly property bool atCross: at.hovered && at.point.position.x > width - Theme.control && at.point.position.y < Theme.control
 
                     // In the panel a message is one stop for Tab and the arrows
@@ -160,11 +174,12 @@ PanelWindow {
                     }
                     // the panel keeps them; a popup leaves after its time, a critical one never
                     Timer {
-                        running: !Notifs.open && (modelData.urgency !== NotificationUrgency.Critical || Play.active)
+                        running: !Notifs.open && !at.hovered && (modelData.urgency !== NotificationUrgency.Critical || Play.active)
                         interval: modelData.expireTimeout > 0 ? modelData.expireTimeout * 1000 : 6000
                         onTriggered: note.leave(() => win.fresh = win.fresh.filter(n => n !== modelData))
                     }
                     onDismissed: {
+                        if (atShot && !activeFocus) return
                         if (usual && !atCross && !activeFocus) usual.invoke()
                         if (Notifs.open || modelData.urgency === NotificationUrgency.Critical) note.leave(() => modelData.dismiss())
                         else note.leave(() => win.fresh = win.fresh.filter(n => n !== modelData))

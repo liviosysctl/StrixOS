@@ -87,6 +87,7 @@ Scope {
     Connections {
         target: Pill
         function onSaid() { root.kind = "words"; root.flash() }
+        function onUnsaid() { if (root.kind === "words") root.shown = false }
     }
 
     function flash() {

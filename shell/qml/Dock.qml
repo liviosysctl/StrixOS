@@ -101,6 +101,16 @@ Scope {
             onOutChanged: if (out) { readNight.running = true; Hotkeys.load() }
             Timer { id: sink; interval: 350; onTriggered: win.out = false }
 
+            // The tools for the screen take a still of it, and the dock is not to be in it: it sinks
+            // first, though the pointer is still on it
+            function capture(mode) {
+                Popups.close()
+                win.out = false
+                aside.mode = mode
+                aside.restart()
+            }
+            Timer { id: aside; property string mode; interval: Theme.durBase + 60; onTriggered: root.run(["strix-capture", aside.mode]) }
+
             WlrLayershell.namespace: "strix-dock"
             WlrLayershell.layer: WlrLayer.Top
             // Hyprland gives a layer the keyboard through a focus grab; a click outside ends it
@@ -144,17 +154,20 @@ Scope {
                     out: win.out
 
                     // Capture
-                    DockTool { iconName: "crop"; name: "Region screenshot"; hotkey: "region-screenshot"; onClicked: root.run(["strix-capture", "region"]) }
-                    DockTool { iconName: "pencil"; name: "Annotated screenshot"; hotkey: "annotate-screenshot"; onClicked: root.run(["strix-capture", "annotate"]) }
-                    DockTool { iconName: "type"; name: "Text from the screen"; hotkey: "text-from-screen"; onClicked: root.run(["strix-capture", "text"]) }
+                    DockTool { id: cropTool; iconName: "crop"; name: "Region screenshot"; hotkey: "region-screenshot"; panel: "pictures"; more: "the last pictures"; onClicked: win.capture("region") }
+                    DockTool { iconName: "pencil"; name: "Annotated screenshot"; hotkey: "annotate-screenshot"; more: "draw on the last picture"; onClicked: win.capture("annotate"); onSecond: root.run(["strix-capture", "draw", "last"]) }
+                    DockTool { iconName: "type"; name: "Text from the screen"; hotkey: "text-from-screen"; more: "the text of the last picture"; onClicked: win.capture("text"); onSecond: root.run(["strix-capture", "read", "last"]) }
                     DockTool {
+                        id: recordTool
                         iconName: "video"
                         name: root.bar.recording ? "Stop the recording" : "Record a region"
                         hotkey: "record-region"
+                        panel: "recordings"
+                        more: "sound and the last recordings"
                         on: root.bar.recording
-                        onClicked: root.run(["strix-capture", root.bar.recording ? "stop" : "record"])
+                        onClicked: root.bar.recording ? root.run(["strix-capture", "stop"]) : win.capture("record")
                     }
-                    DockTool { iconName: "pipette"; name: "Colour picker"; hotkey: "colour-picker"; onClicked: root.run(["strix-capture", "colour"]) }
+                    DockTool { id: colourTool; iconName: "pipette"; name: "Colour picker"; hotkey: "colour-picker"; panel: "colours"; more: "the last colours"; onClicked: win.capture("colour") }
                     Separator {}
                     // The surfaces of the shell that have only a key
                     DockTool { iconName: "clipboard"; name: "Clipboard history"; hotkey: "clipboard-history"; onClicked: root.run(["qs", "-c", "strix", "ipc", "call", "clipboard", "toggle"]) }
@@ -230,6 +243,9 @@ Scope {
             }
 
             // ------------------------------------------------------------ the panels of the tools
+            DockPanel { name: "pictures"; from: cropTool; PicturesPanel {} }
+            DockPanel { name: "recordings"; from: recordTool; RecordingsPanel {} }
+            DockPanel { name: "colours"; from: colourTool; ColourPanel {} }
             DockPanel {
                 name: "media"
                 from: mediaButton

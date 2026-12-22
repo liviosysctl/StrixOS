@@ -17,6 +17,8 @@ Singleton {
     property string piece: ""
     /// It was said again, also when it is the same
     signal said()
+    /// What was said is to be gone at once
+    signal unsaid()
 
     function say(iconName, text, piece = "") {
         root.iconName = iconName
@@ -24,4 +26,5 @@ Singleton {
         root.piece = piece
         root.said()
     }
+    function hush() { root.unsaid() }
 }

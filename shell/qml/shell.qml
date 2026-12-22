@@ -46,6 +46,7 @@ ShellRoot {
     BatteryWatch {}
     ConnectionWatch {}
     Clipboard {}
+    Capture {}
     Switcher {}
     Overview {}
     ThemePicker { id: picker }
