@@ -10,7 +10,7 @@ use std::{
     fs,
     io::Write,
     os::unix::fs::{OpenOptionsExt, PermissionsExt},
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -22,6 +22,10 @@ pub struct Token {
     #[serde(default)]
     pub user: String,
 }
+
+/// How long the sign-in server may take. Every call to the lab waits behind a refresh, so one
+/// without an end would hold them all up.
+const ANSWER: Duration = Duration::from_secs(15);
 
 /// A sign-in that waits for Livio
 #[derive(Clone, Serialize)]
@@ -173,6 +177,7 @@ fn with_name(cfg: &Config, mut t: Token) -> Token {
         return t;
     };
     let info = ureq::get(&format!("{issuer}/api/oidc/userinfo"))
+        .timeout(ANSWER)
         .set("Authorization", &format!("Bearer {}", t.access))
         .call()
         .ok()
@@ -188,7 +193,7 @@ fn with_name(cfg: &Config, mut t: Token) -> Token {
 }
 
 fn post_form(url: &str, form: &[(&str, &str)]) -> Result<Value, (u16, Value)> {
-    match ureq::post(url).send_form(form) {
+    match ureq::post(url).timeout(ANSWER).send_form(form) {
         Ok(r) => r.into_json().map_err(|e| (0, Value::String(e.to_string()))),
         Err(ureq::Error::Status(code, r)) => Err((code, r.into_json().unwrap_or(Value::Null))),
         Err(e) => Err((0, Value::String(e.to_string()))),

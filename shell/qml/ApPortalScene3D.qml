@@ -48,7 +48,6 @@
 // the house (u), z towards the front (v), y up.
 import QtQuick
 import QtQuick3D
-import Quickshell.Io
 
 Node {
     id: chamber
@@ -135,10 +134,9 @@ Node {
     readonly property real doorZ: 1.2
 
     // ------------------------------------------------------------------ What the props are
-    FileView { id: list; path: chamber.props === "" ? "" : chamber.props.replace(/^file:\/\//, "") + "props.json"; blockLoading: true; printErrors: false }
     readonly property var sizes: {
         const out = {}
-        try { for (const p of JSON.parse(list.text())) out[p.name] = [p.size.x, p.size.y, p.size.z] } catch (e) {}
+        if (props !== "") for (const p of ApPropList.all) out[p.name] = [p.size.x, p.size.y, p.size.z]
         return out
     }
     /// Some props came larger than the thing is: the radio and the cake are brought to a

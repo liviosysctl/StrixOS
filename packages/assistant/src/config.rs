@@ -44,6 +44,10 @@ pub fn file() -> PathBuf {
 /// Where the sign-in and the last message seen are kept (in the home folder, so they survive
 /// Clean Root)
 pub fn state_dir() -> PathBuf {
+    // The sign-in of the session a test is run from stays out of its reach
+    if cfg!(test) {
+        return env::temp_dir().join("assistant-test");
+    }
     let base = env::var("XDG_STATE_HOME")
         .map(PathBuf::from)
         .unwrap_or_else(|_| home().join(".local/state"));

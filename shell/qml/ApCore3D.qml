@@ -56,7 +56,26 @@ Item {
     signal moved(string kind, real size)
 
     // ---------------------------------------------------------------- what moves
-    // Where each part is; `goal` is where it wants to be, and it gets there on a spring
+    readonly property var parts: ["yaw", "pitch", "roll", "heave", "thrust", "lidTop", "lidBottom", "brow", "handleTop", "handleBottom", "eyeX", "eyeY", "pupil"]
+    /// How stiff the spring of each part is; how much it is damped is the cast's (`damp`)
+    readonly property var springs: ({
+        yaw: 46, pitch: 78, roll: 64, heave: 70, thrust: 90, lidTop: 520, lidBottom: 520,
+        brow: 130, handleTop: 150, handleBottom: 150, eyeX: 330, eyeY: 330, pupil: 170
+    })
+    /// The same for this one of the staff: { stiff, damp } by part
+    readonly property var tuned: {
+        const stiff = {}, damp = {}
+        for (const p of parts) { stiff[p] = springs[p] * me.snap; damp[p] = 2 * me.damp * Math.sqrt(stiff[p]) }
+        return { stiff: stiff, damp: damp }
+    }
+    /// Where each part wants to be, how fast it goes there, and where it is now: plain numbers,
+    /// for they change with every frame and nothing is bound to them
+    readonly property var goal: ({ yaw: 0, pitch: 0, roll: 0, heave: 0, thrust: 0, lidTop: 0, lidBottom: 0, brow: 0, handleTop: 0, handleBottom: 0, eyeX: 0, eyeY: 0, pupil: 1 })
+    readonly property var speed: ({ yaw: 0, pitch: 0, roll: 0, heave: 0, thrust: 0, lidTop: 0, lidBottom: 0, brow: 0, handleTop: 0, handleBottom: 0, eyeX: 0, eyeY: 0, pupil: 0 })
+    readonly property var now: ({ yaw: 0, pitch: 0, roll: 0, heave: 0, thrust: 0, lidTop: 0, lidBottom: 0, brow: 0, handleTop: 0, handleBottom: 0, eyeX: 0, eyeY: 0, pupil: 1 })
+    /// The parts that are not at rest
+    readonly property var awake: []
+    // Where each part was put last: a part is only put anew once one could see it (`put`)
     property real yaw: 0
     property real pitch: 0
     property real roll: 0
@@ -65,46 +84,27 @@ Item {
     property real lidTop: 0
     property real lidBottom: 0
     property real brow: 0
-    /// How slanted the upper lid is: as much as the brow says, less as the lids close, so that
-    /// shut lids meet all along and nothing of the eye shows between them
-    readonly property real slant: brow * Math.max(0, Math.min(1, (1 - lidTop) / 0.35))
     property real handleTop: 0
     property real handleBottom: 0
     property real eyeX: 0
     property real eyeY: 0
     property real pupil: 1
-    /// How bright the eye is, and what turns in it
-    property real lit: 1
-    property real spin: 0
     /// The shaking of one that trembles
     property real shakeX: 0
     property real shakeZ: 0
-
-    readonly property var parts: ["yaw", "pitch", "roll", "heave", "thrust", "lidTop", "lidBottom", "brow", "handleTop", "handleBottom", "eyeX", "eyeY", "pupil"]
-    /// How stiff the spring of each part is; how much it is damped is the cast's (`damp`)
-    readonly property var springs: ({
-        yaw: 46, pitch: 78, roll: 64, heave: 70, thrust: 90, lidTop: 520, lidBottom: 520,
-        brow: 130, handleTop: 150, handleBottom: 150, eyeX: 330, eyeY: 330, pupil: 170
-    })
-    property var goal: ({ yaw: 0, pitch: 0, roll: 0, heave: 0, thrust: 0, lidTop: 0, lidBottom: 0, brow: 0, handleTop: 0, handleBottom: 0, eyeX: 0, eyeY: 0, pupil: 1 })
-    property var speed: ({ yaw: 0, pitch: 0, roll: 0, heave: 0, thrust: 0, lidTop: 0, lidBottom: 0, brow: 0, handleTop: 0, handleBottom: 0, eyeX: 0, eyeY: 0, pupil: 1 })
+    /// How bright the eye is, what turns in it, and the time its cells shimmer by
+    property real lit: 1
+    property real spin: 0
+    property real shimmer: 0
+    property alias clock: life.clock
     /// Where it faces when nothing else turns it: a look around changes that
     property real faceYaw: 0
     property real facePitch: 0
-    /// What is still to come of a move: [{ at, run }], in seconds of `clock`
-    property var todo: []
-    property real clock: 0
-    property real voiced: 0
-    property real quiet: 0
-    /// How loud the voice is, followed quickly (for the light of the eye) and slowly (for what
-    /// moves: a sentence lifts the handles and the head, a syllable does not shake them)
-    property real voice: 0
-    property real sway: 0
 
-    function to(part, value) { core.goal[part] = value }
-    function later(ms, run) { core.todo.push({ at: core.clock + ms / 1000, run: run }) }
-    function rnd(a, b) { return a + Math.random() * (b - a) }
-    function side() { return Math.random() < 0.5 ? -1 : 1 }
+    function to(part, value) {
+        core.goal[part] = value
+        if (core.awake.indexOf(part) < 0) core.awake.push(part)
+    }
     /// A motor ran: whether it is heard is for who shows the figure to say (ApMotors)
     function sound(kind, size) {
         if (core.still || core.down < 0.98 || !core.visible) return
@@ -120,12 +120,9 @@ Item {
     }
     /// Where it is, at once: for a picture
     function settle() {
-        for (const p of core.parts) { core[p] = core.goal[p]; core.speed[p] = 0 }
-    }
-    function blink() {
-        to("lidTop", 1); to("lidBottom", 1)
-        later(120, () => { to("lidTop", core.me.lids); to("lidBottom", core.me.lids * 0.85) })
-        sound("blink", 0.4)
+        for (const p of core.parts) { core.now[p] = core.goal[p]; core.speed[p] = 0 }
+        core.awake.length = 0
+        core.put(true)
     }
     /// Turns to where the pointer is
     function face(much) {
@@ -142,233 +139,183 @@ Item {
         core.faceYaw = Math.round(core.faceYaw / 360) * 360; core.facePitch = 0
         to("yaw", core.faceYaw); to("pitch", 0); to("eyeX", 0); to("eyeY", 0)
     }
-    /// Which move turned it away last: only that one brings it back
-    property int turns: 0
     onFrontChanged: if (front) home()
-
-    /// One move of the cast (ApCast). `r` is how far this one goes. Every move goes somewhere,
-    /// holds and comes back: no move turns back sooner than about a quarter of a second, so
-    /// that nothing vibrates; only `dart` and `shimmy`, which are Anxiety's, are quicker
-    function act(name) {
-        const r = me.reach
-        if (name === "glance") {
-            if (core.follows && Math.random() < me.watch) face(1)
-            // Looking out of the screen, only the eye wanders a little
-            else if (core.front) { to("eyeX", rnd(-0.6, 0.6)); to("eyeY", rnd(-0.4, 0.4)) }
-            else {
-                core.faceYaw = rnd(-24, 24) * r; core.facePitch = rnd(-7, 9) * r
-                to("yaw", core.faceYaw); to("pitch", core.facePitch); to("eyeX", rnd(-1, 1)); to("eyeY", rnd(-0.7, 0.7))
-            }
-            to("pupil", rnd(0.8, 1.2))
-            sound("servo-s", 0.35)
-        } else if (name === "tilt") {
-            to("roll", side() * rnd(8, 15) * r)
-            later(rnd(800, 1600), () => to("roll", 0))
-            sound("servo-s", 0.4)
-        } else if (name === "nod") {
-            to("pitch", core.facePitch - 14 * r)
-            later(300, () => to("pitch", core.facePitch))
-            sound("nod", 0.5)
-        } else if (name === "bow") {
-            to("pitch", core.facePitch - 19 * r); to("lidTop", me.lids + 0.3)
-            later(1000, () => { to("pitch", core.facePitch); to("lidTop", core.me.lids) })
-            sound("servo-m", 0.5)
-        } else if (name === "shake") {
-            // No: once to each side, then back
-            const s = side()
-            to("yaw", core.faceYaw + s * 12 * r)
-            later(340, () => to("yaw", core.faceYaw - s * 10 * r))
-            later(700, () => to("yaw", core.faceYaw))
-            sound("servo-m", 0.5)
-        } else if (name === "flap") {
-            const both = Math.random() < 0.5, up = rnd(14, 26) * r
-            to("handleTop", me.handles + up); to("handleBottom", me.handles + (both ? up : -up * 0.6))
-            later(rnd(380, 560), () => { to("handleTop", core.me.handles); to("handleBottom", core.me.handles) })
-            sound("servo-s", 0.5)
-        } else if (name === "fidget") {
-            // Fiddles with its handles: one up, the other down, a little lean, then back
-            const s = side()
-            to("handleTop", me.handles + s * 12 * r); to("handleBottom", me.handles - s * 8 * r); to("roll", -s * 5 * r)
-            later(rnd(450, 700), () => { to("handleTop", core.me.handles); to("handleBottom", core.me.handles); to("roll", 0) })
-            sound("servo-s", 0.4)
-        } else if (name === "shimmy") {
-            // Anxiety's shiver: quick, small, many times
-            const s = side()
-            for (let i = 0; i < 6; i++) later(i * 85, () => { to("roll", i === 5 ? 0 : (i % 2 ? -1 : 1) * s * (8 - i) * r); to("handleTop", core.me.handles + (i % 2 ? 12 : -6)); to("handleBottom", core.me.handles + (i % 2 ? -6 : 12)) })
-            later(540, () => { to("handleTop", core.me.handles); to("handleBottom", core.me.handles) })
-            sound("shimmy", 0.7)
-        } else if (name === "bounce") {
-            // A hop on the rods: down, up, and back to where it hangs
-            to("heave", -5.5 * r)
-            later(280, () => to("heave", 4 * r))
-            later(620, () => to("heave", 0))
-            sound("servo-m", 0.6)
-        } else if (name === "swing") {
-            // Swings wide to one side and looks there, holds, and comes back
-            const s = side()
-            core.faceYaw = s * rnd(20, 32) * r
-            to("yaw", core.faceYaw); to("roll", s * 12 * r); to("eyeX", s); to("handleTop", me.handles + 14); to("handleBottom", me.handles + 14)
-            later(rnd(700, 1000), () => { to("roll", 0); to("handleTop", core.me.handles); to("handleBottom", core.me.handles) })
-            sound("servo-l", 0.7)
-        } else if (name === "spin") {
-            core.faceYaw += side() * 360
-            to("yaw", core.faceYaw); to("lidTop", -0.2); to("lidBottom", -0.2); to("handleTop", me.handles + 22); to("handleBottom", me.handles + 22)
-            later(1100, () => core.rest())
-            sound("spin", 0.9)
-        } else if (name === "lookUp") {
-            to("pitch", 26 * r); to("eyeY", 1); to("handleTop", me.handles + 20); to("pupil", 1.3)
-            later(rnd(800, 1500), () => { to("pitch", core.facePitch); to("eyeY", 0); to("handleTop", core.me.handles); to("pupil", 1) })
-            sound("servo-m", 0.6)
-        } else if (name === "lean") {
-            // The lunge: forward and down at once, held a moment, then back
-            to("thrust", 18 * r); to("pitch", core.facePitch - 10 * r); to("heave", -3 * r)
-            later(rnd(420, 600), () => { to("thrust", 0); to("pitch", core.facePitch); to("heave", 0) })
-            sound("servo-l", 0.8)
-        } else if (name === "glare") {
-            if (core.follows) face(0.8)
-            to("lidTop", 0.62); to("lidBottom", 0.5); to("brow", me.brow + 8); to("pupil", 0.7)
-            later(rnd(900, 1400), () => core.rest())
-            sound("servo-s", 0.4)
-        } else if (name === "snort") {
-            // Puffs up: the handles and the body go up together and settle
-            to("heave", 2.5 * r); to("handleTop", me.handles + 16); to("handleBottom", me.handles + 16)
-            later(rnd(380, 520), () => { to("heave", 0); to("handleTop", core.me.handles); to("handleBottom", core.me.handles) })
-            sound("twitch", 0.6)
-        } else if (name === "dart") {
-            const s = side()
-            to("eyeX", s); later(130, () => to("eyeX", -s)); later(270, () => to("eyeX", s * 0.6)); later(430, () => to("eyeX", 0))
-            to("yaw", core.faceYaw + s * 9 * r); later(270, () => to("yaw", core.faceYaw - s * 7 * r)); later(520, () => to("yaw", core.faceYaw))
-            sound("twitch", 0.45)
-        } else if (name === "flinch") {
-            to("pitch", core.facePitch + 13 * r); to("heave", 5 * r); to("lidTop", -0.25); to("lidBottom", -0.25); to("pupil", 0.6)
-            to("handleTop", me.handles - 16); to("handleBottom", me.handles - 16)
-            later(rnd(450, 700), () => core.rest())
-            sound("twitch", 0.8)
-        } else if (name === "widen") {
-            to("lidTop", -0.25); to("lidBottom", -0.25); to("pupil", 1.45)
-            later(rnd(600, 900), () => core.rest())
-            sound("servo-s", 0.3)
-        } else if (name === "squint") {
-            to("lidTop", 0.66); to("lidBottom", 0.6); to("pupil", 0.8)
-            later(rnd(700, 1100), () => core.rest())
-            sound("servo-s", 0.3)
-        } else if (name === "peer") {
-            if (core.follows) face(1.15)
-            else { core.faceYaw = side() * rnd(16, 30) * r; to("yaw", core.faceYaw); to("eyeX", Math.sign(core.faceYaw)) }
-            to("roll", side() * rnd(7, 13) * r); to("pupil", 1.5); to("heave", -3 * r); to("lidTop", -0.15)
-            later(rnd(900, 1500), () => { to("roll", 0); to("pupil", 1); to("heave", 0); to("lidTop", core.me.lids) })
-            sound("servo-m", 0.55)
-        } else if (name === "swagger") {
-            core.faceYaw = side() * rnd(18, 28) * r
-            to("yaw", core.faceYaw); to("roll", -Math.sign(core.faceYaw) * 6); to("pitch", 8); core.facePitch = 8
-            later(1300, () => to("roll", 0))
-            sound("servo-l", 0.6)
-        } else if (name === "puff") {
-            to("handleTop", me.handles + 26); to("handleBottom", me.handles + 26); to("pitch", core.facePitch + 9 * r); to("heave", 2.5)
-            later(rnd(600, 900), () => core.rest())
-            sound("servo-m", 0.6)
-        }
-        // `hold` is to keep still
-        // Looking out of the screen, it comes back to that once a move that turned it away
-        // has had its moment
-        if (core.front && (core.faceYaw % 360 !== 0 || core.facePitch !== 0 || name === "glance")) {
-            const n = ++core.turns
-            later(1100, () => { if (n === core.turns) core.home() })
-        }
-    }
-
-    /// Picks what to do next from the moves of the cast, by their weights
-    function pick(moves) {
-        let sum = 0
-        for (const k in moves) sum += moves[k]
-        let at = Math.random() * sum
-        for (const k in moves) { at -= moves[k]; if (at <= 0) return k }
-        return "glance"
-    }
-    Timer {
-        id: beat
-        running: core.visible && core.ready && !core.still && core.down > 0.9
-        interval: 600
-        repeat: true
-        onTriggered: {
-            const span = core.speaking ? core.me.talk : core.me.beat
-            interval = core.rnd(span[0], span[1])
-            if (Math.random() < core.me.blink * (core.speaking ? 0.6 : 1)) core.blink()
-            core.act(core.pick(core.speaking ? core.me.speaking : core.me.idle))
-        }
-    }
     onWhoChanged: { core.faceYaw = 0; core.facePitch = 0; core.rest(); core.settle() }
     Component.onCompleted: { core.rest(); core.settle() }
     // It arrives with a look at who is there, and says goodbye with its handles
     onDownChanged: if (down >= 1 && !still) { rest(); if (follows) face(1) }
 
+    // What it does by itself, and when
+    ApCoreMoves { id: life; core: core }
+    function act(name) { life.act(name) }
+    function blink() { life.blink() }
+
+    // ---------------------------------------------------------------- every frame
+    /// Someone can see it: it is there, not drawn up, and not in a window that is hidden (the
+    /// shell runs all day, and Aperture only now and then)
+    readonly property bool seen: visible && ready && (portrait || down > 0.001) && Window.visibility !== Window.Hidden
+    /// How loud the voice is, followed quickly (for the light of the eye) and slowly (for what
+    /// moves: a sentence lifts the handles and the head, a syllable does not shake them)
+    property real voice: 0
+    property real sway: 0
+    readonly property var swayed: ["pitch", "heave", "handleTop", "handleBottom", "pupil"]
     FrameAnimation {
-        running: core.visible && core.ready && !core.still
-        onTriggered: {
-            const dt = Math.min(0.05, frameTime)
-            core.clock += dt
-            // What is due of the moves that run
-            if (core.todo.length > 0) {
-                const due = core.todo.filter(t => t.at <= core.clock)
-                if (due.length > 0) {
-                    core.todo = core.todo.filter(t => t.at > core.clock)
-                    for (const t of due) t.run()
-                }
-            }
-            // The voice: as loud as it is said to be, else the flicker of someone talking. The
-            // light follows it within a few hundredths of a second, what moves within half a
-            // second: so a sentence lifts the handles and the head and lets them down again,
-            // and no syllable makes them twitch
-            let loud = 0
-            if (core.speaking) {
-                if (core.level >= 0) loud = core.level
-                else { core.quiet -= dt; if (core.quiet <= 0) { core.quiet = core.rnd(0.07, 0.16); core.voiced = Math.random() < 0.2 ? 0.1 : core.rnd(0.35, 1) } loud = core.voiced }
-            }
+        running: core.seen && !core.still
+        onTriggered: core.tick(Math.min(0.05, frameTime))
+    }
+    /// How much of it is drawn. The first drawing of a figure is the dear one: its pictures go to
+    /// the graphics card and its materials are made there, a sixth of a second in one piece. So
+    /// it comes part by part, one to a frame, while it is still on its way down to where one sees
+    /// it: the room it mirrors (a speck of nothing makes that be drawn), then the hanger, the
+    /// housing of its eye, its shell, its lids and handles, and the eye. (A portrait is not on
+    /// its way: it is seen once all of it is there.)
+    property int frames: 0
+    readonly property int stage: still ? 6 : frames
+    readonly property bool whole: stage >= 6
+    function tick(dt) {
+        if (core.frames < 6) core.frames++
+        life.pass(dt)
+        // The voice: as loud as it is said to be, else the flicker of someone talking. The
+        // light follows it within a few hundredths of a second, what moves within half a
+        // second: so a sentence lifts the handles and the head and lets them down again,
+        // and no syllable makes them twitch
+        let said = core.sway
+        if (core.speaking || said > 0) {
+            const loud = core.speaking ? life.voice(dt, core.level) : 0
             core.voice += (loud - core.voice) * (1 - Math.exp(-dt / 0.05))
-            core.sway += (loud - core.sway) * (1 - Math.exp(-dt / 0.5))
-            const said = core.sway
-            const snap = core.me.snap, damp = core.me.damp
-            let step = dt
-            while (step > 0) {
-                const h = Math.min(step, 0.006)
-                step -= h
-                for (const p of core.parts) {
-                    const k = core.springs[p] * snap
-                    let want = core.goal[p]
-                    // A sentence bows the head a little, lifts the handles and opens the eye
-                    if (p === "pitch") want -= said * 4 * core.me.reach
-                    else if (p === "heave") want -= said * 1.2
-                    else if (p === "handleTop") want += said * 8
-                    else if (p === "handleBottom") want += said * 4
-                    else if (p === "pupil") want += said * 0.2
-                    core.speed[p] += (k * (want - core[p]) - 2 * damp * Math.sqrt(k) * core.speed[p]) * h
-                    core[p] += core.speed[p] * h
-                }
+            said += (loud - said) * (1 - Math.exp(-dt / 0.5))
+            if (!core.speaking && said < 0.0005) { said = 0; core.voice = 0 }
+            core.sway = said
+            for (const p of core.swayed) if (core.awake.indexOf(p) < 0) core.awake.push(p)
+        }
+        if (core.awake.length > 0) core.spring(dt, said)
+        core.put(false)
+        core.shine(dt)
+    }
+    /// The parts that are awake, a frame further on their springs; one that has arrived sleeps
+    function spring(dt, said) {
+        const now = core.now, speed = core.speed, goal = core.goal, awake = core.awake, stiff = core.tuned.stiff, damp = core.tuned.damp
+        for (let i = awake.length - 1; i >= 0; i--) {
+            const p = awake[i], k = stiff[p], c = damp[p]
+            let want = goal[p], at = now[p], v = speed[p], left = dt
+            // A sentence bows the head a little, lifts the handles and opens the eye
+            if (said > 0) {
+                if (p === "pitch") want -= said * 4 * core.me.reach
+                else if (p === "heave") want -= said * 1.2
+                else if (p === "handleTop") want += said * 8
+                else if (p === "handleBottom") want += said * 4
+                else if (p === "pupil") want += said * 0.2
             }
-            // Only one that trembles (Anxiety, ApCast) shakes
-            const t = core.clock, k = core.me.tremble
+            while (left > 0) {
+                const h = left < 0.006 ? left : 0.006
+                left -= h
+                v += (k * (want - at) - c * v) * h
+                at += v * h
+            }
+            if (Math.abs(want - at) < 0.0002 && Math.abs(v) < 0.001) { at = want; v = 0; awake.splice(i, 1) }
+            now[p] = at; speed[p] = v
+        }
+    }
+    /// The light of its eye. Shut lids let no light out; a loud word makes it brighter, as the
+    /// lights of the cores in the game follow their voice. What turns in the eye goes on a third
+    /// of a pixel at a time and the cells shimmer thirty times a second: in between nothing in
+    /// the picture has changed, and it is not drawn again
+    property real turned: 0
+    readonly property real spinStep: 1.4 / Math.max(1, view.unit)
+    function shine(dt) {
+        const open = 1 - Math.max(0, Math.min(1, (core.now.lidTop + core.now.lidBottom) / 2))
+        const lit = (0.25 + 0.75 * open) * (core.speaking ? 0.85 + 0.6 * core.voice : 1)
+        if (Math.abs(lit - core.lit) > 0.003) core.lit = lit
+        core.turned += dt * (core.who === "anxiety" ? 70 : core.who === "anger" ? 24 : core.who === "space" ? -40 : 8) * (core.speaking ? 2 : 1)
+        if (Math.abs(core.turned) >= core.spinStep || life.clock - core.shimmer > 0.033) {
+            core.spin += core.turned
+            core.turned = 0
+            core.shimmer = life.clock
+        }
+    }
+    function off(a, b, least) { return a - b > least || b - a > least }
+    /// Every part to where it is now, if it is further from where it was put than one can see (a
+    /// fiftieth of a degree or a hundredth of a unit, which is less than a tenth of a pixel);
+    /// `all` puts each of them anew
+    function put(all) {
+        const n = core.now, h = hanger.item, f = figure.item
+        // Only one that trembles (Anxiety, ApCast) shakes
+        const k = core.still ? 0 : core.me.tremble, shaken = k > 0 || core.shakeX !== 0
+        if (shaken) {
+            const t = life.clock
             core.shakeX = k * (Math.sin(t * 61) + 0.6 * Math.sin(t * 97 + 1))
             core.shakeZ = k * (Math.sin(t * 71 + 2) + 0.6 * Math.sin(t * 113))
-            // Shut lids let no light out; a loud word makes it brighter, as the lights of the
-            // cores in the game follow their voice
-            const open = 1 - Math.max(0, Math.min(1, (core.lidTop + core.lidBottom) / 2))
-            core.lit = (0.25 + 0.75 * open) * (core.speaking ? 0.85 + 0.6 * core.voice : 1)
-            core.spin += dt * (core.who === "anxiety" ? 70 : core.who === "anger" ? 24 : core.who === "space" ? -40 : 8) * (core.speaking ? 2 : 1)
         }
+        if (all || core.off(n.heave, core.heave, 0.01)) {
+            core.heave = n.heave
+            // The cylinders the rods slide out of stay where they are while the rest bobs
+            if (h) h.sleeve.y = -34 - n.heave
+        }
+        if (all || core.off(n.thrust, core.thrust, 0.01)) core.thrust = n.thrust
+        const yaw = all || core.off(n.yaw, core.yaw, 0.02), roll = all || core.off(n.roll, core.roll, 0.02), pitch = all || core.off(n.pitch, core.pitch, 0.02)
+        if (yaw) core.yaw = n.yaw
+        if (roll) core.roll = n.roll
+        if (pitch) core.pitch = n.pitch
+        if (h) {
+            if (yaw) h.swivel.eulerRotation = Qt.vector3d(0, n.yaw, 0)
+            if (roll || shaken) h.fork.eulerRotation = Qt.vector3d(n.roll + core.shakeX, 0, 0)
+            if (pitch || shaken) h.cradle.eulerRotation = Qt.vector3d(0, 0, n.pitch + core.shakeZ)
+        } else if (yaw || roll || pitch || shaken) free.eulerRotation = Qt.vector3d(n.roll + core.shakeX, n.yaw, n.pitch + core.shakeZ)
+        if (all || core.off(n.pupil, core.pupil, 0.002)) core.pupil = n.pupil
+        const brow = all || core.off(n.brow, core.brow, 0.02), top = brow || core.off(n.lidTop, core.lidTop, 0.0005), bottom = top || core.off(n.lidBottom, core.lidBottom, 0.0005)
+        if (brow) core.brow = n.brow
+        if (top) core.lidTop = n.lidTop
+        if (bottom) core.lidBottom = n.lidBottom
+        const upper = all || core.off(n.handleTop, core.handleTop, 0.02), lower = all || core.off(n.handleBottom, core.handleBottom, 0.02), eye = all || core.off(n.eyeX, core.eyeX, 0.001) || core.off(n.eyeY, core.eyeY, 0.001)
+        if (upper) core.handleTop = n.handleTop
+        if (lower) core.handleBottom = n.handleBottom
+        if (eye) { core.eyeX = n.eyeX; core.eyeY = n.eyeY }
+        if (!f) return
+        if (top && f.lidTop) f.lidTop.eulerRotation = Qt.vector3d(core.slant, 0, core.lidOpen - core.lidTravel * n.lidTop)
+        if (bottom && f.lidBottom) f.lidBottom.eulerRotation = Qt.vector3d(-core.slant * 0.4, 0, -core.lidOpen + core.lidTravel * n.lidBottom)
+        if (upper && f.handleTop) f.handleTop.eulerRotation = Qt.vector3d(0, 0, n.handleTop)
+        if (lower && f.handleBottom) f.handleBottom.eulerRotation = Qt.vector3d(0, 0, -n.handleBottom)
+        if (eye && f.eyeUnit) f.eyeUnit.eulerRotation = Qt.vector3d(0, 11 * n.eyeX, 9 * n.eyeY)
+    }
+    /// How slanted the upper lid is: as much as the brow says, less as the lids close, so that
+    /// shut lids meet all along and nothing of the eye shows between them
+    readonly property real slant: brow * Math.max(0, Math.min(1, (1 - lidTop) / 0.35))
+    // The model has its lids shut, as the game's core was built (`lidsShut` of the figure, set
+    // by import.sh); open they stand 21.8 degrees up and down, as the game opens them. Shut,
+    // each turns half a degree past the middle, so no light shows between them; the upper one
+    // lies a hair further out and closes over the lower one. (A figure imported before has its
+    // lids open: those reach 20 degrees from the middle.)
+    readonly property real lidOpen: figure.item && figure.item.lidsShut === true ? 21.8 : 0
+    readonly property real lidTravel: lidOpen > 0 ? lidOpen + 0.5 : 20.5
+
+    /// Where a leader from the right ends at it, in the coordinates of its item: on the rim of its
+    /// round body, at the height `rimAt` of the item (its middle, if that is not said). It follows
+    /// the core as it bobs and lunges, in steps of half a pixel
+    property real rimAt: NaN
+    readonly property point rim: {
+        const k = view.unit * view.far / (view.far - stand.z), r = 15.9 * k
+        const y = core.height / 2 - stand.y * k
+        const by = isNaN(core.rimAt) ? 0 : Math.max(-0.8 * r, Math.min(0.8 * r, core.rimAt - y))
+        return Qt.point(Math.round(2 * (core.width / 2 + Math.sqrt(r * r - by * by))) / 2, Math.round(2 * (y + by)) / 2)
     }
 
     // ---------------------------------------------------------------- the picture
     View3D {
+        id: view
+        /// From how far the eye sees it, and how large a unit of the model is from there: a
+        /// portrait from near enough that the face fills it, far enough that the handles stay
+        /// inside it as they wave and the core turns
+        readonly property real far: core.portrait ? 94 : 190
+        readonly property real unit: core.height / 2 / (far * Math.tan(15 * Math.PI / 180))
         x: -core.roomLeft
         width: core.width + core.roomLeft + core.roomRight
         height: core.height + core.roomBottom
+        visible: core.portrait || core.down > 0.001
+        opacity: core.whole || !core.portrait ? 1 : 0.002
         // Only a picture: the pointer goes through it to whatever it hangs before
         containmentMask: QtObject { function contains(point: point): bool { return false } }
-        environment: ExtendedSceneEnvironment {
-            backgroundMode: SceneEnvironment.Transparent
-            antialiasingMode: SceneEnvironment.MSAA
-            antialiasingQuality: SceneEnvironment.High
-            tonemapMode: SceneEnvironment.TonemapModeLinear
+        camera: eye
+        environment: ApRoom3D {
             // What glows harder than white blooms over what is around it: the eye over the
             // rim of its well and the edges of the lids, as in the game
             glowEnabled: true
@@ -380,22 +327,13 @@ Item {
             glowQualityHigh: true
             glowBlendMode: ExtendedSceneEnvironment.GlowBlendMode.Additive
             glowLevel: ExtendedSceneEnvironment.GlowLevel.Two | ExtendedSceneEnvironment.GlowLevel.Three | ExtendedSceneEnvironment.GlowLevel.Four
-            // A pale room all around, so that the rods and the metal have something to mirror
-            lightProbe: Texture {
-                textureData: ProceduralSkyTextureData {
-                    skyTopColor: "#dfe4ee"; skyHorizonColor: "#f4f5f7"; groundBottomColor: "#565b66"; groundHorizonColor: "#b9bdc6"
-                    sunEnergy: 0; textureQuality: ProceduralSkyTextureData.SkyTextureQualityMedium
-                }
-            }
-            probeExposure: 0.55
         }
         // An eye that opens 30 degrees over the height of the item, and of what it sees more to
         // the sides and below: the same picture, cut wider
         FrustumCamera {
+            id: eye
             readonly property real step: 2 * clipNear * Math.tan(15 * Math.PI / 180) / Math.max(1, core.height)
-            // (a portrait from near enough that the face fills it, far enough that the handles
-            // stay inside it as they wave and the core turns)
-            position: Qt.vector3d(0, 0, core.portrait ? 94 : 190)
+            position: Qt.vector3d(0, 0, view.far)
             clipNear: 1
             clipFar: 1000
             top: step * core.height / 2
@@ -419,13 +357,17 @@ Item {
                 asynchronous: true
                 id: hanger
                 active: !core.portrait
+                visible: core.stage >= 2
                 source: Qt.resolvedUrl("mount/Mount.qml")
             }
-            // Without the hanger the core turns by itself
-            Node {
-                id: free
-                eulerRotation: Qt.vector3d(core.roll + core.shakeX, core.yaw, core.pitch + core.shakeZ)
+            Model {
+                visible: core.stage === 1
+                source: "#Rectangle"
+                scale: Qt.vector3d(0.001, 0.001, 0.001)
+                materials: DefaultMaterial { lighting: DefaultMaterial.NoLighting }
             }
+            // Without the hanger the core turns by itself
+            Node { id: free }
             Loader3D {
                 asynchronous: true
                 id: figure
@@ -447,7 +389,7 @@ Item {
                     fragmentShader: "eye/well.frag"
                 }
                 // The eye of the model itself is the glass dome it lights from behind
-                ApEye { id: eyeLight; design: core.me.eye; tint: core.tint; pupil: core.pupil; lit: core.lit; spin: core.spin; time: core.clock }
+                ApEye { id: eyeLight; design: core.me.eye; tint: core.tint; pupil: core.pupil; lit: core.lit; spin: core.spin; time: core.shimmer }
                 // What the eye throws on its own lids and handles
                 PointLight {
                     position: Qt.vector3d(17, 0, 0)
@@ -474,29 +416,34 @@ Item {
             core.wellMap = f.eyeUnit.materials[0].baseColorMap
             f.eyeUnit.materials = [wellLight]
         }
-        eyeFace.parent = f.eyeUnit || f
+        if (f.eyeUnit) f.eyeUnit.visible = Qt.binding(() => core.stage >= 3)
+        if (f.shell) f.shell.visible = Qt.binding(() => core.stage >= 4)
+        // The panes in the sides of the shell are so clear that they mirror the light behind the
+        // core as one point, which would bloom like an eye: a little duller, and it is a sheen
+        if (f.shell && f.shell.materials.length > 1) f.shell.materials[1].roughness = 0.45
+        for (const p of [f.lidTop, f.lidBottom, f.handleTop, f.handleBottom]) if (p) p.visible = Qt.binding(() => core.stage >= 5)
+        if (f.eyePart) f.eyePart.visible = Qt.binding(() => core.stage >= 6)
+        if (f.lidTop) f.lidTop.scale = Qt.vector3d(1.012, 1.012, 1.012)
+        core.hang()
+        again.passed = 0
+        again.start()
+        core.put(true)
+    }
+    /// The core into the cradle of its hanger, and the light onto the housing of its eye. A node
+    /// that is moved under one Qt Quick 3D has not drawn yet stays where it was (it forgets the
+    /// move), and the arm would turn without the core: so both are moved again once a frame has
+    /// passed and all of it has been drawn
+    function hang() {
+        figure.parent = free
         if (hanger.item) figure.parent = hanger.item.cradle
-        else figure.parent = free
+        eyeFace.parent = free
+        eyeFace.parent = figure.item.eyeUnit || figure.item
+    }
+    FrameAnimation {
+        id: again
+        property int passed: 0
+        onTriggered: if (++passed > 2) { stop(); if (figure.item) core.hang() }
     }
     Connections { target: figure; function onLoaded() { core.join() } }
     Connections { target: hanger; function onLoaded() { core.join() } }
-    component Turn: Binding { when: core.ready; restoreMode: Binding.RestoreNone }
-    Turn { target: hanger.item ? hanger.item.swivel : null; property: "eulerRotation"; value: Qt.vector3d(0, core.yaw, 0) }
-    Turn { target: hanger.item ? hanger.item.fork : null; property: "eulerRotation"; value: Qt.vector3d(core.roll + core.shakeX, 0, 0) }
-    Turn { target: hanger.item ? hanger.item.cradle : null; property: "eulerRotation"; value: Qt.vector3d(0, 0, core.pitch + core.shakeZ) }
-    // The cylinders the rods slide out of stay where they are while the rest bobs
-    Turn { target: hanger.item ? hanger.item.sleeve : null; property: "y"; value: -34 - core.heave }
-    // The model has its lids shut, as the game's core was built (`lidsShut` of the figure, set
-    // by import.sh); open they stand 21.8 degrees up and down, as the game opens them. Shut,
-    // each turns half a degree past the middle, so no light shows between them; the upper one
-    // lies a hair further out and closes over the lower one. (A figure imported before has its
-    // lids open: those reach 20 degrees from the middle.)
-    readonly property real lidOpen: figure.item && figure.item.lidsShut === true ? 21.8 : 0
-    readonly property real lidTravel: lidOpen > 0 ? lidOpen + 0.5 : 20.5
-    Turn { target: figure.item ? figure.item.lidTop : null; property: "eulerRotation"; value: Qt.vector3d(core.slant, 0, core.lidOpen - core.lidTravel * core.lidTop) }
-    Turn { target: figure.item ? figure.item.lidTop : null; property: "scale"; value: Qt.vector3d(1.012, 1.012, 1.012) }
-    Turn { target: figure.item ? figure.item.lidBottom : null; property: "eulerRotation"; value: Qt.vector3d(-core.slant * 0.4, 0, -core.lidOpen + core.lidTravel * core.lidBottom) }
-    Turn { target: figure.item ? figure.item.handleTop : null; property: "eulerRotation"; value: Qt.vector3d(0, 0, core.handleTop) }
-    Turn { target: figure.item ? figure.item.handleBottom : null; property: "eulerRotation"; value: Qt.vector3d(0, 0, -core.handleBottom) }
-    Turn { target: figure.item ? figure.item.eyeUnit : null; property: "eulerRotation"; value: Qt.vector3d(0, 11 * core.eyeX, 9 * core.eyeY) }
 }

@@ -7,7 +7,6 @@
 //   ApPropModel3D { dir: "file:///…/props/"; name: "pedestalButton"; metre: 60; pose: ({ button: -0.03 }) }
 import QtQuick
 import QtQuick3D
-import Quickshell.Io
 
 Node {
     id: prop
@@ -24,22 +23,28 @@ Node {
     property var shift: ({})
     /// Loaded only while this is true
     property bool active: true
+    /// Drawn only while this is true: what a scene brings in one after the other
+    property bool shown: true
+    /// Only its colours, without the maps of its surface (ApSoftMaps): all there is to be seen of
+    /// them where it is a few dozen pixels large
+    property bool plain: true
     readonly property var item: model.item
-    readonly property bool ready: model.status === Loader3D.Ready && item !== null
+    /// It is there with its pictures, and seen
+    readonly property bool ready: model.status === Loader3D.Ready && item !== null && maps.ready
 
     // What props.json says of it: its file and its parts
-    FileView { id: list; path: prop.dir === "" ? "" : prop.dir.replace(/^file:\/\//, "") + "props.json"; blockLoading: true; printErrors: false }
-    readonly property var entry: {
-        try { return JSON.parse(list.text()).find(p => p.name === prop.name) || null } catch (e) { return null }
-    }
+    readonly property var entry: dir === "" || name === "" ? null : ApPropList.entry(name)
+    Binding { target: ApPropList; property: "dir"; value: prop.dir; when: prop.dir !== ""; restoreMode: Binding.RestoreNone }
     scale: Qt.vector3d(metre, metre, metre)
     Loader3D {
         asynchronous: true
         id: model
         active: prop.active && prop.entry !== null
         source: prop.entry ? prop.dir + prop.name + "/" + prop.entry.file : ""
+        visible: maps.ready && prop.shown
         onLoaded: prop.keep()
     }
+    ApSoftMaps { id: maps; figure: model.item; file: model.source; plain: prop.plain }
 
     /// How each moving part stands in the model, taken once it is loaded
     property var rest: ({})

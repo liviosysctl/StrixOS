@@ -2,6 +2,7 @@
 //! terminal; as `<id>-assistant serve` the service of the session; `<id>-assistant <method>
 //! [json]` makes one call to the service, for scripts.
 
+mod aperture;
 mod auth;
 mod cli;
 mod config;

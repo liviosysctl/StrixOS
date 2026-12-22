@@ -22,6 +22,8 @@ Item {
     /// upper left corner
     required property var grid
     property bool editing: false
+    /// What something that lies over its upper part leaves it: it moves down by this and shows less
+    property real pushed: 0
     /// Its number, in reading order: for the caption and for Super Alt and a digit
     property int number: 0
 
@@ -37,6 +39,7 @@ Item {
     /// Where the leader to what it is about begins, in the note; `leads` says whether it has one
     readonly property point anchor: Qt.point(content.x + content.anchor.x, content.y + content.anchor.y)
     readonly property bool leads: content.anchor.x >= 0
+    readonly property real ledge: content.ledge
     /// Its cells in pixels of the board
     readonly property var home: Grid.rect(grid, place.x, place.y, place.w, place.h)
 
@@ -46,9 +49,9 @@ Item {
     property real startW: 0
     property real startH: 0
     x: home.x - grid.left
-    y: home.y - grid.top
+    y: home.y - grid.top + pushed
     width: home.width
-    height: home.height
+    height: home.height - pushed
     z: held ? 10 : 0
 
     // From cell to cell: quick while it is held, a glide when the layout changes
@@ -117,17 +120,16 @@ Item {
         onExpand: tile.expand()
     }
     // Arranging: the word that takes it off the slide, outside its upper right corner, where it
-    // covers none of its words; in the first row, where the bezel is, just inside it
+    // covers none of its words; in the first row, where the bezel is, outside the lower one
     ApButton {
         z: 3
         opacity: tile.editing ? 1 : 0
         visible: opacity > 0
         // The word comes in over the last 80 ms of the outline
         Behavior on opacity { SequentialAnimation { PauseAnimation { duration: tile.editing ? 160 : 0 } NumberAnimation { duration: 80 } } }
-        readonly property bool inside: tile.place.y === 0
-        x: parent.width - width - (inside ? ApStyle.px(10) : -ApStyle.px(2))
-        y: inside ? ApStyle.px(6) : -height - ApStyle.px(1)
-        size: 14
+        x: parent.width - width + ApStyle.px(2)
+        y: tile.place.y === 0 ? parent.height + ApStyle.px(1) : -height - ApStyle.px(1)
+        size: 16
         text: "Remove"
         onClicked: tile.remove()
     }

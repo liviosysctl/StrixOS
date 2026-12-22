@@ -37,10 +37,20 @@ Singleton {
         else voice.launch()
         return true
     }
-    /// Starts the model behind the voices that are cast after a reference, where there is one,
-    /// so the first line does not have to wait for it (packages/say, voice.py)
-    function warm() {
-        if (voice.enabled && !Play.active && voice.program !== "") Quickshell.execDetached([voice.program, "--warm"])
+    /// Who speaks without the speech model: GLaDOS has one of her own, Atlas and P-body do not talk
+    readonly property var light: ["", "glados", "atlas", "pbody"]
+    /// A line of `who` is near: starts the model behind the voices that are cast after a reference,
+    /// so the line does not have to wait for it (packages/say, model.py). It ends by itself 90
+    /// seconds after the last line and holds nothing until the next
+    function warm(who) {
+        if (voice.enabled && !Play.active && voice.program !== "" && voice.light.indexOf(String(who || "")) < 0)
+            Quickshell.execDetached([voice.program, "--warm"])
+    }
+    // A game starts: the card is given back, a moment after the stage has stopped the line
+    Timer { id: cooler; interval: 400; onTriggered: Quickshell.execDetached([voice.program, "--cool"]) }
+    Connections {
+        target: Play
+        function onActiveChanged() { if (Play.active && voice.program !== "") cooler.restart() }
     }
     function launch() {
         voice.began = false

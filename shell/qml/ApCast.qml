@@ -40,7 +40,7 @@ Singleton {
             eye: "ring", lids: 0.08, handles: 4, beat: [600, 1400], talk: [450, 900], blink: 0.5, reach: 1.1, snap: 1.05, damp: 0.85, watch: 0.6,
             idle: { glance: 5, tilt: 3, fidget: 4, flap: 2, nod: 1, widen: 1, peer: 2, hold: 1 },
             speaking: { nod: 4, flap: 4, fidget: 3, tilt: 3, glance: 3, widen: 2, lean: 1 },
-            line: "Friendly, rambling and unsure of himself: starts, corrects himself, reassures you, and is proud of small things."
+            line: "Friendly, rambling and unsure of himself: opens with oh, okay or alright, speaks in contractions, corrects himself, trails off, reassures you, and is proud of small things. Four or five words a sentence, hardly ever a digit."
         },
         // Fears the worst: wide eye, handles drawn in, shakes, its look darts about, flinches
         anxiety: {
@@ -69,7 +69,7 @@ Singleton {
             eye: "lens", lids: 0.02, handles: 8, beat: [700, 1400], talk: [450, 850], blink: 0.4, reach: 1.15, snap: 1.05, damp: 0.9, watch: 0.95,
             idle: { peer: 6, tilt: 4, widen: 3, glance: 2, flap: 1 },
             speaking: { tilt: 5, peer: 4, widen: 3, nod: 1, flap: 2 },
-            line: "Childlike and delighted: nothing but short questions, each about the next thing it sees."
+            line: "Childlike and delighted: mostly short questions that open with oh, ooh or hey, each about the next thing it sees; never explains."
         },
         // Over the moon about one thing: restless in large moves, hops on its rods, swings wide,
         // spins on its axis, looks up, cannot wait; quick, but every move is whole
@@ -77,14 +77,14 @@ Singleton {
             eye: "dial", lids: 0.04, handles: 12, beat: [520, 1000], talk: [450, 800], blink: 0.3, reach: 1.4, snap: 1.2, damp: 0.8, watch: 0.15,
             idle: { lookUp: 4, spin: 2, swing: 4, bounce: 3, glance: 3, flap: 2 },
             speaking: { bounce: 4, swing: 4, lookUp: 3, spin: 2, flap: 3, nod: 1 },
-            line: "Manic and single-minded: bursts of two or three words, always back to space; everything is about room and how much is left."
+            line: "Manic and single-minded: bursts of two to five words, repeats a word at once, says space in most lines and hardly ever you; everything is about room and how much is left."
         },
         // Sure of itself: narrow eye, chin up, broad slow turns, a punch of the handles
         adventure: {
             eye: "bar", lids: 0.36, brow: -6, handles: 18, beat: [1100, 2300], talk: [550, 1000], blink: 0.2, reach: 1.2, snap: 0.9, damp: 0.9, watch: 0.5,
             idle: { swagger: 4, puff: 3, tilt: 2, glance: 2, squint: 2 },
             speaking: { puff: 4, nod: 3, swagger: 3, lean: 2, flap: 3 },
-            line: "A swaggering action hero: calls you pretty lady or pal, treats every outage as a fight he will win."
+            line: "A swaggering action hero: boasts in contractions, talks to you directly, never says partner, treats every outage as a fight he will win."
         }
     })
 
@@ -92,16 +92,16 @@ Singleton {
     readonly property var lines: ({
         space: {
             disk: [
-                "Space! The disk of this machine is %percent percent full. No space. Need space.",
-                "%percent percent! The disk of this machine. So full. No more space. Need more space!",
-                "No space! This machine is %percent percent full. All that space, gone. Space!"
+                "Space! No space! This disk. %percent percent. So full. Need space!",
+                "%percent percent! %percent percent! This disk. Want space. Big space!",
+                "Hey. Hey. Out of space! This disk. %percent percent. Make space. Space!"
             ]
         },
         anger: {
             incident: [
                 "%title! %key! Nobody moved. Fix it. Now!",
                 "%key! %title! Still! Fix it!",
-                "%title! Unacceptable! %key. Fix it. Now!"
+                "%title! Still broken! %key. Fix it. Now!"
             ]
         }
     })

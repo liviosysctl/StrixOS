@@ -7,6 +7,8 @@
   libnotify,
   xdg-utils,
   wtype,
+  # The folder of the shell (shell/qml), for the test against it
+  sheet ? null,
 }:
 
 let
@@ -26,6 +28,23 @@ rustPlatform.buildRustPackage {
     ];
   };
   cargoLock.lockFile = ./Cargo.lock;
+
+  # What GLaDOS is told of Aperture's sheet is tested against the sheet's own files. Only where
+  # they are given (the flake's check assistant-contract): else every change of the shell would
+  # build this package anew
+  env = lib.optionalAttrs (sheet != null) {
+    APERTURE_QML = toString (
+      lib.fileset.toSource {
+        root = sheet;
+        fileset = lib.fileset.unions [
+          (sheet + "/ApModel.qml")
+          (sheet + "/ApSheet.qml")
+          (sheet + "/ApStage.qml")
+        ];
+      }
+    );
+  };
+  checkFlags = lib.optional (sheet == null) "--skip=aperture::contract";
 
   nativeBuildInputs = [ makeWrapper ];
 
