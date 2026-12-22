@@ -1,5 +1,5 @@
 // A month as a grid that fills the room it is given: Monday first, today on the accent, the days of
-// the months beside it left out, a mark under a day with an event. With `leaf` on it can be turned.
+// the months beside it left out, a mark under a day with an event.
 import QtQuick
 import Strix
 import "../read/words.js" as Words
@@ -13,8 +13,6 @@ Item {
     property bool weeks: false
     /// Days that carry a mark: { "2026-11-24": 2 }, the month counted from 0
     property var marks: ({})
-    property bool presses: false
-    signal picked(date day)
 
     readonly property date first: new Date(month.getFullYear(), month.getMonth(), 1)
     readonly property int before: (first.getDay() + 6) % 7
@@ -63,7 +61,7 @@ Item {
             y: root.head + Math.floor(at / 7) * root.cellH
             width: root.cellW
             height: root.cellH
-            Accessible.role: root.presses ? Accessible.Button : Accessible.StaticText
+            Accessible.role: Accessible.StaticText
             Accessible.name: (index + 1) + " " + Words.MONTHS[root.month.getMonth()] + (events ? ", " + events + (events === 1 ? " event" : " events") : "")
 
             Rectangle {
@@ -71,8 +69,8 @@ Item {
                 width: root.pill
                 height: root.pill
                 radius: Theme.radiusSm
-                color: day.now ? Theme.accent : Theme.alpha(Theme.text, over.hovered ? 0.1 : 0)
-                Behavior on color { ColorAnimation { duration: Theme.durFast } }
+                visible: day.now
+                color: Theme.accent
             }
             Label {
                 anchors.centerIn: parent
@@ -89,8 +87,6 @@ Item {
                 radius: 1.5
                 color: day.now ? Theme.inkOnAccent : Theme.textMuted
             }
-            HoverHandler { id: over; enabled: root.presses; cursorShape: Qt.PointingHandCursor }
-            TapHandler { enabled: root.presses; gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: root.picked(new Date(root.month.getFullYear(), root.month.getMonth(), day.index + 1)) }
         }
     }
 }

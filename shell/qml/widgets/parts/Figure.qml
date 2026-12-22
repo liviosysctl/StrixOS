@@ -13,6 +13,8 @@ Item {
     property color color: Theme.text
     /// The size of the letters, where no style of the brand book has it (the hour over a whole widget)
     property real pixelSize: Theme.styles[textStyle].pixelSize
+    /// The size of a leaf of a calendar: the one figure of a small widget that is about a day
+    readonly property int leafSize: 92
     /// Where its letters stand
     readonly property real ground: big.y + big.baselineOffset
     /// The middle of the ciphers, from the top: they stand low in their line

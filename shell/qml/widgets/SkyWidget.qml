@@ -16,7 +16,10 @@ DeskWidget {
     SystemClock { id: clock; enabled: widget.live; precision: SystemClock.Minutes }
     Use { of: Zones; when: widget.live }
     onZoneChanged: if (zone !== "") Zones.need([zone])
-    readonly property var place: Zones.place(zone !== "" ? zone : Zones.here) || { city: "", lat: 47, lon: 8 }
+    readonly property var spot: Zones.place(zone !== "" ? zone : Zones.here)
+    readonly property var place: spot || { city: "", lat: 0, lon: 0 }
+    /// The zone of this machine names no place ("Etc/UTC")
+    readonly property bool lost: !spot && Zones.places.length > 0 && (zone !== "" || Zones.here !== "")
     /// The clock at the place: its hours are shown, as one there would read them
     readonly property var now: zone === "" ? clock.date : Zones.timeIn(zone, clock.date) || clock.date
     readonly property real shift: now.getTime() - clock.date.getTime()
@@ -47,9 +50,18 @@ DeskWidget {
         Label { x: ends_.under(widget.set, width); text: widget.set ? Words.clock(widget.set) : ""; textStyle: "caption"; color: Theme.textMuted }
     }
 
+    Nothing {
+        visible: widget.lost
+        iconName: "sunrise"
+        title: "Which place?"
+        text: widget.small ? "" : "The time zone of this PC names no city to work the sun out for."
+        action: "Choose a city"
+        onTriggered: widget.setup()
+    }
     // The sun: what comes next, its way and both ends of the day
     Item {
         id: day
+        visible: !!widget.spot
         width: widget.wide ? (parent.width - Theme.space5) * 0.56 : parent.width
         height: widget.tall ? 152 : widget.large ? parent.height - 88 - Theme.space5 : parent.height
         Reading { width: parent.width; caption: widget.what; value: widget.next; detail: widget.large ? widget.light : ""; textStyle: "emblem" }
@@ -58,7 +70,7 @@ DeskWidget {
     }
     // The moon
     Item {
-        visible: !widget.small
+        visible: !widget.small && !!widget.spot
         anchors { right: parent.right; bottom: parent.bottom }
         width: widget.wide ? parent.width - day.width - Theme.space5 : parent.width
         height: widget.wide ? parent.height : widget.tall ? 128 : 88

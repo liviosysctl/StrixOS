@@ -10,16 +10,17 @@ DeskWidget {
     id: widget
 
     opens: "Open the planner"
-    onOpened: Quickshell.execDetached(["strix-planner"])
+    onOpened: Quickshell.execDetached(["uwsm", "app", "--", "strix-planner"])
 
     SystemClock { id: clock; enabled: widget.live; precision: SystemClock.Hours }
-    Use { of: Todos; when: widget.live }
+    Use { of: Todos; when: widget.live && !widget.preview }
     readonly property var example: {
         const at = days => { const d = new Date(clock.date); d.setDate(d.getDate() + days); return d }
         return [["Renew the passport", 0], ["Water the plants", 0], ["Send the invoice", 1], ["Book the train to Bern", 3], ["Clean the keyboard", null], ["Back up the photos", null], ["Return the books", null], ["Sharpen the knives", null]]
             .map((t, i) => ({ key: "e" + i, title: t[0], due: t[1] === null ? null : at(t[1]), late: false, list: "" }))
     }
-    readonly property bool sample: preview && Todos.state !== "ready"
+    // In the shelf nobody is asked: what is known already, or an example
+    readonly property bool sample: preview && (Todos.state !== "ready" || Todos.open.length === 0)
     readonly property var list: sample ? example : Todos.open
     readonly property int left_: sample ? example.length : Todos.left
     readonly property var next: list.find(t => !Todos.ticked[t.key]) || null
@@ -117,7 +118,7 @@ DeskWidget {
     Item {
         anchors.fill: parent
         visible: widget.list.length > 0 || widget.large && Todos.state === "ready"
-        Reading { id: head; width: widget.wide ? (parent.width - Theme.space5) * 0.3 : parent.width; caption: "To do"; value: String(widget.left_); unit: widget.left_ === 1 ? "is open" : "open" }
+        Reading { id: head; width: widget.wide ? (parent.width - Theme.space5) * 0.3 : parent.width; caption: Todos.trouble || "To do"; value: String(widget.left_); unit: widget.left_ === 1 ? "is open" : "open" }
         // Small and wide say what is first or late at the foot
         Label {
             visible: widget.small
@@ -142,7 +143,9 @@ DeskWidget {
             placeholderText: "Add a to-do"
             iconName: "plus"
             field.onActiveFocusChanged: widget.typing = more.field.activeFocus
-            onAccepted: { Todos.add(text); text = "" }
+            // What was typed stays until the app has it
+            onAccepted: { const said = text; Todos.add(said, ok => { if (ok && more.text === said) more.text = "" }) }
+            Component.onCompleted: field.Accessible.name = placeholderText
             Connections { target: widget; function onTypingChanged() { if (!widget.typing) more.field.focus = false } }
         }
     }

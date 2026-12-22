@@ -21,8 +21,10 @@ DeskWidget {
     /// Months turned away from this one
     property int turned: 0
     readonly property date month: new Date(now.getFullYear(), now.getMonth() + turned, 1)
+    onTurnedChanged: if (!preview) Agenda.reach(turned)
     // It comes back to today with the new day
-    onNowChanged: turned = 0
+    readonly property int day: now.getDate()
+    onDayChanged: turned = 0
 
     readonly property var marks: {
         const out = {}
@@ -45,7 +47,7 @@ DeskWidget {
         width: widget.wide ? Math.max(104, parent.width - month.width - Theme.space5) : parent.width
         height: widget.tall ? 124 : parent.height
         Label { width: parent.width; elide: Text.ElideRight; text: Words.DAYS[widget.now.getDay()]; textStyle: "caption"; color: Theme.textMuted }
-        Figure { y: widget.tall ? 14 : Math.round(parent.height / 2 - middle); textStyle: "clock"; pixelSize: 92; value: String(widget.now.getDate()) }
+        Figure { y: widget.tall ? 14 : Math.round(parent.height / 2 - middle); textStyle: "clock"; pixelSize: leafSize; value: String(widget.now.getDate()) }
         Label {
             visible: !widget.tall
             anchors.bottom: parent.bottom

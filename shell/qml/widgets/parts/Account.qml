@@ -25,5 +25,5 @@ Nothing {
     title: from === "signedout" ? "Not signed in" : from === "absent" ? "No answer" : rest
     text: brief ? "" : from === "signedout" ? what + " comes from the Strix app. Sign in there once." : from === "absent" ? "The service of the Strix app (strix-assistant) is not running." : more
     action: from === "signedout" && !brief ? "Sign in" : ""
-    onTriggered: Quickshell.execDetached(["strix-planner"])
+    onTriggered: Quickshell.execDetached(["uwsm", "app", "--", "strix-planner"])
 }

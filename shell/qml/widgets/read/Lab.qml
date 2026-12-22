@@ -15,7 +15,20 @@ Reader {
     function call(method, params, done) {
         const line = loader.item
         if (!line || !line.connected) { if (done) done(null); return }
-        line.call(method, params, done)
+        const id = line.next
+        if (done) root.asked[id] = done
+        line.call(method, params, r => { delete root.asked[id]; if (done) done(r === undefined ? null : r) })
+    }
+    // Who waits for an answer, by the number of the question. The line drops one that failed without
+    // a word to whoever asked: they are told null here
+    property var asked: ({})
+    function missed(line, all) {
+        for (const id of Object.keys(root.asked)) {
+            if (!all && line.waiting[id]) continue
+            const done = root.asked[id]
+            delete root.asked[id]
+            done(null)
+        }
     }
 
     Loader {
@@ -26,9 +39,17 @@ Reader {
             service: "assistant"
             // The service may be away for good: ask again calmly
             retry: 15000
-            onConnectedChanged: if (connected) ask(); else if (root.state !== "looking") root.state = "absent"
+            onConnectedChanged: {
+                if (connected) { ask(); return }
+                if (root.state !== "looking") root.state = "absent"
+                root.missed(line, true)
+            }
             Component.onCompleted: if (connected) ask()
-            onFailed: (method, message) => { if (method === "status" || /not signed in/.test(message)) root.state = method === "status" ? "absent" : "signedout" }
+            Component.onDestruction: root.missed(line, true)
+            onFailed: (method, message) => {
+                if (method === "status" || /not signed in/.test(message)) root.state = method === "status" ? "absent" : "signedout"
+                root.missed(line, false)
+            }
             function ask() { call("status", {}, s => root.state = s && s.signed_in ? "ready" : "signedout") }
         }
     }

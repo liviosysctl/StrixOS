@@ -1,4 +1,4 @@
-// The places of the time zone database that every machine has (zone1970.tab): their coordinates, for
+// The places of the time zone database that every machine has (zone.tab): their coordinates, for
 // the sun, and their time, for the clocks of the world. Nothing is asked over the network.
 pragma Singleton
 import QtQuick
@@ -58,7 +58,7 @@ Reader {
     }
 
     // The table and the zone in use, once
-    onOnChanged: if (on && root.here === "") { table.path = "/etc/zoneinfo/zone1970.tab"; which.running = true }
+    onOnChanged: if (on && root.here === "") { table.path = "/etc/zoneinfo/zone.tab"; which.running = true }
     Process {
         id: which
         command: ["readlink", "/etc/localtime"]

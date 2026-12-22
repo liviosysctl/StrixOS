@@ -14,7 +14,10 @@ Reader {
     readonly property string state: Lab.state === "ready" ? (loaded ? "ready" : "looking") : Lab.state
     readonly property int left: open.filter(t => !ticked[t.key]).length
 
-    signal done()
+    /// What went wrong with the last change, for a few seconds
+    property string trouble: ""
+    Timer { id: calm; interval: 8000; onTriggered: root.trouble = "" }
+    function fail(words) { root.trouble = words; calm.restart() }
 
     function load() {
         Lab.call("items", { kind: "todo", status: "open", limit: 100 }, r => {
@@ -41,11 +44,20 @@ Reader {
     function tick(key) {
         const on = !root.ticked[key]
         root.mark(key, on)
-        Lab.call("item_update", { key: key, status: on ? "done" : "open" }, r => { if (r === null) root.mark(key, !on); else if (on) root.done() })
+        Lab.call("item_update", { key: key, status: on ? "done" : "open" }, r => {
+            if (r !== null) return
+            root.mark(key, !on)
+            root.fail("Not saved, try again")
+        })
         away.restart()
     }
-    function add(title) {
-        if (title.trim() !== "") Lab.call("item_create", { kind: "todo", title: title.trim() }, () => root.load())
+    /// `done(true)` once the app has it
+    function add(title, done) {
+        if (title.trim() === "") return
+        Lab.call("item_create", { kind: "todo", title: title.trim() }, r => {
+            if (r === null) root.fail("Not saved, try again"); else root.load()
+            done(r !== null)
+        })
     }
 
     // Those ticked off go a while after the last tick

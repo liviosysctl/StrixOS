@@ -10,16 +10,17 @@ DeskWidget {
     id: widget
 
     opens: "Open the planner"
-    onOpened: Quickshell.execDetached(["strix-planner"])
+    onOpened: Quickshell.execDetached(["uwsm", "app", "--", "strix-planner"])
 
     SystemClock { id: clock; enabled: widget.live; precision: SystemClock.Minutes }
-    Use { of: Agenda; when: widget.live }
+    Use { of: Agenda; when: widget.live && !widget.preview }
     readonly property var example: {
         const at = (days, h, m) => { const d = new Date(clock.date); d.setDate(d.getDate() + days); d.setHours(h, m, 0, 0); return d }
         const event = (title, days, h, m) => ({ key: title, title: title, start: at(days, h, m), end: at(days, h + 1, m), all: false })
         return [event("Dentist", 1, 9, 30), event("Dinner with Nora", 1, 19, 0), event("Band practice", 2, 18, 30), event("Train to Bern", 4, 8, 2), event("Call with the landlord", 5, 14, 0), event("Concert", 6, 20, 0)]
     }
-    readonly property bool sample: preview && Agenda.state !== "ready"
+    // In the shelf nobody is asked: what is known already, or an example
+    readonly property bool sample: preview && (Agenda.state !== "ready" || Agenda.events.length === 0)
     readonly property var list: sample ? example : Agenda.state === "ready" ? Agenda.after(clock.date, 24) : []
     /// The next that has a time; one that lasts the whole day stands in the list only
     readonly property var first: list.find(e => !e.all) || list[0] || null
@@ -38,6 +39,9 @@ DeskWidget {
         brief: widget.small
     }
 
+    /// The height of the next one, over the list of the others
+    readonly property int head: tall ? 112 : 128
+
     component Next: Item {
         id: next
         Reading {
@@ -50,7 +54,7 @@ DeskWidget {
             anchors.bottom: parent.bottom
             width: parent.width
             wrapMode: Text.Wrap
-            maximumLineCount: 3
+            maximumLineCount: widget.tall ? 2 : 3
             elide: Text.ElideRight
             text: widget.first ? widget.first.title : ""
             textStyle: "heading"
@@ -97,10 +101,10 @@ DeskWidget {
     Item {
         anchors.fill: parent
         visible: !!widget.first
-        Next { width: widget.wide ? (parent.width - Theme.space5) * 0.38 : parent.width; height: widget.small || widget.wide ? parent.height : Math.min(128, parent.height) }
+        Next { width: widget.wide ? (parent.width - Theme.space5) * 0.38 : parent.width; height: widget.small || widget.wide ? parent.height : Math.min(widget.head, parent.height) }
         Rest { visible: widget.wide; days: false; anchors.right: parent.right; width: (parent.width - Theme.space5) * 0.62; y: -4; height: parent.height + 8; spacing: 6 }
-        Rectangle { visible: widget.tall || widget.large; y: 128 + Theme.space3; width: parent.width; height: Theme.lineHair; color: Theme.alpha(Theme.text, 0.14) }
-        Rest { visible: widget.tall || widget.large; y: 128 + Theme.space4; width: parent.width; height: parent.height - y + 4 }
+        Rectangle { visible: widget.tall || widget.large; y: widget.head + Theme.space3; width: parent.width; height: Theme.lineHair; color: Theme.alpha(Theme.text, 0.14) }
+        Rest { visible: widget.tall || widget.large; y: widget.head + Theme.space4; width: parent.width; height: parent.height - y + 4 }
         Label { visible: widget.wide && widget.others.length === 0; anchors.right: parent.right; text: "Nothing after it"; textStyle: "caption"; color: Theme.textMuted }
     }
 }

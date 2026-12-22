@@ -1,5 +1,5 @@
-// The events of the calendar of the Strix app, from the start of this month to the end of the next
-// one: for the next events and for the marks in the month.
+// The events of the calendar of the Strix app, for the next events and for the marks in the month:
+// this month and the next one, and further where somebody turned the pages to.
 pragma Singleton
 import QtQuick
 import Quickshell
@@ -21,9 +21,19 @@ Reader {
     /// What has not ended yet
     function after(now, count) { return root.events.filter(e => e.end.getTime() > now.getTime()).slice(0, count) }
 
+    /// The first and the last month known, counted from this one
+    property int least: 0
+    property int most: 1
+    /// Somebody looks at the month `n` from this one
+    function reach(n) {
+        if (n >= root.least && n <= root.most || Math.abs(n) > 24) return
+        root.least = Math.min(root.least, n)
+        root.most = Math.max(root.most, n)
+        if (root.on && Lab.ready) root.load()
+    }
     function load() {
         const now = new Date()
-        const from = new Date(now.getFullYear(), now.getMonth(), 1), to = new Date(now.getFullYear(), now.getMonth() + 2, 1)
+        const from = new Date(now.getFullYear(), now.getMonth() + root.least, 1), to = new Date(now.getFullYear(), now.getMonth() + root.most + 1, 1)
         Lab.call("calendar", { from: from.toISOString(), to: to.toISOString() }, r => {
             if (!r) return
             const next = r.map(e => {

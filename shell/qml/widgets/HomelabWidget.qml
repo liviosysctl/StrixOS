@@ -10,11 +10,12 @@ import "read/words.js" as Words
 DeskWidget {
     id: widget
 
-    Use { of: Machines; when: widget.live && !widget.preview || widget.live && Lab.ready }
+    Use { of: Machines; when: widget.live && !widget.preview }
     SystemClock { id: clock; enabled: widget.live; precision: SystemClock.Minutes }
 
     readonly property var example: ["Router", "Storage", "Mail", "Web", "Backup", "Media", "Git", "Monitor"].map((n, i) => ({ name: n, state: i === 4 ? "down" : "up", cpu: [0.04, 0.11, 0.02, 0.23, 0, 0.47, 0.08, 0.12][i], memory: 0.4, disk: 0.5, uptime: 1 }))
-    readonly property bool sample: preview && Machines.state !== "ready"
+    // In the shelf nobody is asked: what is known already, or an example
+    readonly property bool sample: preview && (Machines.state !== "ready" || Machines.watched.length === 0)
     readonly property bool ready: sample || Machines.state === "ready" && Machines.watched.length > 0
     readonly property var all: sample ? example : Machines.watched
     readonly property var down: all.filter(m => m.state === "down")
@@ -47,7 +48,7 @@ DeskWidget {
                 width: marks.side
                 height: marks.side
                 radius: 3
-                color: modelData.state === "up" ? Theme.alpha(Theme.text, over.hovered ? 1 : 0.82) : "transparent"
+                color: modelData.state === "up" ? Theme.alpha(Theme.text, over.hovered ? 1 : 0.6) : "transparent"
                 border.width: 1
                 border.color: bad ? Theme.error : modelData.state === "up" ? "transparent" : Theme.alpha(Theme.text, 0.5)
                 Rectangle { visible: mark.bad; anchors.centerIn: parent; width: parent.width * 1.1; height: 1.5; rotation: -45; color: Theme.error; antialiasing: true }
@@ -79,11 +80,31 @@ DeskWidget {
         }
         Marks {
             visible: widget.small || widget.wide
-            // As large as they fit, so three machines and thirty both fill the place
-            side: widget.wide ? Math.min(28, Math.floor(Math.sqrt(width * 136 / Math.max(1, widget.all.length))) - 7) : 13
-            x: parent.width - width
-            y: widget.wide ? 2 : foot.y - height - Theme.space3
-            width: widget.wide ? (parent.width - Theme.space5) / 2 : parent.width
+            side: 13
+            y: foot.y - height - Theme.space3
+            width: head.width
+        }
+        // Wide: beside them who does not answer and, after those, who works most
+        Column {
+            visible: widget.wide
+            anchors { right: parent.right; bottom: parent.bottom }
+            width: (parent.width - Theme.space5) / 2
+            spacing: 9
+            Repeater {
+                model: widget.wide ? widget.all.slice().sort((a, b) => (b.state === "down") - (a.state === "down") || (b.cpu || 0) - (a.cpu || 0)).slice(0, 4) : []
+                Entry {
+                    required property var modelData
+                    readonly property bool bad: modelData.state === "down"
+                    width: parent.width
+                    height: 27
+                    text: modelData.name
+                    value: bad ? "Down" : isNaN(modelData.cpu) ? "" : Words.percent(modelData.cpu) + " %"
+                    valueColor: Theme.text
+                    share: bad ? 0 : isNaN(modelData.cpu) ? NaN : modelData.cpu
+                    iconName: bad ? "circle-alert" : ""
+                    iconColor: Theme.error
+                }
+            }
         }
         // Tall and large: a line for each, with how busy it is and how full its disk
         Column {
@@ -92,7 +113,7 @@ DeskWidget {
             readonly property bool both: widget.cols > 3
             anchors { top: head.bottom; topMargin: Theme.space3; bottom: parent.bottom }
             width: parent.width
-            readonly property int most: Math.max(1, Math.floor(height / 24) - 1)
+            readonly property int most: Math.max(1, Math.floor((height - 20) / 24))
             Item {
                 width: parent.width
                 height: 20
