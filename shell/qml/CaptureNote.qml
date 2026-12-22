@@ -53,7 +53,7 @@ Item {
                 anchors.fill: parent
                 Drag.dragType: Drag.Automatic
                 Drag.supportedActions: Qt.CopyAction
-                Drag.mimeData: ({ "text/uri-list": "file://" + encodeURI(root.file) + "\r\n" })
+                Drag.mimeData: ({ "text/uri-list": "file://" + encodeURI(root.file) })
                 Drag.imageSource: root.picture ? "file://" + root.file : ""
                 Drag.imageSourceSize: Qt.size(160, 0)
                 Drag.active: carry.active

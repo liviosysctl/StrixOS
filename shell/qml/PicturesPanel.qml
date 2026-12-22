@@ -81,7 +81,7 @@ Surface {
                     anchors.fill: parent
                     Drag.dragType: Drag.Automatic
                     Drag.supportedActions: Qt.CopyAction
-                    Drag.mimeData: ({ "text/uri-list": "file://" + encodeURI(cell.modelData.path) + "\r\n" })
+                    Drag.mimeData: ({ "text/uri-list": "file://" + encodeURI(cell.modelData.path) })
                     Drag.active: carry.active
                     DragHandler { id: carry; target: null }
                     TapHandler { onTapped: { Captures.show(cell.modelData.path); Popups.close() } }
