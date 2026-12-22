@@ -128,7 +128,7 @@ Scope {
                     id: head
                     width: parent.width
                     spacing: Theme.space3
-                    Label { textStyle: "title"; color: Theme.accentText; text: "Keys"; anchors.verticalCenter: parent.verticalCenter }
+                    Label { textStyle: "title"; text: "Keys"; anchors.verticalCenter: parent.verticalCenter }
                     SearchField {
                         id: field
                         width: 280
@@ -176,7 +176,7 @@ Scope {
                                         required property var modelData
                                         width: column.width
                                         spacing: Theme.space1
-                                        Label { textStyle: "aside"; color: Theme.accentText; text: group.modelData.name }
+                                        Label { textStyle: "aside"; text: group.modelData.name }
                                         Repeater {
                                             model: group.modelData.rows
                                             HotkeyRow {

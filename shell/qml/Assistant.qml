@@ -313,7 +313,6 @@ Scope {
                         id: title
                         anchors.verticalCenter: parent.verticalCenter
                         textStyle: "title"
-                        color: Theme.accentText
                         text: "GLaDOS"
                     }
                     Button {
@@ -663,7 +662,7 @@ Scope {
                                 spacing: Theme.space1
                                 Label {
                                     textStyle: "caption"
-                                    color: message.modelData.channel === "anger" || message.modelData.channel === "turrets" ? Theme.error : Theme.accentText
+                                    color: message.modelData.channel === "anger" || message.modelData.channel === "turrets" ? Theme.error : Theme.textMuted
                                     text: (root.names[message.modelData.channel] || message.modelData.channel) + " · " + root.when(message.modelData.created_at)
                                 }
                                 Label {
