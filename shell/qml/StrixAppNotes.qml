@@ -74,7 +74,13 @@ Item {
                         verticalAlignment: Text.AlignTop
                         text: Markdown.brief(card.modelData.body)
                     }
-                    Label { id: foot; anchors { left: name.left; bottom: parent.bottom; bottomMargin: Theme.space3 } textStyle: "caption"; color: Theme.textFaint; text: card.modelData.key + " · " + root.store.ago(card.modelData.updated_at) }
+                    Row {
+                        id: foot
+                        anchors { left: name.left; bottom: parent.bottom; bottomMargin: Theme.space3 }
+                        spacing: Theme.space3
+                        Label { textStyle: "caption"; color: Theme.textFaint; text: root.store.ago(card.modelData.updated_at) }
+                        Label { textStyle: "caption"; color: Theme.textFaint; text: card.modelData.key }
+                    }
                 }
             }
         }

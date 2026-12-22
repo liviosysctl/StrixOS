@@ -40,7 +40,7 @@ Item {
         caption: {
             if (!root.store) return ""
             const late = root.store.todos.filter(t => t.due && root.store.away(t.due) < 0).length
-            return root.store.todos.length + " open" + (late > 0 ? " · " + late + " overdue" : "")
+            return root.store.todos.length + " open" + (late > 0 ? ", " + late + " overdue" : "")
         }
         aside: Segmented { model: ["Open", "Done"]; currentIndex: root.view; onActivated: index => root.view = index }
     }

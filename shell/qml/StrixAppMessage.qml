@@ -21,10 +21,14 @@ Item {
         x: face.width + Theme.space3
         width: parent.width - x
         spacing: 2
-        Label {
-            textStyle: "caption"
-            color: root.message.channel === "anger" || root.message.channel === "turrets" ? Theme.error : Theme.accentText
-            text: (Staff.names[root.message.channel] || root.message.channel) + " · " + root.app.store.ago(root.message.created_at)
+        Row {
+            spacing: Theme.space3
+            Label {
+                textStyle: "caption"
+                color: root.message.channel === "anger" || root.message.channel === "turrets" ? Theme.error : Theme.textMuted
+                text: Staff.names[root.message.channel] || root.message.channel
+            }
+            Label { textStyle: "caption"; color: Theme.textFaint; text: root.app.store.ago(root.message.created_at) }
         }
         Label { width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: root.brief ? 3 : 20; elide: Text.ElideRight; text: root.message.text }
         Label { visible: text !== ""; width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: root.brief ? 1 : 20; elide: Text.ElideRight; textStyle: "caption"; color: Theme.textMuted; text: root.message.detail || "" }

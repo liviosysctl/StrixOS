@@ -27,7 +27,7 @@ Item {
         caption: {
             if (!root.store) return ""
             const n = s => root.store.machines.filter(m => root.store.health(m) === s).length
-            return n("up") + " machines run" + (n("down") > 0 ? " · " + n("down") + " down" : "") + (n("planned") > 0 ? " · " + n("planned") + " planned" : "")
+            return n("up") + " machines run" + (n("down") > 0 ? ", " + n("down") + " down" : "") + (n("planned") > 0 ? ", " + n("planned") + " planned" : "")
         }
         aside: Segmented { model: ["Machines", "Git", "Staff"]; currentIndex: root.view; onActivated: index => root.app.go("homelab", root.views[index]) }
     }

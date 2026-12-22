@@ -170,7 +170,7 @@ Item {
                 elide: Text.ElideMiddle
                 textStyle: "caption"
                 color: Theme.textFaint
-                text: root.page ? [root.page.repo.split("/")[1]].concat(root.page.path.replace(/\.md$/, "").split("/")).join("  ›  ") + (root.page.updated_at ? "   ·   " + (root.page.author ? root.page.author + ", " : "") + root.store.ago(root.page.updated_at) : "") : ""
+                text: root.page ? [root.page.repo.split("/")[1]].concat(root.page.path.replace(/\.md$/, "").split("/")).join("  ›  ") + (root.page.updated_at ? "\u2003\u2003" + (root.page.author ? root.page.author + ", " : "") + root.store.ago(root.page.updated_at) : "") : ""
             }
             Button { id: out; anchors { right: parent.right; verticalCenter: parent.verticalCenter } variant: "quiet"; iconName: "arrow-up-right"; text: "Forgejo"; onClicked: Quickshell.execDetached(["xdg-open", "https://git.strix-lab.ch/" + root.page.repo + "/src/branch/" + root.page.branch + "/" + encodeURI(root.page.path)]) }
         }

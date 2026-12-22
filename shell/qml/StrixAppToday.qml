@@ -59,7 +59,7 @@ Item {
             parts.push(n === 0 ? "no appointments" : n + (n === 1 ? " appointment" : " appointments"))
             if (root.due.length > 0) parts.push(root.due.length + " due")
             parts.push(root.wrong.length === 0 ? "nothing is broken" : root.wrong.length + (root.wrong.length === 1 ? " thing is broken" : " things are broken"))
-            return parts.join(" · ")
+            return parts.join(", ")
         }
     }
 

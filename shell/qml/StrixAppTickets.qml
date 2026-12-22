@@ -22,7 +22,7 @@ Item {
         caption: {
             if (!root.store) return ""
             const open = root.store.tickets.filter(t => t.status !== "done").length, wrong = root.store.wrong.length
-            return open + (open === 1 ? " ticket" : " tickets") + " in work · " + (wrong === 0 ? "no open incident" : wrong + (wrong === 1 ? " open incident" : " open incidents"))
+            return open + (open === 1 ? " ticket" : " tickets") + " in work, " + (wrong === 0 ? "no open incident" : wrong + (wrong === 1 ? " open incident" : " open incidents"))
         }
         aside: Segmented { model: ["Tickets", "Incidents"]; currentIndex: root.broken ? 1 : 0; onActivated: index => root.app.go("tickets", index === 1 ? "incidents" : "") }
     }
@@ -114,7 +114,13 @@ Item {
                                         width: parent.width - 2 * x
                                         spacing: Theme.space1
                                         Label { width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: 4; elide: Text.ElideRight; text: card.modelData.title }
-                                        Label { width: parent.width; elide: Text.ElideRight; textStyle: "caption"; color: Theme.textFaint; text: [card.modelData.key, (card.modelData.data || {}).assignee, root.store.ago(card.modelData.updated_at)].filter(s => s).join(" · ") }
+                                        Flow {
+                                            width: parent.width
+                                            spacing: Theme.space3
+                                            Label { textStyle: "caption"; color: Theme.textFaint; text: card.modelData.key }
+                                            Label { visible: text !== ""; textStyle: "caption"; color: Theme.textFaint; text: (card.modelData.data || {}).assignee || "" }
+                                            Label { textStyle: "caption"; color: Theme.textFaint; text: root.store.ago(card.modelData.updated_at) }
+                                        }
                                     }
                                 }
                             }
