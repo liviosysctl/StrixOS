@@ -30,10 +30,13 @@ Variants {
         /// The picture the theme wants, and the next one when it changed during a fade
         readonly property url wanted: Theme.wallpaper()
         property url next: ""
-        /// The screen in its pixels: the picture is decoded no larger than it is seen. The lock
-        /// screen asks for the same size and shares it (Lock)
+        /// The screen in its pixels
         readonly property size pixels: Qt.size(Math.ceil(modelData.width * modelData.devicePixelRatio),
             Math.ceil(modelData.height * modelData.devicePixelRatio))
+        /// The picture is decoded no larger than it is seen. A screen that shows a plate (2560 by
+        /// 1440, all of them) at its size or larger asks for the file as it is: so does the lens,
+        /// and one decoded picture of 14 MB serves them, every screen and the lock screen (Lock)
+        readonly property bool whole: Math.max(pixels.width / 2560, pixels.height / 1440) >= 1
 
         function change(picture) {
             if (picture.toString() === base.source.toString()) return
@@ -61,7 +64,7 @@ Variants {
                 id: base
                 anchors.fill: parent
                 fillMode: Image.PreserveAspectCrop
-                sourceSize: window.pixels
+                sourceSize: window.whole ? undefined : window.pixels
                 asynchronous: true
                 Component.onCompleted: source = window.wanted
                 // The new picture covers it until it shows the same
@@ -73,7 +76,7 @@ Variants {
                 id: incoming
                 anchors.fill: parent
                 fillMode: Image.PreserveAspectCrop
-                sourceSize: window.pixels
+                sourceSize: window.whole ? undefined : window.pixels
                 asynchronous: true
                 opacity: 0
                 visible: source.toString() !== ""

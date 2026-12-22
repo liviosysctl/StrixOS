@@ -182,12 +182,14 @@ Scope {
                     width: spans ? root.span.width : parent.width
                     height: spans ? root.span.height : parent.height
 
-                    // The wallpaper settles from a little closer while the lock appears, decoded at the
-                    // size of all screens
+                    // The wallpaper settles from a little closer while the lock appears, decoded no larger
+                    // than it is seen; where that is all of the plate, as the file is, which the lens
+                    // and the desktop share (Background)
                     Wallpaper {
                         id: wall
                         anchors.fill: parent
-                        sourceSize: Qt.size(Math.ceil(width * canvas.ratio), Math.ceil(height * canvas.ratio))
+                        readonly property bool whole: Math.max(width * canvas.ratio / 2560, height * canvas.ratio / 1440) >= 1
+                        sourceSize: whole ? undefined : Qt.size(Math.ceil(width * canvas.ratio), Math.ceil(height * canvas.ratio))
                         NumberAnimation on scale { from: 1.04; to: 1; duration: Theme.durReveal; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
                     }
 
