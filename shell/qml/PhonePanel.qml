@@ -32,6 +32,9 @@ QuickPanel {
     unit: root.gauged ? "%" : ""
     caption: root.gauged && root.phone.charging ? "Phone, charging" : "Phone"
 
+    // The code goes before the panel does
+    StepBack { when: root.visible && root.pairing !== null; onTaken: PhoneLink.stopPairing() }
+
     QuickHint {
         visible: root.phone === null
         text: !PhoneLink.running ? "The link service is not running"

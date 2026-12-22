@@ -4,7 +4,6 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Quickshell.Hyprland
 import Quickshell.Wayland
 import Strix
 import Strix.Shell
@@ -52,14 +51,16 @@ Scope {
         return out
     }
 
+    function show() {
+        root.open = true
+        search.call("hotkeys", {}, r => root.rows = r || [])
+    }
+
     Backend { id: search; service: "search" }
 
     IpcHandler {
         target: "cheatsheet"
-        function toggle(): void {
-            root.open = !root.open
-            if (root.open) search.call("hotkeys", {}, r => root.rows = r || [])
-        }
+        function toggle(): void { if (root.open) root.open = false; else root.show() }
         function isOpen(): bool { return root.open }
         function count(): int { return root.rows.length }
     }
@@ -67,12 +68,6 @@ Scope {
     onOpenChanged: if (!open) { field.text = ""; scroll.contentY = 0 }
 
     Presence { id: presence; open: root.open }
-
-    HyprlandFocusGrab {
-        windows: [overlay]
-        active: root.open
-        onCleared: root.open = false
-    }
 
     PanelWindow {
         id: overlay
@@ -124,12 +119,6 @@ Scope {
                         width: 280
                         placeholderText: "Filter"
                         onTextChanged: root.filter = text
-                        Timer {
-                            interval: 100
-                            repeat: true
-                            running: root.open && !field.field.activeFocus
-                            onTriggered: field.field.forceActiveFocus()
-                        }
                     }
                 }
 
@@ -194,13 +183,14 @@ Scope {
         Shortcut { sequence: "PgDown"; enabled: root.open; onActivated: scroll.contentY = Math.min(scroll.contentY + scroll.height, Math.max(0, scroll.contentHeight - scroll.height)) }
         Shortcut { sequence: "PgUp"; enabled: root.open; onActivated: scroll.contentY = Math.max(0, scroll.contentY - scroll.height) }
 
-        Shortcut {
-            sequence: "Escape"
-            enabled: root.open
-            onActivated: {
-                if (field.text !== "") field.text = ""
-                else root.open = false
-            }
+        WayOut {
+            name: "cheatsheet"
+            open: root.open
+            windows: [overlay]
+            first: field.field
+            onAsked: root.show()
+            onDismissed: root.open = false
         }
+        StepBack { when: root.open && field.text !== ""; onTaken: field.text = "" }
     }
 }

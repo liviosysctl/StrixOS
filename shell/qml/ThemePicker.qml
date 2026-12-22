@@ -13,7 +13,6 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Quickshell.Hyprland
 import Quickshell.Wayland
 import Strix
 import Strix.Shell
@@ -155,12 +154,6 @@ Scope {
         function ready(): bool { return root.open && picker.activeFocus && root.state !== null }
     }
 
-    HyprlandFocusGrab {
-        windows: [overlay]
-        active: root.open
-        onCleared: root.open = false
-    }
-
     PanelWindow {
         id: overlay
         visible: presence.present
@@ -232,13 +225,14 @@ Scope {
                 onKeptToggled: kept => root.keep(kept)
                 onVariantChosen: kind => root.variant(kind)
                 onClosed: root.open = false
-                // Takes the keyboard while the picker is open
-                Timer {
-                    interval: 150
-                    repeat: true
-                    running: root.open && !picker.activeFocus
-                    onTriggered: picker.forceActiveFocus()
-                }
+            }
+            WayOut {
+                name: "theme picker"
+                open: root.open
+                windows: [overlay]
+                first: picker
+                onAsked: root.show()
+                onDismissed: root.open = false
             }
 
             // What the service could not do

@@ -52,6 +52,15 @@ PanelWindow {
             // The keys reach the panel while it is open (the focus grab of the bar)
             focus: true
             Keys.onPressed: event => Popups.key(event)
+            // The bar keeps the grab: a click on the bell is no click outside
+            WayOut {
+                name: "notifications"
+                open: Notifs.open
+                first: column
+                arrows: true
+                onAsked: Popups.show("notifications", Popups.here())
+                onDismissed: Popups.leave(["notifications"], Popups.screen)
+            }
 
             move: Transition {
                 NumberAnimation { property: "y"; duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }

@@ -11,7 +11,6 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Quickshell.Hyprland
 import Quickshell.Services.Mpris
 import Quickshell.Wayland
 import Strix
@@ -114,12 +113,6 @@ Scope {
                     width: presence.present ? panelBox.width : 0
                     height: presence.present ? panelBox.height : 0
                 }
-            }
-
-            HyprlandFocusGrab {
-                windows: [win]
-                active: win.open
-                onCleared: if (win.open) Popups.close()
             }
 
             Presence { id: presence; open: win.open; duration: Theme.durSlow }
@@ -244,6 +237,17 @@ Scope {
                 // The keys go to Popups from the dock and from the player, whichever was clicked
                 focus: true
                 Keys.onPressed: event => Popups.key(event)
+
+                WayOut {
+                    name: "media"
+                    names: root.player ? ["media"] : []
+                    open: win.open
+                    windows: [win]
+                    first: panelBox
+                    here: win.modelData.name === Popups.here()
+                    onAsked: Popups.show("media", win.modelData.name)
+                    onDismissed: Popups.leave(["media"], win.modelData.name)
+                }
 
                 // The sound as bars, standing on the player like hatching on a plate
                 Visualizer {

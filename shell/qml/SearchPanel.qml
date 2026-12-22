@@ -1,7 +1,7 @@
 // Search (Search in StrixUI): one field for apps, actions, settings and commands, centred near the
 // top over the dimmed desktop. The search service answers over its socket (Backend "search").
 // An empty field is the system menu; Enter on a group opens it, Backspace on an empty field goes
-// back up. Up and Down move, Enter starts, Esc clears and a second Esc closes. An app with actions
+// back up. Up and Down move, Enter starts, Esc clears, goes back up and closes last. An app with actions
 // of its own (Steam: Store, Library) starts with Enter; Tab opens its actions.
 // Nothing scrolls: the results stand in as many rows as the screen has room for below the field,
 // and in up to three columns side by side when there are more; the panel widens for them. What
@@ -85,8 +85,18 @@ Scope {
         }
     }
 
+    /// How deep it was opened: Escape goes back as far as there
+    property int base: 0
+    /// Out of the group shown, into the one it was opened from
+    function up() {
+        root.trail = root.trail.slice(0, -1)
+        root.direction = -1
+        root.refresh("")
+    }
+
     function show(scope) {
         root.trail = scope ? [{ id: scope, title: "" }] : []
+        root.base = root.trail.length
         root.direction = 0
         root.open = true
         root.refresh("")
@@ -153,7 +163,6 @@ Scope {
     }
 
     onOpenChanged: {
-        Sounds.play(open ? "open" : "close")
         if (!open) { input.text = ""; root.trail = [] }
     }
 
@@ -163,12 +172,6 @@ Scope {
         open: root.open
         // Opened again, it is the search
         onPresentChanged: if (!present) root.browsing = false
-    }
-
-    HyprlandFocusGrab {
-        windows: [overlay]
-        active: root.open
-        onCleared: root.open = false
     }
 
     PanelWindow {
@@ -292,12 +295,6 @@ Scope {
                         KeyCaps { keys: "Esc" }
                         onTextChanged: root.refresh(text)
                         onAccepted: root.accept()
-                        Timer {
-                            interval: 100
-                            repeat: true
-                            running: root.open && !input.field.activeFocus
-                            onTriggered: input.field.forceActiveFocus()
-                        }
                     }
                 }
 
@@ -425,16 +422,18 @@ Scope {
         Shortcut { sequence: "Right"; enabled: root.open && !root.browsing && list.cols > 1 && input.text === ""; onActivated: root.selected = Math.min(root.selected + list.rows, list.shown.length - 1) }
         Shortcut { sequence: "Left"; enabled: root.open && !root.browsing && list.cols > 1 && input.text === ""; onActivated: root.selected = Math.max(root.selected - list.rows, 0) }
         Shortcut { sequence: "Up"; enabled: root.open && !root.browsing; onActivated: root.selected = Math.max(root.selected - 1, root.answer ? -1 : 0) }
-        Shortcut {
-            sequence: "Escape"
-            enabled: root.open
-            onActivated: {
-                // On the way to the browser there is no way back: it is already loading
-                if (root.browsing) return
-                if (input.text !== "") input.text = ""
-                else root.open = false
-            }
+        // Escape clears what is typed, then goes back out of the groups it was opened into, then
+        // closes; on the way to the browser it only takes the panel away, the page is loading
+        WayOut {
+            name: "search"
+            open: root.open
+            windows: [overlay]
+            first: input.field
+            onAsked: root.show(null)
+            onDismissed: root.open = false
         }
+        StepBack { when: root.open && !root.browsing && root.trail.length > root.base; onTaken: root.up() }
+        StepBack { when: root.open && !root.browsing && input.text !== ""; onTaken: input.text = "" }
         // Into an app's actions (or a group, as Enter does)
         Shortcut {
             sequence: "Tab"
@@ -444,11 +443,7 @@ Scope {
         Shortcut {
             sequence: "Backspace"
             enabled: root.open && !root.browsing && input.text === "" && root.trail.length > 0
-            onActivated: {
-                root.trail = root.trail.slice(0, -1)
-                root.direction = -1
-                root.refresh("")
-            }
+            onActivated: root.up()
         }
     }
 }

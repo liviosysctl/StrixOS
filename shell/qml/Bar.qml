@@ -44,7 +44,8 @@ Scope {
     }
 
     /// The quick panel under a symbol: "", "update", "wifi", "bluetooth", "phone", "sound", "power" or "session"
-    readonly property string drop: ["update", "wifi", "bluetooth", "phone", "sound", "power", "session"].indexOf(Popups.current) >= 0 ? Popups.current : ""
+    readonly property var drops: ["update", "wifi", "bluetooth", "phone", "sound", "power", "session"]
+    readonly property string drop: root.drops.indexOf(Popups.current) >= 0 ? Popups.current : ""
     // Hidden, the bar takes what hangs from it along
     onShownChanged: if (!shown && Popups.current !== "media") Popups.close()
 
@@ -515,11 +516,6 @@ Scope {
 
             // The calendar under the clock, folded back like a quick panel
             readonly property bool calendarHere: Popups.shows("calendar", bar.modelData.name)
-            HyprlandFocusGrab {
-                windows: bar.rail ? [bar, calendarWindow, bar.rail] : [bar, calendarWindow]
-                active: bar.calendarHere
-                onCleared: if (bar.calendarHere) Popups.close()
-            }
             PopupWindow {
                 id: calendarWindow
                 visible: root.shown && calendarPresence.present
@@ -559,6 +555,15 @@ Scope {
                     }
                     focus: true
                     Keys.onPressed: event => Popups.key(event)
+                    WayOut {
+                        name: "calendar"
+                        open: bar.calendarHere
+                        windows: bar.rail ? [bar, calendarWindow, bar.rail] : [bar, calendarWindow]
+                        first: monthPlate
+                        here: bar.modelData.name === Popups.here()
+                        onAsked: Popups.show("calendar", bar.modelData.name)
+                        onDismissed: Popups.leave(["calendar"], bar.modelData.name)
+                    }
                     Calendar {
                         id: month
                         x: Theme.space3
@@ -585,19 +590,13 @@ Scope {
                 }
             }
 
-            HyprlandFocusGrab {
-                windows: bar.rail ? [bar, dropWindow, bar.rail] : [bar, dropWindow]
-                active: bar.dropHere !== ""
-                onCleared: if (bar.dropHere !== "") Popups.close()
-            }
-
             // The messages are a window of their own (Notifications). While the bell has them
             // open, a click outside them and the bar folds them back like a quick panel
             readonly property bool messagesHere: Popups.shows("notifications", bar.modelData.name)
             HyprlandFocusGrab {
                 windows: bar.rail ? [bar, root.messages, bar.rail] : [bar, root.messages]
                 active: bar.messagesHere
-                onCleared: if (bar.messagesHere) Popups.close()
+                onCleared: Popups.leave(["notifications"], bar.modelData.name)
             }
 
             PopupWindow {
@@ -634,6 +633,17 @@ Scope {
                     opacity: dropPresence.shown
                     focus: true
                     Keys.onPressed: event => Popups.key(event)
+                    WayOut {
+                        name: bar.dropHere
+                        names: root.drops.filter(n => n !== "update" || root.updateReady)
+                        open: bar.dropHere !== ""
+                        windows: bar.rail ? [bar, dropWindow, bar.rail] : [bar, dropWindow]
+                        first: dropStage
+                        arrows: true
+                        here: bar.modelData.name === Popups.here()
+                        onAsked: which => Popups.show(which, bar.modelData.name)
+                        onDismissed: Popups.leave(root.drops, bar.modelData.name)
+                    }
                     transform: [dropTurn.scaling, dropShift]
                     Translate {
                         id: dropShift

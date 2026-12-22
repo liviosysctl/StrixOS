@@ -57,6 +57,16 @@ Scope {
         anchors { top: true; bottom: true; left: true; right: true }
         color: Theme.alpha(Theme.scrim, Theme.scrim.a * presence.shown)
 
+        // It has the keyboard to itself, so it needs no grab; a click beside it is no answer
+        WayOut {
+            name: "authenticate"
+            names: []
+            open: agent.isActive
+            first: field.field
+            stays: true
+            onDismissed: root.cancel()
+        }
+
         Surface {
             id: ask
             // The question is cut in from its middle, like an engraving; what stands on it follows the pointer
@@ -114,16 +124,6 @@ Scope {
                         : root.flow && root.flow.supplementaryIsError ? root.flow.supplementaryMessage : ""
                     help: root.flow && !root.flow.supplementaryIsError ? root.flow.supplementaryMessage : ""
                     onAccepted: root.allow()
-                    // Esc in the field comes up to here: the field does not take it
-                    Keys.onEscapePressed: root.cancel()
-                }
-
-                // The window gets the keyboard only once it is shown
-                Timer {
-                    interval: 100
-                    repeat: true
-                    running: agent.isActive && field.enabled && !field.field.activeFocus
-                    onTriggered: field.field.forceActiveFocus()
                 }
 
                 Row {

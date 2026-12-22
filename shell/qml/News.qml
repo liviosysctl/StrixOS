@@ -6,7 +6,6 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Quickshell.Hyprland
 import Quickshell.Wayland
 import Strix
 
@@ -87,12 +86,6 @@ Scope {
     }
 
     Presence { id: presence; open: root.open }
-
-    HyprlandFocusGrab {
-        windows: [overlay]
-        active: root.open
-        onCleared: root.close()
-    }
 
     PanelWindow {
         id: overlay
@@ -220,13 +213,19 @@ Scope {
                                 Quickshell.execDetached(["xdg-open", "https://github.com/liviosysctl/StrixOS/blob/main/CHANGELOG.md"])
                             }
                         }
-                        Button { variant: "primary"; text: "Got it"; onClicked: root.close() }
+                        Button { id: got; variant: "primary"; text: "Got it"; onClicked: root.close() }
                     }
                 }
             }
         }
 
-        Shortcut { sequence: "Escape"; enabled: root.open; onActivated: root.close() }
-        Shortcut { sequence: "Return"; enabled: root.open; onActivated: root.close() }
+        WayOut {
+            name: "news"
+            open: root.open
+            windows: [overlay]
+            first: got
+            onAsked: root.show()
+            onDismissed: root.close()
+        }
     }
 }

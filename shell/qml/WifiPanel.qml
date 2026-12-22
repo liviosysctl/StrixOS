@@ -23,7 +23,7 @@ QuickPanel {
     // Another network to ask starts with an empty field, and the field takes the keys
     onAskingChanged: {
         password.text = ""
-        if (asking !== "") Qt.callLater(() => password.forceActiveFocus())
+        if (asking !== "") Qt.callLater(() => password.field.forceActiveFocus())
     }
     /// The network a connection was last asked of: its failure is heard even while the list changes
     property var tried: null
@@ -77,6 +77,10 @@ QuickPanel {
             }
         }
     }
+    // Back to the list first: from the password, and from what can be done with the network in use
+    StepBack { when: root.active && root.asking !== ""; onTaken: root.asking = "" }
+    StepBack { when: root.active && root.acting !== null; onTaken: root.acting = null }
+
     reading: root.wifi === null ? "None" : !Networking.wifiEnabled ? "Off" : root.joined ? root.joined.name : "Offline"
     caption: "Wi-Fi"
     aside: Switch {
@@ -116,7 +120,6 @@ QuickPanel {
                 echoMode: TextInput.Password
                 placeholderText: "Password"
                 onAccepted: if (join.enabled) join.clicked()
-                Keys.onEscapePressed: root.asking = ""
             }
             Button {
                 id: join

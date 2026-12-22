@@ -8,11 +8,10 @@
 // title); a to-do one of the staff filed says so. Staff: the messages of GLaDOS, the cores and the
 // turrets not acknowledged yet, each beside the face of who wrote it (StaffMark), "Got it"
 // acknowledges one, "Answer" opens a new chat with the message as its context. Signed out, the sheet offers the sign-in: the code shows here and the browser opens.
-// Esc or a click beside it closes it.
+// Esc puts away the message that is answered, then closes the sheet, as a click beside it does.
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Quickshell.Hyprland
 import Quickshell.Wayland
 import Strix
 import Strix.Shell
@@ -21,7 +20,6 @@ Scope {
     id: root
 
     property bool open: false
-    onOpenChanged: Sounds.play(root.open ? "open" : "close")
     /// 0 Chat, 1 To-dos, 2 Notes, 3 Staff
     property int view: 0
     property var status: null
@@ -113,7 +111,7 @@ Scope {
         root.newChat()
         root.replyTo = m
         root.view = 0
-        chatField.forceActiveFocus()
+        chatField.field.forceActiveFocus()
     }
     function say(text) {
         text = text.trim()
@@ -198,12 +196,6 @@ Scope {
     }
 
     Presence { id: presence; open: root.open }
-
-    HyprlandFocusGrab {
-        windows: [overlay]
-        active: root.open
-        onCleared: root.open = false
-    }
 
     PanelWindow {
         id: overlay
@@ -552,6 +544,7 @@ Scope {
 
             // ---------------------------------------------------------- Staff
             Flickable {
+                id: staffList
                 visible: root.signedIn && root.view === 3
                 anchors { top: head.bottom; bottom: parent.bottom; left: parent.left; right: parent.right; margins: Theme.space5 }
                 contentHeight: staffColumn.implicitHeight
@@ -625,6 +618,15 @@ Scope {
             }
         }
 
-        Shortcut { sequence: "Escape"; enabled: root.open; onActivated: root.open = false }
+        WayOut {
+            name: "assistant"
+            open: root.open
+            windows: [overlay]
+            first: !root.signedIn ? null : [chatField.field, todoField.field, noteField.field, staffList][root.view]
+            onAsked: root.show()
+            onDismissed: root.open = false
+        }
+        // What Livio answers is put away before the sheet is
+        StepBack { when: root.open && root.view === 0 && !!root.replyTo; onTaken: root.replyTo = null }
     }
 }

@@ -3,7 +3,6 @@
 // The user service strix-clipboard keeps the history (wl-paste --watch cliphist store).
 import QtQuick
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
 import Strix
@@ -90,12 +89,6 @@ Scope {
 
     Presence { id: presence; open: root.open }
 
-    HyprlandFocusGrab {
-        windows: [overlay]
-        active: root.open
-        onCleared: root.open = false
-    }
-
     PanelWindow {
         id: overlay
         visible: presence.present
@@ -143,12 +136,6 @@ Scope {
                     KeyCaps { keys: "Esc" }
                     onTextChanged: { root.filter = text.toLowerCase(); root.selected = 0 }
                     onAccepted: root.pick(root.shown[root.selected])
-                    Timer {
-                        interval: 100
-                        repeat: true
-                        running: root.open && !input.field.activeFocus
-                        onTriggered: input.field.forceActiveFocus()
-                    }
                 }
 
                 Label {
@@ -206,13 +193,14 @@ Scope {
         Shortcut { sequence: "Down"; enabled: root.open; onActivated: root.selected = Math.min(root.selected + 1, root.shown.length - 1) }
         Shortcut { sequence: "Up"; enabled: root.open; onActivated: root.selected = Math.max(root.selected - 1, 0) }
         Shortcut { sequence: "Delete"; enabled: root.open; onActivated: root.forget(root.shown[root.selected]) }
-        Shortcut {
-            sequence: "Escape"
-            enabled: root.open
-            onActivated: {
-                if (input.text !== "") input.text = ""
-                else root.open = false
-            }
+        WayOut {
+            name: "clipboard"
+            open: root.open
+            windows: [overlay]
+            first: input.field
+            onAsked: root.show()
+            onDismissed: root.open = false
         }
+        StepBack { when: root.open && input.text !== ""; onTaken: input.text = "" }
     }
 }

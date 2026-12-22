@@ -58,13 +58,10 @@ Scope {
         function isOpen(): bool { return root.open }
     }
 
-    Presence { id: presence; open: root.open; duration: Theme.durBase }
+    // Its window is only there while it is open, so Front learns from here how to open it
+    Component.onCompleted: Front.offer("overview", () => root.show())
 
-    HyprlandFocusGrab {
-        windows: loader.item ? [loader.item] : []
-        active: root.open && !!loader.item
-        onCleared: root.open = false
-    }
+    Presence { id: presence; open: root.open; duration: Theme.durBase }
 
     LazyLoader {
         id: loader
@@ -91,12 +88,20 @@ Scope {
 
             MouseArea { anchors.fill: parent; onClicked: root.open = false }
 
+            WayOut {
+                name: "overview"
+                open: root.open
+                windows: [win]
+                first: keys
+                onDismissed: root.open = false
+            }
+
             Item {
+                id: keys
                 anchors.fill: parent
                 focus: true
                 Keys.onPressed: event => {
-                    if (event.key === Qt.Key_Escape) root.open = false
-                    else if (event.key === Qt.Key_Right || event.key === Qt.Key_Tab) root.selected = root.selected % root.count + 1
+                    if (event.key === Qt.Key_Right || event.key === Qt.Key_Tab) root.selected = root.selected % root.count + 1
                     else if (event.key === Qt.Key_Left || event.key === Qt.Key_Backtab) root.selected = (root.selected + root.count - 2) % root.count + 1
                     else if (event.key === Qt.Key_Down) root.selected = Math.min(root.count, root.selected + win.columns)
                     else if (event.key === Qt.Key_Up) root.selected = Math.max(1, root.selected - win.columns)
