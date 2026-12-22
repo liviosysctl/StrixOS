@@ -21,6 +21,21 @@ Singleton {
     /// What the file held when it was last read or written: its own echo changes nothing
     property string written: ""
 
+    /// The file as it was when it could not be read as a layout: set aside before anything is written
+    property string spoiled: ""
+
+    /// Entries as the grid needs them: each with an id of its own, also where one wrote them by hand
+    function named(list) {
+        const taken = {}
+        return list.filter(e => e && typeof e === "object" && e.type).map(e => {
+            const wish = String(e.id || e.type)
+            let id = wish
+            for (let n = 2; taken[id]; n++) id = wish + "-" + n
+            taken[id] = true
+            return id === e.id ? e : Object.assign({}, e, { id: id })
+        })
+    }
+
     /// What the widgets of each screen cover, by its name: rectangles on the desktop. What the plate
     /// itself carries (DesktopClock) steps aside for them
     property var ground: ({})
@@ -35,9 +50,12 @@ Singleton {
         return first && (!entry.screen || root.screens.indexOf(entry.screen) < 0)
     }
     /// The part of the layout on the screen `name`, as its grid knows the entries: without their
-    /// screen, so what the grid told comes back to it unchanged and it builds nothing anew
+    /// screen, so what the grid told comes back to it unchanged and it builds nothing anew. Its own
+    /// come first: a guest from a screen that is away takes what room they leave
     function on(name, first) {
-        return root.layout.filter(e => root.shows(e, name, first)).map(e => {
+        const guest = e => !!e.screen && e.screen !== name
+        const all = root.layout.filter(e => root.shows(e, name, first))
+        return all.filter(e => !guest(e)).concat(all.filter(guest)).map(e => {
             const plain = Object.assign({}, e)
             delete plain.screen
             return plain
@@ -61,6 +79,8 @@ Singleton {
             return Object.assign({}, e, { id: id, screen: name })
         })
         root.layout = rest.concat(mine)
+        if (root.spoiled !== "") aside.setText(root.spoiled)
+        root.spoiled = ""
         root.written = JSON.stringify(root.layout, null, 2) + "\n"
         store.setText(root.written)
     }
@@ -140,13 +160,28 @@ Singleton {
         printErrors: false
         watchChanges: true
         onFileChanged: reload()
-        onLoadFailed: root.layout = [{ id: "system", type: "system", col: 0, row: 0, w: 4, h: 2 }, { id: "playing", type: "playing", col: 0, row: 2, w: 4, h: 2 }]
+        onLoadFailed: root.layout = root.usual
         onLoaded: {
             if (text() === root.written) return
-            root.written = text()
-            let read = []
+            let read = null
             try { read = JSON.parse(text()) } catch (e) {}
-            root.layout = Array.isArray(read) ? read : []
+            // A slip of the hand, or an editor that is half done: what stands stays
+            if (!Array.isArray(read)) {
+                root.spoiled = text()
+                if (root.layout.length === 0) root.layout = root.usual
+                return
+            }
+            root.spoiled = ""
+            root.written = text()
+            root.layout = root.named(read)
         }
+    }
+    /// The layout of a desktop nobody has arranged yet
+    readonly property var usual: [{ id: "system", type: "system", col: 0, row: 0, w: 4, h: 2 }, { id: "playing", type: "playing", col: 0, row: 2, w: 4, h: 2 }]
+    FileView { id: aside; path: store.path + ".broken"; preload: false; printErrors: false }
+    Timer {
+        interval: 3000
+        running: root.spoiled !== ""
+        onTriggered: Quickshell.execDetached(["notify-send", "--app-name=Widgets", "The layout of the widgets cannot be read", "widgets.json has a mistake in it. The desktop stays as it is; before the next change is kept, the file is set aside as widgets.json.broken."])
     }
 }

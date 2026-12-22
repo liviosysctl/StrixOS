@@ -29,6 +29,7 @@ FocusScope {
 
     property bool held: false
     onHeldChanged: board.holding += held ? 1 : -1
+    Component.onDestruction: if (held) board.holding -= 1
     /// The cells it covers, or would cover while it is pulled
     property int liveW: w
     property int liveH: h
