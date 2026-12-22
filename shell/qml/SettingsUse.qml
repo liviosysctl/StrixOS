@@ -75,7 +75,6 @@ Item {
     }
 
     function again() { show.running = true }
-    function emptyTrash() { empty.running = true }
 
     visible: false
     onActiveChanged: {
@@ -102,7 +101,6 @@ Item {
         command: ["strix-storage", "show"]
         stdout: StdioCollector { onStreamFinished: { try { root.info = JSON.parse(text) } catch (e) { root.info = null } } }
     }
-    Process { id: empty; command: ["strix-storage", "empty-trash"]; onExited: root.again() }
     Process {
         id: folders
         command: ["nice", "-n", "19", "du", "-xb", "-d3", "--exclude=.snapshots", root.dir]

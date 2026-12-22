@@ -102,6 +102,17 @@ Scope {
         onExited: root.ranAsRoot()
     }
 
+    /// Empties the trash. It runs here and not in the page: a full trash takes longer than the window
+    /// stays after closing
+    function emptyTrash() { trash.running = true }
+    signal trashEmptied()
+
+    Process {
+        id: trash
+        command: ["strix-storage", "empty-trash"]
+        onExited: root.trashEmptied()
+    }
+
     FileView {
         path: "/etc/os-release"
         printErrors: false

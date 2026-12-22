@@ -16,6 +16,10 @@ SettingsPage {
     function files(place) { Quickshell.execDetached(["nautilus", "--new-window", place]) }
 
     SettingsUse { id: use; active: page.active }
+    Connections {
+        target: page.settings
+        function onTrashEmptied() { use.again() }
+    }
 
     SettingsGroup {
         note: use.packed ? "Counted unpacked. The disk packs files, so they take a little less than this." : ""
@@ -71,7 +75,7 @@ SettingsPage {
                     title: "Empty the trash?",
                     text: page.items + (page.items === 1 ? " item goes" : " items go") + " for good. Snapshots may still hold earlier versions.",
                     accept: "Empty"
-                }, () => use.emptyTrash())
+                }, () => page.settings.emptyTrash())
             }
         }
         SettingsRow {
