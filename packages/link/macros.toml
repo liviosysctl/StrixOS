@@ -18,7 +18,8 @@ keys = "Super Space"
 [[key]]
 title = "Terminal"
 symbol = "square-terminal"
-run = "ghostty"
+# Not `ghostty` alone: see modules/desktop/ghostty.nix
+run = "ghostty +new-window"
 
 [[key]]
 title = "Browser"
