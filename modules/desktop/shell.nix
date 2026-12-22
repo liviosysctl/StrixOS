@@ -86,16 +86,16 @@ let
     categories = [ "Settings" ];
   };
 
-  # The first Strix app on the PC: calendar and to-dos (Planner.qml), among the apps as "Strix"
-  plannerCommand = pkgs.writeShellScriptBin "${id}-planner" ''
-    exec ${lib.getExe' pkgs.quickshell "qs"} -c ${id} ipc call planner open
+  # The Strix app (StrixApp.qml), among the apps as "Strix": <id>-app [PART]
+  appCommand = pkgs.writeShellScriptBin "${id}-app" ''
+    exec ${lib.getExe' pkgs.quickshell "qs"} -c ${id} ipc call app open "''${1:-}"
   '';
-  plannerEntry = pkgs.makeDesktopItem {
-    name = "${id}-planner";
+  appEntry = pkgs.makeDesktopItem {
+    name = "${id}-app";
     desktopName = "Strix";
-    comment = "Calendar and to-dos of the homelab";
-    exec = "${id}-planner";
-    icon = "x-office-calendar";
+    comment = "To-dos, calendar, tickets, notes, docs and the homelab";
+    exec = "${id}-app";
+    icon = "strix-app";
     categories = [
       "Office"
       "Calendar"
@@ -136,8 +136,8 @@ in
       [
         settingsCommand
         settingsEntry
-        plannerCommand
-        plannerEntry
+        appCommand
+        appEntry
         captureCommand
         monitorCommand
         instancesCommand

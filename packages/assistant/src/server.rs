@@ -469,6 +469,45 @@ impl State {
                 &[("q", need("q")?), ("limit", "8".into())],
                 None,
             ),
+            // The docs (Markdown in repositories on Forgejo) and the repositories themselves
+            "docs" => self.app("GET", "/docs", &[], None),
+            "doc" => self.app(
+                "GET",
+                "/docs/page",
+                &[("repo", need("repo")?), ("path", need("path")?)],
+                None,
+            ),
+            "git" => self.app("GET", "/homelab/git", &[], None),
+            "repo" => {
+                let repo = need("repo")?;
+                if repo.split('/').count() != 2
+                    || repo.contains(['?', '#', '%'])
+                    || repo.contains("..")
+                {
+                    return Err(format!("no repository {repo}"));
+                }
+                self.app("GET", &format!("/homelab/git/{repo}"), &[], None)
+            }
+            // One thing points to another
+            "link" | "unlink" => self.app(
+                if method == "link" { "POST" } else { "DELETE" },
+                "/links",
+                &[],
+                Some(&json!({ "src": need("src")?, "dst": need("dst")? })),
+            ),
+            "incident_resolve" => {
+                let key = need("key")?;
+                let mut body = p.clone();
+                if let Some(o) = body.as_object_mut() {
+                    o.remove("key");
+                }
+                self.app(
+                    "POST",
+                    &format!("/incidents/{key}/resolve"),
+                    &[],
+                    Some(&body),
+                )
+            }
             other => Err(format!("unknown method {other}")),
         }
     }

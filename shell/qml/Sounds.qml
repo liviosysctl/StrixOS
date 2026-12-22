@@ -5,7 +5,7 @@
 //   notify                a message (Notifs); urgent a critical one, capture one of Capture, timer
 //                         the timer of the desktop when it is over
 //   record, recorded      a recording of the screen starts and stops (Notifs, from Capture)
-//   done                  a to-do ticked off (Planner, Assistant), a file that reached the phone
+//   done                  a to-do ticked off (StrixApp, Assistant), a file that reached the phone
 //                         (PhoneLink)
 //   answer                GLaDOS has answered in the sidebar (Assistant)
 //   add, remove           something the owner made or took away: a to-do, an event, a note, an

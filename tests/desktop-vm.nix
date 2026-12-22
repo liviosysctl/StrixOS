@@ -178,7 +178,7 @@ pkgs.testers.runNixOSTest {
             raise
         targets = as_alice("qs -c ${id} ipc show")
         print(targets)
-        for target in ["bar", "lock", "search", "cheatsheet", "notifications", "assistant", "planner"]:
+        for target in ["bar", "lock", "search", "cheatsheet", "notifications", "assistant", "app"]:
             assert f"target {target}" in targets, target
         machine.wait_for_unit("${id}-search.service", "alice")
         machine.sleep(10)
@@ -194,10 +194,10 @@ pkgs.testers.runNixOSTest {
         machine.screenshot("assistant")
         machine.send_key("esc")
         alice_until("qs -c ${id} ipc call assistant isOpen | grep -qx false", timeout=60)
-        as_alice("${id}-planner")
-        alice_until("qs -c ${id} ipc call planner isOpen | grep -qx true", timeout=60)
+        as_alice("${id}-app")
+        alice_until("qs -c ${id} ipc call app isOpen | grep -qx true", timeout=60)
         machine.sleep(3)
-        machine.screenshot("planner")
+        machine.screenshot("app")
         machine.send_key("meta_l-w")
         machine.sleep(2)
 
@@ -318,7 +318,7 @@ pkgs.testers.runNixOSTest {
         # The shell names them itself (Front), so a new one is tried without being written here
         surfaces = shell("front", "surfaces").splitlines()
         print("what opens:", surfaces)
-        for name in ["search", "assistant", "clipboard", "notifications", "sound", "session", "overview", "theme picker", "planner"]:
+        for name in ["search", "assistant", "clipboard", "notifications", "sound", "session", "overview", "theme picker"]:
             assert name in surfaces, f"{name} is not among {surfaces}"
         stuck = []
         for name in surfaces:
@@ -336,7 +336,7 @@ pkgs.testers.runNixOSTest {
             if not is_open(name, False, 5) or not front("", 5):
                 stuck.append(f"{name} stayed after {steps + 1} times Escape")
                 who("stuck-" + name.replace(" ", "-"))
-                shell("planner" if name == "planner" else "front", "close")
+                shell("front", "close")
         assert not stuck, stuck
 
         # A text that is typed goes first, then the surface; an open group of Search is a step too
