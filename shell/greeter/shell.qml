@@ -156,6 +156,7 @@ ShellRoot {
                     onTriggered: { owl.blink(); interval = 6000 + Math.random() * 6000 }
                 }
             }
+            Item { width: 1; height: Theme.space2 }
 
             // As on the lock screen: hour over minute, as close as the lines of the clock style
             Ticker { textStyle: "clock"; color: Theme.text; text: Qt.formatDateTime(clock.date, "HH") }
