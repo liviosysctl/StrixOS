@@ -1,5 +1,5 @@
 # Themes at build time: the theme engine, the checked themes folder, every
-# variant and what is built from them (Plymouth and GRUB themes, the owl).
+# variant and what is built from them (Plymouth and GRUB themes, the mark).
 # Used by modules/desktop/theme.nix and by the flake (checks).
 {
   pkgs,
@@ -129,8 +129,8 @@ let
   );
   grubTheme = selection: grubThemes.${selection};
 
-  # The owl of the distro in the colors of every variant, with the frames of its blink: for
-  # fastfetch, the lock screen and the boot splash
+  # The mark of the distro in the colors of every variant, with the frames of its blink and its
+  # small form: for fastfetch, the login and the shell
   logos = pkgs.callPackage ../packages/logo { } {
     inherit engine variants;
     themes = dir;

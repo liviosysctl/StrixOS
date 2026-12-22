@@ -252,7 +252,7 @@ in
     logos = lib.mkOption {
       type = lib.types.package;
       readOnly = true;
-      description = "The owl in the colors of every variant, as <theme>-<variant>.png (fastfetch).";
+      description = "The mark in the colors of every variant, as <theme>-<variant>.png (packages/logo).";
     };
 
     defaultLook = lib.mkOption {

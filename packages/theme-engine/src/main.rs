@@ -11,7 +11,7 @@ mod completion;
 mod cursor;
 mod draw;
 mod layout;
-mod owl;
+mod mark;
 mod repos;
 mod session;
 mod shader;
@@ -48,8 +48,10 @@ Build and boot:
   render KIND THEME [--themes DIR]
                           Print what an adapter needs: tokens, plymouth,
                           palette, hyprland, ghostty, btop, gtk3, gtk4, mpv, lazygit
-                          (gtk.css of GTK apps, Files among them), owl (SVG),
-                          owl-half and owl-closed (the frames of a blink)
+                          (gtk.css of GTK apps, Files among them), mark (SVG),
+                          mark-half and mark-closed (the frames of a blink),
+                          mark-small and mark-small-closed (for 40 pixels and below),
+                          mark-flight (the owl over the moon, for large pictures)
   complete DIR --base BASE [--wallpaper FILE]
                           Fill in what the theme in DIR leaves out from the theme
                           in BASE and write it back as a full theme.toml; without
@@ -770,24 +772,13 @@ fn render(config: &Config, kind: &str, text: &str, themes: Option<&Path>) -> Res
         "gtk4" => adapters::gtk4(theme, variant),
         "mpv" => adapters::mpv(theme, variant),
         "lazygit" => adapters::lazygit(theme, variant),
-        // The owl in the accent, its lines in the terminal's background; the two frames of a blink
-        "owl" | "owl-half" | "owl-closed" => {
-            let lid = match kind {
-                "owl-half" => 0.55,
-                "owl-closed" => 1.0,
-                _ => 0.0,
-            };
-            owl::svg(
-                &variant.color("accent").hex(),
-                &variant.terminal.background.hex(),
-                lid,
-            )
-        }
-        other => {
-            return Err(format!(
-                "unknown kind \"{other}\" (known: tokens, plymouth, palette, hyprland, ghostty, btop, gtk3, gtk4, mpv, lazygit, owl, owl-half, owl-closed)"
-            ));
-        }
+        other => mark::Mark::named(other)
+            .map(|mark| mark.svg(variant, ""))
+            .ok_or_else(|| {
+                format!(
+                    "unknown kind \"{other}\" (known: tokens, plymouth, palette, hyprland, ghostty, btop, gtk3, gtk4, mpv, lazygit, mark, mark-half, mark-closed, mark-small, mark-small-closed, mark-flight)"
+                )
+            })?,
     };
     print!("{output}");
     Ok(true)
