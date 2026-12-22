@@ -62,7 +62,7 @@ Sources and licences of every picture are in [docs/images/README.md](docs/images
 | `shell/hypr/hyprland.lua` | The Hyprland configuration (Lua, Hyprland 0.55 and later): measures and motion of StrixUI; it requires `machine.lua`, `theme.lua` and `bindings.lua`, which Nix and the theme engine write. |
 | `shell/qml/` | The shell in Quickshell from StrixUI's QML module: wallpaper with the clock of the desktop, top bar, dock (tools, what is playing, its sound as bars), lock screen, Search, cheat sheet, overview of the workspaces, notifications, OSD for volume and brightness, clipboard history, theme picker, Settings, the password window of polkit, the welcome at the first login, what an update brought, the sounds of the desktop and the frame times. `qs -c strix ipc show` lists what Hyprland can call. |
 | `shell/greeter/` | The login screen in Quickshell, run by greetd in cage; it starts the same UWSM session. |
-| `shell/settings.toml` | The pages and rows of Settings as Search finds them. |
+| `shell/settings.toml` | The pages and rows of Settings as Search and the search inside Settings find them; each `id` is the `row` of a `SettingsRow` on its page. |
 | `shell/menu.toml` | The system menu of Search and every key of the cheat sheet; `strix-search bindings` makes the Hyprland keybindings from it. |
 | `lib/themes.nix` | Themes at build time: the checked themes folder, a Plymouth and a GRUB theme per variant, the owl in every variant. |
 | `packages/plymouth-theme/` | Builds the Plymouth theme of one theme variant. |
@@ -96,7 +96,7 @@ Sources and licences of every picture are in [docs/images/README.md](docs/images
 | `strix-store`, `strix-store search TEXT`, `strix-store index` | Finds an app in nixpkgs: in a terminal a search field, the packages that fit and their details, and Enter installs or removes the selected one with `strix-apps` (asks for the password). Without a search it lists what `strix-apps` installed. `search` prints the hits as lines, `index` fetches the package list of the channel anew; a service keeps it fresh by itself after an update to another nixpkgs and every week |
 | `sudo strix-theme set <theme>`, `strix-theme list` | Switches the theme without a rebuild, see [themes/README.md](themes/README.md). |
 | `sudo strix-theme repos add <owner/repo>`, `strix-theme repos list` | Connects a theme repository; `strix-rebuild switch` builds its themes in, every `strix-update` brings new versions |
-| `strix-settings [PAGE [ROW]]` | Opens Settings: `themes`, `network`, `bluetooth`, `phone`, `sound`, `display`, `input`, `power`, `hotkeys`, `account`, `keys`, `time`, `apps`, `storage`, `backup`, `printers`, `versions`, `history`, `about` |
+| `strix-settings [PAGE [ROW]]` | Opens Settings at its first page, at a page, or at a row, which lights up: `network`, `bluetooth`, `phone`, `printers`, `themes`, `display`, `sound`, `hotkeys`, `input`, `apps`, `account`, `keys`, `power`, `time`, `storage`, `backup`, `versions`, `history`, `about`. Inside, typing searches, the arrows walk and Escape goes one step back. |
 | `strix-capture region\|window\|screen\|annotate\|text\|record\|colour` | Screenshots to `~/Pictures/Screenshots` and the clipboard, one to draw on first (Satty), the text of a region into the clipboard, a recording to `~/Videos/Recordings`, the colour picker; Print and its modifiers call it |
 | Super Space | Search: apps, actions, settings and commands in one field |
 | Super K | The cheat sheet with every key; change them, or add your own, in Settings › Hotkeys |
