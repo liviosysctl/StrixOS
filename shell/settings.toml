@@ -1,19 +1,31 @@
 # The settings of Strix as Search sees them (10-search): every page and row of the settings
-# app (shell/qml/Settings.qml) with the words people search for. `open` starts the app at a page
-# or a row; `{id}` stands for the distro id, also in the commands that print a value.
+# app (shell/qml/Settings.qml) with the words people search for, in the order of its list
+# (SettingsIndex.qml). The search in the settings app itself asks for the same rows. `open` starts
+# the app at a page or a row; `{id}` stands for the distro id, also in the commands that print a value.
 open = ["{id}-settings", "{page}", "{row}"]
 
-[[page]]
-id = "themes"
-title = "Themes"
-symbol = "palette"
-words = ["theme", "look", "god", "colours", "wallpaper", "appearance"]
-
+# ------------------------------------------------ connections
 [[page]]
 id = "network"
 title = "Network"
 symbol = "wifi"
 words = ["wi-fi", "wifi", "wlan", "internet", "wired", "ethernet"]
+
+[[row]]
+id = "wifi"
+page = "network"
+title = "Wi-Fi"
+description = "Networks around, connect with a password"
+type = "switch"
+words = ["wlan", "wireless", "connect", "password"]
+
+[[row]]
+id = "wired"
+page = "network"
+title = "Cable"
+description = "Whether the network cable is connected"
+type = "text"
+words = ["ethernet", "lan", "wired"]
 
 [[page]]
 id = "bluetooth"
@@ -21,118 +33,111 @@ title = "Bluetooth"
 symbol = "bluetooth"
 words = ["headphones", "pair", "devices"]
 
+[[row]]
+id = "bluetooth"
+page = "bluetooth"
+title = "Bluetooth"
+type = "switch"
+words = ["headphones", "pair"]
+
 [[page]]
 id = "phone"
 title = "Phone"
 symbol = "smartphone"
 words = ["phone", "android", "pair", "send", "clipboard", "files", "remote", "touchpad"]
 
-[[page]]
-id = "sound"
-title = "Sound"
-symbol = "volume-2"
-words = ["audio", "volume", "speakers", "headphones", "microphone"]
+[[row]]
+id = "pair"
+page = "phone"
+title = "Pair a phone"
+description = "With the Strix app, by a code to scan"
+type = "action"
+words = ["pair", "connect", "qr", "code", "android", "app"]
 
-[[page]]
-id = "display"
-title = "Display"
-symbol = "monitor"
-words = ["screen", "monitor", "scale", "resolution", "hidpi"]
+[[row]]
+id = "notices"
+page = "phone"
+title = "Tell the phone"
+description = "What this desktop reports to the phone"
+type = "switch"
+words = ["notifications", "messages", "push", "battery"]
 
-[[page]]
-id = "input"
-title = "Input"
-symbol = "mouse"
-words = ["keyboard", "layout", "mouse", "touchpad", "pointer", "speed", "scroll", "tap"]
-
-[[page]]
-id = "power"
-title = "Power"
-symbol = "zap"
-words = ["battery", "energy", "lid", "suspend", "hibernate", "profile"]
-
-[[page]]
-id = "hotkeys"
-title = "Hotkeys"
-symbol = "keyboard"
-words = ["keys", "shortcuts", "bindings", "keyboard"]
-
-[[page]]
-id = "account"
-title = "Account"
-symbol = "shield"
-words = ["password", "user", "login", "git", "email"]
-
-[[page]]
-id = "keys"
-title = "Keys"
-symbol = "lock"
-words = ["keys", "tokens", "secrets", "api key", "ssh", "keyring", "passphrase", "credentials"]
-
-[[page]]
-id = "time"
-title = "Date and time"
-symbol = "clock"
-words = ["time zone", "timezone", "clock", "date", "ntp", "travel"]
-
-[[page]]
-id = "apps"
-title = "Default apps"
-symbol = "layout-grid"
-words = ["default", "open with", "browser", "editor", "mime", "associations"]
-
-[[page]]
-id = "storage"
-title = "Storage"
-symbol = "hard-drive"
-words = ["disk", "space", "full", "trash", "snapshots", "free space", "clean"]
-
-[[page]]
-id = "backup"
-title = "Backup"
-symbol = "cloud"
-words = ["backup", "back up", "restore", "copy", "restic", "proton drive", "server", "disk", "lost files"]
+[[row]]
+id = "macros"
+page = "phone"
+title = "Macro keys"
+description = "Keys on the phone that press something here"
+type = "action"
+words = ["macro", "keys", "remote", "buttons"]
 
 [[page]]
 id = "printers"
 title = "Printers"
-symbol = "file"
+symbol = "file-text"
 words = ["printer", "print", "cups", "scanner", "queue"]
 
-[[page]]
-id = "versions"
-title = "Versions"
-symbol = "history"
-words = ["generations", "rollback", "go back", "previous", "undo", "update"]
+[[row]]
+id = "printer"
+page = "printers"
+title = "Default printer"
+type = "choice"
+words = ["print", "default"]
 
-[[page]]
-id = "history"
-title = "History"
-symbol = "undo-2"
-words = ["history", "undo", "changes", "changed", "back", "revert", "settings"]
+[[row]]
+id = "printer-settings"
+page = "printers"
+title = "Printer settings"
+description = "Add a printer by hand, and see what waits to be printed"
+type = "action"
+words = ["add", "queue", "jobs", "cups"]
 
+# ------------------------------------------------ the desktop
 [[page]]
-id = "about"
-title = "About"
-symbol = "info"
-words = ["version", "system", "release"]
+id = "themes"
+title = "Themes"
+symbol = "palette"
+words = ["theme", "look", "god", "colours", "wallpaper", "background", "appearance"]
 
 [[row]]
 id = "theme"
 page = "themes"
-title = "Album and plate"
-description = "The album and the plate of the desktop, and the god the machine starts with"
+title = "Picture"
+description = "The album and the plate on the desktop, and the god the machine starts with"
 type = "choice"
-words = ["colours", "look", "god", "picker"]
+words = ["album", "plate", "wallpaper", "background", "colours", "look", "god", "picker"]
 value = ["{id}-theme", "current"]
+
+[[row]]
+id = "variant"
+page = "themes"
+title = "Colours"
+description = "Dark or light"
+type = "choice"
+words = ["dark mode", "light mode", "dark", "light", "variant"]
 
 [[row]]
 id = "keep"
 page = "themes"
-title = "Keep this plate"
+title = "Keep this picture"
 description = "No change to another plate every 10 minutes"
 type = "switch"
-words = ["cycle", "rotate", "change", "interval", "keep"]
+words = ["cycle", "rotate", "change", "interval", "keep", "plate"]
+
+[[row]]
+id = "clock"
+page = "themes"
+title = "Clock"
+description = "Time, date and what plays, on the desktop"
+type = "switch"
+words = ["clock", "time", "desktop", "widget", "music", "visualizer", "cava"]
+
+[[row]]
+id = "effect"
+page = "themes"
+title = "Lines in the terminal"
+description = "Faint grey lines in the empty parts of Ghostty"
+type = "switch"
+words = ["effect", "ghostty", "shader", "terminal", "background", "animation", "lines"]
 
 [[row]]
 id = "repositories"
@@ -142,13 +147,53 @@ description = "Themes from outside: connect, update now, remove"
 type = "action"
 words = ["repository", "repo", "git", "github", "connect", "outside", "more themes"]
 
+[[page]]
+id = "display"
+title = "Display"
+symbol = "monitor"
+words = ["screen", "monitor", "scale", "resolution", "hidpi", "arrange", "second screen", "place", "position", "mirror", "projector", "beamer", "turn off a screen"]
+
 [[row]]
-id = "wifi"
-page = "network"
-title = "Wi-Fi"
-description = "Networks around, connect with a password"
+id = "scale"
+page = "display"
+title = "Scale"
+description = "How large everything is"
+type = "choice"
+words = ["zoom", "size", "hidpi", "bigger", "smaller"]
+
+[[row]]
+id = "resolution"
+page = "display"
+title = "Resolution"
+type = "choice"
+words = ["size", "pixels", "4k"]
+
+[[row]]
+id = "rate"
+page = "display"
+title = "Refresh rate"
+type = "choice"
+words = ["hz", "hertz", "144", "fps"]
+
+[[row]]
+id = "vrr"
+page = "display"
+title = "Adaptive sync"
+type = "choice"
+words = ["vrr", "freesync", "g-sync", "tearing", "refresh"]
+
+[[row]]
+id = "night-light"
+page = "display"
+title = "Night light"
 type = "switch"
-words = ["wlan", "wireless", "connect", "password"]
+words = ["warm", "evening", "blue light", "sunset", "eyes"]
+
+[[page]]
+id = "sound"
+title = "Sound"
+symbol = "volume-2"
+words = ["audio", "volume", "speakers", "headphones", "microphone", "mute", "voice"]
 
 [[row]]
 id = "output"
@@ -166,47 +211,24 @@ type = "choice"
 words = ["input", "recording", "mic"]
 
 [[row]]
-id = "scale"
-page = "display"
-title = "Scale"
-type = "choice"
-words = ["zoom", "size", "hidpi", "bigger", "smaller"]
-
-[[row]]
-id = "night-light"
-page = "display"
-title = "Night light"
+id = "desktop"
+page = "sound"
+title = "Sounds of the desktop"
+description = "For messages, locking, switches and devices"
 type = "switch"
-words = ["warm", "evening", "blue light", "sunset", "eyes"]
+words = ["beep", "notification", "silent", "effects"]
 
-[[row]]
-id = "profile"
-page = "power"
-title = "Power profile"
-type = "choice"
-words = ["power saver", "balanced", "performance", "energy"]
-value = ["powerprofilesctl", "get"]
-
-[[row]]
-id = "lid"
-page = "power"
-title = "Closing the lid"
-type = "text"
-words = ["lid", "suspend", "sleep", "close"]
-value = ["cat", "/etc/xdg/{id}/lid"]
-
-[[row]]
-id = "bluetooth"
-page = "bluetooth"
-title = "Bluetooth"
-type = "switch"
-words = ["headphones", "pair"]
+[[page]]
+id = "hotkeys"
+title = "Hotkeys"
+symbol = "keyboard"
+words = ["keys", "shortcuts", "bindings", "keyboard"]
 
 [[row]]
 id = "all"
 page = "hotkeys"
 title = "All hotkeys"
-description = "Every key of Strix; click one to change it"
+description = "Every key of Strix; press one to change it"
 type = "keys"
 words = ["cheat sheet", "shortcuts", "bindings"]
 
@@ -218,28 +240,146 @@ description = "A key of your own: opens an app, does an action or runs a command
 type = "action"
 words = ["own", "custom", "new", "shortcut", "command", "launch", "app"]
 
-[[row]]
-id = "effect"
-page = "themes"
-title = "Effect of the terminal"
-description = "Faint grey lines in the empty parts of Ghostty"
-type = "switch"
-words = ["ghostty", "shader", "terminal", "background", "animation", "lines"]
+[[page]]
+id = "input"
+title = "Input"
+symbol = "mouse"
+words = ["keyboard", "layout", "mouse", "touchpad", "pointer", "speed", "scroll", "tap"]
 
 [[row]]
-id = "clock"
-page = "themes"
-title = "Clock on the desktop"
-description = "Time, date and what plays, beside the god"
-type = "switch"
-words = ["clock", "time", "desktop", "widget", "music", "visualizer", "cava"]
-
-[[row]]
-id = "vrr"
-page = "display"
-title = "Adaptive sync"
+id = "layouts"
+page = "input"
+title = "Keyboard layouts"
 type = "choice"
-words = ["vrr", "freesync", "g-sync", "tearing", "refresh"]
+words = ["keyboard", "language", "layout", "xkb", "qwerty", "qwertz"]
+
+[[row]]
+id = "add-layout"
+page = "input"
+title = "Add a layout"
+description = "Another language for the keyboard"
+type = "action"
+words = ["keyboard", "language", "layout"]
+
+[[row]]
+id = "speed"
+page = "input"
+title = "Pointer speed"
+type = "slider"
+words = ["mouse", "sensitivity", "fast", "slow"]
+
+[[row]]
+id = "acceleration"
+page = "input"
+title = "Acceleration"
+description = "A fast movement of the mouse carries the pointer further"
+type = "switch"
+words = ["mouse", "flat", "gaming", "pointer"]
+
+[[row]]
+id = "mouse-scroll"
+page = "input"
+title = "Natural scrolling with the mouse"
+type = "switch"
+words = ["wheel", "direction", "reverse", "scroll"]
+
+[[row]]
+id = "tap"
+page = "input"
+title = "Tap to click"
+type = "switch"
+words = ["touchpad", "click"]
+
+[[row]]
+id = "touchpad-scroll"
+page = "input"
+title = "Natural scrolling on the touchpad"
+type = "switch"
+words = ["direction", "reverse", "scroll"]
+
+[[row]]
+id = "typing"
+page = "input"
+title = "Touchpad off while typing"
+type = "switch"
+words = ["palm", "touchpad"]
+
+[[page]]
+id = "apps"
+title = "Default apps"
+symbol = "layout-grid"
+words = ["default", "open with", "browser", "editor", "mime", "associations"]
+
+[[row]]
+id = "browser"
+page = "apps"
+title = "Browser"
+description = "Which app opens links"
+type = "choice"
+words = ["default browser", "web", "links", "firefox", "chrome", "zen"]
+
+[[row]]
+id = "editor"
+page = "apps"
+title = "Text editor"
+description = "Which app opens text"
+type = "choice"
+words = ["default editor", "text", "neovim"]
+
+[[row]]
+id = "files"
+page = "apps"
+title = "File manager"
+description = "Which app opens folders"
+type = "choice"
+words = ["folders", "nautilus", "default"]
+
+[[row]]
+id = "images"
+page = "apps"
+title = "Picture viewer"
+description = "Which app opens pictures"
+type = "choice"
+words = ["images", "photos", "default"]
+
+[[row]]
+id = "video"
+page = "apps"
+title = "Video player"
+description = "Which app opens videos"
+type = "choice"
+words = ["films", "movies", "mpv", "default"]
+
+[[row]]
+id = "music"
+page = "apps"
+title = "Music player"
+description = "Which app opens music"
+type = "choice"
+words = ["audio", "songs", "default"]
+
+[[row]]
+id = "pdf"
+page = "apps"
+title = "PDF viewer"
+description = "Which app opens PDF files"
+type = "choice"
+words = ["documents", "reader", "default"]
+
+[[row]]
+id = "archives"
+page = "apps"
+title = "Archive manager"
+description = "Which app opens zip files and other archives"
+type = "choice"
+words = ["zip", "tar", "unpack", "default"]
+
+# ------------------------------------------------ the person
+[[page]]
+id = "account"
+title = "Account"
+symbol = "shield"
+words = ["password", "user", "login", "git", "email"]
 
 [[row]]
 id = "password"
@@ -250,12 +390,109 @@ type = "action"
 words = ["password", "passwd", "login", "keyring"]
 
 [[row]]
+id = "git"
+page = "account"
+title = "Name and email for Git"
+type = "text"
+words = ["git", "commit", "author", "email", "name"]
+
+[[page]]
+id = "keys"
+title = "Keys"
+symbol = "lock"
+words = ["keys", "tokens", "secrets", "api key", "ssh", "keyring", "passphrase", "credentials"]
+
+[[row]]
 id = "ssh-key"
 page = "keys"
 title = "SSH keys"
 description = "Copy a key or make one"
 type = "action"
 words = ["ssh", "key", "github", "public key"]
+
+# ------------------------------------------------ the machine
+[[page]]
+id = "power"
+title = "Power"
+symbol = "zap"
+words = ["battery", "energy", "lid", "profile", "charge limit", "charge", "percent"]
+
+[[row]]
+id = "profile"
+page = "power"
+title = "Power profile"
+type = "choice"
+words = ["power saver", "balanced", "performance", "energy"]
+value = ["powerprofilesctl", "get"]
+
+[[row]]
+id = "dim"
+page = "power"
+title = "Dim the screen"
+description = "After how long without anyone here"
+type = "choice"
+words = ["idle", "dark", "timeout"]
+
+[[row]]
+id = "lock"
+page = "power"
+title = "Lock the screen by itself"
+description = "After how long without anyone here"
+type = "choice"
+words = ["idle", "auto lock", "timeout", "security"]
+
+[[row]]
+id = "off"
+page = "power"
+title = "Turn the screen off by itself"
+description = "After how long without anyone here"
+type = "choice"
+words = ["idle", "screen off", "timeout", "dpms"]
+
+[[row]]
+id = "sleep"
+page = "power"
+title = "Go to sleep by itself"
+description = "After how long without anyone here"
+type = "choice"
+words = ["idle", "suspend", "timeout", "auto"]
+
+[[row]]
+id = "restore"
+page = "power"
+title = "Open the last apps again"
+description = "After the login, each on its desktop"
+type = "switch"
+words = ["session", "restore", "login", "apps", "startup", "autostart"]
+
+[[row]]
+id = "sleep-now"
+page = "power"
+title = "Sleep now"
+description = "Suspend or hibernate this machine"
+type = "action"
+words = ["suspend", "hibernate", "standby"]
+
+[[row]]
+id = "lid"
+page = "power"
+title = "Closing the lid"
+type = "text"
+words = ["lid", "suspend", "sleep", "close"]
+value = ["cat", "/etc/xdg/{id}/lid"]
+
+[[page]]
+id = "time"
+title = "Date and time"
+symbol = "clock"
+words = ["time zone", "timezone", "clock", "date", "ntp", "travel"]
+
+[[row]]
+id = "internet-time"
+page = "time"
+title = "Time from the internet"
+type = "switch"
+words = ["ntp", "sync", "clock", "automatic"]
 
 [[row]]
 id = "timezone"
@@ -264,6 +501,19 @@ title = "Time zone"
 type = "choice"
 words = ["timezone", "zone", "travel", "city"]
 value = ["timedatectl", "show", "--property=Timezone", "--value"]
+
+[[page]]
+id = "storage"
+title = "Storage"
+symbol = "hard-drive"
+words = ["disk", "space", "full", "trash", "snapshots", "free space", "clean"]
+
+[[row]]
+id = "disk"
+page = "storage"
+title = "What fills the disk"
+type = "text"
+words = ["space", "full", "free", "large", "games", "usage"]
 
 [[row]]
 id = "trash"
@@ -274,6 +524,20 @@ type = "action"
 words = ["trash", "bin", "deleted", "empty"]
 
 [[row]]
+id = "snapshots"
+page = "storage"
+title = "Snapshots of your home"
+description = "Your files as they were, hour by hour"
+type = "action"
+words = ["old version", "deleted", "recover", "btrfs"]
+
+[[page]]
+id = "backup"
+title = "Backup"
+symbol = "cloud"
+words = ["backup", "back up", "restore", "copy", "restic", "proton drive", "server", "disk", "lost files"]
+
+[[row]]
 id = "backup-now"
 page = "backup"
 title = "Back up now"
@@ -282,12 +546,69 @@ type = "action"
 words = ["backup", "back up", "now", "copy"]
 
 [[row]]
+id = "setup"
+page = "backup"
+title = "Where the backups go"
+description = "Set up the backup or change its place"
+type = "action"
+words = ["set up", "place", "repository", "server", "restic"]
+
+[[row]]
 id = "restore"
 page = "backup"
 title = "Bring files back"
 description = "A file or a folder from a backup, into Restored"
 type = "action"
 words = ["restore", "lost", "deleted", "old version", "recover"]
+
+[[page]]
+id = "versions"
+title = "Versions"
+symbol = "refresh-cw"
+words = ["generations", "rollback", "go back", "previous", "undo", "update"]
+
+[[row]]
+id = "update"
+page = "versions"
+title = "Update"
+description = "Fetch the newest version and every theme repository"
+type = "action"
+words = ["upgrade", "new version", "release"]
+
+[[row]]
+id = "news"
+page = "versions"
+title = "What the last update brought"
+type = "action"
+words = ["news", "changelog", "release notes"]
+
+[[row]]
+id = "installed"
+page = "versions"
+title = "Installed versions"
+description = "Go back to an earlier one, or see what it changed"
+type = "action"
+words = ["generation", "rollback", "go back", "previous", "undo"]
+
+[[row]]
+id = "tidy"
+page = "versions"
+title = "Tidy up old versions"
+description = "Keep the newest five and free the room of the rest"
+type = "action"
+words = ["clean", "generations", "garbage", "space"]
+
+[[page]]
+id = "history"
+title = "History"
+symbol = "history"
+words = ["history", "undo", "changes", "changed", "back", "revert", "settings"]
+
+[[page]]
+id = "about"
+title = "About"
+symbol = "info"
+words = ["version", "system", "release", "processor", "memory", "graphics", "kernel"]
 
 [[row]]
 id = "version"
@@ -298,9 +619,17 @@ words = ["release", "os"]
 value = ["sh", "-c", ". /etc/os-release && echo \"$NAME $VERSION_ID\""]
 
 [[row]]
-id = "update"
+id = "welcome"
 page = "about"
-title = "Update"
-description = "Fetch the newest release and every theme repository"
+title = "Welcome"
+description = "The steps of the first login once more"
 type = "action"
-words = ["upgrade", "new version"]
+words = ["first start", "tour", "introduction", "setup"]
+
+[[row]]
+id = "frames"
+page = "about"
+title = "Frame times"
+description = "To find what stutters in the shell"
+type = "switch"
+words = ["fps", "stutter", "slow", "performance", "debug"]
