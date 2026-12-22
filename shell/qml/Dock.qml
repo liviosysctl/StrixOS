@@ -15,6 +15,7 @@ import Quickshell.Io
 import Quickshell.Services.Mpris
 import Quickshell.Wayland
 import Strix
+import qs.widgets.read
 
 Scope {
     id: root
@@ -46,25 +47,8 @@ Scope {
         function isOpen(): bool { return root.open }
     }
 
-    // ---------------------------------------------------------------- what is playing
-    // The player that plays, else the last one that did, else the first
-    property var lastPlayer: null
-    readonly property var player: {
-        const players = Mpris.players.values
-        return players.find(p => p.isPlaying)
-            || (players.includes(root.lastPlayer) ? root.lastPlayer : null)
-            || players[0] || null
-    }
-    onPlayerChanged: {
-        if (root.player && root.player.isPlaying) root.lastPlayer = root.player
-    }
-    // MPRIS sends the position only on a seek: ask for it every second while the player is open
-    Timer {
-        interval: 1000
-        repeat: true
-        running: Popups.current === "media" && !!root.player && root.player.isPlaying
-        onTriggered: root.player.positionChanged()
-    }
+    /// What is playing: the player that counts, or one that has nothing yet
+    readonly property var player: Music.player || Mpris.players.values[0] || null
 
     // ---------------------------------------------------------------- one dock per screen
     Variants {
@@ -186,32 +170,33 @@ Scope {
                         visible: !!root.player
                         iconName: root.player && root.player.isPlaying ? "pause" : "play"
                         name: root.player && root.player.isPlaying ? "Pause" : "Play"
+                        hotkey: "play"
                         enabled: !!root.player && root.player.canTogglePlaying
                         onClicked: root.player.togglePlaying()
                     }
-                    Chip {
-                        id: mediaButton
+                    DockTool {
+                        id: title
                         visible: !!root.player
-                        plate: false
                         iconName: "music"
-                        on: Popups.shows("media", win.modelData.name)
+                        name: "What is playing"
+                        more: Music.hasWindow ? "its window" : ""
+                        wheel: root.player && (root.player.canGoNext || root.player.canGoPrevious) ? "the next or the last track" : ""
+                        open: Popups.shows("media", win.modelData.name)
+                        on: open
                         text: {
                             const title = !root.player ? "" : [root.player.trackTitle, root.player.trackArtist].filter(t => t).join("  ") || root.player.identity
                             return title.length > 32 ? title.slice(0, 31) + "…" : title
                         }
                         onClicked: Popups.toggle("media", win.modelData.name)
-                        // The middle button plays or pauses, the wheel goes to the next or the last title
+                        onSecond: { Popups.close(); Music.front() }
+                        onTurned: by => {
+                            if (by < 0 && root.player.canGoNext) root.player.next()
+                            else if (by > 0 && root.player.canGoPrevious) root.player.previous()
+                        }
+                        // The middle button plays or pauses
                         TapHandler {
                             acceptedButtons: Qt.MiddleButton
                             onTapped: if (root.player && root.player.canTogglePlaying) root.player.togglePlaying()
-                        }
-                        WheelHandler {
-                            acceptedDevices: PointerDevice.Mouse
-                            onWheel: event => {
-                                if (!root.player) return
-                                if (event.angleDelta.y < 0 && root.player.canGoNext) root.player.next()
-                                else if (event.angleDelta.y > 0 && root.player.canGoPrevious) root.player.previous()
-                            }
                         }
                     }
                 }
@@ -226,52 +211,7 @@ Scope {
 
             // ------------------------------------------------------------ the panels of the tools
             DockPanel { name: "night"; from: moon; NightPanel {} }
-            DockPanel {
-                name: "media"
-                from: mediaButton
-                available: !!root.player
-                Item {
-                    /// The button that plays and pauses: Space and Enter are for it when the player
-                    /// opens. The player of StrixUI does not name it
-                    property Item first: null
-                    Component.onCompleted: first = find(mediaPanel)
-                    function find(item) {
-                        if (item.iconName === "play" || item.iconName === "pause") return item
-                        for (const child of item.children) {
-                            const found = find(child)
-                            if (found) return found
-                        }
-                        return null
-                    }
-                    implicitWidth: mediaPanel.implicitWidth
-                    implicitHeight: mediaPanel.implicitHeight + sound.height
-
-                    // The sound as bars, standing on the player like hatching on a plate
-                    Visualizer {
-                        id: sound
-                        width: mediaPanel.width
-                        height: Theme.space6
-                        values: Spectrum.values
-                    }
-                    Binding { target: Spectrum; property: "forDock"; value: true }
-
-                    MediaPlayer {
-                        id: mediaPanel
-                        y: sound.height
-                        width: implicitWidth
-                        height: implicitHeight
-                        title: root.player ? root.player.trackTitle : ""
-                        artist: root.player ? root.player.trackArtist : ""
-                        cover: root.player ? root.player.trackArtUrl : ""
-                        playing: !!root.player && root.player.isPlaying
-                        position: root.player && root.player.positionSupported ? root.player.position : 0
-                        length: root.player && root.player.lengthSupported ? root.player.length : 0
-                        onPrevious: if (root.player.canGoPrevious) root.player.previous()
-                        onToggle: if (root.player.canTogglePlaying) root.player.togglePlaying()
-                        onNext: if (root.player.canGoNext) root.player.next()
-                    }
-                }
-            }
+            DockPanel { name: "media"; from: title; available: !!root.player; DockPlayer { player: root.player } }
         }
     }
 }
