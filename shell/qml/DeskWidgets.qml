@@ -63,6 +63,12 @@ Item {
         onCleared: { board.sheetFor = ""; board.writing = false }
     }
 
+    // A panel of the bar or a surface of the shell takes the keys with a grab of its own; once it is
+    // gone they come back here, or Escape would no longer end the arranging
+    readonly property bool covered: Front.top !== null
+    onCoveredChanged: if (!covered && root.types) again.restart()
+    Timer { id: again; interval: 400; onTriggered: if (!root.covered) root.keys() }
+
     // A right click on the desktop, or on a widget, starts and ends the arranging
     TapHandler {
         acceptedButtons: Qt.RightButton

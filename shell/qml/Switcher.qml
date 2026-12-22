@@ -105,7 +105,7 @@ Scope {
 
             WayOut {
                 name: "switcher"
-            quiet: true
+                quiet: true
                 open: root.open
                 windows: [win]
                 first: cards

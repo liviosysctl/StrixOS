@@ -2,6 +2,7 @@
 // nothing of the widget shows through between them.
 import QtQuick
 import Strix
+import qs
 
 Surface {
     id: tools
@@ -23,7 +24,7 @@ Surface {
         id: buttons
         x: tools.inset
         y: tools.inset
-        IconButton { visible: tools.slot.sets; iconName: "settings"; Accessible.name: "Options"; onClicked: tools.slot.board.openSheet(tools.slot.wid) }
-        IconButton { iconName: "x"; Accessible.name: "Take off the desktop"; onClicked: tools.slot.leave() }
+        IconButton { id: options; visible: tools.slot.sets; iconName: "settings"; Accessible.name: "Options"; onClicked: tools.slot.board.openSheet(tools.slot.wid); Hint { of: options; text: "Options" } }
+        IconButton { id: off; iconName: "x"; Accessible.name: "Take off the desktop"; onClicked: tools.slot.leave(); Hint { of: off; text: "Take off the desktop" } }
     }
 }

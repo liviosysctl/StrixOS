@@ -4,6 +4,7 @@
 // itself out for the cells it would cover.
 import QtQuick
 import Strix
+import qs
 import qs.widgets
 
 FocusScope {
@@ -62,7 +63,7 @@ FocusScope {
     scale: here ? 1 : 0.97
     Behavior on opacity { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
     Behavior on scale { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-    function leave() { if (board.sheetFor === wid) board.sheetFor = ""; here = false; gone.start() }
+    function leave() { if (board.sheetFor === wid) board.sheetFor = ""; here = false; Sounds.play("remove"); gone.start() }
     Timer { id: gone; interval: Theme.durBase; onTriggered: slot.board.places.drop(slot.wid) }
 
     function rest() {
