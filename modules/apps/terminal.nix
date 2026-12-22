@@ -25,6 +25,8 @@ let
       notARepository = "skip";
       promptToReturnFromSubprocess = false;
       update.method = "never";
+      # Escape goes one step back and in the end leaves, as everywhere in ${branding.name}
+      quitOnTopLevelReturn = true;
       gui = {
         showListFooter = false;
         showRandomTip = false;

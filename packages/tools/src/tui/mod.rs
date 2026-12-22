@@ -393,19 +393,20 @@ impl App {
         }
         if self.dashboard {
             match key.code {
-                KeyCode::Char('q') => return Ok(false),
-                KeyCode::Char('l') => self.whole_log = !self.whole_log,
-                KeyCode::Char('x') if self.run.active => self.question = Some(Question::Stop),
                 KeyCode::Enter | KeyCode::Esc if self.run.end.is_some() => {
                     self.dashboard = false;
                     self.whole_log = false;
                 }
+                // Closing never stops an update: it goes on, and is shown when this opens again
+                KeyCode::Char('q') | KeyCode::Esc => return Ok(false),
+                KeyCode::Char('l') => self.whole_log = !self.whole_log,
+                KeyCode::Char('x') if self.run.active => self.question = Some(Question::Stop),
                 _ => {}
             }
             return Ok(true);
         }
         match key.code {
-            KeyCode::Char('q') => return Ok(false),
+            KeyCode::Char('q') | KeyCode::Esc => return Ok(false),
             KeyCode::Tab | KeyCode::BackTab | KeyCode::Left | KeyCode::Right => {
                 self.panel = match self.panel {
                     Panel::Commits => Panel::Generations,
