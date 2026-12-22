@@ -21,7 +21,7 @@ const ACCENT: &str = "#c8102e";
 const NIGHT: f64 = 0.85;
 
 /// What `render` knows by name
-pub const NAMES: [&str; 19] = [
+pub const NAMES: [&str; 18] = [
     "mark",
     "mark-half",
     "mark-closed",
@@ -40,7 +40,6 @@ pub const NAMES: [&str; 19] = [
     "eye",
     "eye-off",
     "eye-small",
-    "eye-small-off",
 ];
 
 pub struct Mark {
@@ -52,15 +51,16 @@ pub struct Mark {
     /// the letter and the large eye have the room around them an icon has, and the brow that of its
     /// lens
     view: [u32; 4],
-    /// Without the accent, in the text colour alone: the switch that is off
-    quiet: bool,
+    /// The colours of the theme for what stands on its ground, and for the accent
+    ink: [&'static str; 2],
 }
 
 impl Mark {
     /// The drawing `render` knows by this name. The mark has the frames in which the waking eye
     /// blinks, both eyes open (awake), and a small form with fewer and stronger parts for 40
-    /// pixels and below, as has the eye. The owl in flight has no moon for a busy ground, and
-    /// half a moon.
+    /// pixels and below. The owl in flight has no moon for a busy ground, and half a moon. The eye
+    /// tells whether the desktop stays awake: off it has no accent. Its small form stands among
+    /// line icons while it does, so only its point speaks and the brow is as quiet as they are.
     pub fn named(name: &str) -> Option<Mark> {
         const LENS: Option<[u32; 3]> = Some([500, 500, 469]);
         const SMALL: Option<[u32; 3]> = Some([500, 500, 475]);
@@ -93,14 +93,19 @@ impl Mark {
             "letter-small" => (include_str!("mark/letter-small.svg"), None, SQUARE),
             "brow" => (include_str!("mark/brow.svg"), None, [26, 26, 948, 948]),
             "eye" | "eye-off" => (include_str!("mark/eye.svg"), None, SQUARE),
-            "eye-small" | "eye-small-off" => (include_str!("mark/eye-small.svg"), None, SQUARE),
+            "eye-small" => (include_str!("mark/eye-small.svg"), None, SQUARE),
             _ => return None,
+        };
+        let ink = match name {
+            "eye-off" => ["text", "text"],
+            "eye-small" => ["text-muted", "accent"],
+            _ => ["text", "accent"],
         };
         Some(Mark {
             drawing,
             night,
             view,
-            quiet: name.ends_with("-off"),
+            ink,
         })
     }
 
@@ -113,19 +118,15 @@ impl Mark {
         } else {
             (text, background)
         };
-        let accent = if self.quiet {
-            text
-        } else {
-            variant.color("accent")
-        };
+        let [ground, accent] = self.ink.map(|name| variant.color(name).hex());
         let forms = self
             .drawing
             .split_once('>')
             .map_or("", |(_, forms)| forms)
             .trim_end()
-            .replace(ACCENT, &accent.hex())
+            .replace(ACCENT, &accent)
             .replace(LIGHT, &light.hex())
-            .replace("currentColor", &text.hex());
+            .replace("currentColor", &ground);
         let night = self.night.map_or_else(String::new, |[cx, cy, r]| {
             let night = night.hex();
             format!(
@@ -198,12 +199,16 @@ mod tests {
         assert!(!closed.contains("#546d85"));
 
         // The eye that is on has the accent, the one that is off only the colour of the text
-        for name in ["eye", "eye-small"] {
-            let on = Mark::named(name).unwrap().svg(&variant, "");
-            assert_eq!(on.matches("#546d85").count(), 1, "{name}");
-            let off = Mark::named(&format!("{name}-off")).unwrap();
-            assert_eq!(off.svg(&variant, ""), on.replace("#546d85", "#e0e4ea"));
-        }
+        let on = Mark::named("eye").unwrap().svg(&variant, "");
+        assert_eq!(on.matches("#546d85").count(), 1);
+        let off = Mark::named("eye-off").unwrap().svg(&variant, "");
+        assert_eq!(off, on.replace("#546d85", "#e0e4ea"));
+
+        // Among the line icons of the bar the brow is as quiet as they are
+        let small = Mark::named("eye-small").unwrap().svg(&variant, "");
+        assert_eq!(small.matches("#546d85").count(), 1);
+        assert_eq!(small.matches(r##"fill="#808080""##).count(), 2);
+        assert!(!small.contains("#e0e4ea"));
 
         // Dark text on a light ground: the light of the mark is still the light one
         variant
