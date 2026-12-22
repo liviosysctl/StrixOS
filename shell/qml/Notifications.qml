@@ -41,6 +41,13 @@ PanelWindow {
     visible: shown.length > 0 || Notifs.open
     mask: Region { item: column }
 
+    /// Who sent it and when; the day too where it is not this one
+    function stamp(app, at) {
+        if (!at) return app
+        const when = new Date(at)
+        return app + "\u2003" + Qt.formatDateTime(when, when.toDateString() === new Date().toDateString() ? "HH:mm" : "ddd HH:mm")
+    }
+
     Connections {
         target: Notifs
         // What was seen in the panel does not pop up once more when it closes
@@ -101,7 +108,10 @@ PanelWindow {
                     iconName: staff !== "" ? "" : modelData.urgency === NotificationUrgency.Critical ? "triangle-alert" : "bell"
                     title: modelData.summary
                     body: modelData.body
-                    time: modelData.appName
+                    // When it came, where it can stand for longer than a moment
+                    readonly property var past: Notifs.history.find(h => h.id === modelData.id) || null
+                    readonly property bool lasts: Notifs.open || modelData.urgency === NotificationUrgency.Critical
+                    time: win.stamp(modelData.appName, lasts && past ? past.at : 0)
                     urgency: modelData.urgency === NotificationUrgency.Critical ? "critical" : "normal"
                     // What a click on the message does in the app that sent it is no button beside others
                     readonly property var usual: modelData.actions.find(a => a.identifier === "default") || null
@@ -198,7 +208,7 @@ PanelWindow {
                                 id: line
                                 width: parent.width
                                 text: past.modelData.summary
-                                detail: past.modelData.app + " · " + Qt.formatTime(new Date(past.modelData.at), "HH:mm")
+                                detail: win.stamp(past.modelData.app, past.modelData.at)
                                 onClicked: past.open = !past.open
                             }
                             Item {
