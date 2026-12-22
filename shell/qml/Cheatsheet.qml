@@ -15,6 +15,17 @@ Scope {
     property var rows: []
     property string filter: ""
 
+    /// The keys of the shell's own panels. They are the same in all of them (WayOut, UndoLine) and
+    /// no binding of Hyprland, so the service does not know them
+    readonly property var within: [
+        ["One step back", "Escape", "Then close"],
+        ["Move through a list", "Arrows", ""],
+        ["Next field or button", "Tab", ""],
+        ["Do what is selected", "Return", ""],
+        ["Remove the entry", "Delete", "Clipboard, notifications"],
+        ["Undo a removal", "Ctrl Z", ""]
+    ].map(row => ({ title: row[0], keys: row[1], target: row[2], group: "Inside a panel" }))
+
     /// The groups in `count` columns, in their order: a column ends once it holds its share of what
     /// is left, a heading weighing about two rows
     function split(groups, count) {
@@ -41,7 +52,9 @@ Scope {
     readonly property var groups: {
         const words = root.filter.toLowerCase().split(/\s+/).filter(w => w)
         const out = []
-        for (const r of root.rows) {
+        // Behind the first group, Learn: they are of use everywhere
+        const rest = Math.max(0, root.rows.findIndex(r => r.group !== root.rows[0].group))
+        for (const r of root.rows.length > 0 ? root.rows.slice(0, rest).concat(root.within, root.rows.slice(rest)) : []) {
             const hay = (r.title + " " + r.keys + " " + r.group + " " + r.target).toLowerCase()
             if (!words.every(w => hay.indexOf(w) >= 0)) continue
             let g = out.find(x => x.name === r.group)
