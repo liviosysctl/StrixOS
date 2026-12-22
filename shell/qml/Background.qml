@@ -2,9 +2,11 @@
 // new one fades in over the old (motion.md); while something covers the desktop (the lock screen,
 // the theme picker) it changes at once. The clock of the desktop
 // stands on it (DesktopClock), and the lens (Lens): on a plate that carries no ring of its own the
-// plate is brighter inside its circle. The plates of the gods are drawn with their ring.
+// plate is brighter inside its circle. The plates of the gods are drawn with their ring. After two
+// minutes without a key or the pointer on an empty desktop the lens looks back (Brow).
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Wayland
 import Strix
 
@@ -37,6 +39,13 @@ Variants {
         /// 1440, all of them) at its size or larger asks for the file as it is: so does the lens,
         /// and one decoded picture of 14 MB serves them, every screen and the lock screen (Lock)
         readonly property bool whole: Math.max(pixels.width / 2560, pixels.height / 1440) >= 1
+
+        /// No window on the workspace of this screen
+        readonly property bool bare: {
+            const monitor = Hyprland.monitorFor(modelData)
+            const workspace = monitor ? monitor.activeWorkspace : null
+            return !workspace || workspace.toplevels.values.length === 0
+        }
 
         function change(picture) {
             if (picture.toString() === base.source.toString()) return
@@ -111,6 +120,7 @@ Variants {
             // The plates of the gods carry their ring in the picture; every other plate gets the lens
             // It is the status line of the desktop: a running timer of the widgets draws on its edge
             Lens {
+                id: lens
                 area: god
                 source: base.source
                 visible: !!Theme.aboutPlate && !Theme.aboutPlate.light && base.status === Image.Ready
@@ -120,6 +130,15 @@ Variants {
                 value: DeskBoard.job
                 title: DeskBoard.job >= 0 ? DeskBoard.jobTitle : ""
                 text: DeskBoard.job >= 0 ? DeskBoard.jobText : ""
+
+                // The compositor says once when the two minutes are over, nothing counts here
+                IdleMonitor {
+                    id: nobody
+                    enabled: lens.visible && !lens.busy && !root.quiet && window.bare && !Theme.reducedMotion
+                    timeout: 120
+                    respectInhibitors: false
+                }
+                Brow { looks: nobody.isIdle }
             }
 
             // Over the picture

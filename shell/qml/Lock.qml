@@ -1,9 +1,10 @@
 // The lock screen: the login after a restart (shell/greeter), only the password asked. Like the
 // login it shows the machine's theme (/run/strix/theme, the god of the machine, its plate and
 // colours) and lays one picture over all screens, each showing its part; the column stands on the
-// left, the wordmark at the right. Every screen takes the password, the field shows what is typed.
-// The lens thinks while the password is checked. After unlocking the desktop's theme comes back
-// from ThemeFile.
+// left, the word at the right. Every screen takes the password, the field shows what is typed.
+// The lens thinks while the password is checked, and looks back meanwhile. The owl over the clock
+// sleeps while nobody is there and opens both eyes at the right password (Owl). After unlocking the
+// desktop's theme comes back from ThemeFile.
 // Locked by `loginctl lock-session` (Super Escape, hypridle) through ipc: lock lock.
 // What plays can be paused or skipped from the corner without unlocking.
 // The password goes to PAM, service strix-lock.
@@ -23,10 +24,10 @@ Scope {
     property string password: ""
     /// What is typed, the same on every screen
     property string typed: ""
-    /// Nobody has typed for a minute and a half: the turret's question stands in the empty field
-    property bool idle: false
-    onTypedChanged: { idle = false; stillThere.restart() }
-    Timer { id: stillThere; interval: 90000; running: true; onTriggered: root.idle = true }
+    /// No key and no pointer for a minute and a half: the owl sleeps and the turret's question
+    /// stands in the empty field. The compositor tells, so nothing runs here meanwhile
+    readonly property bool idle: stillThere.isIdle
+    IdleMonitor { id: stillThere; enabled: root.active; timeout: 90; respectInhibitors: false }
     /// Password fields with the keyboard, one per screen at most
     property int focused: 0
     property string error: ""
@@ -38,14 +39,16 @@ Scope {
     readonly property bool fieldReady: root.focused > 0 && !root.busy && root.wait === 0
     /// Unlocked: the lock fades away before the session shows again
     property bool leaving: false
-    /// Locked: what lies below changes without motion meanwhile
-    readonly property bool active: sessionLock.locked
+    /// Locked: what lies below changes without motion meanwhile. Set by hand, since
+    /// sessionLock.locked tells only when it begins, not when it ends (Quickshell 0.3)
+    property bool active: false
 
     function unlocked() {
         root.leaving = false
         // The desktop's theme back while the lock still covers it, so the wallpaper changes unseen
         if (root.themeFile) root.themeFile.reload()
         sessionLock.locked = false
+        root.active = false
         Sounds.play("unlock")
     }
 
@@ -66,6 +69,7 @@ Scope {
         // The sound first: what folds back as the lock comes up then says nothing over it (Sounds)
         Sounds.play("lock")
         sessionLock.locked = true
+        root.active = sessionLock.locked
     }
 
     function tryUnlock(text) {
@@ -151,6 +155,9 @@ Scope {
     WlSessionLock {
         id: sessionLock
 
+        // The compositor ended it by itself
+        onSecureStateChanged: root.active = sessionLock.locked
+
         WlSessionLockSurface {
             id: surface
             color: Theme.background
@@ -200,6 +207,7 @@ Scope {
                         source: wall.source
                         visible: !!Theme.aboutPlate && !Theme.aboutPlate.light
                         mode: root.busy ? "think" : "rest"
+                        Brow { looks: root.busy && parent.visible; arrival: Theme.durSlow }
                     }
 
                     // The left of the picture darker, so the column reads on any plate
@@ -224,30 +232,22 @@ Scope {
                         // The column is cut in from the owl like an engraving while its parts arrive
                         layer.enabled: columnCut.running
                         layer.effect: columnCut.effect
-                        Component.onCompleted: columnCut.play(64, 64)
+                        Component.onCompleted: columnCut.play(owl.width / 2, owl.height / 2)
 
-                        // The owl of the god shown, which blinks now and then and at a wrong password
+                        // The mark in the colours of the god shown, as wide as the hour under it. Its
+                        // owl blinks now and then, sleeps while nobody is there, wakes at the first key
+                        // or move, and has both eyes open at the right password while the lock fades
                         Owl {
                             id: owl
-                            dir: Quickshell.env("STRIX_LOGOS") || ""
-                            width: 128
-                            height: 128
+                            width: 104
+                            height: 104
+                            mood: root.leaving ? "awake" : root.idle ? "asleep" : "watch"
+                            blinks: true
                             Entrance { delay: 0 }
                             // A wrong password: it shuts its eyes while the field shakes
                             Connections {
                                 target: root
                                 function onTriesChanged() { if (root.tries > 0) owl.blink() }
-                            }
-                        }
-                        Timer {
-                            // The first blink once everything has arrived, then every 6 to 12 seconds
-                            interval: Theme.durReveal + 400
-                            repeat: true
-                            running: sessionLock.locked && !root.leaving
-                            onRunningChanged: if (running) interval = Theme.durReveal + 400
-                            onTriggered: {
-                                owl.blink()
-                                interval = 6000 + Math.random() * 6000
                             }
                         }
                         Item { width: 1; height: Theme.space2 }
@@ -385,7 +385,7 @@ Scope {
                             Item { width: 1; height: Theme.space4 }
                         }
 
-                        Wordmark { anchors.right: parent.right }
+                        Word { anchors.right: parent.right }
                     }
                 }
             }

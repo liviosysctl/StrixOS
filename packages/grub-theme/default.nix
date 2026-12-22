@@ -1,6 +1,6 @@
 # A GRUB theme for one theme variant, in the look of StrixUI: the god's
-# wallpaper darkened towards the left, the wordmark in the serif italic with the motto,
-# and a boot menu whose chosen row is raised and marked in the accent. The
+# wallpaper darkened towards the left, the wordmark in the serif italic with the motto and the
+# mark, and a boot menu whose chosen row is raised and marked in the accent. The
 # theme engine writes the pieces (draw grub), rsvg-convert draws the picture
 # with the fonts of StrixUI. GRUB draws text from bitmap fonts (.pf2), made
 # here from IBM Plex Mono.
@@ -22,7 +22,7 @@
   # The theme engine and the checked themes folder (lib/themes.nix)
   engine,
   themes,
-  # StrixUI: fonts and the wallpapers of the gods and the owls
+  # StrixUI: fonts and the wallpapers of the gods
   strixui,
 }:
 

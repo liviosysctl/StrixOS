@@ -5,6 +5,7 @@
 //! pieces GRUB and Plymouth tile (a box cut into nine, a colour) are written as PNG right here.
 
 use crate::color::Rgb;
+use crate::mark::Mark;
 use crate::theme::{Theme, Variant};
 use std::fs;
 use std::path::Path;
@@ -246,30 +247,33 @@ pub fn grub(dir: &Path, theme: &Theme, variant: &Variant, grub: &Grub) -> Result
         })
         .collect();
 
-    // The owl right after the wordmark, level with it
-    let owl = crate::owl::svg(&hex(&["accent"]), &variant.terminal.background.hex(), 0.0).replacen(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000">"#,
-        &format!(r#"<svg x="{}" y="168" width="160" height="160" viewBox="0 0 1000 1000">"#, X + 310),
-        1,
+    // The word on the left edge of the column, and the mark on its right one, as tall as the word
+    // with the motto
+    let drawn = |name: &str, place: String| {
+        Mark::named(name).map_or_else(String::new, |mark| mark.svg(variant, &place))
+    };
+    let word = drawn(
+        "word",
+        format!(r#" x="{X}" y="198" width="292" height="110""#),
+    );
+    let mark = drawn(
+        "mark",
+        format!(r#" x="{}" y="198" width="164" height="164""#, X + COL - 164),
     );
 
-    // Baselines from the fonts' ascents: the wordmark 185 below its top, the motto 28, the keys 18
+    // Baselines from the fonts' ascents: the motto 28 below its top, the keys 18
     let svg = format!(
         r##"<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">
 <defs><linearGradient id="veil" x1="0" x2="1" y1="0" y2="0">{stops}</linearGradient></defs>
 <rect width="{W}" height="{H}" fill="{background}"/>
 {picture}
 <rect width="{W}" height="{H}" fill="url(#veil)"/>
-{owl}<text x="{}" y="305" font-family="Cormorant Garamond" font-style="italic" font-weight="500" font-size="168" fill="{}">{}</text>
-<text x="{X}" y="358" font-family="Cormorant Garamond" font-style="italic" font-weight="500" font-size="32" fill="{}">{}</text>
+{word}{mark}<text x="{X}" y="358" font-family="Cormorant Garamond" font-style="italic" font-weight="500" font-size="32" fill="{}">{}</text>
 <rect x="{X}" y="392" width="{COL}" height="1" fill="{}"/>
 <rect x="{X}" y="391" width="56" height="3" fill="{}"/>
 <text x="{X}" y="{}" font-family="IBM Plex Mono" font-size="17" xml:space="preserve">{keys}</text>
 </svg>
 "##,
-        X - 6,
-        hex(&["text"]),
-        escape(grub.name),
         hex(&["text-muted"]),
         escape(grub.motto),
         hex(&["border-strong", "border"]),
@@ -377,10 +381,9 @@ fn dot(color: Rgb, size: u32) -> Vec<u8> {
     png(size, size, &pixels)
 }
 
-/// wordmark.svg (the distro's name in the serif italic of GRUB and the shell, rsvg-convert and a
-/// trim make wordmark.png), accent.png, dot.png (a typed character of the passphrase),
-/// `<id>.script` from the script with the colours filled in and `<id>.plymouth`, whose image
-/// folder is `dir` itself
+/// accent.png, dot.png (a typed character of the passphrase), `<id>.script` from the script with
+/// the colours filled in and `<id>.plymouth`, whose image folder is `dir` itself. The mark and the
+/// word are pictures of `render`, made beside them in the sizes the script asks for
 pub fn plymouth(
     dir: &Path,
     variant: &Variant,
@@ -395,14 +398,6 @@ pub fn plymouth(
         variant.color("accent"),
         variant.color("error"),
     );
-    // Large, Plymouth scales it to the screen
-    let svg = format!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="700"><text x="100" y="500" font-family="Cormorant Garamond" font-style="italic" font-weight="500" font-size="400" fill="{}">{}</text></svg>
-"#,
-        fg.hex(),
-        escape(name)
-    );
-    write(dir, "wordmark.svg", svg.as_bytes())?;
     write(dir, "accent.png", &solid(acc, 255, 1))?;
     write(dir, "dot.png", &dot(fg, 24))?;
 
@@ -466,9 +461,9 @@ mod tests {
         grub(&dir, &theme, &theme.variants["dark"], &options).unwrap();
         let svg = fs::read_to_string(dir.join("background.svg")).unwrap();
         assert!(svg.contains("&amp; &lt;knows&gt;"));
-        // The owl sits in the column, in the accent
-        assert!(svg.contains(r#"<svg x="460" y="168" width="160" height="160""#));
-        assert!(svg.contains(r##"r="5.1" fill="#c8102e""##));
+        // The mark closes the head of the column, its eye in the accent
+        assert!(svg.contains(r#" x="626" y="198" width="164" height="164""#));
+        assert!(svg.contains(r##"stroke="#c8102e""##));
         let txt = fs::read_to_string(dir.join("theme.txt")).unwrap();
         assert!(txt.contains(r#"item_font = "Strix Mono Regular 16""#));
         assert!(txt.contains("top = 722"));

@@ -189,7 +189,7 @@ in
         PATH = lib.mkForce sessionPath;
         # With Qt Quick 3D, for GLaDOS's figure in Aperture (ApGlados.qml)
         QML_IMPORT_PATH = "${qmlPath}:${pkgs.qt6.qtquick3d}/lib/qt-6/qml";
-        # The owl in the colors of every theme, for the lock screen and Settings (Owl.qml)
+        # The drawings of the distro in the colors of every theme (Drawing.qml)
         STRIX_LOGOS = "${config.${id}.theme.logos}";
         STRIX_SOUNDS = "${sounds}/share/${id}-sounds";
         # Empty without the voice: the lines are then only written (ApVoice.qml)

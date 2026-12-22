@@ -1,4 +1,4 @@
-// Settings › About: the owl, what this machine is and what runs on it, to copy for a report, the
+// Settings › About: the mark and the word, what this machine is and what runs on it, to copy for a report, the
 // welcome once more, and the frame times of the shell.
 import QtQuick
 import Quickshell
@@ -54,18 +54,15 @@ SettingsPage {
     SettingsGroup {
         Item {
             width: parent.width
-            height: owl.height + 2 * Theme.space5
-            // The owl in the colours of the theme; a press makes it blink
-            Owl {
-                id: owl
+            height: name.height + 2 * Theme.space5
+            Drawing {
+                id: name
+                piece: "-side"
                 x: Theme.space5
                 y: Theme.space5
-                dir: Quickshell.env("STRIX_LOGOS") || ""
-                width: 96
-                height: 96
-                TapHandler { onTapped: owl.blink() }
+                width: 264
+                height: 120
             }
-            Wordmark { x: owl.x + owl.width + Theme.space5; anchors.verticalCenter: owl.verticalCenter }
         }
         Column {
             readonly property string row: "version"
