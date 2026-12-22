@@ -2,7 +2,6 @@
 // the search service, which reads the same menu.toml the Hyprland bindings are made from.
 // Typing filters by action or by keys; Esc clears and a second Esc closes.
 import QtQuick
-import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -123,7 +122,7 @@ Scope {
                 anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Theme.space1 }
                 name: "chevron-down"
                 hovered: down.hovered
-                opacity: scroll.below ? 1 : 0
+                opacity: more.below ? 1 : 0
                 visible: opacity > 0
                 Behavior on opacity { NumberAnimation { duration: Theme.durFast } }
                 HoverHandler { id: down; margin: Theme.space1; cursorShape: Qt.PointingHandCursor }
@@ -157,24 +156,7 @@ Scope {
                     text: root.filter !== "" ? "No key does “" + root.filter + "”." : "One moment."
                 }
 
-                // What the groups are seen through while some of them are out of sight
-                Item {
-                    id: edges
-                    visible: false
-                    width: scroll.width
-                    height: scroll.height
-                    layer.enabled: scroll.layer.enabled
-                    readonly property real fade: Theme.space6 / Math.max(1, height)
-                    Rectangle {
-                        anchors.fill: parent
-                        gradient: Gradient {
-                            GradientStop { position: 0; color: scroll.above ? "transparent" : "white" }
-                            GradientStop { position: edges.fade; color: "white" }
-                            GradientStop { position: 1 - edges.fade; color: "white" }
-                            GradientStop { position: 1; color: scroll.below ? "transparent" : "white" }
-                        }
-                    }
-                }
+                FadeEdge { id: more; flick: scroll }
                 // The groups scroll when they are taller than the screen (a small or scaled one)
                 Flickable {
                     id: scroll
@@ -185,11 +167,6 @@ Scope {
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
                     function turn(by) { contentY = Math.max(0, Math.min(contentHeight - height, contentY + by)) }
-                    // Where more follows, below or above, the rows fade towards that edge
-                    readonly property bool below: contentY + height < contentHeight - 1
-                    readonly property bool above: contentY > 1
-                    layer.enabled: below || above
-                    layer.effect: MultiEffect { maskEnabled: true; maskSource: edges; maskThresholdMin: 0.5; maskSpreadAtMin: 1 }
 
                     // Columns that fill from the top in the order of the sheet: a long group
                     // beside a short one leaves no hole under the short one

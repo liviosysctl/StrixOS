@@ -82,7 +82,7 @@ Scope {
                     const picture = /^\[\[ binary data .*?(\d+x\d+) \]\]$/.exec(body)
                     return {
                         line: l,
-                        text: picture ? "Picture, " + picture[1].replace("x", " x ") : body,
+                        text: picture ? "Picture, " + picture[1].replace("x", " × ") : body,
                         picture: picture ? "file://" + root.pictures + "/" + id : ""
                     }
                 })
@@ -174,41 +174,22 @@ Scope {
                     // Closed, the rows and their pictures go; the entries stay for the next time
                     model: presence.present ? root.shown : []
                     currentIndex: root.selected
-                    delegate: ListRow {
+                    // The marked row keeps clear of the edges where the rows fade
+                    highlightRangeMode: ListView.ApplyRange
+                    preferredHighlightBegin: Theme.control
+                    preferredHighlightEnd: height - Theme.control
+                    highlightMoveDuration: Theme.durFast
+                    delegate: ClipRow {
                         required property var modelData
                         required property int index
                         width: rows.width
-                        text: modelData.text.replace(/\s+/g, " ")
-                        iconName: modelData.picture !== "" ? "image" : "copy"
+                        entry: modelData
                         selected: index === root.selected
                         onClicked: root.pick(modelData)
-                        rightPadding: hovered ? Theme.control + Theme.space1 : Theme.space2
-                        // What Delete does to the marked row, for the pointer
-                        IconButton {
-                            id: bin
-                            z: 1
-                            visible: parent.hovered
-                            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                            iconName: "x"
-                            focusPolicy: Qt.NoFocus
-                            onClicked: root.forget(modelData)
-                            Hint { of: bin; text: "Forget" }
-                        }
-                        // A picture gets a taller row with itself at the right
-                        implicitHeight: modelData.picture !== "" ? 2 * Theme.control + Theme.space2 : Theme.control
-                        Image {
-                            visible: modelData.picture !== ""
-                            source: modelData.picture
-                            anchors { right: parent.right; rightMargin: Theme.space2; verticalCenter: parent.verticalCenter }
-                            height: 2 * Theme.control
-                            width: 6 * Theme.control
-                            sourceSize.height: 120
-                            fillMode: Image.PreserveAspectFit
-                            horizontalAlignment: Image.AlignRight
-                            asynchronous: true
-                        }
+                        onForget: root.forget(modelData)
                     }
                 }
+                FadeEdge { flick: rows }
 
                 UndoLine { id: undo; width: parent.width; active: root.open; field: input.field }
 
