@@ -140,6 +140,7 @@ QuickPanel {
                 height: Theme.control
                 iconName: "x"
                 onClicked: PhoneLink.inboxRemove(entry.modelData.id)
+                Hint { of: remove; text: "Remove" }
             }
         }
     }

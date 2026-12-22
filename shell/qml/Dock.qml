@@ -136,26 +136,29 @@ Scope {
                     out: win.out
 
                     // Capture
-                    Tool { iconName: "crop"; onClicked: root.run(["strix-capture", "region"]) }
-                    Tool { iconName: "pencil"; onClicked: root.run(["strix-capture", "annotate"]) }
-                    Tool { iconName: "type"; onClicked: root.run(["strix-capture", "text"]) }
+                    Tool { iconName: "crop"; name: "Region screenshot"; onClicked: root.run(["strix-capture", "region"]) }
+                    Tool { iconName: "pencil"; name: "Annotated screenshot"; onClicked: root.run(["strix-capture", "annotate"]) }
+                    Tool { iconName: "type"; name: "Text from the screen"; onClicked: root.run(["strix-capture", "text"]) }
                     Tool {
                         iconName: "video"
+                        name: root.bar.recording ? "Stop the recording" : "Record a region"
                         on: root.bar.recording
                         onClicked: root.run(["strix-capture", root.bar.recording ? "stop" : "record"])
                     }
-                    Tool { iconName: "pipette"; onClicked: root.run(["strix-capture", "colour"]) }
+                    Tool { iconName: "pipette"; name: "Colour picker"; onClicked: root.run(["strix-capture", "colour"]) }
                     Separator {}
                     // The surfaces of the shell that have only a key
-                    Tool { iconName: "clipboard"; onClicked: root.run(["qs", "-c", "strix", "ipc", "call", "clipboard", "toggle"]) }
-                    Tool { iconName: "palette"; onClicked: root.run(["qs", "-c", "strix", "ipc", "call", "theme", "picker"]) }
+                    Tool { iconName: "clipboard"; name: "Clipboard history"; onClicked: root.run(["qs", "-c", "strix", "ipc", "call", "clipboard", "toggle"]) }
+                    Tool { iconName: "palette"; name: "Theme picker"; onClicked: root.run(["qs", "-c", "strix", "ipc", "call", "theme", "picker"]) }
                     Separator {}
                     // Switches
                     Tool {
                         iconName: "moon"
+                        name: "Night light"
                         on: root.night
                         onClicked: {
                             root.night = !root.night
+                            Sounds.switched(root.night)
                             Quickshell.execDetached(["strix-nightlight", root.night ? "on" : "off"])
                         }
                     }
@@ -164,6 +167,7 @@ Scope {
                     Tool {
                         visible: !!root.player
                         iconName: root.player && root.player.isPlaying ? "pause" : "play"
+                        name: root.player && root.player.isPlaying ? "Pause" : "Play"
                         enabled: !!root.player && root.player.canTogglePlaying
                         onClicked: root.player.togglePlaying()
                     }
@@ -196,7 +200,10 @@ Scope {
             }
 
             component Tool: Chip {
+                id: tool
+                property string name
                 plate: false
+                Hint { of: tool; text: tool.name; side: Edges.Top }
             }
 
             component Separator: Item {
