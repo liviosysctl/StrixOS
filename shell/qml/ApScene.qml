@@ -7,6 +7,7 @@
 // The picture itself is ApScene3D, or drawn in lines (ApHouseDrawing); here are the plan of the
 // house, what is said over it, and the leaders of the slide's notes to it (ApLeaders).
 import QtQuick
+import QtQuick.Shapes
 import "ApGrid.js" as Grid
 
 Item {
@@ -325,6 +326,9 @@ Item {
         const b = ApInstances.there && name !== "" ? scene.boxes.find(o => o.name === name) : null
         return !!b && b.state !== "planned" && String(b.asset.data && b.asset.data.target || "").startsWith("incus-")
     }
+    /// Machines that are on their way through the floor just now, by their names (ApMachines3D):
+    /// there is nothing to light up then
+    property var fallen: ({})
     readonly property string lit: chosen !== "" ? chosen : opens(pointed) ? pointed : ""
     /// A machine was clicked, or the floor beside them
     signal opened(string name)
@@ -365,6 +369,33 @@ Item {
             NumberAnimation { to: 0.16; duration: 800; easing.type: Easing.InOutSine }
             NumberAnimation { to: 0.3; duration: 800; easing.type: Easing.InOutSine }
         }
+    }
+
+    // The light around the machine that lights up (ApMachines3D gives it its colour): as the puzzle
+    // maker of the game draws it, solid at the edge of the thing and gone a few pixels further out,
+    // around its outline only
+    Shape {
+        id: halo
+        readonly property var seat: scene.lit !== "" && !scene.fallen[scene.lit] ? scene.seatOf(scene.lit) : null
+        property var kept: null
+        onSeatChanged: if (seat) kept = seat
+        /// The outline of the box `d` pixels further out, all six corners from its middle
+        function around(d) {
+            if (!kept) return []
+            const u0 = kept.u + 0.04, u1 = kept.u + 0.96, v0 = kept.v + 0.04, v1 = kept.v + 0.96
+            const p = [scene.at(u0, v0, 1), scene.at(u1, v0, 1), scene.at(u1, v0, 0), scene.at(u1, v1, 0), scene.at(u0, v1, 0), scene.at(u0, v1, 1)]
+            const cx = p.reduce((s, q) => s + q.x, 0) / 6, cy = p.reduce((s, q) => s + q.y, 0) / 6
+            const out = p.map(q => { const l = Math.hypot(q.x - cx, q.y - cy) || 1; return Qt.point(q.x + (q.x - cx) / l * d * 1.15, q.y + (q.y - cy) / l * d * 1.15) })
+            return out.concat([out[0]])
+        }
+        opacity: seat ? 1 : 0
+        visible: opacity > 0.01
+        Behavior on opacity { NumberAnimation { duration: 100 } }
+        preferredRendererType: Shape.CurveRenderer
+        component Ring: ShapePath { property real out: 0; fillColor: "transparent"; joinStyle: ShapePath.RoundJoin; PathPolyline { path: halo.around(ApStyle.u * out) } }
+        Ring { out: 1.5; strokeWidth: 3 * ApStyle.u; strokeColor: Qt.rgba(1, 0.514, 0.13, 0.8) }
+        Ring { out: 4; strokeWidth: 2 * ApStyle.u; strokeColor: Qt.rgba(1, 0.514, 0.13, 0.4) }
+        Ring { out: 6; strokeWidth: 2 * ApStyle.u; strokeColor: Qt.rgba(1, 0.514, 0.13, 0.16) }
     }
 
     MouseArea {

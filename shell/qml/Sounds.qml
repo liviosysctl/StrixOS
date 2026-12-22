@@ -46,7 +46,7 @@ Singleton {
     /// does not start again for a sound that still plays. Messages that come in a row sound once a
     /// second; the small ones are over at once and may come faster, the tick of a tile dragged
     /// over the grid of the sheet fastest of all
-    readonly property var gaps: ({ notify: 1000, urgent: 1000, volume: 180, on: 120, off: 120, open: 150, close: 150, tick: 45, hatch: 120 })
+    readonly property var gaps: ({ notify: 1000, urgent: 1000, volume: 180, on: 120, off: 120, open: 150, close: 150, tick: 45, "menu-focus": 45, hatch: 120 })
     /// The small ones, heard often: one gives way to another sound that started in the 150 ms
     /// before it, so a panel that folds back as the screen locks says nothing
     readonly property var small: ["volume", "on", "off", "open", "close"]
@@ -61,6 +61,9 @@ Singleton {
     /// The sounds of the desk and the stage that come in takes, and how many (packages/sounds,
     /// main.rs): the first is name.wav, the others name-2.wav and so on
     readonly property var takes: ({ "tick": 5, "type": 3, "place": 3, "hatch": 3, "volume": 3, "on": 3, "off": 3, "open": 3, "close": 3 })
+    /// The menus of the game (the panel of a machine in Aperture, ApPanel) have sounds only there;
+    /// without it one of ours stands in, or none
+    readonly property var standIns: ({ "menu-focus": "tick", "menu-accept": "on", "menu-back": "off", "menu-invalid": "error", "menu-flip": "" })
     /// The volume every sound is played at
     readonly property real volume: 0.7
 
@@ -93,6 +96,8 @@ Singleton {
     /// as it was made
     function play(name, level) {
         if (!Desktop.sounds || root.dir === "") return false
+        if (root.standIns[name] !== undefined && !root.gameTakes[name]) name = root.standIns[name]
+        if (name === "") return false
         if (name.startsWith("wings-") && !root.gameTakes[name]) name = "servo-m"
         if (root.motors[name]) {
             // A figure spaces its own motors; they are no sound of the desk and none gives way to them

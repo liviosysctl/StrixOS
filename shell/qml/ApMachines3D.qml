@@ -37,7 +37,12 @@ Node {
     readonly property var loads: { const out = {}; for (const [name, load] of JSON.parse(busy)) out[name] = load; return out }
     /// Those that are on their way through the floor just now, by their names
     property var away: ({})
-    function gone(name, on) { const a = Object.assign({}, away); if (on) a[name] = true; else delete a[name]; away = a }
+    function gone(name, on) {
+        const a = Object.assign({}, away); if (on) a[name] = true; else delete a[name]; away = a
+        const whole = {}
+        for (const b of scene.seats) if (a[b.short]) whole[b.name] = true
+        scene.fallen = whole
+    }
 
     // ------------------------------------------------------------------ What a cabinet is made of
     /// Its body, in sides of a machine from the middle of its foot
@@ -108,7 +113,7 @@ Node {
     // ------------------------------------------------------------------ The one that lights up
     // A machine that can be opened glows in a light orange under the pointer, and as long as its
     // panel is open: a skin of light over the cabinet, which leaves its name and its lamps to be
-    // read, and a glow on the floor around it
+    // read. The light around it is drawn over the picture (ApScene)
     Node {
         id: glow
         readonly property var seat: machines.scene.lit !== "" ? machines.scene.seatOf(machines.scene.lit) : null
@@ -129,14 +134,7 @@ Node {
             // Before the names
             depthBias: 400
             materials: Light {}
-            parts: [["t", 0.34], ["r", 0.5], ["f", 0.42]].map(l => ({ at: [0, 0.505, 0], size: [0.96, 1.01, 0.96], sides: l[0], colour: Qt.rgba(1, 0.58, 0.16, l[1]) }))
-        }
-        ApMesh3D {
-            s: machines.s
-            castsShadows: false
-            depthBias: 500
-            materials: Light {}
-            parts: [0.72, 0.64, 0.57].map((r, i) => ({ at: [0, 0.012 + i * 0.002, 0], size: [2 * r, 0.004, 2 * r], sides: "t", colour: Qt.rgba(1, 0.55, 0.12, 0.16) }))
+            parts: [["t", 0.26], ["r", 0.42], ["f", 0.34]].map(l => ({ at: [0, 0.505, 0], size: [0.96, 1.01, 0.96], sides: l[0], colour: Qt.rgba(1, 0.58, 0.16, l[1]) }))
         }
     }
 
