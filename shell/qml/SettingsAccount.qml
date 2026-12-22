@@ -40,14 +40,32 @@ SettingsPage {
         stdout: StdioCollector { onStreamFinished: { page.gitEmail = text.trim(); email.text = page.gitEmail } }
     }
 
+    /// Why Git did not take it
+    property string error: ""
     function save() {
-        if (!page.changed) return
-        const put = (key, value) => { if (value !== "") Quickshell.execDetached(["git", "config", "--global", key, value]) }
-        put("user.name", name.text.trim())
-        put("user.email", email.text.trim())
-        page.gitName = name.text.trim()
-        page.gitEmail = email.text.trim()
-        saved.restart()
+        if (!page.changed || write.running) return
+        const put = (key, value, was) => value === was ? [] : [value === "" ? ["--unset-all", key] : ["--replace-all", key, value]]
+        write.left = put("user.name", name.text.trim(), page.gitName).concat(put("user.email", email.text.trim(), page.gitEmail))
+        page.error = ""
+        write.next()
+    }
+    // One after the other: two at once would fight over the lock of the file
+    Process {
+        id: write
+        property var left: []
+        function next() {
+            command = ["git", "config", "--global"].concat(left[0])
+            left = left.slice(1)
+            running = true
+        }
+        stderr: StdioCollector { id: refused }
+        onExited: code => Qt.callLater(() => {
+            if (code !== 0) { page.error = refused.text.trim() || "Git did not take it."; return }
+            if (write.left.length > 0) { write.next(); return }
+            page.gitName = name.text.trim()
+            page.gitEmail = email.text.trim()
+            saved.restart()
+        })
     }
 
     SettingsGroup {
@@ -55,7 +73,7 @@ SettingsPage {
             row: "password"
             title: "Password"
             text: "For the login, the lock screen and your keyring. The old one is asked first."
-            Button { text: "Change"; enabled: !!page.settings && !page.settings.busy; onClicked: page.asRoot("passwd", "Changing the password") }
+            Button { text: "Change"; enabled: !page.busy; onClicked: page.asRoot("passwd", "Changing the password") }
         }
         SettingsRow {
             title: "Rights"
@@ -91,6 +109,8 @@ SettingsPage {
         SettingsRow {
             visible: page.changed || saved.running
             title: page.changed ? "Not saved yet" : "Saved"
+            text: page.changed ? page.error : ""
+            problem: page.changed && page.error !== ""
             Button {
                 visible: page.changed
                 text: "Save"

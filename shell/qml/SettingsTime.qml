@@ -18,7 +18,7 @@ SettingsPage {
     /// machine.nix names the time zone: NixOS does not let it be changed
     property bool fixed: false
 
-    status: page.zone !== "" ? page.city(page.zone) + ", " + page.region(page.zone) : ""
+    status: [page.city(page.zone), page.region(page.zone)].filter(w => w !== "").join(", ")
 
     function city(zone) { return zone.split("/").pop().replace(/_/g, " ") }
     function region(zone) { return zone.split("/").slice(0, -1).join(", ").replace(/_/g, " ") }
@@ -115,7 +115,7 @@ SettingsPage {
             text: "Written in /etc/nixos/machine.nix. Take the line out once, and it can be changed here."
             Button {
                 text: "Take it out"
-                enabled: !!page.settings && !page.settings.busy
+                enabled: !page.busy
                 onClicked: page.asRoot("sudo sed -i '/^[[:space:]]*time\\.timeZone[[:space:]]*=/d' /etc/nixos/machine.nix && sudo strix-rebuild switch && sudo timedatectl set-timezone " + page.zone, "Taking the time zone out of machine.nix")
             }
         }

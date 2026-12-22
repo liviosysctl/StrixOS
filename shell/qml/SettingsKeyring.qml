@@ -78,7 +78,7 @@ Item {
             ring.unlocking = false
             ring.unlocked = true
             ring.machine = answer.keys || []
-            if (answer.error) ring.problem = answer.error
+            ring.problem = answer.error || ""
             refresh()
             return
         }
@@ -116,6 +116,7 @@ Item {
             ring.session = null
         }
         ring.unlocked = false
+        ring.unlocking = false
         ring.waiting = []
         ring.shown = ({})
         ring.form = null
@@ -124,8 +125,8 @@ Item {
         ring.machine = []
     }
 
+    /// Reads the lists again. What went wrong before stays said until the next thing is done
     function refresh() {
-        ring.problem = ""
         run(["strix-keys", "list"], "", (code, out, err) => {
             if (code !== 0) { ring.problem = err; return }
             try {
@@ -139,6 +140,7 @@ Item {
 
     /// The value of a key, to `done`
     function value(drawer, name, done) {
+        ring.problem = ""
         if (drawer === "machine") {
             ask({ op: "show", name: name }, answer => {
                 if (answer.error) ring.problem = answer.error
@@ -176,6 +178,7 @@ Item {
     function save(drawer, name, secret, note, host) {
         ring.saving = true
         ring.formError = ""
+        ring.problem = ""
         const done = problem => {
             ring.saving = false
             if (problem) { ring.formError = problem; return }
@@ -191,6 +194,7 @@ Item {
     }
 
     function remove(drawer, name) {
+        ring.problem = ""
         const done = problem => { if (problem) ring.problem = problem; refresh() }
         if (drawer === "machine") ask({ op: "delete", name: name }, answer => done(answer.error || ""))
         else if (drawer === "ssh") run(["strix-keys", "ssh", "delete", name], "", (code, out, err) => done(code === 0 ? "" : err))

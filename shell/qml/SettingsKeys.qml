@@ -26,7 +26,7 @@ SettingsPage {
             visible: !ring.unlocked
             iconName: "lock"
             title: ring.unlocking ? "Waiting for your password" : "Tokens and SSH keys"
-            text: "Apps ask for a key by its name and never keep its value. They lock again when you leave this page."
+            text: "Apps ask for a key by its name and never keep its value. Your password opens this page; leaving it locks it again."
             action: ring.unlocking ? "" : "Unlock"
             primary: true
             onTriggered: ring.unlock()

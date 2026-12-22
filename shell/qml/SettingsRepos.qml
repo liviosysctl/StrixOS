@@ -63,6 +63,7 @@ SettingsGroup {
             IconButton {
                 id: again
                 visible: root.admin
+                enabled: !root.settings.busy
                 iconName: "refresh-cw"
                 Accessible.name: "Update " + repo.called
                 onClicked: root.settings.asRoot("sudo strix-update --themes " + root.quoted(repo.called), "Updating " + repo.called)
@@ -71,19 +72,24 @@ SettingsGroup {
             IconButton {
                 id: drop
                 visible: root.admin
+                enabled: !root.settings.busy
                 iconName: "trash-2"
                 Accessible.name: "Remove " + repo.called
-                onClicked: root.page.confirm({
-                    title: "Remove " + repo.called + "?",
-                    text: "Its themes go away from this machine. You can connect it again later.",
-                    accept: "Remove"
-                }, () => root.settings.asRoot("sudo strix-theme repos remove " + root.quoted(repo.modelData.url) + " && sudo strix-rebuild switch", "Removing " + repo.called))
+                onClicked: {
+                    const url = repo.modelData.url
+                    const called = repo.called
+                    root.page.confirm({
+                        title: "Remove " + called + "?",
+                        text: "Its themes go away from this machine. You can connect it again later.",
+                        accept: "Remove"
+                    }, () => root.settings.asRoot("sudo strix-theme repos remove " + root.quoted(url) + " && sudo strix-rebuild switch", "Removing " + called))
+                }
                 ToolTip { text: "Remove"; visible: drop.hovered }
             }
             below: Switch {
                 text: "Its themes take their turn on the desktop"
                 checked: !!repo.modelData.cycle
-                enabled: root.admin
+                enabled: root.admin && !root.settings.busy
                 onToggled: {
                     Sounds.switched(checked)
                     root.settings.asRoot("sudo strix-theme repos cycle " + root.quoted(repo.modelData.url) + (checked ? " on" : " off"), "Changing " + repo.called)
