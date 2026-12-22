@@ -240,7 +240,18 @@ pkgs.testers.runNixOSTest {
             raise
         machine.sleep(3)
         machine.screenshot("search")
-        machine.send_chars("term")
+        # Again when it came out as "terrrrm": a key repeats when the machine stands still between
+        # pressing it and letting go
+        for _ in range(4):
+            machine.send_chars("term")
+            machine.sleep(5)
+            typed = as_alice("qs -c ${id} ipc call search text").strip()
+            if typed in ("", "term"):
+                break
+            print(f"typed as {typed}")
+            machine.send_key("ctrl-a")
+            machine.send_key("backspace")
+            machine.sleep(2)
         try:
             alice_until("qs -c ${id} ipc call search text | grep -qx term", timeout=120)
         except Exception:
