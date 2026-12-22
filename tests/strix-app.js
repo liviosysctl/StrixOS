@@ -1,5 +1,5 @@
 // The Markdown of the Strix app (shell/qml/StrixAppMarkdown.js): its blocks, its links, the tree of
-// the docs. node strix-app.js StrixAppMarkdown.js
+// the docs; and when a to-do is overdue (ApDue.js). node strix-app.js StrixAppMarkdown.js ApDue.js
 const fs = require("fs"), path = require("path"), os = require("os")
 const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "strix-app-")), "markdown.js")
 fs.writeFileSync(file, fs.readFileSync(process.argv[2], "utf8").replace(/^\.pragma library$/m, ""))
@@ -69,6 +69,18 @@ is("a folder of pictures has nothing to read", md.place(pages, "homelab/img/READ
 is("a page that is gone stays gone", md.place(pages, "homelab/gone.md"), "")
 is("an address on Forgejo is a page", md.onForge("https://git.strix-lab.ch/infra/StrixLAB-Docs/src/branch/main/setup/run.md#a"), { repo: "infra/StrixLAB-Docs", branch: "main", path: "setup/run.md", anchor: "a" })
 is("another address is not", md.onForge("https://git.strix-lab.ch/infra/StrixLAB-Docs/commits/branch/main"), null)
+
+// Without exports of its own: they are named here
+const due = new Function(fs.readFileSync(process.argv[3], "utf8").replace(/^\.pragma library$/m, "") + "\nreturn { endOf, wholeDay, overdue }")()
+const on = (d, h, m) => new Date(2026, 11, d, h || 0, m || 0), end = due.endOf(on(22, 9)).toISOString()
+is("a to-do for a day has no hour", due.wholeDay(end), true)
+is("one for an hour has it", due.wholeDay(on(22, 9).toISOString()), false)
+is("it stands on its day", new Date(end).toDateString(), on(22).toDateString())
+is("it is not overdue on the evening of its day", due.overdue(end, on(22, 20, 48)), false)
+is("nor for one who only compares times", new Date(end) < on(22, 20, 48), false)
+is("it is on the next day", due.overdue(end, on(23, 0, 1)), true)
+is("an hour of today can be over", due.overdue(on(22, 18).toISOString(), on(22, 20, 48)), true)
+is("without a date nothing is overdue", due.overdue(null, on(22)), false)
 
 console.log(passed + " passed, " + failed + " failed")
 process.exit(failed ? 1 : 0)

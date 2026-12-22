@@ -3,6 +3,7 @@
 //   TodoRow { width: 400; todo: modelData; removable: true; onTicked: on => …; onRemoved: … }
 import QtQuick
 import Strix
+import "ApDue.js" as Due
 
 Item {
     id: root
@@ -19,7 +20,9 @@ Item {
     signal ticked(bool done)
     signal removed()
 
-    readonly property bool late: !root.done && !!root.todo.due && new Date(root.todo.due) < new Date()
+    readonly property bool late: !root.done && Due.overdue(root.todo.due, new Date())
+    /// Its hour was today: then the hour says since when, not the day
+    readonly property bool today: !!root.todo.due && new Date(root.todo.due).toDateString() === new Date().toDateString()
     /// The keys are in this row, not only a click
     readonly property bool held: tick.visualFocus || bin.visualFocus
     function hold() { tick.forceActiveFocus(Qt.TabFocusReason) }
@@ -52,7 +55,7 @@ Item {
                 visible: !!root.todo.due
                 textStyle: "caption"
                 color: root.late ? Theme.error : Theme.textFaint
-                text: root.todo.due ? (root.late ? "overdue since " : "due ") + root.when(root.todo.due) : ""
+                text: !root.todo.due ? "" : !root.late ? "due " + root.when(root.todo.due) : "overdue since " + (root.today ? Qt.formatTime(new Date(root.todo.due), "hh:mm") : root.when(root.todo.due))
             }
             Label { visible: text !== ""; textStyle: "caption"; color: Theme.textFaint; text: root.todo.list || "" }
             Label { textStyle: "caption"; color: Theme.textFaint; text: root.todo.key || "" }

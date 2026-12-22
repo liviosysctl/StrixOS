@@ -260,7 +260,7 @@ in
   # (shell/qml/ApGrid.js), run as the plain JavaScript it is
   # The Strix app: how it reads Markdown, follows links and makes a tree of the docs
   strix-app = pkgs.runCommand "check-strix-app" { nativeBuildInputs = [ pkgs.nodejs ]; } ''
-    node ${./strix-app.js} ${../shell/qml/StrixAppMarkdown.js}
+    node ${./strix-app.js} ${../shell/qml/StrixAppMarkdown.js} ${../shell/qml/ApDue.js}
     touch $out
   '';
 
