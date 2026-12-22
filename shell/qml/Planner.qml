@@ -248,6 +248,18 @@ Scope {
         function isOpen(): bool { return root.open }
     }
 
+    // Closed for a while, the window goes and its memory with it. Not while a text stands in a field
+    // or waits to be saved: that would be lost
+    property bool drafted: false
+    Timer {
+        interval: 300000
+        repeat: true
+        running: root.used && !root.open
+        onTriggered: if (!root.drafted && root.saving === null) root.used = false
+    }
+    // Built or not, Front can open it
+    Component.onCompleted: Front.offer("planner", () => root.show())
+
     LazyLoader {
         active: root.used
 
@@ -279,6 +291,7 @@ Scope {
                 StepBack { field: todos.field.field }
 
                 Binding { target: root; property: "undo"; value: todos.undo }
+                Binding { target: root; property: "drafted"; value: calendar.field.text !== "" || todos.field.text !== "" }
                 Connections {
                     target: root
                     function onGaveBack(kind, text) { (kind === "event" ? calendar : todos).giveBack(text) }
