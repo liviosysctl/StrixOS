@@ -1,5 +1,4 @@
-// How full something is, as engraved strokes (Hatch of the design system), with a line of words
-// under it. From `high` on it is too full, and a sign beside the words says so.
+// How full something is, as engraved strokes with a line of words under them. From `high` on it is too full, and a sign beside the words says so.
 import QtQuick
 import Strix
 
@@ -17,13 +16,10 @@ Item {
     implicitWidth: 136
     implicitHeight: strokes + (note !== "" || aside !== "" ? Theme.space2 + 16 : 0)
 
-    // It glides to a new value, and every step of that draws the whole desktop again: a change too
-    // small to be seen on a stroke is left out
-    Hatch {
-        id: hatch
+    Strokes {
         width: parent.width + 2
         height: root.strokes
-        value: Math.round(root.value * count * 2) / (count * 2)
+        value: root.value
     }
     Icon {
         id: sign

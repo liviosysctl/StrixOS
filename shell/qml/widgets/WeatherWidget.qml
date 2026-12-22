@@ -42,7 +42,7 @@ DeskWidget {
         }
     }
     readonly property var said: preview ? example : Weather.answers[key] || null
-    readonly property string name: preview ? "Zurich" : place ? place.name || "Here" : ""
+    readonly property string name: preview ? "Rome" : place ? place.name || "Here" : ""
     /// The moment at the place, to be read with the UTC functions
     function there(at) { return new Date(at + said.zone * 1000) }
     function hourOf(at) { return String(there(at).getUTCHours()).padStart(2, "0") }

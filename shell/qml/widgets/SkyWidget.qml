@@ -28,7 +28,7 @@ DeskWidget {
     readonly property var set: at(sun.set)
     readonly property bool up: sun.up || (!!rise && now >= rise && now < set)
     readonly property string next: sun.up ? "All day" : sun.down ? "Not today" : now < rise ? Words.clock(rise) : now < set ? Words.clock(set) : Words.clock(at(Sky.sun(new Date(now.getTime() + 86400000), place.lat, place.lon).rise) || now)
-    readonly property string what: sun.up || sun.down ? "Sun" : up ? "Sunset" : "Sunrise"
+    readonly property string what: sun.up || sun.down ? "Sun" : up ? "Sunset" : now >= set ? "Sunrise tomorrow" : "Sunrise"
     readonly property string light: sun.up ? "24 h of light" : sun.down ? "No light today" : Words.span((set - rise) / 1000) + " of light"
     readonly property var full: Sky.nextPhase(clock.date, 0.5)
     readonly property string fullIn: { const n = Words.daysTo(clock.date, full); return n === 0 ? "Full tonight" : n === 1 ? "Full tomorrow" : "Full in " + n + " days" }
