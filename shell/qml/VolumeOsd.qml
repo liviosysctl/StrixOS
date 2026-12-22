@@ -138,7 +138,7 @@ Scope {
                 function onOpenChanged() { if (presence.open) osd.engrave(Theme.space3 + Theme.icon / 2, osd.height / 2) }
             }
             iconName: root.kind === "brightness" ? "sun"
-                : root.sink && root.sink.audio && root.sink.audio.muted ? "x" : "volume-2"
+                : root.sink && root.sink.audio && root.sink.audio.muted ? "volume-x" : "volume-2"
             value: root.kind === "brightness" ? root.brightness
                 : root.sink && root.sink.audio ? root.sink.audio.volume : 0
             opacity: presence.shown

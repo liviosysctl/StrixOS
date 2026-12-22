@@ -230,8 +230,8 @@ PanelWindow {
                 turn: 2
                 Key {
                     id: wifi
-                    iconName: "wifi"
-                    name: "Wi-Fi"
+                    iconName: hub.networkIcon
+                    name: "Network"
                     faint: hub.network === "Offline"
                     open: rail.dropHere === "wifi"
                     onClicked: Popups.toggle("wifi", rail.screenName)
@@ -259,7 +259,7 @@ PanelWindow {
                 }
                 Key {
                     id: sound
-                    iconName: hub.muted ? "volume-x" : "volume-2"
+                    iconName: hub.volumeIcon
                     name: "Sound"
                     faint: hub.muted
                     open: rail.dropHere === "sound"

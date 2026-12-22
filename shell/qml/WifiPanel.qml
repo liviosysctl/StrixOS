@@ -1,4 +1,4 @@
-// Wi-Fi in a quick panel: the switch, the nearest networks, the switch of Tailscale and the way to
+// The network in a quick panel, a cable first when one is in use: the switch, the nearest networks, the switch of Tailscale and the way to
 // Settings › Network. Everything a network needs happens here: a saved or open one connects with
 // a click, a new one with a password asks for it in the panel (again when the saved one no longer
 // fits), and a click on the connected one offers Disconnect and Forget. Only a network that wants
@@ -61,6 +61,8 @@ QuickPanel {
         }
     }
 
+    /// Connected with a cable
+    readonly property bool wired: Networking.devices.values.some(d => d.type === DeviceType.Wired && d.connected)
     /// The network it is on
     readonly property var joined: root.networks.find(n => n.connected) || null
 
@@ -81,8 +83,9 @@ QuickPanel {
     StepBack { when: root.active && root.asking !== ""; onTaken: root.asking = "" }
     StepBack { when: root.active && root.acting !== null; onTaken: root.acting = null }
 
-    reading: root.wifi === null ? "None" : !Networking.wifiEnabled ? "Off" : root.joined ? root.joined.name : "Offline"
-    caption: "Wi-Fi"
+    reading: root.joined ? root.joined.name : root.wired ? "Wired"
+        : root.wifi === null ? "None" : !Networking.wifiEnabled ? "Off" : "Offline"
+    caption: root.wired && !root.joined ? "Connected with a cable" : "Wi-Fi"
     aside: Switch {
         checked: Networking.wifiEnabled
         enabled: Networking.wifiHardwareEnabled && root.wifi !== null
@@ -90,7 +93,7 @@ QuickPanel {
     }
 
     QuickHint {
-        visible: root.wifi === null || !Networking.wifiEnabled || root.networks.length === 0
+        visible: !(root.wired && root.wifi === null) && (root.wifi === null || !Networking.wifiEnabled || root.networks.length === 0)
         text: root.wifi === null ? "No Wi-Fi on this machine"
             : !Networking.wifiHardwareEnabled ? "Switched off by a key or the airplane mode"
             : !Networking.wifiEnabled ? "Wi-Fi is off" : "Looking for networks"

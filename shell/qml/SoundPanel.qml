@@ -33,7 +33,7 @@ QuickPanel {
             x: Theme.space2
             width: parent.width - 2 * Theme.space2
             anchors.verticalCenter: parent.verticalCenter
-            iconName: root.muted ? "x" : "volume-2"
+            iconName: root.muted ? "volume-x" : "volume-2"
             from: 0
             to: 1
             enabled: !!(root.sink && root.sink.audio)
@@ -46,7 +46,7 @@ QuickPanel {
     }
     ListRow {
         width: parent.width
-        iconName: root.muted ? "volume-2" : "x"
+        iconName: root.muted ? "volume-2" : "volume-x"
         text: root.muted ? "Unmute" : "Mute"
         enabled: !!(root.sink && root.sink.audio)
         onClicked: root.sink.audio.muted = !root.sink.audio.muted

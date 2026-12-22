@@ -92,12 +92,16 @@ Scope {
         if (devices.some(d => d.type === DeviceType.Wired && d.connected)) return "Wired"
         return "Offline"
     }
+    readonly property bool cable: root.network === "Wired"
+    /// Its symbol: the network one is on, or that there is none
+    readonly property string networkIcon: root.network === "Offline" ? "wifi-off" : root.cable ? "globe" : "wifi"
 
     // The volume of the default output
     readonly property var sink: Pipewire.defaultAudioSink
     PwObjectTracker { objects: root.sink ? [root.sink] : [] }
     readonly property real volume: root.sink && root.sink.audio ? root.sink.audio.volume : 0
     readonly property bool muted: !!(root.sink && root.sink.audio && root.sink.audio.muted)
+    readonly property string volumeIcon: root.muted || Math.round(root.volume * 100) === 0 ? "volume-x" : "volume-2"
 
     // Bluetooth, when the machine has it
     readonly property var adapter: Bluetooth.defaultAdapter
@@ -366,8 +370,8 @@ Scope {
                         }
                         NamedChip {
                             id: net
-                            name: "Wi-Fi"
-                            iconName: "wifi"
+                            name: "Network"
+                            iconName: root.networkIcon
                             text: root.network.length > 20 ? root.network.slice(0, 19) + "…" : root.network
                             faint: root.network === "Offline"
                             open: bar.dropHere === "wifi"
@@ -405,7 +409,7 @@ Scope {
                         NamedChip {
                             id: vol
                             name: "Sound"
-                            iconName: root.muted ? "volume-x" : "volume-2"
+                            iconName: root.volumeIcon
                             text: root.muted ? "" : Math.round(root.volume * 100) + "%"
                             faint: root.muted
                             open: bar.dropHere === "sound"
