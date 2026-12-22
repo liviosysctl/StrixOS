@@ -33,7 +33,7 @@ Surface {
     Connections {
         target: root.store
         function onChanged(key) { if (key === root.key) root.load() }
-        function onFailed(method) { if (method === "item") root.missing = true }
+        function onFailed(method) { if (method === "item") root.missing = true; else if (method === "item_update") root.load() }
     }
     function set(patch) {
         root.item = Object.assign({}, root.item, patch)
@@ -72,8 +72,13 @@ Surface {
     EmptyState {
         visible: root.missing
         anchors { left: parent.left; right: parent.right; top: head.bottom; margins: Theme.space5 }
-        title: "There is no " + root.key + "."
-        text: root.store.trouble.item || "It may have been deleted."
+        // It is gone only where the homelab says so; else it could just not be read
+        readonly property string why: root.store.trouble.item || ""
+        readonly property bool gone: why === "" || /^(no item|there is no)/i.test(why)
+        title: gone ? "There is no " + root.key + "." : root.key + " cannot be read now."
+        text: gone ? "It may have been deleted." : why
+        action: gone ? "" : "Try again"
+        onTriggered: { root.missing = false; root.load() }
     }
 
     Flickable {

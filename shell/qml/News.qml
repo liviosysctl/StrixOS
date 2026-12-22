@@ -1,7 +1,7 @@
 // What an update brought (strix-update writes /var/lib/strix/news.json): a sheet over the dimmed
 // desktop the first time the shell sees a new one, in the groups of the changelog, with the summary
 // of the release when the version is new (/etc/strix/changelog.md). Search "What changed" (ipc news
-// show) brings it back. Esc, a click beside it or "Got it" closes it. What was seen is kept in
+// open) brings it back. Esc, a click beside it or "Got it" closes it. What was seen is kept in
 // ~/.local/state/strix/news-seen.
 import QtQuick
 import Quickshell
@@ -46,7 +46,8 @@ Scope {
 
     IpcHandler {
         target: "news"
-        function show(): void { root.show() }
+        // Not "show": qs takes that word of a call for a command of its own and prints its help
+        function open(): void { root.show() }
         function isOpen(): bool { return root.open }
     }
 

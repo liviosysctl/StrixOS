@@ -11,6 +11,8 @@ Surface {
     required property var app
     readonly property var store: app.store
     property bool narrow: false
+    /// The homelab does not answer
+    readonly property bool away: !!(root.store.trouble.items || root.store.trouble.homelab)
     signal searched()
 
     width: narrow ? Theme.control + 2 * inset : 212
@@ -96,10 +98,8 @@ Surface {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: root.inset + Theme.space1 }
         spacing: Theme.space1
         Person { name: root.store.status ? String(root.store.status.user || "") : "" }
-        Source {
-            service: "Homelab"
-            status: root.store.trouble.items || root.store.trouble.homelab ? "offline" : "live"
-            time: Qt.formatTime(root.store.fresh, "hh:mm")
-        }
+        Source { visible: !root.away; service: "Homelab" }
+        // The words of Source for this are wider than the list
+        Label { visible: root.away; width: parent.width; elide: Text.ElideRight; textStyle: "caption"; color: Theme.warning; text: "Unreachable since " + Qt.formatTime(root.store.fresh, "hh:mm") }
     }
 }

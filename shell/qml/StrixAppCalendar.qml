@@ -52,11 +52,12 @@ Item {
             Segmented { model: ["Week", "Month", "List"]; currentIndex: root.view; onActivated: index => root.view = index }
         }
     }
-    TextField {
+    StrixAppAdd {
         id: field
+        store: root.store
         anchors { left: parent.left; right: parent.right; top: head.bottom; topMargin: Theme.space4 }
         placeholderText: Qt.formatDate(root.day, "ddd d MMM") + ": 14:00-15:30 Physics"
-        onAccepted: { if (text.trim() === "") return; const item = root.store.parseEvent(text, root.day); if (item.title === "") { shake(); return } text = ""; root.store.create(item) }
+        make: text => root.store.parseEvent(text, root.day)
     }
 
     // ------------------------------------------------------------------ The week

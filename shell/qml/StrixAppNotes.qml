@@ -28,11 +28,13 @@ Item {
         caption: root.store ? root.store.notes.length + (root.store.notes.length === 1 ? " note" : " notes") : ""
         aside: SearchField { id: finder; width: 220; placeholderText: "Find a note" }
     }
-    TextField {
+    StrixAppAdd {
         id: field
+        store: root.store
         anchors { left: parent.left; right: parent.right; top: head.bottom; topMargin: Theme.space4 }
         placeholderText: "A new note: its first line, Return opens it"
-        onAccepted: { if (text.trim() === "") return; const title = text.trim(); text = ""; root.store.create({ kind: "note", title: title }, made => { if (made && made.key) root.app.show(made.key) }) }
+        make: text => ({ kind: "note", title: text })
+        onMade: thing => { if (thing && thing.key) root.app.show(thing.key) }
     }
     EmptyState {
         visible: !!root.store && root.notes.length === 0

@@ -9,6 +9,8 @@ Item {
 
     property var app
     property bool shown: false
+    /// Why the machines cannot be read, or ""
+    readonly property string why: store ? store.trouble.homelab || "" : ""
     readonly property var store: app ? app.store : null
     readonly property int view: !app ? 0 : ({ git: 1, staff: 2 })[app.view] || 0
     readonly property var views: ["", "git", "staff"]
@@ -35,8 +37,18 @@ Item {
         visible: root.view === 0
         anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: parent.bottom; topMargin: Theme.space4 }
         elevation: "none"
+        EmptyState {
+            visible: !!root.store && root.store.machines.length === 0 && (root.store.counted || root.why !== "")
+            anchors.centerIn: parent
+            width: Math.min(parent.width - 2 * Theme.space5, 440)
+            title: root.why !== "" ? "The machines cannot be read now." : "No machine is known yet."
+            text: root.why !== "" ? root.why : "They come from the inventory of StrixLAB once it is deployed."
+            action: root.why !== "" ? "Try again" : ""
+            onTriggered: root.store.loadMachines()
+        }
         Table {
             id: machines
+            visible: !!root.store && root.store.machines.length > 0
             anchors { fill: parent; margins: Theme.space3 }
             readonly property bool full: width > 760
             columns: [{ title: "Machine", role: "name", mono: true, width: 130 }, { title: "State", role: "state", width: 100 }, { title: "Network", role: "net", fill: true }]

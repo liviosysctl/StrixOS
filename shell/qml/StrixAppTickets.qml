@@ -32,11 +32,13 @@ Item {
         id: board
         visible: !root.broken
         anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: parent.bottom; topMargin: Theme.space4 }
-        TextField {
+        StrixAppAdd {
             id: field
+            store: root.store
             width: parent.width
             placeholderText: "A new ticket"
-            onAccepted: { if (text.trim() === "") return; const title = text.trim(); text = ""; root.store.create({ kind: "ticket", title: title }, made => { if (made && made.key) root.app.show(made.key) }) }
+            make: text => ({ kind: "ticket", title: text })
+            onMade: thing => { if (thing && thing.key) root.app.show(thing.key) }
         }
         Row {
             id: columns

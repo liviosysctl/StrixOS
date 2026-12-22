@@ -126,10 +126,13 @@ Scope {
     function start(part) {
         if (!root.used) root.recall()
         root.used = true
+        // Open already, but maybe on another workspace: one goes there
+        if (root.open) Hyprland.dispatch("hl.dsp.focus({ window = \"title:^Strix$\" })")
         root.open = true
         // A name nobody has opens the first part, and not silently the one from before
         if (part) root.go(root.parts.some(p => p.id === part) ? part : part === "chat" ? "glados" : "today")
     }
+    onOpenChanged: Sounds.play(root.open ? "open" : "close")
     StrixAppData { id: store; open: root.open }
 
     IpcHandler {
