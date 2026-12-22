@@ -5,6 +5,7 @@ import QtQuick
 import Quickshell
 import Strix
 import qs.widgets.parts
+import qs.widgets.read
 
 DeskWidget {
     id: widget
@@ -16,8 +17,12 @@ DeskWidget {
     readonly property var all: DesktopEntries.applications.values
     readonly property var usual: {
         const has = (e, c) => (e.categories || []).indexOf(c) >= 0, out = []
+        // Where the desktop knows a default it stands here; else the first by name, the same every time
+        const opens = { WebBrowser: "x-scheme-handler/https", FileManager: "inode/directory", Email: "x-scheme-handler/mailto", Audio: "audio/mpeg", Graphics: "image/png", Video: "video/mp4", Development: "text/plain" }
+        const can = widget.all.filter(e => !e.noDisplay && !e.runInTerminal).sort((a, b) => a.id < b.id ? -1 : 1)
         for (const c of ["WebBrowser", "TerminalEmulator", "FileManager", "Email", "InstantMessaging", "Music", "Audio", "Game", "Office", "Graphics", "Video", "Development"]) {
-            const e = widget.all.find(e => !e.noDisplay && !e.runInTerminal && has(e, c) && out.indexOf(e) < 0)
+            const first = opens[c] ? Defaults.of(opens[c]) : ""
+            const e = can.find(e => first && e.id === first && out.indexOf(e) < 0) || can.find(e => has(e, c) && out.indexOf(e) < 0)
             if (e) out.push(e)
         }
         return out
