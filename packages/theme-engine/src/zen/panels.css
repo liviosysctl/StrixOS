@@ -18,8 +18,15 @@ panel {
   --arrowpanel-menuitem-border-radius: var(--strix-radius-control) !important;
   --panel-menuitem-border-radius: var(--strix-radius-control) !important;
   --panel-menuitem-padding-block: 6px !important;
+  --panel-menuitem-padding: 6px 8px !important;
   font-family: var(--strix-font) !important;
   font-size: var(--strix-font-size) !important;
+}
+/* The compositor does not blur the page behind a panel that stays until it is answered, nor behind
+   one that Zen draws inside its window: there the plate is solid, or the page is read through it */
+panel:is([noautohide="true"], [nonnative]) {
+  --panel-background-color: var(--strix-card) !important;
+  --arrowpanel-background: var(--strix-card) !important;
 }
 /* The parts of Firefox's own elements are asked for by their attribute: ::part() is only read
    from the sheets of a page, while a rule of this one reaches into the element itself */
@@ -58,6 +65,10 @@ menuitem {
   opacity: 1 !important;
   font-size: calc(var(--strix-font-size) - 2px) !important;
 }
+:is(menu, menuitem)[_moz-menuactive]:not([disabled]) .menu-accel,
+.subviewbutton[shortcut]:not([disabled]):hover::after {
+  color: var(--strix-text) !important;
+}
 menuseparator,
 toolbarseparator {
   border-color: var(--strix-line-soft) !important;
@@ -74,6 +85,18 @@ toolbarseparator {
 }
 .subviewbutton:not([disabled]):hover {
   background-color: var(--strix-well-selected) !important;
+}
+/* What drops a list down is a control like the buttons beside it */
+panel menulist {
+  background-color: transparent !important;
+  border: 1px solid var(--strix-line-strong) !important;
+  border-radius: var(--strix-radius-control) !important;
+  color: var(--strix-text) !important;
+  font-weight: 500 !important;
+}
+panel menulist:hover {
+  background-color: var(--strix-well-hover) !important;
+  border-color: var(--strix-muted) !important;
 }
 /* The headings of a panel are names */
 .panel-header > h1,
@@ -93,6 +116,32 @@ toolbarseparator {
 .zen-raised-button:hover::before {
   background: var(--strix-well-hover) !important;
   border-color: var(--strix-muted) !important;
+}
+
+/* What a site may do: a disc of thinned ink, and a full one with a dark symbol where it is allowed */
+:is(.permission-popup-permission-icon, .permission-popup-boost-icon) {
+  color: var(--strix-text) !important;
+}
+:is(.permission-popup-permission-icon, .permission-popup-boost-icon)::before {
+  background: var(--strix-well-selected) !important;
+  opacity: 1 !important;
+}
+.permission-popup-permission-item[state="allow"] .permission-popup-permission-icon,
+.permission-popup-boost-item[state="enabled"] .permission-popup-boost-icon {
+  color: var(--strix-background) !important;
+}
+.permission-popup-permission-item[state="allow"] .permission-popup-permission-icon::before,
+.permission-popup-boost-item[state="enabled"] .permission-popup-boost-icon::before {
+  background: var(--strix-text) !important;
+}
+.zen-permission-popup-permission-state-label,
+.zen-permission-popup-boost-state-label {
+  color: var(--strix-muted) !important;
+  font-size: calc(var(--strix-font-size) - 2px) !important;
+  opacity: 1 !important;
+}
+#appMenu-zoom-controls {
+  border-radius: 0 !important;
 }
 
 /* ---- Prompts: a page asks for something ---- */

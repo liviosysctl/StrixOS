@@ -42,7 +42,7 @@ impl Default for Browser {
             font_size: 13,
             stroke: true,
             gap: 8,
-            glass: 72,
+            glass: 66,
             prefs: BTreeMap::new(),
         }
     }
@@ -143,9 +143,10 @@ impl Browser {
     }
 
     /// What the glass of a plate over a page covers (the address bar, a menu): more than the
-    /// window, since a page behind it can be white where the desktop never is
+    /// window, since a page behind it can be white where the desktop never is. With 16 points
+    /// more, muted text keeps 4.5:1 over white in every theme
     pub fn raised(&self) -> u32 {
-        (self.glass + 20).min(100)
+        (self.glass + 16).min(100)
     }
 }
 
@@ -203,7 +204,7 @@ mod tests {
         );
         assert!(browser.layer("radius = 0\ncontrol = 0").is_empty());
         assert_eq!((browser.plate(), browser.menu(), browser.mark()), (0, 0, 0));
-        assert_eq!((browser.glass, browser.raised()), (72, 92));
+        assert_eq!((browser.glass, browser.raised()), (66, 82));
         assert!(browser.layer("glass = 90").is_empty());
         assert_eq!((browser.glass, browser.raised()), (90, 100));
         assert_eq!(browser.layer("glass = 10").len(), 1);

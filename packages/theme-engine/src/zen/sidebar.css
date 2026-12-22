@@ -127,6 +127,14 @@ tab-group[split-view-group] .tab-group-container {
   font-style: italic !important;
   font-weight: 500 !important;
 }
+.zen-workspace-creation-name-wrapper {
+  background: var(--strix-field) !important;
+  outline: 1px solid var(--strix-line-strong) !important;
+  outline-offset: -1px !important;
+}
+.zen-workspace-creation-name-wrapper:focus-within {
+  outline-color: var(--strix-focus) !important;
+}
 .zen-current-workspace-indicator:hover .zen-current-workspace-indicator-name {
   color: var(--strix-text) !important;
 }

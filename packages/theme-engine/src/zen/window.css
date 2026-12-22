@@ -8,8 +8,11 @@
   --strix-glass: color-mix(in srgb, var(--strix-background) var(--strix-glass-cover), transparent);
   /* A plate over a page covers more: a page can be white, the desktop never is */
   --strix-plate: color-mix(in srgb, var(--strix-surface) var(--strix-glass-cover-raised), transparent);
+  /* What such a plate does to the page behind it, as the compositor does to the desktop: blurred
+     and dimmed, so that it reads over a white page too */
+  --strix-frost: blur(24px) brightness(0.45);
   /* A little light on the upper edge, as on glass that stands upright */
-  --strix-sheen: linear-gradient(color-mix(in srgb, var(--strix-text) 5%, transparent), transparent);
+  --strix-sheen: linear-gradient(color-mix(in srgb, var(--strix-text) 5%, transparent), transparent 48px);
   /* The mark of what is selected: a short line at the middle of its left edge */
   --strix-tick-size: 2px 16px;
 
@@ -181,6 +184,9 @@ findbar {
   --zen-compact-mode-toolbar-background: var(--strix-card) !important;
   --zen-compact-mode-toolbar-acrylic-background: var(--strix-plate) !important;
   --zen-compact-mode-toolbar-outline-color: var(--strix-line) !important;
+}
+:is(#navigator-toolbox, .zen-library-space) .zen-toolbar-background {
+  backdrop-filter: var(--strix-frost) !important;
 }
 /* The address of a link under the pointer */
 :root {

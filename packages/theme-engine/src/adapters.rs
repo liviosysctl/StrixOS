@@ -921,7 +921,7 @@ mod tests {
         ));
         assert!(chrome.contains("  --strix-tick: linear-gradient(var(--strix-accent), "));
         assert!(
-            chrome.contains("  --strix-glass-cover: 72%;\n  --strix-glass-cover-raised: 92%;\n")
+            chrome.contains("  --strix-glass-cover: 66%;\n  --strix-glass-cover-raised: 82%;\n")
         );
         assert!(
             browser
