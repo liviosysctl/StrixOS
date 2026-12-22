@@ -15,6 +15,8 @@ Item {
     property real share: NaN
     property string iconName
     property color iconColor: Theme.textMuted
+    /// Keeps the room of the sign also without one, beside lines that have it
+    property bool indented: iconName !== ""
     property color color: Theme.text
     property color valueColor: Theme.textMuted
     property string textStyle: "body"
@@ -48,7 +50,7 @@ Item {
     }
     Label {
         id: name
-        x: icon.visible ? icon.width + Theme.space2 : 0
+        x: root.indented ? icon.width + Theme.space2 : 0
         width: parent.width - x - (root.value !== "" ? end.width + Theme.space2 : 0) - (more.visible ? more.width + Theme.space2 : 0)
         height: isNaN(root.share) ? parent.height : parent.height - 4
         elide: Text.ElideRight

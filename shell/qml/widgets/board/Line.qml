@@ -13,6 +13,7 @@ Entry {
     text: row.text || ""
     detail: row.detail || ""
     iconName: row.on === true ? "check" : row.icon || ""
+    indented: iconName !== "" || row.on !== undefined
     activeFocusOnTab: true
     Keys.onReturnPressed: pressed()
     Keys.onSpacePressed: pressed()
