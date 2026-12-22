@@ -602,12 +602,13 @@ Scope {
             }
 
             // The messages are a window of their own (Notifications). While the bell has them
-            // open, a click outside them and the bar folds them back like a quick panel
+            // open, a click on the bar is none beside them
             readonly property bool messagesHere: Popups.shows("notifications", bar.modelData.name)
-            HyprlandFocusGrab {
-                windows: bar.rail ? [bar, root.messages, bar.rail] : [bar, root.messages]
-                active: bar.messagesHere
-                onCleared: Popups.leave(["notifications"], bar.modelData.name)
+            Binding {
+                target: root.messages
+                property: "beside"
+                value: bar.rail ? [bar, bar.rail] : [bar]
+                when: bar.messagesHere
             }
 
             PopupWindow {

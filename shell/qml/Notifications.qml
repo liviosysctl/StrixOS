@@ -19,6 +19,8 @@ PanelWindow {
     // what is shown: everything when the panel is open, else the fresh ones
     property var fresh: []
     readonly property var shown: Notifs.open ? Notifs.list : fresh
+    /// The bar of the screen it is open on: a click there is none beside it (Bar)
+    property var beside: []
 
     WlrLayershell.namespace: "strix-notifications"
     WlrLayershell.layer: WlrLayer.Overlay
@@ -54,13 +56,13 @@ PanelWindow {
             id: column
             width: 320
             spacing: Theme.space2
-            // The keys reach the panel while it is open (the focus grab of the bar)
+            // The keys reach the panel while it is open (the focus grab of its WayOut)
             focus: true
             Keys.onPressed: event => Popups.key(event)
-            // The bar keeps the grab: a click on the bell is no click outside
             WayOut {
                 name: "notifications"
                 open: Notifs.open
+                windows: [win].concat(win.beside)
                 first: column
                 arrows: true
                 onAsked: Popups.show("notifications", Popups.here())

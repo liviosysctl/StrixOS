@@ -15,7 +15,8 @@ import Quickshell.Hyprland
 Item {
     id: root
 
-    /// What it is called, for Front and the tests; `names` where one window shows several (the bar)
+    /// What it is called, for Front and the tests; `names` where one window shows several (the bar),
+    /// or none while there is nothing to open (no app in the tray)
     required property string name
     property var names: [root.name]
     /// The surface is open. It is set by the surface, never here: `dismissed` asks for it
@@ -104,8 +105,33 @@ Item {
     // Hyprland gives a layer the keyboard through a focus grab; a click outside ends it
     HyprlandFocusGrab {
         windows: root.windows
-        active: root.open && root.windows.length > 0
+        active: root.open && root.windows.length > 0 && !root.loose
         onCleared: if (root.open && !root.stays) root.leave()
+    }
+    // When a surface goes that had the pointer or the keys, Hyprland gives them to the window
+    // behind, grab or not: what this took the place of, once it has faded, would leave this one
+    // open and deaf. Grabbing anew brings the keys back: at once where they were here before, so no
+    // key falls into the gap. Not for ever: something may rightly have them (a region that is being
+    // chosen for a picture)
+    readonly property bool deaf: root.open && root.windows.length > 0
+        && !Window.active && !root.windows.some(w => w && w.contentItem && w.contentItem.Window.active)
+    property bool loose: false
+    property int grabs: 0
+    property bool heard: false
+    onDeafChanged: {
+        root.grabs = 0
+        if (!root.deaf) root.heard = root.open
+    }
+    Timer {
+        interval: root.heard && root.grabs === 0 ? 1 : 120 * (root.grabs + 1)
+        running: root.deaf && root.grabs < 8
+        repeat: true
+        onTriggered: {
+            root.loose = true
+            root.loose = false
+            root.heard = false
+            root.grabs++
+        }
     }
 
     // ---------------------------------------------------------------- the focus
