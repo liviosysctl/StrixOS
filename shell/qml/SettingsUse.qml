@@ -1,7 +1,7 @@
 // What fills the disk, for Settings › Storage: the disk itself, the trash, the snapshots and the
 // versions (strix-storage), and measured beside them the system in /nix/store and what the home
-// holds. Measuring reads the whole home, so it runs at the lowest priority, and not again within
-// ten minutes.
+// holds. Measuring reads the whole home, so it runs at the lowest priority, only while the page is
+// on screen, and not again within ten minutes.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -16,6 +16,8 @@ Item {
     property var home: null
     property real store: -1
     property double measured: 0
+    /// Stopped half way: what it said until then does not count
+    property bool cut: false
 
     readonly property string dir: Quickshell.env("HOME") || ""
     readonly property bool ready: root.info !== null && root.home !== null && root.store >= 0
@@ -76,12 +78,21 @@ Item {
     function emptyTrash() { empty.running = true }
 
     visible: false
-    onActiveChanged: if (active) look()
+    onActiveChanged: {
+        if (active) look()
+        else if (root.measuring) { root.cut = true; folders.running = false; system.running = false }
+    }
+    onMeasuringChanged: {
+        if (root.measuring) return
+        if (!root.cut) root.measured = Date.now()
+        root.cut = false
+        // Come back while the old one was still ending
+        if (root.active) look()
+    }
     Component.onCompleted: if (active) look()
     function look() {
         root.again()
         if (Date.now() - root.measured < 600000 || root.measuring) return
-        root.measured = Date.now()
         folders.running = true
         system.running = true
     }
@@ -97,6 +108,7 @@ Item {
         command: ["nice", "-n", "19", "du", "-xb", "-d3", "--exclude=.snapshots", root.dir]
         stdout: StdioCollector {
             onStreamFinished: {
+                if (root.cut) return
                 const found = {}
                 for (const line of text.split("\n")) {
                     const at = line.indexOf("\t")
@@ -109,6 +121,6 @@ Item {
     Process {
         id: system
         command: ["nice", "-n", "19", "nix", "path-info", "--all", "--size", "--offline"]
-        stdout: StdioCollector { onStreamFinished: root.store = text.split("\n").reduce((sum, line) => sum + (Number(line.split(/\s+/)[1]) || 0), 0) }
+        stdout: StdioCollector { onStreamFinished: if (!root.cut) root.store = text.split("\n").reduce((sum, line) => sum + (Number(line.split(/\s+/)[1]) || 0), 0) }
     }
 }
