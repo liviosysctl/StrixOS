@@ -4,12 +4,13 @@
 //! the eye in the night is awake. Nocte vigilat.
 //!
 //! Of the same owl there are a flight over the moon for large pictures, the word with the moon for
-//! the point of its i, mark and word together, the letter for the icon of the app, and the brow
-//! alone, for the lens of the desktop.
+//! the point of its i, mark and word together, the letter for the icon of the app, the brow alone,
+//! for the lens of the desktop, and the waking eye, for staying awake.
 //!
 //! Drawn are only the light and the accent, what is dark is a hole. Under the mark and the moon
 //! lies the night, a disc in the background of the theme: almost solid, so the mark keeps its
-//! night over a bright print and still belongs to the glass it stands on.
+//! night over a bright print and still belongs to the glass it stands on. What has no night under
+//! it stands on the ground of the theme and takes its text colour, `currentColor` in the drawings.
 
 use crate::theme::Variant;
 
@@ -20,7 +21,7 @@ const ACCENT: &str = "#c8102e";
 const NIGHT: f64 = 0.85;
 
 /// What `render` knows by name
-pub const NAMES: [&str; 15] = [
+pub const NAMES: [&str; 19] = [
     "mark",
     "mark-half",
     "mark-closed",
@@ -36,6 +37,10 @@ pub const NAMES: [&str; 15] = [
     "letter",
     "letter-small",
     "brow",
+    "eye",
+    "eye-off",
+    "eye-small",
+    "eye-small-off",
 ];
 
 pub struct Mark {
@@ -44,14 +49,18 @@ pub struct Mark {
     /// the moon
     night: Option<[u32; 3]>,
     /// What its picture shows: left, top, width, height. The drawings touch all four edges, but
-    /// the letter has the room around it an icon has, and the brow that of its lens
+    /// the letter and the large eye have the room around them an icon has, and the brow that of its
+    /// lens
     view: [u32; 4],
+    /// Without the accent, in the text colour alone: the switch that is off
+    quiet: bool,
 }
 
 impl Mark {
     /// The drawing `render` knows by this name. The mark has the frames in which the waking eye
     /// blinks, both eyes open (awake), and a small form with fewer and stronger parts for 40
-    /// pixels and below. The owl in flight has no moon for a busy ground, and half a moon.
+    /// pixels and below, as has the eye. The owl in flight has no moon for a busy ground, and
+    /// half a moon.
     pub fn named(name: &str) -> Option<Mark> {
         const LENS: Option<[u32; 3]> = Some([500, 500, 469]);
         const SMALL: Option<[u32; 3]> = Some([500, 500, 475]);
@@ -83,31 +92,40 @@ impl Mark {
             "letter" => (include_str!("mark/letter.svg"), None, SQUARE),
             "letter-small" => (include_str!("mark/letter-small.svg"), None, SQUARE),
             "brow" => (include_str!("mark/brow.svg"), None, [26, 26, 948, 948]),
+            "eye" | "eye-off" => (include_str!("mark/eye.svg"), None, SQUARE),
+            "eye-small" | "eye-small-off" => (include_str!("mark/eye-small.svg"), None, SQUARE),
             _ => return None,
         };
         Some(Mark {
             drawing,
             night,
             view,
+            quiet: name.ends_with("-off"),
         })
     }
 
     /// The drawing in the colours of `variant`, an `<svg>` with these attributes beside its view box
     pub fn svg(&self, variant: &Variant, attributes: &str) -> String {
-        // Light and night stay what they are in a theme that writes dark on light, too
+        // Over its night the mark stays light in a theme that writes dark on light, too
         let (text, background) = (variant.color("text"), variant.color("background"));
         let (light, night) = if text.luminance() < background.luminance() {
             (background, text)
         } else {
             (text, background)
         };
+        let accent = if self.quiet {
+            text
+        } else {
+            variant.color("accent")
+        };
         let forms = self
             .drawing
             .split_once('>')
             .map_or("", |(_, forms)| forms)
             .trim_end()
-            .replace(ACCENT, &variant.color("accent").hex())
-            .replace(LIGHT, &light.hex());
+            .replace(ACCENT, &accent.hex())
+            .replace(LIGHT, &light.hex())
+            .replace("currentColor", &text.hex());
         let night = self.night.map_or_else(String::new, |[cx, cy, r]| {
             let night = night.hex();
             format!(
@@ -140,6 +158,9 @@ mod tests {
             // Another colour would stay as it is in every theme
             let rest = drawing.replace(LIGHT, "").replace(ACCENT, "");
             assert!(!rest.contains("=\"#"), "{name}");
+            // The light of the mark needs the night under it, or a light theme swallows it
+            let mark = Mark::named(name).unwrap();
+            assert_eq!(drawing.contains(LIGHT), mark.night.is_some(), "{name}");
         }
         assert!(Mark::named("mark-tired").is_none());
     }
@@ -149,7 +170,8 @@ mod tests {
         let variant = &good().variants["dark"];
         for name in NAMES {
             let svg = Mark::named(name).unwrap().svg(variant, "");
-            let bare = ["flight-none", "word", "letter", "letter-small", "brow"].contains(&name);
+            let bare = ["flight-none", "word", "letter", "letter-small", "brow"].contains(&name)
+                || name.starts_with("eye");
             assert_eq!(svg.contains("fill-opacity=\"0.85\""), !bare, "{name}");
         }
     }
@@ -175,6 +197,14 @@ mod tests {
         let closed = Mark::named("mark-closed").unwrap().svg(&variant, "");
         assert!(!closed.contains("#546d85"));
 
+        // The eye that is on has the accent, the one that is off only the colour of the text
+        for name in ["eye", "eye-small"] {
+            let on = Mark::named(name).unwrap().svg(&variant, "");
+            assert_eq!(on.matches("#546d85").count(), 1, "{name}");
+            let off = Mark::named(&format!("{name}-off")).unwrap();
+            assert_eq!(off.svg(&variant, ""), on.replace("#546d85", "#e0e4ea"));
+        }
+
         // Dark text on a light ground: the light of the mark is still the light one
         variant
             .colors
@@ -185,5 +215,12 @@ mod tests {
         let light = Mark::named("mark").unwrap().svg(&variant, "");
         assert!(light.contains(r##"fill="#141414" fill-opacity="0.85""##));
         assert!(light.contains(r##"<path fill="#f4f1ea""##));
+
+        // The word stands on that ground without a night and is as dark as any text there
+        let word = Mark::named("word").unwrap().svg(&variant, "");
+        assert!(word.contains(r##"<path fill="#141414""##) && !word.contains("#f4f1ea"));
+        let side = Mark::named("side").unwrap().svg(&variant, "");
+        assert_eq!(side.matches(r##"fill="#f4f1ea""##).count(), 1);
+        assert_eq!(side.matches(r##"fill="#141414""##).count(), 5);
     }
 }
