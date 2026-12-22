@@ -1,12 +1,22 @@
-// The right half of the Strix window (Planner): the to-dos, open or done, with the field for a new
-// one and the line that brings back what was just ticked or deleted.
+// To-dos to work in: open or done, with the field for a new one and the line that brings back what
+// was just ticked or deleted.
+//   PlannerTodos { id: todos; app: root; width: 400; height: parent.height }
+//   StepBack { field: todos.field.field }                (Escape empties the field first)
+// It knows nothing of where the to-dos come from. `app` is any object with
+//   todoView: int             which it sets: 0 open, 1 done
+//   todos: list               those of this view, as TodoRow takes them
+//   loading, unread: bool     the list is on its way; it could not be read
+//   open: bool                the window is; closed, what was deleted is deleted for good
+//   addTodo(text), setDone(todo, done), removeTodo(todo)
+// To make something undoable `app` calls `undo.offer(...)` on this (UndoLine) in setDone and
+// removeTodo. `giveBack(text)` puts a text back into the field when it could not be saved.
 import QtQuick
 import Strix
 
 Surface {
     id: root
 
-    /// Planner: todoView, todos, error, addTodo, setDone, removeTodo
+    /// Who has the to-dos: see above
     required property var app
     readonly property alias field: entry
     readonly property alias undo: line

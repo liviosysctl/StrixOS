@@ -1,7 +1,17 @@
-// The left half of the Strix window (Planner): the month with the day that is picked, the field for
-// a new event on it, the seven days from there, and under them the event that was clicked, with the
-// way to delete it. The month takes the keys too: the arrows go to the day beside or a week on, Page
-// Up and Page Down a month, Home back to today.
+// A calendar to work in: the month with the day that is picked, the field for a new event on it, the
+// seven days from there, and under them the event that was clicked, with the way to delete it. The
+// month takes the keys too: the arrows go to the day beside or a week on, Page Up and Page Down a
+// month, Home back to today.
+//   PlannerCalendar { id: calendar; app: root; width: 480; height: parent.height }
+//   StepBack { field: calendar.field.field }             (Escape empties the field first)
+//   StepBack { when: root.picked !== null; onTaken: root.picked = null }
+// It knows nothing of where the events come from. `app` is any object with
+//   day: date, picked: var    which it sets: the day, and the event clicked (of `days`) or null
+//   now: date                 the present, for today and the line of the hour
+//   days: list                the seven days from `day` as Agenda takes them; an event also has `key`
+//                             and `span`, when it is in words
+//   addDays(date, n), addEvent(text), removeEvent(event)
+// `giveBack(text)` puts a text back into the field when it could not be saved.
 import QtQuick
 import Quickshell
 import Strix
@@ -9,7 +19,7 @@ import Strix
 Surface {
     id: root
 
-    /// Planner: day, days, now, picked, addEvent, removeEvent
+    /// Who has the events: see above
     required property var app
     readonly property alias field: entry
     /// What was typed comes back when it could not be saved

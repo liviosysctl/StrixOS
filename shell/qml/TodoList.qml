@@ -1,6 +1,12 @@
-// The to-dos one under the other, scrolling when there are more than fit (the sidebar and the Strix
-// window). Ticked or deleted with the keys, the next row takes the focus: several in a row are done
-// without going back to the list each time.
+// The to-dos one under the other, scrolling when there are more than fit. Ticked or deleted with the
+// keys, the next row takes the focus: several in a row are done without going back to the list each
+// time. The list itself changes nothing: whoever has the to-dos takes them out of `todos`.
+//   TodoList {
+//       todos: root.todos                     (each with a `key` of its own, else as TodoRow)
+//       removable: true
+//       onTicked: (todo, on) => root.setDone(todo, on)
+//       onRemoved: todo => root.remove(todo)
+//   }
 import QtQuick
 import Quickshell
 import Strix

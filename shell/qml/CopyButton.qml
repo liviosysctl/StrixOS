@@ -1,5 +1,7 @@
 // Copies a text of the shell that cannot be marked with the pointer: an answer, a note, a message. It
 // shows while the pointer or the keys are at what it copies, and turns to a check once it has.
+//   HoverHandler { id: over }
+//   CopyButton { copies: message.text; near: over.hovered }
 import QtQuick
 import Quickshell
 import Strix
