@@ -1,5 +1,5 @@
 # What every app looks like before the theme colors it: the pointer, the symbols, the fonts, dark
-# GTK and Qt, and the icon of the system. GTK and Qt apps then take the colors of the session's
+# GTK and Qt, and the icons of the distro. GTK and Qt apps then take the colors of the session's
 # theme from its files.
 {
   config,
@@ -16,12 +16,24 @@ let
   # The pointer: Bibata; the ISO keeps the one GTK brings, for its size
   cursorTheme = if cfg.live then "Adwaita" else "Bibata-Modern-Classic";
 
-  # The mark in the default theme, under the name os-release gives (LOGO=)
+  # Two icons in the colors of the default theme: the mark is that of the system, under the name
+  # os-release gives (LOGO=), the letter that of the apps of the distro, <id>-app. Up to 40
+  # pixels both are their small form.
   inherit (config.${id}.theme) logos defaultLook;
-  icon = pkgs.runCommand "${id}-icon" { } ''
-    dir=$out/share/icons/hicolor/512x512/apps
-    mkdir -p $dir
-    ln -s ${logos}/${defaultLook.theme or ""}-${defaultLook.variant or ""}.png $dir/${id}.png
+  icons = pkgs.runCommand "${id}-icons" { nativeBuildInputs = [ pkgs.librsvg ]; } ''
+    look=${logos}/${defaultLook.theme or ""}-${defaultLook.variant or ""}
+    icons=$out/share/icons/hicolor
+    for icon in ${id}:mark ${id}-app:letter; do
+      name=''${icon%:*} drawing=$look-''${icon#*:}
+      install -Dm444 $drawing.svg $icons/scalable/apps/$name.svg
+      for size in 16 22 24 32 48 64 128 256 512; do
+        dir=$icons/''${size}x$size/apps
+        mkdir -p $dir
+        svg=$drawing.svg
+        [ $size -gt 40 ] || svg=$drawing-small.svg
+        rsvg-convert -w $size -h $size -o $dir/$name.png $svg
+      done
+    done
   '';
 in
 {
@@ -84,7 +96,7 @@ in
       [
         adwaita-icon-theme
         adw-gtk3
-        icon
+        icons
       ]
       ++ lib.optionals (!cfg.live) [ bibata-cursors ];
 
