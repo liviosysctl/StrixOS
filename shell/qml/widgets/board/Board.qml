@@ -36,7 +36,7 @@ FocusScope {
     /// Widgets glide to their place only after they stood once
     property bool settled: false
     /// How much darker the glass is under a widget than the design system has it
-    readonly property real veil: 0.3
+    readonly property real veil: 0.34
 
     /// Widgets being moved or pulled right now
     property int holding: 0

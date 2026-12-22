@@ -34,6 +34,10 @@ FocusScope {
     }
     readonly property bool fits: { board.places.told; board.columns; board.rows; return chosen !== null && board.places.room(cells.w, cells.h) !== null }
 
+    /// Widgets of a larger screen that found no room on this one
+    readonly property int waiting: board.places.waiting.length
+    readonly property string lacking: waiting === 1 ? "One more has no room on this screen" : waiting + " more have no room on this screen"
+
     function put() { if (chosen && fits) board.places.place(chosen.id, cells.w, cells.h) }
 
     // Clear, not hidden, while it fades: glass that is hidden loses its picture before it is gone.
@@ -101,7 +105,7 @@ FocusScope {
             Label {
                 x: Theme.space2
                 width: parent.width - x
-                text: "Drag one onto the desktop, or choose it and press Add."
+                text: root.waiting > 0 ? root.lacking + "." : "Drag one onto the desktop, or choose it and press Add."
                 textStyle: "caption"
                 color: Theme.textMuted
                 wrapMode: Text.Wrap
@@ -220,7 +224,7 @@ FocusScope {
                 height: Theme.control
                 leftPadding: Theme.space3
                 rightPadding: Theme.space3
-                text: "Drag to move, pull an edge to size"
+                text: root.waiting > 0 ? root.lacking : "Drag to move, pull an edge to size"
                 color: Theme.textMuted
             }
             Button { variant: "primary"; text: "Done"; onClicked: root.board.done() }

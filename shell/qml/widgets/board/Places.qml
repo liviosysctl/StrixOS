@@ -19,6 +19,8 @@ QtObject {
     property var extras: ({})
     // What was last told: the owner handing the same layout back changes nothing
     property string told: ""
+    /// Entries that found no room on this screen: they are not shown, and stay in the layout
+    property var waiting: []
     /// The cells in use, as plain rectangles
     property var ground: []
 
@@ -31,7 +33,7 @@ QtObject {
     readonly property ListModel cells: ListModel {}
 
     /// Takes the layout over. What stands already stays and moves; a widget that would lie outside of
-    /// this screen (the layout is from a larger one) is shown in the next free place
+    /// this screen (the layout is from a larger one) is shown in the next free place, or waits
     function load() {
         const wanted = layout || [], ex = {}, stay = {}
         for (const e of wanted) stay[e.id] = e.type
@@ -47,14 +49,17 @@ QtObject {
             else if (at >= 0) cells.set(at, c)
             else cells.append(c)
         }
+        const late = []
         for (const c of outside) {
             c.w = Math.min(c.w, columns)
             c.h = Math.min(c.h, rows)
-            const place = room(c.w, c.h) || [Math.max(0, columns - c.w), Math.max(0, rows - c.h)]
+            const place = room(c.w, c.h)
+            if (!place) { late.push(wanted.find(e => e.id === c.wid)); continue }
             c.col = place[0]
             c.row = place[1]
             cells.append(c)
         }
+        waiting = late
         told = JSON.stringify(wanted)
         trace()
         loaded()
@@ -68,6 +73,7 @@ QtObject {
             if (ex.props && Object.keys(ex.props).length) e.props = ex.props
             out.push(e)
         }
+        for (const e of waiting) out.push(e)
         told = JSON.stringify(out)
         trace()
         changed(out)
@@ -107,7 +113,7 @@ QtObject {
         const spot = col === undefined ? room(w, h) : free(col, row, w, h, "") ? [col, row] : null
         if (!spot) return ""
         let id = type, n = 2
-        while (indexOf(id) >= 0) id = type + "-" + n++
+        while (indexOf(id) >= 0 || waiting.some(e => e.id === id)) id = type + "-" + n++
         cells.append({ wid: id, type: type, col: spot[0], row: spot[1], w: w, h: h })
         tell()
         return id
@@ -116,6 +122,12 @@ QtObject {
         const i = indexOf(id)
         if (i < 0) return
         cells.remove(i)
+        // Room for one that waits
+        waiting = waiting.filter(e => {
+            const w = Math.min(e.w || 4, columns), h = Math.min(e.h || 2, rows), spot = room(w, h)
+            if (spot) cells.append({ wid: e.id, type: e.type, col: spot[0], row: spot[1], w: w, h: h })
+            return !spot
+        })
         tell()
     }
     /// Moves or sizes a widget where its new cells are free, or changes places with one of its size
