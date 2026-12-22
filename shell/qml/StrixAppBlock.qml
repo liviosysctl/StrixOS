@@ -19,13 +19,15 @@ Item {
 
     readonly property real gap: first ? 0 : block.type === "heading" ? [0, Theme.space6, Theme.space6, Theme.space5, Theme.space4, Theme.space4, Theme.space4][block.level]
         : Theme.space3
+    /// What belongs to an item of a list stands under its words
+    readonly property real inset: block.inset ? 40 : 0
     implicitHeight: gap + (body.item ? body.item.implicitHeight : 0)
     readonly property var look: ({ link: String(Theme.accentText), code: String(Theme.surfaceRaised), mono: Theme.mono })
     function text(s) { return Markdown.html(Markdown.linked(s, root.repo, root.path), root.look) }
 
     component Words: TextEdit {
         id: words
-        width: root.width
+        width: root.width - root.inset
         readOnly: true
         selectByMouse: true
         textFormat: TextEdit.RichText
@@ -40,8 +42,9 @@ Item {
 
     Loader {
         id: body
+        x: root.inset
         y: root.gap
-        width: root.width
+        width: root.width - root.inset
         sourceComponent: ({ heading: heading, text: words, list: list, quote: quote, code: code, table: table, rule: rule, image: image })[root.block.type]
     }
     Component { id: words; Words { text: root.text(root.block.text) } }
