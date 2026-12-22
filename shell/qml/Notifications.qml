@@ -180,7 +180,15 @@ PanelWindow {
                     }
                     onDismissed: {
                         if (atShot && !activeFocus) return
-                        if (usual && !atCross && !activeFocus) usual.invoke()
+                        if (usual && !atCross && !activeFocus) {
+                            // It goes with that, and this with it, unless it asks to stay
+                            const stays = modelData.resident
+                            usual.invoke()
+                            if (!stays) return
+                        }
+                        // A message of the staff is answered in the Strix app, where it waits for that
+                        else if (staff !== "" && buttons.length === 0 && !atCross && !activeFocus)
+                            Quickshell.execDetached(["qs", "-c", "strix", "ipc", "call", "app", "open", "today"])
                         if (Notifs.open || modelData.urgency === NotificationUrgency.Critical) note.leave(() => modelData.dismiss())
                         else note.leave(() => win.fresh = win.fresh.filter(n => n !== modelData))
                     }
