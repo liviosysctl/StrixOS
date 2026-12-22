@@ -125,7 +125,10 @@ Scope {
             root.browse(input.text)
         } else if (root.answer && root.selected === -1) {
             // fend marks a rounded value; the number is what is wanted in the clipboard
-            Quickshell.execDetached(["wl-copy", root.answer.value.replace(/^approx\. /, "")])
+            const value = root.answer.value.replace(/^approx\. /, "")
+            Quickshell.execDetached(["wl-copy", "--", value])
+            Sounds.play("copy")
+            Pill.say("clipboard", "Copied " + value)
             root.open = false
         } else {
             root.activate(root.results[root.selected])

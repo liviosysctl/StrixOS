@@ -68,6 +68,7 @@ Scope {
         const x = Theme.plateOf(album, plate)
         root.applying = true
         const after = s => {
+            Sounds.play("theme")
             root.take(s)
             root.applying = false
             root.open = false
@@ -96,13 +97,13 @@ Scope {
             if (album) root.apply(album, id, from)
             else {
                 root.applying = false
-                service.call("set", { theme: id }, s => root.take(s))
+                service.call("set", { theme: id }, s => { Sounds.play("theme"); root.take(s) })
             }
         }
     }
 
     function variant(kind) {
-        service.call("variant", { variant: kind }, s => root.take(s))
+        service.call("variant", { variant: kind }, s => { Sounds.play("theme"); root.take(s) })
     }
 
     function keep(on) {
@@ -115,6 +116,7 @@ Scope {
         onEvent: (name, data) => { if (name === "changed") root.take(data) }
         onFailed: (method, message) => {
             root.error = message
+            if (root.applying) Sounds.play("error")
             root.applying = false
             console.warn("Strix theme: " + method + ": " + message)
         }
@@ -136,10 +138,15 @@ Scope {
     IpcHandler {
         target: "theme"
         function picker(): void { if (root.open) root.open = false; else root.show() }
-        function keep(): void { root.keep(!(root.state && root.state.keep)) }
+        function keep(): void {
+            const on = !(root.state && root.state.keep)
+            root.keep(on)
+            Sounds.switched(on)
+            Pill.say("pin", on ? "This plate stays" : "The plates change again")
+        }
         function variant(): void { root.variant(root.state && root.state.variant === "light" ? "dark" : "light") }
         function set(id: string): void { root.choose(id, null) }
-        function next(): void { service.call("next", {}, s => root.take(s)) }
+        function next(): void { service.call("next", {}, s => { Sounds.play("theme"); root.take(s) }) }
         function isOpen(): bool { return root.open }
         function current(): string { return root.state ? root.state.theme : "" }
         function kept(): bool { return !!(root.state && root.state.keep) }
@@ -222,7 +229,7 @@ Scope {
                 kept: !!(root.state && root.state.keep)
                 nextIn: root.remaining
                 onApplied: (album, plate, from) => root.apply(album, plate, from)
-                onKeptToggled: kept => root.keep(kept)
+                onKeptToggled: kept => { Sounds.switched(kept); root.keep(kept) }
                 onVariantChosen: kind => root.variant(kind)
                 onClosed: root.open = false
             }

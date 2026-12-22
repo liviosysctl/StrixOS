@@ -27,7 +27,10 @@ Scope {
         { title: "Fixed", lines: root.news.fixed || [] }
     ].filter(g => g.lines.length > 0) : []
 
-    function show() { if (root.groups.length > 0) root.open = true }
+    function show() {
+        if (root.groups.length > 0) root.open = true
+        else Pill.say("file", "Nothing to tell about the last update")
+    }
     function close() {
         root.open = false
         if (root.news && root.seen !== root.news.to) {
@@ -41,7 +44,8 @@ Scope {
         if (root.seenRead && root.news && root.news.to !== root.seen && root.groups.length > 0) arrive.restart()
     }
 
-    Timer { id: arrive; interval: 2500; onTriggered: root.show() }
+    // By itself it comes once an update is through, and sounds like something that is done
+    Timer { id: arrive; interval: 2500; onTriggered: { Sounds.play("done"); root.show() } }
 
     IpcHandler {
         target: "news"
