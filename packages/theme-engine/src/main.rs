@@ -64,8 +64,8 @@ Build and boot:
                           for rsvg-convert, the box pieces, theme.txt)
   draw plymouth OUT THEME --themes DIR --id ID --name NAME --script FILE
                           Write the pieces of a Plymouth theme into OUT
-                          (wordmark.svg for rsvg-convert, accent.png, ID.script,
-                          ID.plymouth)
+                          (accent.png, ID.script, ID.plymouth); its pictures are
+                          drawn with render
   boot-select             In the initrd: pick the boot splash of the stored theme
   cursor THEME SOURCE TARGET --themes DIR --name NAME
                           Write the Xcursor theme SOURCE (Bibata) into TARGET in the
