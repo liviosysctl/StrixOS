@@ -21,6 +21,7 @@ Stage {
     function confirm(question, done) {
         dialogs.question = question
         dialogs.done = done
+        dialogs.from = rest.Window.activeFocusItem
         dialogs.active = true
         dialogs.item.open()
     }
@@ -143,6 +144,15 @@ Stage {
         id: dialogs
         property var question: ({})
         property var done: null
+        /// What had the focus when it asked: it gets it back, if it is still there
+        property Item from: null
+        function leave() {
+            const to = dialogs.from && dialogs.from !== rest && dialogs.from.visible && dialogs.from.enabled ? dialogs.from : rest
+            dialogs.from = null
+            // The popup gave the focus back itself, without the ring: only a new focus shows it
+            rest.forceActiveFocus()
+            to.forceActiveFocus(Qt.TabFocusReason)
+        }
         active: false
         sourceComponent: SettingsQuestion {
             title: dialogs.question.title || ""
@@ -150,7 +160,7 @@ Stage {
             acceptText: dialogs.question.accept || ""
             danger: true
             onAccepted: if (dialogs.done) dialogs.done()
-            onClosed: rest.forceActiveFocus()
+            onClosed: Qt.callLater(dialogs.leave)
         }
     }
 }

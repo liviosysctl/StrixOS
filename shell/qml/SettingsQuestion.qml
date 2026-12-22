@@ -14,4 +14,15 @@ Dialog {
         const way = contentItem.nextItemInFocusChain(true)
         if (way) way.forceActiveFocus(Qt.TabFocusReason)
     }
+
+    // Buttons take only Space by themselves
+    Component.onCompleted: {
+        const press = event => {
+            const at = contentItem.Window.activeFocusItem
+            if (at && typeof at.click === "function") at.click()
+            event.accepted = true
+        }
+        contentItem.Keys.returnPressed.connect(press)
+        contentItem.Keys.enterPressed.connect(press)
+    }
 }
