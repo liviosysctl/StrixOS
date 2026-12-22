@@ -116,7 +116,8 @@ Node {
         property real u: 0
         property real v: 0
         onSeatChanged: if (seat) { u = seat.u + 0.5; v = seat.v + 0.5 }
-        property real on: seat ? 1 : 0
+        // (not while the machine is on its way through the floor: there is nothing to light up)
+        property real on: seat && !machines.away[seat.short] ? 1 : 0
         Behavior on on { NumberAnimation { duration: 140; easing.type: Easing.OutQuad } }
         visible: on > 0.01
         position: Qt.vector3d(u * machines.s, 0, v * machines.s)

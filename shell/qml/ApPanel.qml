@@ -17,6 +17,8 @@ Item {
     property rect box
     property rect room
     signal closed()
+    /// Something opened that is a window of its own: the sheet makes way
+    signal windowed()
 
     readonly property bool open: name !== ""
     /// What it shows stays while it fades
@@ -81,8 +83,8 @@ Item {
     function choose(e) {
         if (!able(e)) return
         ApStage.sound("press")
-        if (e.id === "shell") { ApInstances.shell(shown); panel.closed() }
-        else if (e.id === "web") { ApInstances.web(shown); panel.closed() }
+        if (e.id === "shell") { ApInstances.shell(shown); panel.windowed() }
+        else if (e.id === "web") { ApInstances.web(shown); panel.windowed() }
         else if (e.id === "log") { page = "log"; ApInstances.log(shown) }
         else if (e.id === "snapshots") page = "snapshots"
         else if (e.asks) ask(e.id, "")

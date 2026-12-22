@@ -428,6 +428,7 @@ Item {
         }
         room: Qt.rect(sheet.grid.left, sheet.grid.top, sheet.grid.width, sheet.grid.height)
         onClosed: { name = ""; sheet.forceActiveFocus() }
+        onWindowed: { name = ""; sheet.closeRequested() }
     }
     Connections {
         target: sheet.ap
@@ -436,7 +437,7 @@ Item {
         function onEditingChanged() { if (sheet.ap.editing) control.name = "" }
     }
     // What was done shows in the building as soon as the hub knows it
-    Connections { target: ApInstances; function onDone(what, name, error) { if (error === "") sheet.ap.load() } }
+    Connections { target: ApInstances; function onDone(what, name, error) { if (error === "" && sheet.ap.asks) sheet.ap.load() } }
 
     // What is spoken, written while it is spoken: across the foot of the slide, over everything
     ApCaption {

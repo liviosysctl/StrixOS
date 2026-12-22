@@ -55,7 +55,8 @@ pub fn run(call: &Call, args: &[String]) -> Result<ExitCode, String> {
                     &format!("--class={}.instance", call.id),
                     &format!("--title={}", text(&at, "name")),
                     "-e",
-                    "incus",
+                    // The terminal gets the PATH of the session, where the client need not be
+                    &whole("incus"),
                     "exec",
                     &address(&at),
                     "--",
@@ -76,6 +77,17 @@ pub fn run(call: &Call, args: &[String]) -> Result<ExitCode, String> {
             call.id
         )),
     }
+}
+
+/// A program with its path, as this command finds it
+fn whole(program: &str) -> String {
+    std::env::var_os("PATH")
+        .and_then(|path| {
+            std::env::split_paths(&path)
+                .map(|folder| folder.join(program))
+                .find(|file| file.is_file())
+        })
+        .map_or_else(|| program.to_string(), |file| file.display().to_string())
 }
 
 /// The answer to something that changes an instance

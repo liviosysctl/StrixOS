@@ -160,6 +160,15 @@ hl.window_rule({
 })
 
 hl.window_rule({
+    -- A terminal inside a container (strix-instances, from its panel in Aperture)
+    name = "instance",
+    match = { class = "^strix\\.instance$" },
+    float = true,
+    center = true,
+    size = "monitor_w*0.7 monitor_h*0.75",
+})
+
+hl.window_rule({
     -- What an app opens to ask something floats in the middle instead of taking a tile
     name = "dialogs",
     match = { modal = true },
