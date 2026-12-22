@@ -1,7 +1,7 @@
 // The clock on the picture, beside the god (Settings › Themes: Clock on the desktop): the time
 // large in the serif of the titles, the date under it and, while something plays on a screen
 // without windows, its title over the bars of the sound. It sits on the right, where the plates
-// of the gods are dark and empty.
+// of the gods are dark and empty. Where a widget is put over it, it steps aside.
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
@@ -24,33 +24,48 @@ Item {
 
     visible: Desktop.clock
 
+    /// A widget lies on this part of the plate
+    function covered(x, y, w, h) {
+        return (DeskBoard.ground[root.screen.name] || []).some(r => x < r.x + r.w && r.x < x + w && y < r.y + r.h && r.y < y + h)
+    }
+    component Aside: Behavior { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+
     SystemClock { id: clock; precision: SystemClock.Minutes }
 
     Column {
+        id: all
         anchors { right: parent.right; rightMargin: Theme.space8 * 2; verticalCenter: parent.verticalCenter; verticalCenterOffset: parent.height * 0.08 }
         spacing: Theme.space1
 
-        // The minutes roll when they change, as every figure of Strix
-        Ticker {
+        Column {
+            id: time
             anchors.right: parent.right
-            textStyle: "display"
-            color: Theme.text
-            opacity: 0.92
-            text: Qt.formatDateTime(clock.date, "HH:mm")
-        }
-        Label {
-            anchors.right: parent.right
-            textStyle: "subtitle"
-            color: Theme.textMuted
-            text: Qt.formatDateTime(clock.date, "dddd, d MMMM")
-        }
-        // A day the lab remembers, twice a year
-        Label {
-            anchors.right: parent.right
-            visible: Egg.occasion !== ""
-            textStyle: "caption"
-            color: Theme.textMuted
-            text: Egg.occasion
+            spacing: Theme.space1
+            opacity: root.covered(all.x + x, all.y + y, width, height) ? 0 : 1
+            Aside on opacity {}
+
+            // The minutes roll when they change, as every figure of Strix
+            Ticker {
+                anchors.right: parent.right
+                textStyle: "display"
+                color: Theme.text
+                opacity: 0.92
+                text: Qt.formatDateTime(clock.date, "HH:mm")
+            }
+            Label {
+                anchors.right: parent.right
+                textStyle: "subtitle"
+                color: Theme.textMuted
+                text: Qt.formatDateTime(clock.date, "dddd, d MMMM")
+            }
+            // A day the lab remembers, twice a year
+            Label {
+                anchors.right: parent.right
+                visible: Egg.occasion !== ""
+                textStyle: "caption"
+                color: Theme.textMuted
+                text: Egg.occasion
+            }
         }
 
         // What is playing: it comes and goes with the music
@@ -61,7 +76,9 @@ Item {
             width: 360
             property real shown: root.player ? 1 : 0
             height: (Theme.space5 + bars.height + Theme.space2 + track.implicitHeight) * shown
-            opacity: shown
+            opacity: shown * aside
+            property real aside: root.covered(all.x + x, all.y + y, width, height) ? 0 : 1
+            Aside on aside {}
             clip: true
             Behavior on shown { NumberAnimation { duration: Theme.durSlow; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 
