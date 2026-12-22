@@ -48,10 +48,12 @@ Build and boot:
   render KIND THEME [--themes DIR]
                           Print what an adapter needs: tokens, plymouth,
                           palette, hyprland, ghostty, btop, gtk3, gtk4, mpv, lazygit
-                          (gtk.css of GTK apps, Files among them), mark (SVG),
-                          mark-half and mark-closed (the frames of a blink),
-                          mark-small and mark-small-closed (for 40 pixels and below),
-                          mark-flight (the owl over the moon, for large pictures)
+                          (gtk.css of GTK apps, Files among them), or an SVG:
+                          mark, mark-half, mark-closed, mark-awake (its states),
+                          mark-small, mark-small-closed (for 40 pixels and below),
+                          flight, flight-half, flight-none (large pictures), word,
+                          side, stacked (mark and word), letter, letter-small (the
+                          icon of the app), brow (for the lens)
   complete DIR --base BASE [--wallpaper FILE]
                           Fill in what the theme in DIR leaves out from the theme
                           in BASE and write it back as a full theme.toml; without
@@ -776,7 +778,8 @@ fn render(config: &Config, kind: &str, text: &str, themes: Option<&Path>) -> Res
             .map(|mark| mark.svg(variant, ""))
             .ok_or_else(|| {
                 format!(
-                    "unknown kind \"{other}\" (known: tokens, plymouth, palette, hyprland, ghostty, btop, gtk3, gtk4, mpv, lazygit, mark, mark-half, mark-closed, mark-small, mark-small-closed, mark-flight)"
+                    "unknown kind \"{other}\" (known: tokens, plymouth, palette, hyprland, ghostty, btop, gtk3, gtk4, mpv, lazygit, {})",
+                    mark::NAMES.join(", ")
                 )
             })?,
     };
