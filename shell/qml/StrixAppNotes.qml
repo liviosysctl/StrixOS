@@ -9,6 +9,8 @@ Item {
 
     property var app
     property bool shown: false
+    /// What Page Up and Page Down turn
+    readonly property Item scroller: flick
     readonly property var store: app ? app.store : null
     /// It is seen and knows where to ask
     readonly property bool live: shown && store !== null
@@ -60,6 +62,7 @@ Item {
                     tint: root.app.item === modelData.key || over.hovered ? Theme.surfaceRaised : Theme.surface
                     HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: root.app.show(card.modelData.key) }
+                    StrixAppFocus { name: card.modelData.title; radius: Theme.radiusLg; onPressed: root.app.show(card.modelData.key) }
                     Label { id: name; x: Theme.space4; y: Theme.space3; width: parent.width - 2 * x; textStyle: "heading"; elide: Text.ElideRight; maximumLineCount: 2; wrapMode: Text.WordWrap; text: card.modelData.title }
                     Label {
                         anchors { left: name.left; right: name.right; top: name.bottom; bottom: foot.top; topMargin: Theme.space1; bottomMargin: Theme.space2 }

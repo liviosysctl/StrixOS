@@ -9,6 +9,8 @@ Item {
 
     property var app
     property bool shown: false
+    /// What Page Up and Page Down turn
+    readonly property Item scroller: flick
     readonly property var store: app ? app.store : null
     property int view: 0
     property string list: ""
@@ -79,7 +81,7 @@ Item {
             boundsBehavior: Flickable.StopAtBounds
             Column {
                 id: groups
-                width: Math.min(flick.width, 820)
+                width: flick.width
                 spacing: Theme.space4
                 Label { visible: root.groups.length === 0 || root.all.length === 0; color: Theme.textMuted; text: root.view === 1 ? "Nothing done yet." : "Nothing open. Enjoy it." }
                 Repeater {

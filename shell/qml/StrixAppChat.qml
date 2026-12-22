@@ -9,6 +9,8 @@ Item {
 
     property var app
     property bool shown: false
+    /// What Page Up and Page Down turn
+    readonly property Item scroller: flick
     readonly property var store: app ? app.store : null
     property var talks: []
     property string talk: ""
@@ -19,7 +21,7 @@ Item {
 
     /// It is seen and knows where to ask
     readonly property bool live: shown && store !== null
-    onLiveChanged: if (live) { load(); field.field.forceActiveFocus() }
+    onLiveChanged: if (live) { load(); if (!app.walking) field.field.forceActiveFocus() }
     function load() { root.store.call("conversations", {}, r => root.talks = r || []) }
     function open(id) {
         root.talk = id
@@ -75,6 +77,8 @@ Item {
         inset: Theme.space2
         Button { id: add; x: list.inset; y: list.inset; width: parent.width - 2 * x; iconName: "plus"; text: "New conversation"; onClicked: root.fresh() }
         ListView {
+            // The arrows go from row to row by the window (StrixAppWindow)
+            keyNavigationEnabled: false
             anchors { left: parent.left; right: parent.right; top: add.bottom; bottom: parent.bottom; margins: list.inset }
             clip: true
             boundsBehavior: Flickable.StopAtBounds
@@ -95,7 +99,7 @@ Item {
             boundsBehavior: Flickable.StopAtBounds
             Column {
                 id: talk
-                width: Math.min(flick.width, 760)
+                width: Math.min(flick.width, 680)
                 x: (flick.width - width) / 2
                 spacing: Theme.space4
                 Column {

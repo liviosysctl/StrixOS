@@ -49,13 +49,18 @@ Item {
                 return { key: m.key, name: (m.data || {}).name || m.title, state: root.store.health(m), net: (m.data || {}).vlan || "", address: (m.data || {}).address || "",
                     cpu: pc(w.cpu), cpuN: w.cpu || 0, mem: pc(w.memory), memN: w.memory || 0, disk: pc(w.disk), diskN: w.disk || 0, up: !w.uptime ? "" : d > 0 ? d + " d" : Math.round(w.uptime / 3600) + " h", upN: w.uptime || 0 }
             })
+            activeFocusOnTab: true
+            onActiveFocusChanged: if (activeFocus && currentIndex < 0) currentIndex = 0
+            Keys.onDownPressed: event => { if (currentIndex < rows.length - 1) currentIndex++; else event.accepted = false }
+            Keys.onUpPressed: event => { if (currentIndex > 0) currentIndex--; else event.accepted = false }
+            Keys.onReturnPressed: if (current) activated(current)
             /// The row of the thing that is open beside the list
             function sync() { currentIndex = rows.findIndex(r => r.key === root.app.item) }
             onRowsChanged: Qt.callLater(sync)
             Connections { target: root.app || null; function onItemChanged() { Qt.callLater(machines.sync) } }
             // A row that is picked opens; one the list picks by itself does not
             HoverHandler { id: near }
-            onCurrentChanged: if (current && (near.hovered || activeFocus)) Qt.callLater(root.app.show, current.key)
+            onCurrentChanged: if (current && near.hovered) Qt.callLater(root.app.show, current.key)
         }
     }
 
@@ -73,6 +78,8 @@ Item {
             elevation: "none"
             inset: Theme.space2
             ListView {
+                // The arrows go from row to row by the window (StrixAppWindow)
+                keyNavigationEnabled: false
                 anchors { fill: parent; margins: repos.inset }
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
@@ -148,6 +155,8 @@ Item {
         anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: parent.bottom; topMargin: Theme.space4 }
         elevation: "none"
         ListView {
+            // The arrows go from row to row by the window (StrixAppWindow)
+            keyNavigationEnabled: false
             anchors { fill: parent; margins: Theme.space4 }
             clip: true
             boundsBehavior: Flickable.StopAtBounds

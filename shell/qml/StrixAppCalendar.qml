@@ -9,6 +9,8 @@ Item {
 
     property var app
     property bool shown: false
+    /// What Page Up and Page Down turn
+    readonly property Item scroller: view === 0 ? hours : null
     readonly property var store: app ? app.store : null
     property int view: 0
     property date day: new Date()
@@ -191,6 +193,7 @@ Item {
         Rectangle { width: 3; height: parent.height; radius: 1; color: mark.ink }
         HoverHandler { id: lit; cursorShape: Qt.PointingHandCursor }
         TapHandler { gesturePolicy: TapHandler.WithinBounds; onTapped: root.app.show(mark.event.key) }
+        StrixAppFocus { name: mark.event ? mark.event.title : ""; radius: Theme.radiusSm; onPressed: root.app.show(mark.event.key) }
         Column {
             x: 9
             y: mark.tall && mark.height > 30 ? 4 : (mark.height - name.height) / 2

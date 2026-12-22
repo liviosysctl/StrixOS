@@ -1,9 +1,12 @@
 // What stands in the window of the Strix app (StrixApp): the parts at the left, the one that is open
 // beside them, and at the right the thing that is open (StrixAppItem). Without the assistant or
 // without a sign-in it says so instead, with what can be done.
-// Keys: Ctrl K searches, Ctrl 1 to 8 goes to a part, Alt Left goes back, Escape closes what is open
-// beside the part.
+// Keys: Ctrl K or typing searches, Ctrl 1 to 8 goes to a part, Alt Left goes back. Up and Down walk
+// along the parts, Right goes into the one that is open and on to the thing beside it, Left back;
+// Return presses, Page Up and Page Down turn the page. Escape goes one step back at a time: the
+// search, the field one types into, the thing beside the part, at last the window.
 import QtQuick
+import QtQuick.Window
 import Strix
 
 Stage {
@@ -17,73 +20,179 @@ Stage {
     /// The thing covers the part where both have no room beside each other
     readonly property bool over: body.width - Theme.space3 < 860
 
-    StrixAppSide { id: side; app: root.app; narrow: root.narrow; x: Theme.space3; y: Theme.space3; height: root.height - 2 * Theme.space3; onSearched: search.show("") }
+    readonly property Item at: Window.activeFocusItem
+    onAtChanged: if (at && at.visualFocus) keys.reveal(at)
+    /// The part that is open, as it is on the screen
+    function current() {
+        const slot = slots.itemAt(root.app.parts.findIndex(p => p.id === root.app.part))
+        return slot ? slot.item : null
+    }
+    /// The keys belong to the list of the parts again; GLaDOS's part takes them itself, to type
+    function land() { if (root.app.part !== "glados" || root.app.walking || !root.ready) rest.forceActiveFocus() }
+    Component.onCompleted: root.land()
+    Connections {
+        target: root.app
+        function onPartChanged() { root.land() }
+        function onOpenChanged() { if (root.app.open) root.land() }
+    }
 
-    Item {
-        id: body
-        anchors { left: side.right; right: parent.right; top: parent.top; bottom: parent.bottom; leftMargin: Theme.space3; rightMargin: Theme.space3; topMargin: Theme.space3; bottomMargin: Theme.space3 }
+    FocusScope {
+        id: keys
+        anchors.fill: parent
+        focus: true
 
-        // The part that is open. It stays while one goes back and forth, so it is made once
+        // Holds the focus while nothing in the window has it
+        Item { id: rest; focus: true }
+
+        /// What had the focus in the part before one went on to the thing beside it
+        property Item before: null
+        function inside(item, within) {
+            for (let p = item; p; p = p.parent) if (p === within) return true
+            return false
+        }
+        function first(within) {
+            const item = within.nextItemInFocusChain(true)
+            if (item && keys.inside(item, within)) item.forceActiveFocus(Qt.TabFocusReason)
+        }
+        function step(forward) {
+            const item = root.at.nextItemInFocusChain(forward)
+            // The first and the last are the ends
+            if (item && keys.inside(item, body)) item.forceActiveFocus(forward ? Qt.TabFocusReason : Qt.BacktabFocusReason)
+        }
+        function walk(by) {
+            const n = root.app.parts.findIndex(p => p.id === root.app.part) + by
+            if (n < 0 || n >= root.app.parts.length) return
+            root.app.walking = true
+            root.app.go(root.app.parts[n].id)
+            rest.forceActiveFocus()
+            root.app.walking = false
+        }
+        /// What the keyboard reaches is scrolled to
+        function reveal(item) {
+            for (let p = item.parent; p; p = p.parent) {
+                if (p.contentItem === undefined || p.contentY === undefined) continue
+                const y = item.mapToItem(p.contentItem, 0, 0).y, air = Theme.space3
+                if (y - air < p.contentY) p.contentY = Math.max(p.originY, y - air)
+                else if (y + item.height + air > p.contentY + p.height) p.contentY = Math.max(p.originY, Math.min(p.originY + p.contentHeight - p.height, y + item.height + air - p.height))
+                return
+            }
+        }
+        /// Turns the part by a part of its height; `to` "start" or "end" goes all the way
+        function turn(by, to) {
+            const part = root.current(), page = part ? part.scroller || null : null
+            if (!page) return
+            const end = Math.max(page.originY, page.originY + page.contentHeight - page.height)
+            turning.stop()
+            turning.target = page
+            turning.to = to === "start" ? page.originY : to === "end" ? end : Math.max(page.originY, Math.min(end, page.contentY + by * page.height))
+            turning.start()
+        }
+        NumberAnimation { id: turning; property: "contentY"; duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+
+        Keys.onPressed: event => {
+            const plain = !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)), at = root.at
+            const inThing = !!at && keys.inside(at, beside), inPage = !!at && keys.inside(at, body)
+            const types = inPage && at.cursorPosition !== undefined && !at.readOnly
+            event.accepted = true
+            if (event.key === Qt.Key_Escape) {
+                if (types) rest.forceActiveFocus()
+                else if (root.app.item !== "") root.app.item = ""
+                else root.app.open = false
+            } else if (event.key === Qt.Key_W && event.modifiers === Qt.ControlModifier) root.app.open = false
+            else if (event.key === Qt.Key_Down && plain) { if (inPage) keys.step(true); else keys.walk(1) }
+            else if (event.key === Qt.Key_Up && plain) { if (inPage) keys.step(false); else keys.walk(-1) }
+            else if (event.key === Qt.Key_Right && plain && !inPage) keys.first(body)
+            else if (event.key === Qt.Key_Right && plain && !inThing && beside.visible) { keys.before = at; keys.first(beside) }
+            else if (event.key === Qt.Key_Left && plain && inThing && keys.before && keys.before.visible) keys.before.forceActiveFocus(Qt.BacktabFocusReason)
+            else if (event.key === Qt.Key_Left && plain && inPage) rest.forceActiveFocus()
+            else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && plain && at && typeof at.click === "function") at.click()
+            else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && plain && !inPage) keys.first(body)
+            else if (event.key === Qt.Key_PageDown) keys.turn(0.9)
+            else if (event.key === Qt.Key_PageUp) keys.turn(-0.9)
+            else if (event.key === Qt.Key_Home && !types) keys.turn(0, "start")
+            else if (event.key === Qt.Key_End && !types) keys.turn(0, "end")
+            else if (plain && !types && root.ready && event.text.length === 1 && event.text > " ") search.show(event.text)
+            else event.accepted = false
+        }
+
+        StrixAppSide { id: side; app: root.app; narrow: root.narrow; x: Theme.space3; y: Theme.space3; height: root.height - 2 * Theme.space3; onSearched: search.show("") }
+
         Item {
-            id: stage
-            visible: root.ready
-            height: parent.height
-            width: parent.width - (beside.visible && !root.over ? beside.width + Theme.space3 : 0)
-            Repeater {
-                model: root.app.parts
-                Loader {
-                    id: slot
-                    required property var modelData
-                    readonly property bool shown: root.app.part === modelData.id
-                    property bool made: false
-                    onShownChanged: if (shown) { made = true; enter.restart() }
-                    Component.onCompleted: if (shown) made = true
-                    anchors.fill: parent
-                    active: made && root.ready
-                    visible: shown
-                    source: Qt.resolvedUrl("StrixApp" + ({ today: "Today", glados: "Chat", todos: "Todos", calendar: "Calendar", tickets: "Tickets", notes: "Notes", docs: "Docs", homelab: "Homelab" })[modelData.id] + ".qml")
-                    onLoaded: item.app = root.app
-                    Binding { target: slot.item; property: "shown"; value: slot.shown && root.app.open; when: slot.status === Loader.Ready }
-                    transform: Translate { id: shift }
-                    ParallelAnimation {
-                        id: enter
-                        NumberAnimation { target: shift; property: "y"; from: Theme.space3; to: 0; duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
-                        NumberAnimation { target: slot; property: "opacity"; from: 0; to: 1; duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+            id: body
+            anchors { left: side.right; right: parent.right; top: parent.top; bottom: parent.bottom; leftMargin: Theme.space3; rightMargin: Theme.space3; topMargin: Theme.space3; bottomMargin: Theme.space3 }
+
+            // The part that is open. It stays while one goes back and forth, so it is made once
+            Item {
+                id: stage
+                visible: root.ready
+                height: parent.height
+                width: parent.width - (beside.visible && !root.over ? beside.width + Theme.space3 : 0)
+                Repeater {
+                    id: slots
+                    model: root.app.parts
+                    Loader {
+                        id: slot
+                        required property var modelData
+                        readonly property bool shown: root.app.part === modelData.id
+                        property bool made: false
+                        onShownChanged: if (shown) { made = true; enter.restart() }
+                        Component.onCompleted: if (shown) made = true
+                        // On a wide window it stands in the middle, and what belongs together stays together
+                        x: Math.round((stage.width - width) / 2)
+                        width: Math.min(stage.width, modelData.wide)
+                        height: stage.height
+                        active: made && root.ready
+                        visible: shown
+                        source: Qt.resolvedUrl("StrixApp" + ({ today: "Today", glados: "Chat", todos: "Todos", calendar: "Calendar", tickets: "Tickets", notes: "Notes", docs: "Docs", homelab: "Homelab" })[modelData.id] + ".qml")
+                        onLoaded: item.app = root.app
+                        Binding { target: slot.item; property: "shown"; value: slot.shown && root.app.open; when: slot.status === Loader.Ready }
+                        transform: Translate { id: shift }
+                        ParallelAnimation {
+                            id: enter
+                            NumberAnimation { target: shift; property: "y"; from: Theme.space3; to: 0; duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+                            NumberAnimation { target: slot; property: "opacity"; from: 0; to: 1; duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+                        }
                     }
                 }
             }
+
+            // Over the part it stands on the ground of the window, or the part would show through
+            Rectangle { visible: beside.visible && root.over; anchors.fill: beside; radius: beside.radius; color: Theme.background }
+            StrixAppItem {
+                id: beside
+                app: root.app
+                visible: root.ready && root.app.item !== ""
+                anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
+                width: root.over ? Math.min(parent.width, 520) : Math.max(360, Math.min(460, parent.width * 0.34))
+            }
+
+            // ------------------------------------------------------------------ Not there yet
+            EmptyState {
+                visible: !root.ready && (root.store.status !== null || !root.store.there)
+                anchors.centerIn: parent
+                width: Math.min(parent.width - 2 * Theme.space5, 480)
+                title: !root.store.there ? "The assistant of this computer is not running."
+                    : root.store.login ? "Confirm " + root.store.login.code + " in the browser." : "Not signed in to the homelab."
+                text: !root.store.there ? "It holds the sign-in and speaks with the homelab. Started, this window fills by itself."
+                    : root.store.login ? "The page of the sign-in is open; this window follows once you confirmed." : "Sign in once; this computer keeps the sign-in."
+                action: !root.store.there ? "Start it" : root.store.login ? "" : "Sign in"
+                onTriggered: if (!root.store.there) root.store.wake(); else root.store.signIn()
+            }
         }
 
-        // Over the part it stands on the ground of the window, or the part would show through
-        Rectangle { visible: beside.visible && root.over; anchors.fill: beside; radius: beside.radius; color: Theme.background }
-        StrixAppItem {
-            id: beside
-            app: root.app
-            visible: root.ready && root.app.item !== ""
-            anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
-            width: root.over ? Math.min(parent.width, 520) : Math.max(360, Math.min(460, parent.width * 0.34))
-        }
-
-        // ------------------------------------------------------------------ Not there yet
-        EmptyState {
-            visible: !root.ready && (root.store.status !== null || !root.store.there)
-            anchors.centerIn: parent
-            width: Math.min(parent.width - 2 * Theme.space5, 480)
-            title: !root.store.there ? "The assistant of this computer is not running."
-                : root.store.login ? "Confirm " + root.store.login.code + " in the browser." : "Not signed in to the homelab."
-            text: !root.store.there ? "It holds the sign-in and speaks with the homelab. Started, this window fills by itself."
-                : root.store.login ? "The page of the sign-in is open; this window follows once you confirmed." : "Sign in once; this computer keeps the sign-in."
-            action: !root.store.there ? "Start it" : root.store.login ? "" : "Sign in"
-            onTriggered: if (!root.store.there) root.store.wake(); else root.store.signIn()
-        }
+        StrixAppSearch { id: search; anchors.fill: parent; app: root.app; onShownChanged: if (!shown) rest.forceActiveFocus() }
     }
 
-    StrixAppSearch { id: search; anchors.fill: parent; app: root.app }
+    // The ring of a button is drawn inside its background, which cuts it off (StrixUI): it stands
+    // around the button here, as in Settings
+    FocusRing {
+        parent: root.at && root.at.background && root.at.background.clip ? root.at : root
+        target: parent === root ? null : parent
+    }
     Connections { target: root.app; function onSearchWanted() { search.show("") } }
 
     Shortcut { sequences: ["Ctrl+K", "Ctrl+F"]; enabled: root.ready; onActivated: search.show("") }
     Shortcut { sequences: ["Alt+Left", StandardKey.Back]; onActivated: root.app.back() }
-    Shortcut { sequence: "Escape"; enabled: !search.shown && root.app.item !== ""; onActivated: root.app.item = "" }
     Repeater {
         model: root.app.parts
         Item {

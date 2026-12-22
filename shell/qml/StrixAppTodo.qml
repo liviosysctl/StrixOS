@@ -23,6 +23,7 @@ Item {
     }
     HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
     TapHandler { onTapped: root.app.show(root.todo.key) }
+    StrixAppFocus { name: root.todo.title; onPressed: root.app.show(root.todo.key) }
     TodoRow {
         id: row
         anchors.verticalCenter: parent.verticalCenter

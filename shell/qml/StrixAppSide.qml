@@ -61,6 +61,7 @@ Surface {
             KeyCaps { visible: !root.narrow; anchors { right: parent.right; rightMargin: Theme.space2; verticalCenter: parent.verticalCenter } keys: "Ctrl K" }
             HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
             TapHandler { enabled: root.store.signedIn; onTapped: root.searched() }
+            StrixAppFocus { name: "Search"; enabled: root.store.signedIn; onPressed: root.searched() }
         }
     }
 
