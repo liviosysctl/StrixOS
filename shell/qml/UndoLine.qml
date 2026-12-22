@@ -90,7 +90,8 @@ Item {
         id: back
         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
         spacing: Theme.space2
-        KeyCaps { keys: "Ctrl Z"; anchors.verticalCenter: parent.verticalCenter }
+        // In a narrow panel what was taken away needs the room
+        KeyCaps { visible: root.width > 360; keys: "Ctrl Z"; anchors.verticalCenter: parent.verticalCenter }
         Button { variant: "quiet"; text: "Undo"; onClicked: root.undo() }
     }
 }

@@ -1,7 +1,9 @@
 // Messages top right under the bar (Notification in StrixUI). A popup shows each new message for
 // its time; Super N opens all of them, with the ones sent away earlier in this session under
 // them. Critical ones stay until dismissed, also when quiet.
-// A click on a message sends it away. A new one slides in from the edge of the screen, cut in like
+// A click on a message sends it away; in the panel the keys do as well, Delete sends the marked
+// one away and Enter presses its button. A click on an earlier one shows all it said. "Clear all"
+// can be taken back for a moment. A new one slides in from the edge of the screen, cut in like
 // an engraving, and the others make room; the ones already there stay where they are. One that goes
 // folds into a line of light.
 import QtQuick
@@ -32,6 +34,8 @@ PanelWindow {
 
     Connections {
         target: Notifs
+        // What was seen in the panel does not pop up once more when it closes
+        function onOpenChanged() { if (Notifs.open) win.fresh = win.fresh.filter(n => n.urgency === NotificationUrgency.Critical) }
         function onListChanged() {
             const known = new Set(win.fresh)
             const last = Notifs.list[Notifs.list.length - 1]
@@ -67,11 +71,13 @@ PanelWindow {
             }
 
             Repeater {
+                id: messages
                 // Only what is new is made: a message that is already shown keeps its place
                 model: ScriptModel { values: win.shown }
                 Notification {
                     id: note
                     required property var modelData
+                    required property int index
                     width: column.width
 
                     /// Which of the staff sent it, or "": then its face stands where the symbol is
@@ -86,6 +92,23 @@ PanelWindow {
                     urgency: modelData.urgency === NotificationUrgency.Critical ? "critical" : "normal"
                     actions: modelData.actions.map(a => a.text)
                     onAction: index => modelData.actions[index].invoke()
+
+                    // In the panel a message is one stop for Tab and the arrows
+                    readonly property bool visualFocus: activeFocus
+                    activeFocusOnTab: Notifs.open
+                    FocusRing { target: note; targetRadius: note.radius; anchors.margins: 0 }
+                    Keys.onPressed: event => {
+                        const enter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter
+                        if (enter && modelData.actions.length > 0) modelData.actions[0].invoke()
+                        else if (enter || event.key === Qt.Key_Delete) {
+                            // On to the next one before this one folds away
+                            const next = messages.itemAt(index + 1) || messages.itemAt(index - 1)
+                            if (next) next.forceActiveFocus()
+                            note.dismissed()
+                        }
+                        else return
+                        event.accepted = true
+                    }
                     // The face of who sent it, in the place of the symbol and a little larger,
                     // reaching into the margin; what is critical shows it alarmed
                     StaffMark {
@@ -140,20 +163,48 @@ PanelWindow {
                             variant: "quiet"
                             text: "Clear all"
                             onClicked: {
-                                for (const n of Notifs.list.slice()) n.dismiss()
-                                Notifs.history = []
+                                Sounds.play("remove")
+                                undo.offer("All notifications cleared", Notifs.clear())
                             }
                         }
                     }
                     Repeater {
                         model: Notifs.earlier.slice(0, 8)
-                        ListRow {
+                        Column {
+                            id: past
                             required property var modelData
+                            property bool open: false
                             width: earlier.width
-                            text: modelData.summary
-                            detail: modelData.app + " · " + Qt.formatTime(new Date(modelData.at), "HH:mm")
+                            ListRow {
+                                id: line
+                                width: parent.width
+                                text: past.modelData.summary
+                                detail: past.modelData.app + " · " + Qt.formatTime(new Date(past.modelData.at), "HH:mm")
+                                onClicked: past.open = !past.open
+                            }
+                            Item {
+                                visible: past.open
+                                width: parent.width
+                                height: words.implicitHeight + Theme.space2
+                                HoverHandler { id: over }
+                                Label {
+                                    id: words
+                                    anchors { left: parent.left; right: copy.left; leftMargin: Theme.space2; rightMargin: Theme.space1 }
+                                    wrapMode: Text.Wrap
+                                    textStyle: "caption"
+                                    color: Theme.textMuted
+                                    text: past.modelData.body || past.modelData.summary
+                                }
+                                CopyButton {
+                                    id: copy
+                                    anchors { right: parent.right; top: parent.top }
+                                    copies: past.modelData.body || past.modelData.summary
+                                    near: over.hovered
+                                }
+                            }
                         }
                     }
+                    UndoLine { id: undo; width: parent.width; active: Notifs.open }
                 }
             }
         }
