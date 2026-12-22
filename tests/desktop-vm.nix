@@ -56,6 +56,9 @@ pkgs.testers.runNixOSTest {
       virtualisation.memorySize = 6144;
       virtualisation.cores = 2;
       environment.sessionVariables.LIBGL_ALWAYS_SOFTWARE = "1";
+      # A window that needs no graphics, to type into: Ghostty draws its effects in software here
+      # and has no time for the keys
+      environment.systemPackages = [ pkgs.foot ];
 
       # Software rendering without KVM: Hyprland needs far longer than the 30 seconds UWSM waits
       systemd.user.services."wayland-wm@" = {
@@ -305,16 +308,29 @@ pkgs.testers.runNixOSTest {
             shutil.copy(machine.out_dir / f"{picture}.png", f"{picture}.png")
 
         def keys_back(after):
-            """What is typed reaches the terminal, the window from before"""
-            machine.sleep(2)
-            machine.send_chars(f"touch /tmp/after-{after}\n")
-            try:
-                machine.wait_for_file(f"/tmp/after-{after}", timeout=30)
-            except Exception:
-                who(f"no-keys-after-{after}")
-                raise
+            """What is typed reaches the window from before, also with the pointer over the other"""
+            line = after.replace(" ", "-")
+            # More than once: drawn in software a surface takes its time to go
+            for _ in range(5):
+                machine.send_chars(line + "\n")
+                machine.sleep(2)
+                if machine.execute(f"grep -qx {line} /tmp/typed")[0] == 0:
+                    return True
+            who(f"no-keys-after-{line}")
+            return False
 
-        keys_back("nothing")
+        # Two windows: the terminal at the left with the pointer over it, and one with the keys that
+        # only writes down what is typed
+        typed = "hl.dsp.exec_cmd(\"foot -T typed sh -c 'stty -echo; cat > /tmp/typed'\")"
+        as_alice("hyprctl dispatch " + shlex.quote(typed))
+        alice_until("hyprctl -j clients | grep -q '\"title\": \"typed\"'", timeout=60)
+        machine.sleep(2)
+        as_alice("hyprctl dispatch " + shlex.quote("hl.dsp.cursor.move({ x = 300, y = 500 })"))
+        as_alice("hyprctl dispatch " + shlex.quote('hl.dsp.focus({ window = "title:^typed" })'))
+        as_alice("hyprctl dispatch " + shlex.quote("hl.dsp.cursor.move({ x = 300, y = 500 })"))
+        machine.sleep(1)
+        assert keys_back("nothing"), "the window does not take the keys to begin with"
+
         # The shell names them itself (Front), so a new one is tried without being written here
         surfaces = shell("front", "surfaces").splitlines()
         print("what opens:", surfaces)
@@ -337,6 +353,8 @@ pkgs.testers.runNixOSTest {
                 stuck.append(f"{name} stayed after {steps + 1} times Escape")
                 who("stuck-" + name.replace(" ", "-"))
                 shell("front", "close")
+            elif not keys_back(name):
+                stuck.append(f"{name} left the keys with another window")
         assert not stuck, stuck
 
         # A text that is typed goes first, then the surface; an open group of Search is a step too
@@ -380,8 +398,6 @@ pkgs.testers.runNixOSTest {
         machine.send_key("esc")
         assert front("")
 
-        keys_back("panels")
-
         # The password for more rights, asked for by a program of the session
         asks = "hl.dsp.exec_cmd(\"sh -c 'pkexec true; echo $? > /tmp/asked'\")"
         as_alice("hyprctl dispatch " + shlex.quote(asks))
@@ -391,7 +407,10 @@ pkgs.testers.runNixOSTest {
         machine.send_key("esc")
         machine.wait_for_file("/tmp/asked", timeout=60)
         assert machine.succeed("cat /tmp/asked").strip() != "0"
-        keys_back("password")
+        machine.sleep(2)
+        assert keys_back("password"), "the password window keeps the keys"
+        machine.send_key("ctrl-d")
+        alice_until("hyprctl -j clients | { ! grep -q '\"title\": \"typed\"'; }", timeout=60)
 
     with subtest("a theme switch reaches the running desktop"):
         print(machine.succeed("${id}-theme set janus"))
