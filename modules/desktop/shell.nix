@@ -45,6 +45,16 @@ let
     ]
   );
 
+  # What the panel of the clipboard history asks for: <id>-clipboard (Clipboard.qml)
+  clipboardCommand = desk.command "clipboard" (
+    with pkgs;
+    [
+      cliphist
+      wl-clipboard
+      coreutils
+    ]
+  );
+
   # The system monitor of the bar's load figures: <id>-monitor (btop in Ghostty)
   monitorCommand = desk.command "monitor" (
     with pkgs;
@@ -156,7 +166,10 @@ in
         playerctl
         cava
       ]
-      ++ lib.optionals (!cfg.live) [ cliphist ];
+      ++ lib.optionals (!cfg.live) [
+        cliphist
+        clipboardCommand
+      ];
 
     # The sound as bars for the clock of the desktop and the media player (Spectrum.qml): cava
     # reads PipeWire and writes one line of 48 numbers (0 to 100) per frame
@@ -246,7 +259,9 @@ in
       };
     };
 
-    # The clipboard history behind Super V: text and pictures, kept by cliphist
+    # The clipboard history behind Super V: text and pictures, kept by cliphist. What is marked as a
+    # password (x-kde-passwordManagerHint, `wl-copy --sensitive`) is left out: wl-paste says so in
+    # CLIPBOARD_STATE, and `cliphist store` then stores nothing
     systemd.user.services."${id}-clipboard" = lib.mkIf (!cfg.live) {
       description = "Keep a history of the clipboard";
       partOf = [ "graphical-session.target" ];
