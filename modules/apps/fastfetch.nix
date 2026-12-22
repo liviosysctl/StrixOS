@@ -1,7 +1,8 @@
 # fastfetch with the owl of the distro, for every user (/etc/xdg/fastfetch/config.jsonc).
-# The logo is the full owl as an image; the layout is the one of the configuration Strix grew out
-# of: three ruled sections (Hardware, Software, Uptime / Age), keys with a symbol in the colors
-# of the terminal, which follow the theme. In a narrow terminal the owl goes above the text.
+# The logo is the owl in flight over the moon, as an image; the layout is the one of the
+# configuration Strix grew out of: three ruled sections (Hardware, Software, Uptime / Age), keys
+# with a symbol in the colors of the terminal, which follow the theme. In a narrow terminal the owl
+# goes above the text.
 # `fastfetch` is a wrapper that reads the current theme from tokens.json (the session's, else the
 # machine's) and passes its owl; without one it shows the default theme. Ghostty shows
 # the image through the kitty image protocol, also over SSH. Whoever has an own fastfetch config gets it as is.
@@ -46,13 +47,13 @@ let
     # Owl and text side by side need about 90 columns: in less (half a screen) the owl goes on top
     cols=$(${pkgs.coreutils}/bin/stty size 2>/dev/null </dev/tty | ${pkgs.coreutils}/bin/cut -d " " -f 2)
     if [ -n "$cols" ] && [ "$cols" -lt 90 ]; then
-      args+=(--logo-position top)
+      args+=(--logo-position top --logo-padding-top 0)
     fi
     for dir in ''${XDG_RUNTIME_DIR:+"$XDG_RUNTIME_DIR/${id}/theme"} /run/${id}/theme; do
       [ -r "$dir/tokens.json" ] || continue
       if read -r name variant < <(${lib.getExe pkgs.jq} -er \
         '[.theme, .variant] | join(" ")' "$dir/tokens.json" 2>/dev/null); then
-        logo=${logos}/$name-$variant.png
+        logo=${logos}/$name-$variant-flight.png
         [ -f "$logo" ] && args+=(--logo "$logo")
       fi
       break
@@ -98,13 +99,14 @@ lib.mkIf config.${id}.apps.terminal.enable {
     lib.optionalAttrs themed {
       logo = {
         type = "auto";
-        source = "${logos}/${look.theme or ""}-${look.variant or ""}.png";
-        # In cells, which are about 2.25 times as tall as wide: this keeps the ring round
+        source = "${logos}/${look.theme or ""}-${look.variant or ""}-flight.png";
+        # In cells, which are 10 by 22 pixels in Ghostty's font: this keeps the moon round
         width = 36;
-        height = 16;
+        height = 13;
+        # In the middle of the 19 lines beside it
         padding = {
-          top = 0;
-          right = 2;
+          top = 3;
+          right = 3;
         };
       };
     }
