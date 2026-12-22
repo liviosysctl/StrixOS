@@ -33,6 +33,8 @@ Singleton {
         if (root.watched !== "") root.look()
     }
     function look() { if (root.there && !list.running) list.running = true }
+    /// The pointer is on one of them: it may be opened next, and should not have to ask first
+    function expect() { if (Date.now() - root.last > 8000) root.look() }
     Timer { interval: 3000; repeat: true; running: root.there && root.watched !== ""; onTriggered: root.look() }
 
     property real last: 0
@@ -46,6 +48,8 @@ Singleton {
             // Nanoseconds of processor over the seconds since the last look; a machine that was
             // started anew counts from nothing again
             i.share = b && b.cpu !== null && i.cpu !== null && i.cpu >= b.cpu && passed > 0.5 && passed < 30 ? (i.cpu - b.cpu) / 1e7 / passed : null
+            // Two looks right after one another say nothing: what the last one said still holds
+            if (i.share === null && b && passed <= 0.5) i.share = b.share
             out[i.name] = i
         }
         root.last = now

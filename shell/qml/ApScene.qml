@@ -329,7 +329,17 @@ Item {
     /// Machines that are on their way through the floor just now, by their names (ApMachines3D):
     /// there is nothing to light up then
     property var fallen: ({})
+    /// The machine at a place of this picture, by its name, or nothing
+    function hit(x, y) {
+        let best = "", near = scene.plan.k * 0.75
+        for (const b of scene.seats) {
+            const d = Math.hypot(b.top.x - x, b.top.y + scene.plan.k * 0.3 - y)
+            if (d < near) { near = d; best = b.name }
+        }
+        return best
+    }
     readonly property string lit: chosen !== "" ? chosen : opens(pointed) ? pointed : ""
+    onLitChanged: if (lit !== "") ApInstances.expect()
     /// A machine was clicked, or the floor beside them
     signal opened(string name)
     signal missed()
@@ -405,13 +415,7 @@ Item {
         cursorShape: scene.opens(scene.pointed) ? Qt.PointingHandCursor : Qt.ArrowCursor
         onClicked: if (scene.opens(scene.pointed)) scene.opened(scene.pointed); else scene.missed()
         onPositionChanged: mouse => {
-            if (scene.quiet) return
-            let best = null, near = scene.plan.k * 0.75
-            for (const b of scene.seats) {
-                const d = Math.hypot(b.top.x - mouse.x, b.top.y + scene.plan.k * 0.3 - mouse.y)
-                if (d < near) { near = d; best = b }
-            }
-            scene.pointed = best ? best.name : ""
+            if (!scene.quiet) scene.pointed = scene.hit(mouse.x, mouse.y)
         }
         onExited: scene.pointed = ""
     }

@@ -40,7 +40,7 @@ Text {
     wrapMode: Text.WordWrap
     color: ApStyle.inkSoft
     font.family: ApStyle.sans
-    font.pixelSize: Math.round(ApStyle.px(size))
+    font.pixelSize: Math.max(1, ApStyle.px(size))
     font.variableAxes: ApStyle.univers ? ({}) : ({ "wdth": ApStyle.plain })
     // About one and a quarter of the size, as the slides set their notes (the faces of the
     // game keep about one and a half)
@@ -48,14 +48,14 @@ Text {
     renderType: Text.NativeRendering
     /// The first words stay on one line, unless they alone are longer than one
     readonly property string leading: {
-        const s = plain(ApStyle.whole(lead)), wide = lead.length * ApStyle.px(leadSize) * 0.45
+        const s = plain(ApStyle.whole(lead)), wide = lead.length * Math.max(1, ApStyle.px(leadSize)) * 0.45
         return wide > width - ApStyle.px(8) ? s.replace(/ (?=\S+$)/, "&nbsp;") : s.replace(/ /g, "&nbsp;")
     }
     text: {
         const parts = after.split("\u0001")
         const said = note.said !== "" ? parts[0] : ""
         const alarm = note.alarm !== "" ? parts[parts.length - 1] : ""
-        return "<span style=\"font-size:" + Math.round(ApStyle.px(leadSize)) + "px; font-weight:700; font-style:italic; color:" + hex(tone) + "\">"
+        return "<span style=\"font-size:" + Math.round(Math.max(1, ApStyle.px(leadSize))) + "px; font-weight:700; font-style:italic; color:" + hex(tone) + "\">"
             + leading + "</span>" + (said !== "" ? next + plain(said) : "")
             + (alarm !== "" ? (said !== "" ? " " : next) + "<span style=\"font-weight:700; font-style:italic; color:" + hex(alarmTone) + "\">" + plain(alarm) + "</span>" : "")
     }

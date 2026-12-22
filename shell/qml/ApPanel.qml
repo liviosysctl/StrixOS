@@ -1,35 +1,39 @@
-// The panel of a machine of the building (ApSheet): a click on its box opens it beside the box,
-// as the puzzle maker of Portal 2 opens the menu of an item, and it is drawn as the dialogs of the
-// game are, with their own pieces (ApTiles, ApMenuRow, ApMenuButton), their sizes in proportion to
-// each other, and its tiles turn over from page to page (ApFlip). All that is done to a container
-// of Incus is done here (ApInstances): what there is to do beside how the machine is, a question
-// before anything that interrupts it, its snapshots, the last lines of its journal.
+// A container of the building as a slide of its own (ApSheet), after the slides of the investment
+// films that show a small thing large: a click on its box, and the building steps aside, two lines
+// open from the box to a circle, and in the circle the machine stands lifted apart, each part with
+// its reading beside it. At the left, where the main menu of Portal 2 has its lines, is all that
+// can be done to it (ApInstances, ApMenuLine): a line takes the place of the others when it asks
+// something first or has more to show (its snapshots); its journal opens in a frame over the rest.
 // The keys: up and down choose, Return does it, Escape goes one step back.
 import QtQuick
 import QtQuick.Controls.Basic
+import QtQuick.Shapes
 import Quickshell
 
 Item {
     id: panel
 
+    required property var sheet
+    /// The building (ApScene), which stands on this slide too, smaller
+    required property var scene
     /// The machine it is open for, or nothing
     property string name: ""
-    /// The box of the machine on the slide, and the room the panel may stand in
-    property rect box
-    property rect room
     signal closed()
     /// Something opened that is a window of its own: the sheet makes way
     signal windowed()
 
     readonly property bool open: name !== ""
+    /// 0 while the slide of the house is there, 1 while this one covers it
+    property real value: open ? 1 : 0
+    Behavior on value { NumberAnimation { duration: panel.open ? 420 : 280; easing.type: panel.open ? Easing.OutCubic : Easing.InCubic } }
+    visible: value > 0
     /// What it shows stays while it fades
     property string shown: ""
     onNameChanged: {
         ApInstances.watched = name
         if (name === "") return
         shown = name
-        flip.turn(() => { page = "state"; wanted = ""; moved = false; at = Math.max(0, first()) }, false, true)
-        ApStage.sound("menu-flip")
+        turn("menu")
         forceActiveFocus()
     }
     readonly property var it: ApInstances.find(shown)
@@ -37,19 +41,18 @@ Item {
     readonly property bool runs: status === "Running"
     readonly property bool frozen: status === "Frozen"
     readonly property bool working: ApInstances.busy !== null
-    readonly property bool working1: working && ApInstances.busy.name === shown
+    /// What is being done to this one right now, or nothing
+    readonly property string doing: ApInstances.busy !== null && ApInstances.busy.name === shown ? ApInstances.busy.what : ""
 
     // ------------------------------------------------------------------ What there is to do
     /// `asks` is the question before it, as what is said under "Restart DEG-GIT-01?"
-    readonly property var entries: {
+    readonly property var commands: {
         const out = [], stops = "What runs in it is gone until it is back."
         // One that stands still is most likely opened to get it going again
-        if (status === "Stopped") out.push({ id: "start", text: "Start", hint: "It starts up as after a boot" }, { line: true })
-        if (frozen) out.push({ id: "resume", text: "Resume", hint: "It goes on where it stood" }, { line: true })
-        if (runs) out.push({ id: "shell", text: "Shell", hint: "A terminal inside it, as root" }, { id: "log", text: "Log", hint: "The last lines of its journal" })
-        out.push({ id: "snapshots", text: "Snapshots", hint: "Take one, go back to one, delete one" })
-        out.push({ id: "web", text: "Web interface", hint: "Its page in the interface of its server" })
-        if (runs || frozen) out.push({ line: true })
+        if (status === "Stopped") out.push({ id: "start", text: "Start" })
+        if (frozen) out.push({ id: "resume", text: "Resume" })
+        if (runs) out.push({ id: "shell", text: "Shell" }, { id: "log", text: "Log" })
+        out.push({ id: "snapshots", text: "Snapshots" }, { id: "web", text: "Web interface" })
         if (runs) {
             out.push({ id: "restart", text: "Restart", asks: stops + " That takes a few seconds." })
             out.push({ id: "freeze", text: "Freeze", asks: "It stops where it is, keeps its memory and answers nobody until it is resumed." })
@@ -59,79 +62,87 @@ Item {
         return out
     }
     readonly property var verbs: ({ start: "Starting", stop: "Shutting down", kill: "Pulling the plug", restart: "Restarting", freeze: "Freezing", resume: "Resuming", snapshot: "Taking a snapshot", restore: "Going back", forget: "Deleting the snapshot" })
+    readonly property var snapshots: it ? (it.snapshots || []).slice().reverse() : []
 
-    /// The line that is chosen, and what the right side shows: state, ask, snapshots or log
-    property int at: 0
-    /// It was chosen by hand; until then it is the first there is
-    property bool moved: false
-    property string page: "state"
-    /// What the question is about: the id of an entry, or restore or forget with a snapshot
+    /// What the lines at the left are: menu, ask, snapshots, one (of them) or log
+    property string page: "menu"
+    /// What the question is about: the id of a command, or restore or forget with a snapshot
     property string wanted: ""
     property string snapshot: ""
-    readonly property var entry: entries[at] || null
-    function first() { return entries.findIndex(e => !e.line && !e.off) }
-    function able(e) { return !!e && !e.line && !e.off && (!panel.working || ["shell", "log", "web", "snapshots"].indexOf(e.id) >= 0) }
-    function step(by) {
-        for (let i = 1; i <= entries.length; i++) {
-            const n = (at + by * i + entries.length * i) % entries.length
-            if (!entries[n].line && !entries[n].off) { point(n); return }
-        }
+    /// The lines as they stand now: { id, text, end, plain, off }
+    readonly property var lines: {
+        const back = { id: "back", text: "Back" }
+        if (page === "ask") return [{ id: "yes", text: ({ restore: "Go back to it", forget: "Delete it" })[wanted] || (commands.find(c => c.id === wanted) || {}).text || "Yes" }, { id: "back", text: "Cancel" }]
+        if (page === "log") return [{ id: "again", text: "Read again", off: ApInstances.reading }, back]
+        if (page === "one") return [{ id: "restore", text: "Go back to it", off: working }, { id: "forget", text: "Delete it", off: working }, back]
+        if (page === "snapshots") return [{ id: "take", text: "Take one now", off: working || !it }, back].concat(snapshots.map(s => ({ id: "snap:" + s.name, text: when(s.at), end: s.name, plain: true })))
+        return commands.map(c => ({ id: c.id, text: c.text, off: working && ["shell", "log", "web", "snapshots"].indexOf(c.id) < 0, asks: c.asks }))
     }
+    property int at: 0
+    readonly property var entry: lines[at] || null
+    onLinesChanged: if (at >= lines.length) at = Math.max(0, lines.length - 1)
+    function step(by) { if (lines.length > 0) point((at + by + lines.length) % lines.length) }
     function point(n) {
-        if (at === n && moved) return
+        if (at === n) return
         at = n
-        moved = true
         ApStage.sound("menu-focus")
     }
-    /// To another page: the tiles of the dialog turn over
-    function go(to, back, change) {
-        flip.turn(() => { if (change) change(); page = to }, back)
-        ApStage.sound("menu-flip")
-    }
-    onEntriesChanged: if (!moved || !entries[at] || entries[at].line || entries[at].off) at = Math.max(0, first())
+    /// Other lines, the first of them chosen; of a question the one that does nothing, so that a
+    /// key pressed twice does not answer it
+    function turn(to) { page = to; at = to === "ask" ? 1 : 0; fresh.restart() }
+    NumberAnimation { id: fresh; target: list; property: "come"; from: 0; to: 1; duration: 200; easing.type: Easing.OutQuad }
 
     function choose(e) {
-        if (!able(e)) { ApStage.sound("menu-invalid"); return }
+        if (!e || e.off) { ApStage.sound("menu-invalid"); return }
+        if (e.id === "back") { back(); return }
         ApStage.sound("menu-accept")
         if (e.id === "shell") { ApInstances.shell(shown); panel.windowed() }
         else if (e.id === "web") { ApInstances.web(shown); panel.windowed() }
-        else if (e.id === "log") { ApInstances.log(shown); go("log") }
-        else if (e.id === "snapshots") go("snapshots")
-        else if (e.asks) ask(e.id, "")
-        else ApInstances.act(e.id, shown)
+        else if (e.id === "log") { ApInstances.log(shown); turn("log") }
+        else if (e.id === "again") ApInstances.log(shown)
+        else if (e.id === "snapshots") turn("snapshots")
+        else if (e.id === "take") ApInstances.act("snapshot", shown)
+        else if (e.id.startsWith("snap:")) { snapshot = e.id.slice(5); turn("one") }
+        else if (e.id === "restore" || e.id === "forget" || e.asks) ask(e.id)
+        else if (e.id === "yes") {
+            const what = wanted, snap = snapshot
+            turn(what === "restore" || what === "forget" ? "snapshots" : "menu")
+            ApInstances.act(what, shown, what === "restore" || what === "forget" ? snap : "")
+        } else ApInstances.act(e.id, shown)
     }
-    function ask(what, snap) { go("ask", false, () => { wanted = what; snapshot = snap }) }
-    function confirm() {
-        if (page !== "ask" || working) return
-        ApStage.sound("menu-accept")
-        const what = wanted, snap = snapshot
-        go(what === "restore" || what === "forget" ? "snapshots" : "state", true)
-        ApInstances.act(what, shown, snap)
-    }
-    /// One step back: from a page to how the machine is; false when there is none left
+    function ask(what, snap) { wanted = what; if (snap) snapshot = snap; turn("ask") }
+    /// One step back: from other lines to the menu; false when there is none left
     function back() {
         if (!open) return false
         ApStage.sound("menu-back")
-        if (page === "ask" && (wanted === "restore" || wanted === "forget")) go("snapshots", true)
-        else if (page !== "state") go("state", true)
+        if (page === "ask") turn(wanted === "restore" || wanted === "forget" ? "one" : "menu")
+        else if (page === "one") turn("snapshots")
+        else if (page !== "menu") turn("menu")
         else panel.closed()
         return true
     }
     Keys.onUpPressed: step(-1)
     Keys.onDownPressed: step(1)
-    Keys.onReturnPressed: page === "ask" ? confirm() : choose(entry)
-    Keys.onEnterPressed: page === "ask" ? confirm() : choose(entry)
+    Keys.onReturnPressed: choose(entry)
+    Keys.onEnterPressed: choose(entry)
     Keys.onEscapePressed: back()
 
-    /// What the question says
-    readonly property string question: {
-        const word = { restart: "Restart ", stop: "Shut Down ", kill: "Force Off ", freeze: "Freeze " }[wanted] || ""
-        return word !== "" ? word + shown + "?" : wanted === "restore" ? "Go Back?" : wanted === "forget" ? "Delete Snapshot?" : ""
-    }
     /// When the snapshot in question was taken
     readonly property string taken: { const s = it ? (it.snapshots || []).find(o => o.name === snapshot) : null; return s ? when(s.at) : snapshot }
-    readonly property string explained: wanted === "restore" ? "The disk of " + shown + " is again as it was on " + taken + ". Everything written since is lost, and it restarts."
-        : wanted === "forget" ? "The snapshot of " + taken + " is gone after that, and with it the way back to it." : (entries.find(e => e.id === wanted) || {}).asks || ""
+    /// The first words over the lines, and the sentence after them
+    readonly property string lead: {
+        const word = { restart: "Restart ", stop: "Shut down ", kill: "Force off ", freeze: "Freeze " }[wanted]
+        return page === "ask" ? (word ? word + shown + "?" : wanted === "restore" ? "Go back to " + taken + "?" : "Delete this snapshot?")
+            : page === "one" ? taken : page === "snapshots" ? "Snapshots" : page === "log" ? "Log" : shown
+    }
+    readonly property string said: {
+        if (page === "ask") return wanted === "restore" ? "The disk of " + shown + " is again as it was then. Everything written since is lost, and it restarts."
+            : wanted === "forget" ? "The way back to " + taken + " is gone with it." : (commands.find(c => c.id === wanted) || {}).asks || ""
+        if (page === "one") return "is when " + snapshot + " of " + shown + " was taken."
+        if (page === "snapshots") return doing !== "" ? panel.verbs[doing] + " …" : snapshots.length === 0 ? "of " + shown + ": there is none yet." : "of " + shown + ". It can go back to each of them."
+        if (page === "log") return "of " + shown + ", the last lines."
+        return told
+    }
 
     // ------------------------------------------------------------------ In words
     function size(bytes) {
@@ -147,213 +158,250 @@ Item {
     }
     function when(at) { const d = new Date(at); return isNaN(d) ? "" : Qt.formatDateTime(d, "ddd d MMM, HH:mm") }
     readonly property string told: {
-        if (working1) return panel.verbs[ApInstances.busy.what] + " …"
-        if (!it) return !ApInstances.asked ? "Asking its server …" : ApInstances.silent.length > 0 ? ApInstances.silent.join(" and ") + " does not answer." : "No server has it."
+        if (doing !== "") return panel.verbs[doing].toLowerCase() + " …"
+        if (!it) return !ApInstances.asked ? "– asking its server …" : ApInstances.silent.length > 0 ? ApInstances.silent.join(" and ") + " does not answer." : "is on no server."
         const where = " on " + it.server + (it.addresses && it.addresses.length > 0 ? ", " + it.addresses[0] : "")
-        return (runs && it.startedAt ? "Running for " + since(it.startedAt) : status) + where + "."
+        return ({ Running: "runs", Stopped: "is off", Frozen: "is frozen" }[status] || "is " + status.toLowerCase()) + where + "."
     }
 
-    // ------------------------------------------------------------------ Where it stands
-    /// Beside its box and never on it: to the right of it where there is room, else to the left.
-    /// The box of the machine it was open for last is kept while it fades
-    readonly property real gap: ApStyle.px(26)
-    property rect beside
-    onBoxChanged: if (box.width > 0) beside = box
-    readonly property bool toRight: room.x + room.width - (beside.x + beside.width) >= width + gap
-    readonly property real tile: ApStyle.px(70)
-    readonly property int columns: 8
-    readonly property int rows: 5
-    width: columns * tile
-    height: (rows + 1) * tile + ApStyle.px(45)
-    x: toRight ? beside.x + beside.width + gap : Math.max(room.x, beside.x - gap - width)
-    y: Math.max(room.y, Math.min(room.y + room.height - height, beside.y + beside.height / 2 - height * 0.35))
-    visible: opacity > 0.01
-    opacity: open ? 1 : 0
-    Behavior on opacity { NumberAnimation { duration: panel.open ? 0 : 100 } }
+    // ------------------------------------------------------------------ The slide
+    ApGround { anchors.fill: parent; opacity: panel.value }
+    // A press beside everything leads back to the slide of the house
+    MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; hoverEnabled: true; onClicked: panel.closed(); onWheel: wheel => wheel.accepted = true }
 
-    MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; hoverEnabled: true; onWheel: wheel => wheel.accepted = true }
+    /// The room right of the lines, for the building, the circle and what is written beside it
+    readonly property rect field: { const r = sheet.cells(3, 1, 9, 6); return Qt.rect(r.x + ApStyle.px(20), r.y - ApStyle.px(30), r.width - ApStyle.px(20), r.height) }
+    readonly property real notes: Math.max(ApStyle.px(215), field.width * 0.215)
+    readonly property real gap: ApStyle.px(34)
+    /// The circle: how large, and where its middle is
+    readonly property real wide: Math.min(field.height * 0.94, (field.width - notes - 2 * gap) * 0.56)
+    readonly property point middle: Qt.point(field.x + field.width - notes - gap - wide / 2, field.y + field.height * 0.5)
 
-    readonly property string headline: page === "ask" ? question : page === "log" ? "Log" : page === "snapshots" ? "Snapshots" : shown
-    ApFlip {
-        id: flip
-        columns: panel.columns
-        rows: panel.rows + 1
-        tile: panel.tile
-        ApTiles { columns: panel.columns; rows: panel.rows; tile: panel.tile; head: Math.min(panel.columns, Math.max(2, Math.ceil((title.implicitWidth + ApStyle.px(28)) / panel.tile))) }
-        ApText {
-            id: title
-            x: ApStyle.px(14)
-            anchors.verticalCenter: parent.top
-            anchors.verticalCenterOffset: panel.tile / 2
-            size: 37
-            font.weight: Font.Bold
-            color: "black"
-            elide: Text.ElideNone
-            text: ApStyle.whole(panel.headline)
+    // The building steps aside: the picture of the one on the slide of the house, which goes on
+    // living, smaller. A click on another of its machines takes that one
+    ShaderEffectSource {
+        id: house
+        sourceItem: panel.scene
+        live: panel.visible
+        hideSource: panel.visible
+        mipmap: true
+        smooth: true
+        readonly property real part: Math.min(1, (panel.field.width - panel.notes - 2 * panel.gap - panel.wide) / Math.max(1, panel.scene.width))
+        readonly property real k: 1 + (part - 1) * panel.value
+        width: panel.scene.width * k
+        height: panel.scene.height * k
+        x: panel.scene.x + (panel.field.x - panel.scene.x) * panel.value
+        y: panel.scene.y + (panel.middle.y + panel.wide * 0.16 - panel.scene.height * part / 2 - panel.scene.y) * panel.value
+        opacity: panel.page === "log" ? 1 - 0.85 * panel.value : 1
+        Behavior on opacity { NumberAnimation { duration: 160 } }
+        MouseArea {
+            anchors.fill: parent
+            hoverEnabled: true
+            enabled: panel.page !== "log"
+            property string over: ""
+            cursorShape: over !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor
+            onPositionChanged: mouse => { const n = panel.scene.hit(mouse.x / house.k, mouse.y / house.k); over = panel.scene.opens(n) ? n : "" }
+            onClicked: if (over !== "" && over !== panel.name) { ApStage.sound("menu-accept"); panel.name = over } else if (over === "") panel.closed()
+        }
+    }
+
+    // The circle, and the two lines that open to it from the machine
+    Item {
+        id: loupe
+        anchors.fill: parent
+        visible: opacity > 0.01
+        opacity: panel.page === "log" ? 0 : Math.min(1, panel.value * 1.6)
+        Behavior on opacity { enabled: panel.value === 1; NumberAnimation { duration: 160 } }
+        /// How far it has opened
+        readonly property real grown: Math.max(0, (panel.value - 0.25) / 0.75)
+        readonly property var seat: panel.shown !== "" ? panel.scene.seatOf(panel.shown) : null
+        readonly property point from: {
+            if (!seat) return panel.middle
+            const p = panel.scene.at(seat.u + 0.5, seat.v + 0.5, 0.5)
+            return Qt.point(house.x + p.x * house.k, house.y + p.y * house.k)
+        }
+        readonly property real r: Math.max(1, panel.wide / 2 * grown)
+        readonly property point mid: Qt.point(from.x + (panel.middle.x - from.x) * grown, from.y + (panel.middle.y - from.y) * grown)
+        /// Where a line from the machine touches the circle, above (-1) or below it (1)
+        function touch(side) {
+            const dx = from.x - mid.x, dy = from.y - mid.y, d = Math.hypot(dx, dy)
+            // The circle has not left the machine yet
+            if (d <= r) return from
+            const a = Math.atan2(dy, dx) + side * Math.acos(r / d) * (dx < 0 ? -1 : 1)
+            return Qt.point(mid.x + r * Math.cos(a), mid.y + r * Math.sin(a))
+        }
+        Shape {
+            anchors.fill: parent
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeWidth: ApStyle.leader
+                strokeColor: ApStyle.rule
+                fillColor: Qt.rgba(1, 1, 1, 0.3)
+                PathAngleArc { centerX: loupe.mid.x; centerY: loupe.mid.y; radiusX: loupe.r; radiusY: loupe.r; startAngle: 0; sweepAngle: 360 }
+            }
+            component Fan: ShapePath {
+                property int side: 1
+                readonly property point end: loupe.touch(side)
+                strokeWidth: ApStyle.leader
+                strokeColor: ApStyle.rule
+                fillColor: "transparent"
+                startX: loupe.from.x
+                startY: loupe.from.y
+                PathLine { x: end.x; y: end.y }
+            }
+            Fan { side: -1 }
+            Fan { side: 1 }
         }
 
-        // How it is, and what there is to do
-        Item {
-            visible: panel.page === "state"
-            y: panel.tile
-            width: parent.width
-            height: panel.rows * panel.tile
-            ApText {
-                x: ApStyle.px(14)
-                y: ApStyle.px(8)
-                width: parent.width - 2 * x
-                size: 19
-                color: panel.status === "" || panel.runs || panel.working1 ? "#484848" : ApStyle.orangeText
-                text: panel.told
-            }
-            Column {
-                id: menu
-                y: ApStyle.px(36)
-                width: 3 * panel.tile
-                Repeater {
-                    model: panel.entries
-                    Item {
-                        id: line
-                        required property var modelData
-                        required property int index
-                        width: menu.width
-                        height: modelData.line ? ApStyle.px(9) : ApStyle.px(35)
-                        ApMenuRow {
-                            visible: !line.modelData.line
-                            width: parent.width
-                            choice: true
-                            text: (line.modelData.text || "") + (panel.working1 && ApInstances.busy.what === line.modelData.id ? " …" : "")
-                            chosen: panel.at === line.index
-                            able: panel.able(line.modelData)
-                            onPointed: panel.point(line.index)
-                            onPressed: panel.choose(line.modelData)
-                        }
-                    }
-                }
-            }
-            Column {
-                id: facts
-                x: 3 * panel.tile + ApStyle.px(6)
-                y: menu.y
-                width: parent.width - x
-                ApMenuRow { width: facts.width; text: "Processor"; value: !panel.runs ? "" : panel.it.share === null ? "…" : Math.round(panel.it.share) + " %"; share: panel.runs && panel.it.share ? panel.it.share / 100 : 0 }
-                ApMenuRow { width: facts.width; text: "Memory"; value: panel.it && panel.it.memory && panel.status !== "Stopped" ? panel.size(panel.it.memory) : ""; share: panel.it && panel.it.memoryLimit && panel.status !== "Stopped" ? panel.it.memory / panel.it.memoryLimit : 0 }
-                ApMenuRow { width: facts.width; text: "Disk"; value: panel.it ? panel.size(panel.it.disk) : "" }
-                ApMenuRow { width: facts.width; text: "Up since"; value: panel.runs && panel.it.startedAt ? panel.when(panel.it.startedAt) : "–" }
-                ApMenuRow { width: facts.width; text: "Last snapshot"; value: { const s = panel.it ? panel.it.snapshots || [] : []; return s.length > 0 ? panel.when(s[s.length - 1].at) : panel.it ? "None" : "" } }
-                ApMenuRow { width: facts.width; text: "Starts by itself"; value: !panel.it ? "" : panel.it.autostart === "false" ? "No" : "Yes" }
-                ApText {
-                    x: ApStyle.px(14)
-                    width: facts.width - 2 * x
-                    topPadding: ApStyle.px(8)
-                    size: 18
-                    wrapMode: Text.Wrap
-                    maximumLineCount: 3
-                    color: ApInstances.failed !== "" ? ApStyle.orangeText : "#484848"
-                    text: ApInstances.failed !== "" ? "That did not work: " + ApInstances.failed + "." : panel.entry && panel.entry.hint ? panel.entry.hint + "." : ""
-                }
+        // The machine, lifted apart
+        ApPropSlot {
+            id: picture
+            kind: "machine"
+            fits: panel.visible
+            height: panel.wide * 0.82
+            width: height / seen.tall
+            x: Math.round(panel.middle.x - width / 2)
+            y: Math.round(panel.middle.y - height / 2)
+            opacity: Math.max(0, (panel.value - 0.6) / 0.4)
+        }
+        ApPropView { id: seen; kind: "machine"; width: picture.width; height: picture.height }
+        readonly property var shares: !panel.it || panel.status === "Stopped" ? [0, 0, 0]
+            : [panel.it.share ? panel.it.share / 100 : 0, panel.it.memoryLimit ? panel.it.memory / panel.it.memoryLimit : 0, 0]
+        Binding { target: picture.item; property: "shares"; value: loupe.shares; when: picture.ready }
+        Binding { target: picture.item; property: "live"; value: panel.open && panel.runs; when: picture.ready }
+
+        // What each part is at, beside the circle, level with it
+        Reading {
+            to: loupe.corner(0)
+            lead: "Processor" + (!panel.runs || !panel.it || panel.it.share === null ? "" : " " + Math.round(panel.it.share) + " %")
+            said: !panel.runs ? "is at rest." : panel.it.share === null ? "…" : "of a core, with " + panel.it.processes + " processes."
+        }
+        Reading {
+            to: loupe.corner(1)
+            lead: "Memory" + (panel.runs && panel.it.memoryLimit ? " " + Math.round(100 * loupe.shares[1]) + " %" : "")
+            said: !panel.it || !panel.it.memory || panel.status === "Stopped" ? "is empty." : panel.size(panel.it.memory) + (panel.it.memoryLimit ? " of " + panel.size(panel.it.memoryLimit) + "." : ".")
+        }
+        Reading {
+            to: loupe.corner(2)
+            lead: "Disk"
+            said: !panel.it ? "" : panel.size(panel.it.disk) + "."
+        }
+        Reading {
+            readonly property string kept: panel.snapshots.length > 0 ? " Last snapshot on " + panel.when(panel.snapshots[0].at) + "." : " There is no snapshot of it."
+            to: { const p = seen.project(Qt.vector3d(75, -20, -30)); return Qt.point(picture.x + p.x, picture.y + p.y) }
+            lead: panel.runs ? "Running" : panel.status || "Unknown"
+            said: panel.runs && panel.it.startedAt ? "for " + panel.since(panel.it.startedAt) + "." + (panel.it.autostart === "false" ? " It does not start by itself." : "") + kept : panel.it ? "on " + panel.it.server + "." + kept : ""
+        }
+        function corner(i) { const p = seen.corner(i, 1); return Qt.point(picture.x + p.x, picture.y + p.y) }
+    }
+    component Reading: Item {
+        id: reading
+        property point to
+        property alias lead: words.lead
+        property alias said: words.said
+        visible: words.said !== ""
+        opacity: picture.stands ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 240 } }
+        ApNote { id: words; x: panel.middle.x + panel.wide / 2 + panel.gap; y: reading.to.y - ApStyle.px(17); width: panel.notes; leadSize: 28; size: 21 }
+        ApWire { across: true; from: Qt.point(words.x - ApStyle.px(12), reading.to.y); to: reading.to }
+    }
+
+    // Its journal, in the thin frame the slides put a list in
+    Rectangle {
+        id: journal
+        readonly property bool on: panel.page === "log"
+        visible: opacity > 0.01
+        opacity: on ? panel.value : 0
+        Behavior on opacity { enabled: panel.value === 1; NumberAnimation { duration: 160 } }
+        x: panel.field.x
+        y: panel.field.y
+        width: panel.field.width
+        height: panel.field.height
+        color: Qt.rgba(0.93, 0.935, 0.96, 0.8)
+        border.width: ApStyle.leader
+        border.color: ApStyle.rule
+        MouseArea { anchors.fill: parent; onWheel: wheel => wheel.accepted = true }
+        ApText { x: ApStyle.px(22); y: ApStyle.px(16); visible: ApInstances.reading || ApInstances.logged === ""; color: ApStyle.inkSoft; text: ApInstances.reading ? "Reading …" : "Nothing to read." }
+        Flickable {
+            id: paper
+            anchors { fill: parent; margins: ApStyle.px(20) }
+            clip: true
+            contentWidth: width
+            contentHeight: rows.height
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.vertical: ScrollBar {}
+            // The date and the name of the machine are the same on every line: only the hour and
+            // what follows is to be read
+            Text {
+                id: rows
+                width: paper.width - ApStyle.px(12)
+                text: ApInstances.logged.split("\n").map(l => l.replace(/^\w+ +\d+ (\d\d:\d\d:\d\d) \S+ /, "$1  ")).join("\n")
+                font { family: ApStyle.mono; pixelSize: Math.max(9, ApStyle.px(15)) }
+                lineHeight: 1.25
+                color: ApStyle.ink
+                wrapMode: Text.WrapAnywhere
+                textFormat: Text.PlainText
+                onTextChanged: Qt.callLater(() => paper.contentY = Math.max(0, height - paper.height))
             }
         }
+    }
 
-        // The question before what interrupts it, as the game asks before it quits
-        Item {
-            visible: panel.page === "ask"
-            y: panel.tile
-            width: parent.width
-            height: panel.rows * panel.tile
-            Image { visible: ApStyle.tiled; x: ApStyle.px(16); y: said.y - ApStyle.px(8); width: ApStyle.px(45); height: width; source: ApStyle.tiled ? ApStyle.picture("info") : ""; mipmap: true }
-            ApText {
-                id: said
-                anchors.verticalCenter: parent.verticalCenter
-                x: ApStyle.px(77)
-                width: parent.width - x - ApStyle.px(50)
-                size: 23
-                color: "#505050"
-                wrapMode: Text.Wrap
-                elide: Text.ElideNone
-                lineHeightMode: Text.FixedHeight
-                lineHeight: ApStyle.px(29)
-                text: panel.explained
-            }
-        }
-
-        // Its snapshots, the newest first
-        Item {
-            visible: panel.page === "snapshots"
-            y: panel.tile
-            width: parent.width
-            height: panel.rows * panel.tile
-            ApText { x: ApStyle.px(14); y: ApStyle.px(8); width: parent.width - 2 * x; size: 19; color: ApInstances.failed !== "" ? ApStyle.orangeText : "#484848"
-                text: ApInstances.failed !== "" ? "That did not work: " + ApInstances.failed + "." : panel.working1 ? panel.verbs[ApInstances.busy.what] + " …" : ApStyle.whole(panel.shown) + (snaps.count === 0 ? " has none yet." : " can go back to each of these.") }
-            ListView {
-                id: snaps
-                y: ApStyle.px(36)
-                width: parent.width
-                height: parent.height - y - ApStyle.px(14)
-                clip: true
-                boundsBehavior: Flickable.StopAtBounds
-                model: panel.it ? (panel.it.snapshots || []).slice().reverse() : []
-                delegate: Item {
-                    id: snap
-                    required property var modelData
-                    readonly property bool hot: over.hovered && !panel.working
-                    width: snaps.width
-                    height: ApStyle.px(35)
-                    HoverHandler { id: over; onHoveredChanged: if (snap.hot) ApStage.sound("menu-focus") }
-                    ApMenuRow { width: parent.width; text: panel.when(snap.modelData.at); value: snap.hot ? "" : snap.modelData.name; chosen: snap.hot }
-                    Row {
-                        visible: snap.hot
-                        anchors { right: parent.right; rightMargin: ApStyle.px(14); verticalCenter: parent.verticalCenter }
-                        spacing: ApStyle.px(10)
-                        ApMenuButton { text: "Go back"; onClicked: panel.ask("restore", snap.modelData.name) }
-                        ApMenuButton { text: "Delete"; onClicked: panel.ask("forget", snap.modelData.name) }
-                    }
-                }
-            }
-        }
-
-        // Its journal
-        Item {
-            visible: panel.page === "log"
-            x: ApStyle.px(14)
-            y: panel.tile + ApStyle.px(10)
+    // ------------------------------------------------------------------ The lines at the left
+    ApMark { x: panel.sheet.grid.left + panel.sheet.inset; y: ApStyle.px(54); height: ApStyle.px(74); width: implicitWidth; opacity: panel.value }
+    Item {
+        id: side
+        readonly property var home: panel.sheet.cells(0, 1, 3, 7)
+        x: home.x
+        y: ApStyle.px(190)
+        width: home.width
+        height: panel.height - y - ApStyle.px(90)
+        opacity: Math.max(0, (panel.value - 0.3) / 0.7)
+        ApNote {
+            id: head
+            x: panel.sheet.inset
             width: parent.width - 2 * x
-            height: panel.rows * panel.tile - ApStyle.px(24)
-            ApText { visible: ApInstances.reading || ApInstances.logged === ""; color: "#484848"; text: ApInstances.reading ? "Reading …" : "Nothing to read." }
-            Flickable {
-                id: paper
-                anchors.fill: parent
-                clip: true
-                contentWidth: width
-                contentHeight: lines.height
-                boundsBehavior: Flickable.StopAtBounds
-                ScrollBar.vertical: ScrollBar {}
-                // The date and the name of the machine are the same on every line: only the hour
-                // and what follows is to be read
-                Text {
-                    id: lines
-                    width: paper.width - ApStyle.px(10)
-                    text: ApInstances.logged.split("\n").map(l => l.replace(/^\w+ +\d+ (\d\d:\d\d:\d\d) \S+ /, "$1  ")).join("\n")
-                    font { family: ApStyle.mono; pixelSize: Math.max(9, ApStyle.px(13)) }
-                    lineHeight: 1.2
-                    color: "black"
-                    wrapMode: Text.WrapAnywhere
-                    textFormat: Text.PlainText
-                    onTextChanged: Qt.callLater(() => paper.contentY = Math.max(0, height - paper.height))
-                }
+            leadSize: 34
+            size: 21
+            lead: panel.lead
+            said: panel.said
+            alarm: ApInstances.failed !== "" && panel.page !== "ask" ? "That did not work: " + ApInstances.failed + "." : ""
+            alarmTone: ApStyle.orangeText
+        }
+        Rectangle { x: panel.sheet.inset; y: head.height + ApStyle.px(8); width: parent.width - 2 * x; height: ApStyle.leader; antialiasing: true; color: ApStyle.rule }
+        ListView {
+            id: list
+            property real come: 1
+            y: head.height + ApStyle.px(26)
+            width: parent.width
+            height: parent.height - y
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            model: panel.lines
+            opacity: come
+            transform: Translate { x: (list.come - 1) * ApStyle.px(24) }
+            delegate: ApMenuLine {
+                id: one
+                required property var modelData
+                required property int index
+                width: list.width
+                text: modelData.text + (panel.doing === modelData.id ? " …" : "")
+                end: modelData.end || ""
+                plain: modelData.plain === true
+                able: !modelData.off
+                chosen: panel.at === index
+                onPointed: panel.point(index)
+                onPressed: panel.choose(modelData)
             }
         }
     }
-
-    // ------------------------------------------------------------------ The buttons under it
-    Row {
-        y: flip.height + ApStyle.px(17)
-        spacing: ApStyle.px(17)
-        ApMenuButton { visible: panel.page === "ask"; text: { const e = panel.entries.find(o => o.id === panel.wanted); return e ? e.text : panel.wanted === "restore" ? "Go back" : "Delete" } onClicked: panel.confirm() }
-        ApMenuButton { visible: panel.page === "ask"; text: "Cancel"; onClicked: panel.back() }
-        ApMenuButton { visible: panel.page === "snapshots"; enabled: !panel.working && !!panel.it; text: "Take one now"; onClicked: { ApStage.sound("menu-accept"); ApInstances.act("snapshot", panel.shown) } }
-        ApMenuButton { visible: panel.page === "log"; enabled: !ApInstances.reading; text: "Read again"; onClicked: { ApStage.sound("menu-accept"); ApInstances.log(panel.shown) } }
-        ApMenuButton { visible: panel.page === "snapshots" || panel.page === "log"; text: "Back"; onClicked: panel.back() }
-        ApMenuButton { visible: panel.page === "state"; text: "Close"; onClicked: panel.back() }
+    ApTitleBlock {
+        readonly property var home: panel.sheet.cells(7, 7, 5, 1)
+        x: home.x
+        width: home.width
+        y: panel.sheet.titleFoot - height
+        opacity: Math.max(0, (panel.value - 0.5) / 0.5)
+        title: "Container Maintenance Programme"
+        legal: "One machine of the house, taken apart. Whoever pulls a plug does so on their own account."
+        name: panel.shown
     }
 }

@@ -8,7 +8,10 @@ Item {
     id: foot
 
     required property var ap
-    readonly property bool detail: ap.expanded !== ""
+    /// A slide of its own lies over the slide
+    property bool over: false
+    readonly property bool detail: over
+    signal back()
     readonly property bool near: footNear.hovered
     /// How wide the keys are together
     readonly property alias used: keys.width
@@ -64,7 +67,7 @@ Item {
             quiet: true
             near: foot.near
             text: foot.detail ? "Back to the slide" : "Close"
-            onClicked: { if (foot.detail) foot.ap.expanded = ""; else foot.closeRequested() }
+            onClicked: { if (foot.detail) foot.back(); else foot.closeRequested() }
         }
     }
 }

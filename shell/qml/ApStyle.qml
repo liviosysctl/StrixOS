@@ -48,14 +48,6 @@ Singleton {
         return at > 0 && t.length - at <= 14 ? t.slice(0, at) + "\u00a0" + t.slice(at + 1) : t
     }
 
-    // ------------------------------------------------------------------ The menus
-    /// Where the pictures lie that the game draws its own menus with (ui.sh of ApertureAssets),
-    /// for the panel of a machine (ApPanel); `tiled` says whether they are there
-    property string uiDir: (Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share") + "/strix/ui/"
-    readonly property bool tiled: hasTiles.there
-    function picture(name) { return "file://" + uiDir + name + ".png" }
-    Probe { id: hasTiles; path: uiDir + "tile-c.png" }
-
     // ------------------------------------------------------------------ The type
     /// Where the faces and the mark taken from the game lie (type.sh of ApertureAssets)
     property string typeDir: (Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share") + "/strix/type/"

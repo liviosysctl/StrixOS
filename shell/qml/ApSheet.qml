@@ -42,6 +42,8 @@ Item {
         if (sheet.ap.reply !== "" && sheet.ap.pending.length === 0) sheet.ap.reply = ""
         voice.ask()
     }
+    /// A slide of its own lies over this one: a note in full, or a container
+    readonly property bool covered: ap.expanded !== "" || control.name !== ""
     /// The turret rides past on the conveyor now
     function ride() { scene.rideNow() }
     /// Escape: one step back; false when there is nothing left but to leave
@@ -290,7 +292,7 @@ Item {
             onOpened: name => { sheet.ap.editing = false; control.name = name }
             onMissed: { control.name = ""; sheet.forceActiveFocus() }
             // While a note is carried over it, the building does not answer the pointer
-            quiet: sheet.ap.held !== ""
+            quiet: sheet.ap.held !== "" || control.visible
             grid: sheet.grid
             taken: sheet.taken
             bounds: Qt.rect(sheet.grid.left, sheet.grid.top, sheet.grid.width, sheet.grid.height)
@@ -301,7 +303,7 @@ Item {
             // The leaders begin where the notes say; none while they are arranged
             leaders: {
                 const out = []
-                if (sheet.ap.editing) return out
+                if (sheet.ap.editing || control.visible) return out
                 for (let i = 0; i < board.count; i++) {
                     const t = board.itemAt(i)
                     if (t && t.leads && !t.yields) { const r = board.rectOf(t); out.push({ kind: t.spec.kind, x: r.x + t.anchor.x, y: r.y + t.anchor.y, to: r.x + t.anchor.x + t.ledge }) }
@@ -320,6 +322,16 @@ Item {
         }
     }
     ApDetail { id: detail; anchors.fill: parent; z: 20; sheet: sheet }
+    // A container of the building as a slide of its own, with all that can be done to it
+    ApPanel {
+        id: control
+        anchors.fill: parent
+        z: 20
+        sheet: sheet
+        scene: scene
+        onClosed: { name = ""; sheet.forceActiveFocus() }
+        onWindowed: { name = ""; sheet.closeRequested() }
+    }
     ApBezel { id: frame; anchors.fill: parent; z: 21 }
 
     // ------------------------------------------------------------------ What stands before it
@@ -329,8 +341,8 @@ Item {
         id: head
         anchors.fill: parent
         z: 22
-        enabled: sheet.ap.expanded === ""
-        opacity: 1 - detail.value
+        enabled: !sheet.covered
+        opacity: 1 - Math.max(detail.value, control.value)
         visible: opacity > 0
 
         ApVoiceNote {
@@ -384,7 +396,7 @@ Item {
         id: rail
         sheet: sheet
         rows: sheet.regions.stage.h
-        opacity: 1 - detail.value
+        opacity: 1 - Math.max(detail.value, control.value)
         visible: opacity > 0
     }
     ApHanger {
@@ -392,7 +404,7 @@ Item {
         sheet: sheet
         pointerAt: pointer.point.position
         pointerThere: pointer.hovered
-        away: sheet.ap.expanded !== ""
+        away: sheet.covered
     }
     ApGladosHere {
         id: glados
@@ -407,7 +419,7 @@ Item {
         written: voice.writing
         answers: answer.shows
         asks: answer.asks
-        away: sheet.ap.expanded !== ""
+        away: sheet.covered
         onTapped: sheet.ask()
     }
     // She nods when she has something to say
@@ -416,20 +428,6 @@ Item {
         function onReplyChanged() { if (sheet.ap.reply !== "") glados.nod() }
     }
 
-    // The panel of a machine, beside its box: what can be done to a container of Incus
-    ApPanel {
-        id: control
-        z: 30
-        readonly property var seat: name !== "" ? scene.seatOf(name) : null
-        box: {
-            if (!seat) return Qt.rect(0, 0, 0, 0)
-            const top = scene.at(seat.u + 0.5, seat.v + 0.5, 1), l = scene.at(seat.u, seat.v + 1, 0), r = scene.at(seat.u + 1, seat.v, 0), foot = scene.at(seat.u + 1, seat.v + 1, 0)
-            return Qt.rect(scene.x + l.x, scene.y + top.y, r.x - l.x, foot.y - top.y)
-        }
-        room: Qt.rect(sheet.grid.left, sheet.grid.top, sheet.grid.width, sheet.grid.height)
-        onClosed: { name = ""; sheet.forceActiveFocus() }
-        onWindowed: { name = ""; sheet.closeRequested() }
-    }
     Connections {
         target: sheet.ap
         function onOpenChanged() { if (!sheet.ap.open) control.name = "" }
@@ -470,6 +468,8 @@ Item {
         id: foot
         z: 31
         ap: sheet.ap
+        over: sheet.covered
+        onBack: { sheet.ap.expanded = ""; control.name = "" }
         x: ApStyle.px(60)
         y: sheet.height - frame.band
         width: sheet.width * 0.5

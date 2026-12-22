@@ -18,7 +18,7 @@ Item {
         color: ApStyle.ink
         selectionColor: ApStyle.alpha(ApStyle.ink, 0.18)
         selectedTextColor: ApStyle.ink
-        font { family: ApStyle.sans; pixelSize: ApStyle.px(write.size) }
+        font { family: ApStyle.sans; pixelSize: Math.max(1, ApStyle.px(write.size)) }
         clip: true
         onAccepted: { if (text.trim() !== "") { write.accepted(text.trim()); text = "" } }
     }
