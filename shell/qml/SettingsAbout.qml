@@ -14,6 +14,7 @@ SettingsPage {
     readonly property var lines: [
         { label: "Machine", value: facts.host },
         { label: "Version", value: page.settings ? page.settings.version : "" },
+        { label: "Built on", value: page.settings ? page.settings.base : "" },
         { label: "Processor", value: facts.processor },
         { label: "Graphics", value: page.graphics },
         { label: "Memory", value: facts.memory },

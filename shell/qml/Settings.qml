@@ -33,6 +33,8 @@ Scope {
     property var repos: []
     /// The name and the version of the distribution
     property string version: ""
+    /// The NixOS below it, with its name
+    property string base: ""
 
     function place(page, row) {
         const to = SettingsIndex.moved[page + "/" + row] || page
@@ -117,9 +119,10 @@ Scope {
         path: "/etc/os-release"
         printErrors: false
         onLoaded: {
-            const name = /^NAME="?([^"\n]*)"?/m.exec(text())
-            const v = /^VERSION_ID="?([^"\n]*)"?/m.exec(text())
-            root.version = (name ? name[1] : "") + " " + (v ? v[1] : "")
+            // PRETTY_NAME is the distro and its version, VERSION the NixOS it is built on
+            const get = key => { const m = new RegExp("^" + key + '="?([^"\\n]*)"?', "m").exec(text()); return m ? m[1] : "" }
+            root.version = get("PRETTY_NAME")
+            root.base = get("VERSION") !== "" ? "NixOS " + get("VERSION") : ""
         }
     }
 
