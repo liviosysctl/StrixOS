@@ -98,6 +98,10 @@ panel menulist:hover {
   background-color: var(--strix-well-hover) !important;
   border-color: var(--strix-muted) !important;
 }
+/* The words before a field of the bookmark panel keep off it */
+#editBookmarkPanelContent label[control] {
+  margin-inline-end: 8px !important;
+}
 /* The headings of a panel are names */
 .panel-header > h1,
 .zen-site-data-section-header label {

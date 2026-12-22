@@ -3,10 +3,11 @@
    The other windows of Zen: its settings, and the small one a link of another program opens in.
    --------------------------------------------------------------------------------------------- */
 
-/* ---- The settings: the list of pages in the glass, cards on the page ---- */
+/* ---- The settings: one sheet of glass as the settings of the shell, parted by a hair line ---- */
 #zen-settings-window {
   --zen-settings-background: var(--strix-background) !important;
-  --zen-settings-sidebar-background: var(--strix-surface) !important;
+  --zen-settings-sidebar-background: transparent !important;
+  --zen-settings-sidebar-tint-shadow: none !important;
   --zen-settings-sidebar-border-color: var(--strix-line-soft) !important;
   --zen-settings-sticky-background: var(--strix-surface) !important;
   --zen-settings-card-background: var(--strix-well) !important;
@@ -21,6 +22,12 @@
   --zen-settings-success-color: var(--strix-success) !important;
   --zen-settings-warning-color: var(--strix-warning) !important;
   accent-color: var(--strix-accent) !important;
+}
+#zen-settings-root {
+  background: var(--strix-glass) !important;
+}
+#zen-settings-main {
+  background: transparent !important;
 }
 #zen-settings-title,
 #zen-settings-window .zen-settings-pane h2 {

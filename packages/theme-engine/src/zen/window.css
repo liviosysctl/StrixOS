@@ -11,8 +11,10 @@
   /* What such a plate does to the page behind it, as the compositor does to the desktop: blurred
      and dimmed, so that it reads over a white page too */
   --strix-frost: blur(24px) brightness(0.45);
-  /* A little light on the upper edge, as on glass that stands upright */
-  --strix-sheen: linear-gradient(color-mix(in srgb, var(--strix-text) 5%, transparent), transparent 48px);
+  /* The grain of the shell's plates: a fine noise, just strong enough to be missed without it */
+  --strix-grain: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 .12 0 0 -.04'/></filter><rect width='160' height='160' filter='url(%23g)'/></svg>");
+  /* On a plate a little light lies on the upper edge too, as on glass that stands upright */
+  --strix-sheen: var(--strix-grain), linear-gradient(color-mix(in srgb, var(--strix-text) 5%, transparent), transparent 48px);
   /* The mark of what is selected: a short line at the middle of its left edge */
   --strix-tick-size: 2px 16px;
 
@@ -79,6 +81,17 @@ zen-workspace,
 .zen-browser-generic-background {
   background-blend-mode: normal !important;
 }
+/* Zen keeps a layer for a grain over the window and leaves it out; here it is part of the glass */
+.zen-browser-grain {
+  --zen-grain-texture: var(--strix-grain) !important;
+  --zen-grain-tile: 160px !important;
+  --zen-grain-alpha: 1 !important;
+  --zen-grainy-background-opacity: 1 !important;
+  display: block !important;
+}
+.zen-browser-grain::before {
+  display: none !important;
+}
 /* A private window is the same glass, deeper */
 :root[zen-private-window="true"] {
   --strix-glass: color-mix(in srgb, var(--strix-sunken) var(--strix-glass-cover-raised), transparent);
@@ -128,9 +141,17 @@ toolbarbutton > :is(.toolbarbutton-icon, .toolbarbutton-badge-stack) {
 #tabbrowser-tabbox #tabbrowser-tabpanels .browserSidebarContainer {
   --zen-transparent-browser-background: var(--strix-well) !important;
 }
-/* The bar over a page that is split or looked into is part of the glass */
+/* The bar over a page that is split or looked into takes the colour of the page, and Zen says on it
+   whether that is light or dark: its buttons follow the text of the bar, not the theme */
 .zen-browser-toolbar {
-  color: var(--strix-muted) !important;
+  --toolbarbutton-background-color-hover: color-mix(in srgb, currentColor 9%, transparent) !important;
+  --toolbarbutton-background-color-active: color-mix(in srgb, currentColor 14%, transparent) !important;
+}
+.zen-browser-toolbar :is(toolbarbutton, .toolbarbutton-1) {
+  color: inherit !important;
+}
+.zen-browser-toolbar toolbarbutton[disabled] {
+  opacity: 0.4 !important;
 }
 /* Find in page: a strip of the window's own glass under the page */
 findbar {

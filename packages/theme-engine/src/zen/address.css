@@ -43,6 +43,11 @@
 #urlbar .urlbar-page-action:hover {
   color: var(--strix-text) !important;
 }
+/* Zen thins the symbols of the field once more */
+#identity-icon,
+#identity-icon-box {
+  fill-opacity: 1 !important;
+}
 #notification-popup-box {
   border-radius: var(--strix-radius-control) !important;
 }
