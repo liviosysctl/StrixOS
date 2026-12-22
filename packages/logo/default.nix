@@ -9,6 +9,7 @@
 #   -brow                     the brow alone, for the lens of the desktop
 #   -eye, -eye-off            staying awake, switched on and off, for the line that tells of it
 #   -eye-small                the same switched on, as an icon among the line icons of the bar
+#   -letter-small             the letter, for what the desktop itself says among the notifications
 # As <piece>.svg there are the mark and the letter, with their small forms, for the icons
 # (modules/desktop/look.nix).
 # The theme engine draws them (render), rsvg-convert makes the PNGs, large enough for a screen at
@@ -42,7 +43,7 @@ runCommand "${branding.id}-logos"
     ${lib.concatMapStrings (v: ''
       for picture in mark:512 mark-half:512 mark-closed:512 mark-awake:512 mark-small:512 \
         mark-small-closed:512 flight:720 flight-none:720 word:512 side:800 stacked:400 brow:640 \
-        eye:96 eye-off:96 eye-small:64; do
+        eye:96 eye-off:96 eye-small:64 letter-small:64; do
         name=''${picture%:*}
         piece=''${name#mark}
         # An assignment fails the build if the engine fails
