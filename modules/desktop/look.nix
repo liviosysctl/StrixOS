@@ -33,6 +33,9 @@ in
             gtk-theme = "adw-gtk3-dark";
             cursor-theme = cursorTheme;
             icon-theme = if cfg.live then "Adwaita" else "Papirus-Dark";
+            # The typefaces of the shell, at the size of its text (10 pt are its 13 px)
+            font-name = "Hanken Grotesk 10";
+            document-font-name = "Hanken Grotesk 11";
             monospace-font-name = "IBM Plex Mono 11";
           };
         }
@@ -48,6 +51,21 @@ in
     # Chinese, Japanese and Korean, which Noto keeps apart: without them a page in those scripts is
     # boxes. Large, so not on the ISO.
     ++ lib.optionals (!cfg.live) [ pkgs.noto-fonts-cjk-sans ];
+
+    # What an app or a web page gets that only asks for "sans-serif" or "monospace": the typefaces of
+    # the shell (they come with the design system, ui.nix). A letter they lack comes from the font
+    # after them, then from any other that has it. BlexMono is IBM Plex Mono with the icons, and the
+    # only one of the two with a bold.
+    fonts.fontconfig.defaultFonts = {
+      sansSerif = [
+        "Hanken Grotesk"
+        "Noto Sans"
+      ];
+      monospace = [
+        "BlexMono Nerd Font Mono"
+        "IBM Plex Mono"
+      ];
+    };
 
     environment.systemPackages =
       with pkgs;
@@ -67,23 +85,25 @@ in
     # Both read the colors of the session's theme from its files, through what is made here at a
     # login and only where the user has nothing of their own: the link from GTK's gtk.css (apps
     # read it when they start) and the settings of qt6ct and qt5ct, which name the palette by its
-    # whole path.
+    # whole path and the typefaces of the shell.
     systemd.user.tmpfiles.rules = [
       "L %h/.config/gtk-3.0/gtk.css - - - - %t/${id}/theme/gtk3.css"
       "L %h/.config/gtk-4.0/gtk.css - - - - %t/${id}/theme/gtk4.css"
     ]
     ++ lib.optionals (!cfg.live) (
-      map
+      # The weight of the font's description differs: Qt 5 counts a regular as 50, Qt 6 as 400
+      lib.mapAttrsToList
         (
-          version:
+          version: font:
           "f %h/.config/qt${version}ct/qt${version}ct.conf 0644 - - - "
           + "[Appearance]\\ncolor_scheme_path=%t/${id}/theme/qt${version}.conf\\n"
           + "custom_palette=true\\nicon_theme=Papirus-Dark\\nstyle=Fusion\\n"
+          + "[Fonts]\\ngeneral=\"Hanken Grotesk,${font}\"\\nfixed=\"IBM Plex Mono,${font}\"\\n"
         )
-        [
-          "6"
-          "5"
-        ]
+        {
+          "6" = "10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1";
+          "5" = "10,-1,5,50,0,0,0,0,0";
+        }
     );
   };
 }
