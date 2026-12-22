@@ -18,7 +18,8 @@ SettingsPage {
     readonly property string told: {
         if (!page.hasBattery) return ""
         const s = page.battery.state
-        if (s === UPowerDeviceState.Charging) return "Charging, full in " + page.duration(page.battery.timeToFull)
+        const full = page.duration(page.battery.timeToFull)
+        if (s === UPowerDeviceState.Charging) return full !== "" ? "Charging, full in " + full : "Charging"
         if (s === UPowerDeviceState.FullyCharged) return "Full"
         const left = page.duration(page.battery.timeToEmpty)
         return left !== "" ? left + " left" : "On battery"
@@ -47,7 +48,9 @@ SettingsPage {
         { action: "sleep", word: "Sleep", title: "Go to sleep", steps: [0, 900, 1800, 3600, 7200] }
     ]
     function label(seconds) {
-        return seconds === 0 ? "Never" : seconds < 3600 ? "After " + seconds / 60 + (seconds === 60 ? " minute" : " minutes") : "After " + seconds / 3600 + (seconds === 3600 ? " hour" : " hours")
+        if (seconds === 0) return "Never"
+        const n = Number((seconds < 60 ? seconds : seconds < 3600 ? seconds / 60 : seconds / 3600).toFixed(1))
+        return "After " + n + (seconds < 60 ? " second" : seconds < 3600 ? " minute" : " hour") + (n === 1 ? "" : "s")
     }
     function setIdle(action, seconds) {
         const next = JSON.parse(JSON.stringify(page.idle))
@@ -114,6 +117,7 @@ SettingsPage {
                 row: modelData.action
                 title: modelData.title
                 SettingsChoice {
+                    least: 160
                     model: one.steps.map(s => page.label(s))
                     currentIndex: one.steps.indexOf(one.now)
                     onActivated: index => page.setIdle(one.modelData.action, one.steps[index])

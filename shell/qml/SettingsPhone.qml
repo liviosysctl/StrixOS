@@ -59,11 +59,15 @@ SettingsPage {
                     id: drop
                     iconName: "trash-2"
                     Accessible.name: "Forget " + modelData.name
-                    onClicked: page.confirm({
-                        title: "Forget " + modelData.name + "?",
-                        text: "The phone can no longer reach this desktop. To use it again it has to be paired again.",
-                        accept: "Forget"
-                    }, () => PhoneLink.forget(modelData.fingerprint))
+                    onClicked: {
+                        // Kept by itself: the row may be gone from the list before the answer
+                        const key = modelData.fingerprint
+                        page.confirm({
+                            title: "Forget " + modelData.name + "?",
+                            text: "The phone can no longer reach this desktop. To use it again it has to be paired again.",
+                            accept: "Forget"
+                        }, () => PhoneLink.forget(key))
+                    }
                     ToolTip { text: "Forget"; visible: drop.hovered }
                 }
             }

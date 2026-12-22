@@ -44,11 +44,15 @@ SettingsPage {
             SettingsBluetoothRow {
                 required property var modelData
                 device: modelData
-                onForget: page.confirm({
-                    title: "Forget " + modelData.name + "?",
-                    text: "To use it again it has to be paired again.",
-                    accept: "Forget"
-                }, () => modelData.forget())
+                onForget: {
+                    // Kept by itself: the row may be gone from the list before the answer
+                    const gone = modelData
+                    page.confirm({
+                        title: "Forget " + gone.name + "?",
+                        text: "To use it again it has to be paired again.",
+                        accept: "Forget"
+                    }, () => gone.forget())
+                }
             }
         }
         SettingsEmpty {

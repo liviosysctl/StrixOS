@@ -68,7 +68,7 @@ Item {
             const total = root.field(text(), "MemTotal")
             const used = total - root.field(text(), "MemAvailable")
             if (total <= 0) return
-            root.memory = root.size(used) + " of " + root.size(total)
+            root.memory = root.size(used) + " of " + root.size(total) + " used"
             root.memoryShare = used / total
         }
     }
@@ -90,7 +90,7 @@ Item {
             onStreamFinished: {
                 let info = null
                 try { info = JSON.parse(text) } catch (e) { return }
-                root.disk = root.size(info.disk.free) + " of " + root.size(info.disk.size) + " free"
+                root.disk = root.size(info.disk.used) + " of " + root.size(info.disk.size) + " used"
                 root.diskShare = info.disk.used / info.disk.size
             }
         }

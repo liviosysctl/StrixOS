@@ -35,6 +35,8 @@ Item {
                     width: parent.width
                     height: Math.round(width * 9 / 16)
                     detail: 180
+                    // The gods stand in the middle of a dark ground, the landscapes fill theirs
+                    closer: root.album === "gods" ? 1.4 : 1
                     source: Theme.plateFile(root.album, one.modelData.id)
                     name: one.modelData.title + ", " + one.modelData.short
                     chosen: one.now

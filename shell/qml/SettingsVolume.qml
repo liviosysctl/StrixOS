@@ -9,6 +9,7 @@ Row {
     property var node: null
     readonly property var audio: root.node ? root.node.audio : null
     readonly property bool muted: !!(root.audio && root.audio.muted)
+    /// It takes sound in: only its own button turns it on again
     property bool microphone: false
 
     spacing: Theme.space2
@@ -17,8 +18,17 @@ Row {
     IconButton {
         id: mute
         anchors.verticalCenter: parent.verticalCenter
-        iconName: root.muted ? (root.microphone ? "mic" : "volume-x") : root.microphone ? "mic" : "volume-2"
-        opacity: root.muted ? 0.5 : 1
+        iconName: root.microphone ? "mic" : root.muted ? "volume-x" : "volume-2"
+
+        // The icons have no microphone that is off: a stroke through it
+        Rectangle {
+            visible: root.microphone && root.muted
+            anchors.centerIn: parent
+            width: Theme.icon + Theme.space1
+            height: Theme.lineBold
+            rotation: 45
+            color: Theme.text
+        }
         Accessible.name: root.muted ? "Unmute" : "Mute"
         onClicked: root.audio.muted = !root.audio.muted
         ToolTip { text: root.muted ? "Unmute" : "Mute"; visible: mute.hovered }
@@ -32,7 +42,7 @@ Row {
         value: root.audio ? root.audio.volume : 0
         valueText: root.muted ? "Off" : Math.round(value * 100) + "%"
         Accessible.name: "Volume"
-        // Pulled up from silence, it is heard
-        onMoved: { root.audio.muted = false; root.audio.volume = value }
+        // A speaker that is moved is heard; a microphone that is off stays off
+        onMoved: { if (!root.microphone) root.audio.muted = false; root.audio.volume = value }
     }
 }

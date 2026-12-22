@@ -10,9 +10,13 @@ import Strix
 SettingsPage {
     id: page
 
-    property var list: []
+    /// null until they were read
+    property var told: null
+    readonly property var list: page.told || []
     /// The older versions show too
     property bool all: false
+    /// Going back is mostly one or two steps: the newest five and the one that runs, the rest on demand
+    readonly property var few: page.list.filter((v, i) => page.all || i < 5 || v.current)
     property var update: null
     readonly property var current: page.list.find(v => v.current) || null
     readonly property int waiting: page.update && page.update.available ? (page.update.changes || []).length : 0
@@ -37,7 +41,7 @@ SettingsPage {
         command: ["strix-generations", "list"]
         stdout: StdioCollector {
             onStreamFinished: {
-                try { page.list = JSON.parse(text).sort((a, b) => b.generation - a.generation) } catch (e) { page.list = [] }
+                try { page.told = JSON.parse(text).sort((a, b) => b.generation - a.generation) } catch (e) { page.told = [] }
             }
         }
     }
@@ -77,7 +81,7 @@ SettingsPage {
     SettingsGroup {
         SettingsRow {
             row: "update"
-            iconName: page.ready ? "download" : "circle-check"
+            iconName: page.ready ? "download" : page.update ? "circle-check" : "refresh-cw"
             title: page.ready ? "An update is ready" : "Update"
             text: page.ready ? (page.waiting > 0 ? page.waiting + (page.waiting === 1 ? " change" : " changes") : "")
                 : page.update ? "No newer version at the last check" : "Fetches the newest version and every theme repository"
@@ -100,9 +104,12 @@ SettingsPage {
     SettingsGroup {
         title: "Installed"
         note: "The boot menu starts each of them too, should the newest not start."
+        SettingsRow {
+            visible: page.list.length === 0
+            title: page.told === null ? "Reading the installed versions" : "No installed version found"
+        }
         Repeater {
-            // Going back is mostly one or two steps; the older ones open on demand
-            model: page.list.slice(0, page.all ? page.list.length : 5)
+            model: page.few
             SettingsRow {
                 id: version
                 required property var modelData
@@ -111,24 +118,35 @@ SettingsPage {
                 row: index === 0 ? "installed" : ""
                 title: page.when(modelData.date)
                 text: "Generation " + modelData.generation + " · " + modelData.nixosVersion
-                Label { visible: version.modelData.current; anchors.verticalCenter: parent.verticalCenter; textStyle: "caption"; color: Theme.textMuted; text: "Running" }
                 Button { variant: "quiet"; text: version.open ? "Hide" : "Changes"; onClicked: page.show(version.modelData.generation) }
-                Button {
-                    visible: !version.modelData.current
-                    text: "Go back"
-                    onClicked: page.confirm({
-                        title: "Go back to generation " + version.modelData.generation + "?",
-                        text: "The system of " + page.when(version.modelData.date) + " runs again at once. Your files stay as they are.",
-                        accept: "Go back"
-                    }, () => page.asRoot("sudo strix-generations switch " + version.modelData.generation, "Going back to generation " + version.modelData.generation))
+                Item {
+                    width: there.width
+                    height: there.height
+                    Button {
+                        id: there
+                        // The one that runs keeps its place, so the buttons stand under each other
+                        opacity: version.modelData.current ? 0 : 1
+                        text: "Go back"
+                        enabled: !version.modelData.current && !page.busy
+                        onClicked: {
+                            const to = version.modelData.generation
+                            page.confirm({
+                                title: "Go back to generation " + to + "?",
+                                text: "The system of " + page.when(version.modelData.date) + " runs again at once. Your files stay as they are.",
+                                accept: "Use generation " + to
+                            }, () => page.asRoot("sudo strix-generations switch " + to, "Going back to generation " + to))
+                        }
+                    }
+                    Label { visible: version.modelData.current; anchors.centerIn: parent; textStyle: "caption"; color: Theme.textMuted; text: "Running" }
                 }
                 below: SettingsDiff { visible: version.open; width: parent ? parent.width : 0; entries: version.open ? page.changes : [] }
             }
         }
         SettingsRow {
-            visible: page.list.length > 5 && !page.all
-            title: (page.list.length - 5) + " older versions"
+            visible: page.few.length < page.list.length
+            title: "Show " + (page.list.length - page.few.length) + " more"
             link: true
+            unfolds: true
             onPressed: page.all = true
         }
         SettingsRow {
@@ -137,7 +155,7 @@ SettingsPage {
             text: "Keep the newest five and free the room of the rest"
             Button {
                 text: "Tidy up"
-                enabled: page.list.length > 5
+                enabled: page.list.length > 5 && !page.busy
                 onClicked: page.confirm({
                     title: "Remove the old versions?",
                     text: "Only the newest five stay to go back to.",

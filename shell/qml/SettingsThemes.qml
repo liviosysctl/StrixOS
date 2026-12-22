@@ -17,7 +17,7 @@ SettingsPage {
     readonly property string god: page.now ? String(page.now.system || "").split(":")[0] : ""
 
     status: Theme.aboutPlate ? Theme.aboutPlate.title + ", " + Theme.aboutPlate.short : ""
-    aside: Button { text: "Open the picker"; onClicked: { page.settings.open = false; page.picker.show() } }
+    aside: Button { text: "Browse full screen"; onClicked: { page.settings.open = false; page.picker.show() } }
 
     onActiveChanged: {
         if (!active) return

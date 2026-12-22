@@ -19,6 +19,8 @@ Item {
     property bool problem: false
     /// Leads to another page or window: an arrow at the right, and the keyboard reaches the row
     property bool link: false
+    /// It opens more of the same page instead
+    property bool unfolds: false
     property bool pressable: root.link
     /// The keyboard reaches the row itself: it has no control of its own that does the same
     property bool reachable: root.link
@@ -137,7 +139,7 @@ Item {
             active: root.link
             x: parent.width - width - root.edge
             anchors.verticalCenter: parent.verticalCenter
-            sourceComponent: Icon { name: "chevron-right"; color: Theme.textFaint }
+            sourceComponent: Icon { name: root.unfolds ? "chevron-down" : "chevron-right"; color: Theme.textFaint }
         }
     }
 

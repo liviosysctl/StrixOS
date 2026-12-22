@@ -16,6 +16,8 @@ T.AbstractButton {
     property real radius: Theme.radiusMd
     /// The height it is decoded at
     property int detail: 300
+    /// How much closer it goes to the middle: a small one of a dark print shows only darkness
+    property real closer: 1
 
     enabled: root.pressable
     hoverEnabled: true
@@ -37,7 +39,8 @@ T.AbstractButton {
                 source: root.source
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
-                sourceSize: Qt.size(0, root.detail)
+                sourceSize: Qt.size(0, Math.round(root.detail * root.closer))
+                scale: root.closer
                 retainWhileLoading: true
             }
         }
@@ -46,7 +49,7 @@ T.AbstractButton {
         Shape {
             anchors.fill: parent
             preferredRendererType: Shape.CurveRenderer
-            opacity: picture.status !== Image.Ready ? 0 : root.chosen || root.hovered || !root.pressable ? 1 : 0.82
+            opacity: picture.status !== Image.Ready ? 0 : root.chosen || root.hovered || !root.pressable ? 1 : 0.9
             Behavior on opacity { NumberAnimation { duration: Theme.durFast } }
             ShapePath {
                 fillItem: art
