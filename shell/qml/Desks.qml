@@ -138,7 +138,8 @@ Singleton {
     IpcHandler {
         target: "aperture"
         function toggle(): void { root.toggleAperture() }
-        function show(): void { root.openAperture() }
+        // Not "show": qs takes that word of a call for a command of its own and prints its help
+        function enter(): void { root.openAperture() }
         function hide(): void { root.apertureOpen = false }
         function isOpen(): bool { return root.apertureOpen }
         /// Plays cues on the stage of Aperture (ApStage): a JSON list of scenes

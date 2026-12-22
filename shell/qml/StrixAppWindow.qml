@@ -67,6 +67,11 @@ Stage {
             rest.forceActiveFocus()
             root.app.walking = false
         }
+        function empty(field) {
+            // The cursor moves first, or the field takes typing and deleting for one step (StepBack)
+            field.cursorPosition = field.cursorPosition === 0 ? field.text.length : 0
+            field.remove(0, field.text.length)
+        }
         /// What the keyboard reaches is scrolled to
         function reveal(item) {
             for (let p = item.parent; p; p = p.parent) {
@@ -95,7 +100,12 @@ Stage {
             const types = inPage && at.cursorPosition !== undefined && !at.readOnly
             event.accepted = true
             if (event.key === Qt.Key_Escape) {
-                if (types) rest.forceActiveFocus()
+                if (types) {
+                // Half a line left behind would stand before the next one. Ctrl Z brings it back.
+                // What is written to GLaDOS stays: a message is more than a line
+                if (root.app.part !== "glados" || inThing) keys.empty(at)
+                rest.forceActiveFocus()
+            }
                 else if (root.app.item !== "") root.app.item = ""
                 else root.app.open = false
             } else if (event.key === Qt.Key_W && event.modifiers === Qt.ControlModifier) root.app.open = false
@@ -181,6 +191,22 @@ Stage {
         }
 
         StrixAppSearch { id: search; anchors.fill: parent; app: root.app; onShownChanged: if (!shown) rest.forceActiveFocus() }
+    }
+
+    // What did not reach the homelab, in one line at the foot
+    Rectangle {
+        id: note
+        property string said: ""
+        visible: said !== ""
+        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Theme.space5 }
+        width: Math.min(parent.width - 2 * Theme.space5, 520)
+        height: line.implicitHeight
+        radius: Theme.radiusMd
+        color: Theme.background
+        border { width: Theme.lineHair; color: Theme.borderStrong }
+        Notice { id: line; x: Theme.space3; width: parent.width - 2 * x; kind: "error"; word: "Not saved"; text: note.said; action: "Close"; onTriggered: note.said = "" }
+        Timer { id: gone; interval: 9000; onTriggered: note.said = "" }
+        Connections { target: root.store; function onUnsaved(message) { note.said = message; gone.restart(); Sounds.play("error") } }
     }
 
     // The ring of a button is drawn inside its background, which cuts it off (StrixUI): it stands

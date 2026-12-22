@@ -431,7 +431,7 @@ in
           qs -c ${branding.id} ipc call settings open "$page" "" >> calls.txt 2>&1 || true
           sleep 0.5
         done
-        for call in "welcome open" "news show" "frames toggle" "aperture show" "aperture hide" "app open today" "app close"; do
+        for call in "welcome open" "news open" "frames toggle" "aperture enter" "aperture hide" "app open today" "app close"; do
           qs -c ${branding.id} ipc call $call >> calls.txt 2>&1 || true
           sleep 0.5
         done

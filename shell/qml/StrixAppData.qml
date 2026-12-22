@@ -39,6 +39,16 @@ Item {
         onConnectedChanged: if (connected) root.start()
     }
     signal failed(string method, string message)
+    /// Something that was changed did not reach the homelab; a new thing says it at its own field
+    signal unsaved(string message)
+    onFailed: (method, message) => {
+        if (["item_update", "item_delete", "link", "unlink", "incident_resolve", "ack"].indexOf(method) < 0) return
+        root.unsaved(message)
+        // The lists had shown it as if it had worked
+        root.refresh()
+        if (root.tickets.length > 0) root.loadTickets()
+        if (root.notes.length > 0) root.loadNotes()
+    }
     /// The words of an error without where in the program it happened
     function plain(message) {
         const m = String(message)
@@ -85,6 +95,8 @@ Item {
     property var incidents: []
     property var projects: []
     property var machines: []
+    /// The machines have been read: none is then really none
+    property bool counted: false
     property var messages: []
     property var repos: []
     property var docs: []
@@ -100,7 +112,7 @@ Item {
     function loadTickets() { root.call("items", { kind: "ticket", limit: 300 }, r => root.tickets = r || []) }
     function loadIncidents() { root.call("items", { kind: "incident", limit: 200 }, r => root.incidents = r || []) }
     function loadProjects() { root.call("items", { kind: "project", limit: 100 }, r => root.projects = r || []) }
-    function loadMachines() { root.call("homelab", {}, r => root.machines = (r || []).filter(m => m.status !== "retired")) }
+    function loadMachines() { root.call("homelab", {}, r => { root.machines = (r || []).filter(m => m.status !== "retired"); root.counted = true }) }
     function loadMessages() { root.call("messages", { limit: 80 }, r => { root.messages = r || []; Staff.waiting = root.messages.filter(m => !m.acked_at) }) }
     function loadRepos() { root.call("git", {}, r => root.repos = r || []) }
     function loadDocs() { root.call("docs", {}, r => root.docs = r || []) }

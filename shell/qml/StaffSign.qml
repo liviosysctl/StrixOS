@@ -42,8 +42,9 @@ Chip {
     }
     Dot { visible: sign.busy; live: true; anchors.verticalCenter: parent.verticalCenter }
 
-    ToolTip {
-        visible: sign.hovered
+    // In a window of its own: the bar is too low for a ToolTip
+    Hint {
+        of: sign
         text: {
             const lines = []
             if (sign.busy) lines.push("GLaDOS is working on what you asked")

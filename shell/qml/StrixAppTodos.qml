@@ -49,17 +49,15 @@ Item {
         id: plate
         anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: parent.bottom; topMargin: Theme.space4 }
         elevation: "none"
-        TextField {
+        StrixAppAdd {
             id: field
+            store: root.store
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space4 }
             placeholderText: "A new to-do: Call the bank !fri #home"
-            onAccepted: {
-                if (text.trim() === "") return
+            make: text => {
                 const item = root.store.parseTodo(text)
-                if (item.title === "") { shake(); return }
                 if (root.list !== "" && !item.list) item.list = root.list
-                text = ""
-                root.store.create(item)
+                return item
             }
         }
         Flow {
