@@ -370,7 +370,7 @@ Item {
                 Column {
                     width: (parent.width - parent.spacing) / 2
                     spacing: Theme.space2
-                    Label { textStyle: "micro"; color: Theme.textFaint; text: root.t("s_language").toUpperCase() }
+                    Label { textStyle: "micro"; color: Theme.textFaint; text: root.t("s_language") }
                     Repeater {
                         model: root.languages
                         ListRow {
@@ -385,7 +385,7 @@ Item {
                 Column {
                     width: (parent.width - parent.spacing) / 2
                     spacing: Theme.space2
-                    Label { textStyle: "micro"; color: Theme.textFaint; text: root.t("s_keyboard").toUpperCase() }
+                    Label { textStyle: "micro"; color: Theme.textFaint; text: root.t("s_keyboard") }
                     Repeater {
                         model: root.keyboards
                         ListRow {
@@ -415,7 +415,7 @@ Item {
                 Row {
                     visible: !root.online
                     width: parent.width
-                    Label { textStyle: "micro"; color: Theme.textFaint; text: root.t("g_wifi").toUpperCase(); anchors.verticalCenter: parent.verticalCenter }
+                    Label { textStyle: "micro"; color: Theme.textFaint; text: root.t("g_wifi"); anchors.verticalCenter: parent.verticalCenter }
                     Item { width: parent.width - 260; height: 1 }
                     Button { variant: "quiet"; iconName: "refresh-cw"; text: root.t("b_rescan"); loading: root.scanning; onClicked: root.scan() }
                 }
@@ -519,8 +519,9 @@ Item {
                             required property int index
                             width: parent.width
                             iconName: modelData.transport === "usb" ? "usb" : "hard-drive"
-                            text: root.short(modelData.path) + "   " + root.gib(modelData.bytes) + " GiB   " + modelData.model
-                            detail: modelData.transport
+                            // What is printed on the disk first, the name Linux gives it at the right
+                            text: [modelData.model, root.size(modelData.bytes)].filter(x => x !== "").join("   ")
+                            detail: [modelData.transport, root.short(modelData.path)].filter(x => x !== "").join("   ")
                             selected: root.diskIndex === index
                             onClicked: root.diskIndex = index
                         }
@@ -528,11 +529,12 @@ Item {
                 }
                 // The whole disk, or one of its partitions or free spaces in the order on the disk.
                 // Windows, its ESP and what it keeps for itself show, but cannot be picked.
+                // A row leads with the name people gave it, the kernel's name stands at the right.
                 Column {
                     visible: root.spaces.length > 0
                     width: parent.width
                     spacing: Theme.space1
-                    Label { textStyle: "micro"; color: Theme.textFaint; text: root.t("g_where").toUpperCase(); bottomPadding: Theme.space1 }
+                    Label { textStyle: "micro"; color: Theme.textFaint; text: root.t("g_where"); bottomPadding: Theme.space1 }
                     ListRow {
                         width: parent.width
                         iconName: "hard-drive"
@@ -555,9 +557,10 @@ Item {
                             enabled: modelData.blocked === ""
                             iconName: modelData.blocked !== "" ? "lock" : modelData.kind === "free" ? "plus" : "square"
                             text: modelData.kind === "free" ? root.t("v_free") + "   " + root.size(modelData.bytes)
-                                : [root.short(modelData.path), root.size(modelData.bytes), modelData.blocked === "bitlocker" ? "" : modelData.fsType,
-                                   modelData.label].filter(x => x !== "").join("   ")
-                            detail: modelData.blocked !== "" ? root.t("x_" + modelData.blocked) : ""
+                                : [modelData.label, root.size(modelData.bytes), modelData.blocked === "bitlocker" ? "" : modelData.fsType]
+                                    .filter(x => x !== "").join("   ")
+                            detail: [modelData.blocked !== "" ? root.t("x_" + modelData.blocked) : "", root.short(modelData.path)]
+                                .filter(x => x !== "").join("   ")
                             selected: root.spaceIndex === index
                             onClicked: root.spaceIndex = index
                         }
