@@ -461,7 +461,8 @@ fn gtk_colors(variant: &Variant) -> Vec<(&'static str, Rgb)> {
         }
     };
     vec![
-        ("accent_color", accent),
+        // Text and icons in the accent (links, the chosen row): the shade that can be read
+        ("accent_color", extra_or(variant, "accent-text", "accent")),
         ("accent_bg_color", accent),
         ("accent_fg_color", on_accent),
         ("destructive_color", error),
@@ -835,6 +836,9 @@ mod tests {
         let four = gtk4(&theme, variant);
         let accent = variant.color("accent").hex();
         assert!(three.contains(&format!("@define-color accent_bg_color {accent};")));
+        // The accent as text is the shade that can be read, not the fill
+        let accent_text = extra_or(variant, "accent-text", "accent").hex();
+        assert!(three.contains(&format!("@define-color accent_color {accent_text};")));
         assert!(!three.contains(":root"));
         assert!(four.contains(&format!("--accent-bg-color: {accent};")));
         assert!(four.starts_with(&three));
