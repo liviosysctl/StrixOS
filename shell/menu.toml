@@ -195,7 +195,7 @@ id = "widgets-arrange"
 title = "Arrange widgets"
 group = "style"
 symbol = "layout-grid"
-words = ["desktop", "widget", "add", "remove", "move", "grid"]
+words = ["desktop", "widget", "add", "remove", "move", "grid", "shelf", "clock", "weather", "calendar", "note", "photo", "gadget"]
 keys = "Super Shift W"
 run = ["qs", "-c", "{id}", "ipc", "call", "widgets", "arrange"]
 
