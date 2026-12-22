@@ -44,11 +44,18 @@ Item {
             color: root.done ? Theme.textMuted : Theme.text
             text: root.todo.title
         }
-        Label {
-            visible: text !== ""
-            textStyle: "caption"
-            color: root.late ? Theme.error : Theme.textFaint
-            text: [root.todo.due ? "due " + root.when(root.todo.due) : "", root.todo.list || "", root.todo.key].filter(s => s).join(" · ")
+        // Only the date turns to the colour of an error, and it says so in words too
+        Flow {
+            width: parent.width
+            spacing: Theme.space3
+            Label {
+                visible: !!root.todo.due
+                textStyle: "caption"
+                color: root.late ? Theme.error : Theme.textFaint
+                text: root.todo.due ? (root.late ? "overdue since " : "due ") + root.when(root.todo.due) : ""
+            }
+            Label { visible: text !== ""; textStyle: "caption"; color: Theme.textFaint; text: root.todo.list || "" }
+            Label { textStyle: "caption"; color: Theme.textFaint; text: root.todo.key || "" }
         }
         StaffByline { who: Staff.writer(root.todo.created_by || "") }
     }
