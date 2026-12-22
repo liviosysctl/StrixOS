@@ -410,7 +410,7 @@ Scope {
                             // A group comes in row after row, what is found by typing at once
                             opacity: 0
                             SequentialAnimation on opacity {
-                                PauseAnimation { duration: input.text === "" ? Math.min(row.index, 8) * Theme.stagger + 1 : 1 }
+                                PauseAnimation { duration: input.text === "" ? Math.max(0, Math.min(row.index, 8)) * Theme.stagger + 1 : 1 }
                                 NumberAnimation { to: 1; duration: input.text === "" ? Theme.durBase : Theme.durFast; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
                             }
                         }
