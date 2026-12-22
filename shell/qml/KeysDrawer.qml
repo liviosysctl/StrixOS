@@ -47,6 +47,7 @@ Column {
         drawer.sshError = ""
         drawer.sshForm = what
         sshField.text = ""
+        Qt.callLater(() => sshField.field.forceActiveFocus())
     }
     function runSsh() {
         const keep = drawer.sshForm !== "new"
