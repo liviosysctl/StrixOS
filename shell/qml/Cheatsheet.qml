@@ -66,6 +66,8 @@ Scope {
     }
 
     onOpenChanged: if (!open) { field.text = ""; scroll.contentY = 0 }
+    // What is found starts at the top, not where the whole sheet was scrolled to
+    onFilterChanged: scroll.contentY = 0
 
     Presence { id: presence; open: root.open }
 
@@ -120,6 +122,13 @@ Scope {
                         placeholderText: "Filter"
                         onTextChanged: root.filter = text
                     }
+                }
+
+                Label {
+                    visible: root.groups.length === 0
+                    textStyle: "body"
+                    color: Theme.textMuted
+                    text: root.filter !== "" ? "No key does “" + root.filter + "”." : "One moment."
                 }
 
                 // The groups scroll when they are taller than the screen (a small or scaled one)
