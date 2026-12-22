@@ -7,14 +7,24 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 
 Singleton {
     id: root
 
+    // An entry of the layout:
+    //   { "id": "system", "type": "system", "screen": "DP-1", "col": 0, "row": 0, "w": 4, "h": 2, "props": { "first": "memory" } }
     property bool arranging: false
+    /// The screen whose board shows the shelf while the desktop is arranged: the one it was asked for on
+    property string shelfOn: ""
     property var layout: []
     /// What the file held when it was last read or written: its own echo changes nothing
     property string written: ""
+
+    /// What the widgets of each screen cover, by its name: rectangles on the desktop. What the plate
+    /// itself carries (DesktopClock) steps aside for them
+    property var ground: ({})
+    function covers(name, rects) { root.ground = Object.assign({}, root.ground, { [name]: rects }) }
 
     /// The names of the connected screens
     readonly property var screens: Quickshell.screens.map(s => s.name)
@@ -55,22 +65,48 @@ Singleton {
         store.setText(root.written)
     }
 
-    // The timer
+    /// Starts or ends the arranging, from the screen `name`
+    function arrange(name) {
+        if (!root.arranging) root.shelfOn = name || (Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : "")
+        root.arranging = !root.arranging
+    }
+
+    // The timer. It has one countdown; who runs it (`timerFor`: nobody in particular, or the rounds
+    // of Focus) names it
+    signal timerOver(string who)
+    property string timerFor: ""
+    property string timerTitle: "Timer"
+    /// What was set by hand, for the reset
+    property int timerSet: 25 * 60
     property int timerTotal: 25 * 60
     property int timerLeft: timerTotal
     property bool timerRunning: false
     /// A running job for the lens of the desktop: its share from 0 to 1 (below 0: none), who, what
     readonly property real job: timerRunning || timerLeft < timerTotal ? 1 - timerLeft / timerTotal : -1
-    readonly property string jobTitle: "Timer"
+    readonly property string jobTitle: root.timerTitle
     readonly property string jobText: root.clock(timerLeft) + (timerRunning ? " left" : " left, paused")
     function clock(seconds) { return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0") }
     /// Sets the timer to `seconds` while it stands, a minute at least
     function setTimer(seconds) {
         if (root.timerRunning) return
-        root.timerTotal = Math.max(60, Math.round(seconds / 60) * 60)
-        root.timerLeft = root.timerTotal
+        root.timerSet = Math.max(60, Math.round(seconds / 60) * 60)
+        root.resetTimer()
     }
-    function resetTimer() { root.timerRunning = false; root.timerLeft = root.timerTotal }
+    /// Starts it for somebody, under a name of its own
+    function startFor(who, title, seconds) {
+        root.timerFor = who
+        root.timerTitle = title
+        root.timerTotal = seconds
+        root.timerLeft = seconds
+        root.timerRunning = true
+    }
+    function resetTimer() {
+        root.timerRunning = false
+        root.timerFor = ""
+        root.timerTitle = "Timer"
+        root.timerTotal = root.timerSet
+        root.timerLeft = root.timerSet
+    }
     Timer {
         interval: 1000
         repeat: true
@@ -78,15 +114,16 @@ Singleton {
         onTriggered: {
             root.timerLeft -= 1
             if (root.timerLeft > 0) return
-            root.timerRunning = false
-            root.timerLeft = root.timerTotal
-            Quickshell.execDetached(["notify-send", "--app-name=Timer", "The timer is over", root.clock(root.timerTotal) + " have passed"])
+            const who = root.timerFor, passed = root.timerTotal
+            root.resetTimer()
+            root.timerOver(who)
+            if (who === "") Quickshell.execDetached(["notify-send", "--app-name=Timer", "The timer is over", root.clock(passed) + " have passed"])
         }
     }
 
     IpcHandler {
         target: "widgets"
-        function arrange(): void { root.arranging = !root.arranging }
+        function arrange(): void { root.arrange("") }
         function isArranging(): bool { return root.arranging }
         function count(): int { return root.layout.length }
         /// start, pause or reset the timer
