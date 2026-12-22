@@ -20,7 +20,7 @@ Scope {
     /// The claw and the turret it carries down when the turrets speak (ApClaw3D)
     property string clawModel: ""
     property string turretModel: ""
-    readonly property bool carried: kept === "turrets" && clawModel !== "" && turretModel !== ""
+    readonly property bool carried: hangs === "turrets" && clawModel !== "" && turretModel !== ""
     /// Atlas and P-body do not hang: they walk into the screen from below at its lower left,
     /// stand there facing him while their line is written, and walk out the way they came
     property string atlasModel: ""
@@ -36,13 +36,18 @@ Scope {
     /// up before the next is let down, and the hydraulics are heard when one moves
     readonly property string want: on ? said.who : ""
     property string kept: ""
+    /// Who hangs at the top, or is the next to: its figure is made while the one before it (a
+    /// walker) still leaves, and while the gong is heard
+    readonly property string hangs: kept !== "" && !root.walker ? kept : want !== "" && !walks(want) ? want : ""
     /// What is written beside the one who hangs
     property var line: null
     onSaidChanged: if (said && said.who === kept) line = said
     /// How far it has come down, and whether it is on its way down or hangs
     property real down: 0
     property bool lowered: false
-    readonly property bool her: kept === "glados" && gladosModel !== ""
+    /// The same of who hangs: `down` is that of a walker while one is there
+    readonly property real hung: root.walker ? 0 : down
+    readonly property bool her: hangs === "glados" && gladosModel !== ""
     // A moment later, so a gong is heard before the hanger
     // When the sheet comes down it takes over at once: who hangs here goes up without waiting
     onWantChanged: { turn.interval = Desks.apertureOpen ? 0 : ApStage.patience(); turn.restart() }
@@ -58,7 +63,7 @@ Scope {
         else if (!hoist.running) {
             // Heard only when it leaves for good: the next would come down into the sound,
             // and so would the sheet where that takes over
-            if (want === "" && !Desks.apertureOpen && !walker) ApStage.sound("raise")
+            if (want === "" && !Desks.apertureOpen && !root.walker) ApStage.sound("raise")
             lowered = false
             hoist.from = down
             hoist.start()
@@ -66,7 +71,7 @@ Scope {
     }
     function arrive() {
         kept = want
-        if (want === "") { line = null; return }
+        if (want === "") { line = null; lowered = false; return }
         line = said
         // A walker brings its own steps, no hydraulics
         if (!walks(want)) ApStage.sound("lower")
@@ -82,7 +87,7 @@ Scope {
 
     PanelWindow {
         id: win
-        visible: (root.want !== "" && !root.walks(root.want)) || (root.kept !== "" && !root.walker)
+        visible: root.hangs !== ""
         screen: Desks.apertureScreen
         WlrLayershell.namespace: "strix-announcer"
         WlrLayershell.layer: WlrLayer.Overlay
@@ -112,25 +117,27 @@ Scope {
                 else if (root.coreModel !== "") { item.model = root.coreModel; item.front = true }
             }
             // GLaDOS comes down by herself (ApGlados), once her figure is there
-            Binding { target: figure.item; property: "down"; value: root.her ? root.lowered && figure.item.ready : root.down; when: figure.status === Loader.Ready }
-            Binding { target: figure.item; property: "tint"; value: ApStyle.eye(root.kept === "" ? "glados" : root.kept); when: figure.status === Loader.Ready && !root.her }
+            Binding { target: figure.item; property: "down"; value: root.her ? root.kept === "glados" && root.lowered && figure.item.ready : root.hung; when: figure.status === Loader.Ready }
+            // (up again before the window goes: `hoist`)
+            Binding { target: figure.item; property: "riseTime"; value: Desks.apertureOpen ? 280 : 800; when: figure.status === Loader.Ready && root.her }
+            Binding { target: figure.item; property: "tint"; value: ApStyle.eye(root.hangs === "" ? "glados" : root.hangs); when: figure.status === Loader.Ready && !root.her }
             Binding { target: figure.item; property: "speaking"; value: ApStage.speaking; when: figure.status === Loader.Ready && !root.her }
-            Binding { target: figure.item; property: "who"; value: root.kept; when: figure.status === Loader.Ready && !root.her && root.coreModel !== "" }
-            Connections { target: figure.item; ignoreUnknownSignals: true; function onMoved(kind, size) { ApMotors.moved(root.her ? "glados" : root.kept, kind, size, ApStage.speaking) } }
+            Binding { target: figure.item; property: "who"; value: root.hangs; when: figure.status === Loader.Ready && !root.her && root.coreModel !== "" }
+            Connections { target: figure.item; ignoreUnknownSignals: true; function onMoved(kind, size) { ApMotors.moved(root.hangs, kind, size, ApStage.speaking) } }
             Binding { target: figure.item; property: "mode"; value: ApStage.speaking ? "speaking" : "idle"; when: figure.status === Loader.Ready && root.her }
         }
         // The line comes after its speaker: once the figure has stopped (nine tenths of its way
         // down) the plate opens from its left edge; it goes with the figure when that goes up
         Item {
             id: reveal
-            property real open: (root.lowered && root.down >= 0.9) || (!root.lowered && root.down > 0.3) ? 1 : 0
+            property real open: (root.lowered && root.hung >= 0.9) || (!root.lowered && root.hung > 0.3) ? 1 : 0
             Behavior on open { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
             x: figure.x + figure.width - win.unit * 6
             y: win.unit * (root.her ? 150 : root.carried ? 170 : 96)
             width: (win.width - x - win.unit * 30) * open
             height: plate.height
             clip: true
-            opacity: root.lowered ? 1 : Math.max(0, Math.min(1, root.down))
+            opacity: root.lowered ? 1 : Math.max(0, Math.min(1, root.hung))
             ApCaption {
                 id: plate
                 width: win.width - reveal.x - win.unit * 30
@@ -161,10 +168,15 @@ Scope {
         readonly property real unit: (screen ? screen.height : 1080) / 1080
         /// Who stands there now, or walks out: kept until it is out of sight
         property string who: ""
-        Connections {
-            target: root
-            // The next walks in only once the one before is out of sight
-            function onKeptChanged() { if (root.walker && (floor.who === "" || !walker.item || walker.item.away)) floor.who = root.kept }
+        Connections { target: root; function onKeptChanged() { floor.next() } }
+        /// The next walks in only once the one before is out of sight, and is a figure of its own:
+        /// the one before goes first, or its model would stay and speak the lines of the next
+        function next() {
+            if (walker.item && !walker.item.away) return
+            const who = root.walker ? root.kept : ""
+            if (who === floor.who) return
+            floor.who = ""
+            floor.who = who
         }
 
         Loader {
@@ -188,13 +200,14 @@ Scope {
                     if (kind === "servo-m") ApStage.sound("bot-servo")
                     else ApMotors.moved(floor.who, kind, size, ApStage.speaking)
                 }
-                function onAwayChanged() { if (walker.item.away && root.kept !== floor.who) floor.who = root.walker ? root.kept : "" }
+                // (a moment later: this is the figure itself that says so, and it may be the one to go)
+                function onAwayChanged() { Qt.callLater(floor.next) }
             }
         }
-        // The line beside it, once it stands
+        // The line beside it, once it stands (or at once, if its figure cannot be shown)
         Item {
             id: floorLine
-            property real open: walker.item && walker.item.arrived && root.walker ? 1 : 0
+            property real open: walker.item && (walker.item.arrived || walker.item.broken) && root.walker && root.kept === floor.who ? 1 : 0
             Behavior on open { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
             x: walker.x + walker.width
             y: walker.y + walker.height * 0.08

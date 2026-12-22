@@ -45,225 +45,247 @@ Item {
     signal moved(string kind, real size)
     function nod() { nodding.restart(); sound("arm-s", 0.4) }
 
-    // ---------------------------------------------------------------- her own moves
-    // What she moves besides following the pointer, each on a spring: 0 is how she hangs
-    property real face: 0
-    property real eyeUp: 0
-    property real eyeSide: 0
-    property real lidTop: 0
-    property real lidBottom: 0
-    property real inner: 0
-    property real shell: 0
-    property real twist: 0
-    property real lean: 0
-    property real rear: 0
-    property real tilt: 0
+    // ---------------------------------------------------------------- how she hangs
+    // What of her moves by itself, each on a spring: 0 is how she hangs
     readonly property var parts: ["face", "eyeUp", "eyeSide", "lidTop", "lidBottom", "inner", "shell", "twist", "lean", "rear", "tilt"]
     /// How stiff the spring of each part is, and how much it is damped: she is heavy, her eye is not
     readonly property var springs: ({
         face: [30, 8.6], eyeUp: [210, 23], eyeSide: [210, 23], lidTop: [460, 36], lidBottom: [460, 36], inner: [95, 14],
         shell: [58, 11], twist: [24, 7.6], lean: [30, 8.6], rear: [22, 7.4], tilt: [44, 10]
     })
-    property var goal: ({ face: 0, eyeUp: 0, eyeSide: 0, lidTop: 0, lidBottom: 0, inner: 0, shell: 0, twist: 0, lean: 0, rear: 0, tilt: 0 })
-    property var rate: ({ face: 0, eyeUp: 0, eyeSide: 0, lidTop: 0, lidBottom: 0, inner: 0, shell: 0, twist: 0, lean: 0, rear: 0, tilt: 0 })
+    readonly property var goal: ({ face: 0, eyeUp: 0, eyeSide: 0, lidTop: 0, lidBottom: 0, inner: 0, shell: 0, twist: 0, lean: 0, rear: 0, tilt: 0 })
+    readonly property var rate: ({ face: 0, eyeUp: 0, eyeSide: 0, lidTop: 0, lidBottom: 0, inner: 0, shell: 0, twist: 0, lean: 0, rear: 0, tilt: 0 })
+    /// Where each part is, with all else that turns a joint (ApGladosJoints.pose): body and head
+    /// on their way to where she looks, the sway (and `swing`, how far she is in it: one for each
+    /// way across), the nod, how loud she is. Plain numbers in one
+    /// object, not properties: they change with every frame, and nothing is bound to them
+    readonly property var now: ({
+        face: 0, eyeUp: 0, eyeSide: 0, lidTop: 0, lidBottom: 0, inner: 0, shell: 0, twist: 0, lean: 0, rear: 0, tilt: 0,
+        bodyX: 0, headX: 0, bodyY: 1, headY: 1, facing: 0, swing: 0, sway: 0, askew: 0, nod: 0, loud: 0
+    })
+    /// The parts that are not at rest
+    readonly property var awake: []
     /// How she holds her eye when she does nothing: narrowed while she listens to the staff
     readonly property real lids: mode === "listening" ? 0.42 : mode === "thinking" ? 0.2 : 0
     onLidsChanged: { to("lidTop", lids); to("lidBottom", lids) }
-    /// What is still to come of a move: [{ at, run }], in seconds of `clock`
-    property var todo: []
-    property real clock: 0
-    property real voiced: 0
-    property real quiet: 0
-    property real loud: 0
-    function to(part, value) { g.goal[part] = value }
-    function later(ms, run) { g.todo.push({ at: g.clock + ms / 1000, run: run }) }
+    function to(part, value) {
+        g.goal[part] = value
+        if (g.awake.indexOf(part) < 0) g.awake.push(part)
+    }
     function rnd(a, b) { return a + Math.random() * (b - a) }
-    /// An angle held between the two stops of its joint
-    function stop(angle, lo, hi) { return Math.max(lo, Math.min(hi, angle)) }
-    function side() { return Math.random() < 0.5 ? -1 : 1 }
     /// A motor ran: whether it is heard is for who shows the figure to say (ApMotors)
     function sound(kind, size) {
         if (g.still || !g.down || g.drawn > 0.02 || !g.visible) return
         g.moved(kind, Math.max(0, Math.min(1, size)))
     }
+    /// Where she is, at once: for a picture
     function settle() {
-        for (const p of g.parts) { g[p] = g.goal[p]; g.rate[p] = 0 }
-        g.bodyX = g.headX = g.aimX; g.bodyY = g.headY = g.aimY
+        for (const p of g.parts) { g.now[p] = g.goal[p]; g.rate[p] = 0 }
+        g.awake.length = 0
+        g.now.bodyX = g.now.headX = g.aimX; g.now.bodyY = g.now.headY = g.aimY
+        g.now.loud = g.loud; g.now.sway = g.sway
         g.pose()
     }
-    function blink() {
-        to("lidTop", 1); to("lidBottom", 1)
-        later(150, () => { to("lidTop", g.lids); to("lidBottom", g.lids) })
-        sound("shutter", 0.4)
+    /// How loud she is and how far she sways, for a picture (`settle`)
+    property real loud: 0
+    property real sway: 0
+    /// More turns on top of what she does by herself: { joint: [x, y, z] } in degrees
+    property var extra: ({})
+    onExtraChanged: pose()
+    /// All of her joints to where she hangs now
+    function pose() {
+        if (!ready) return
+        g.now.askew = g.askew; g.now.facing = g.facing; g.now.nod = g.nodBy
+        joints.pose(g.now, g.extra, true)
+        g.place(g.drawn)
+        g.mark()
     }
-    /// One move of hers
-    function act(name) {
-        if (name === "regard") {
-            // She turns her face to who sits there, and looks
-            to("face", 1); to("eyeUp", 1); to("inner", 0.5); to("lidTop", -0.4); to("lidBottom", -0.4)
-            later(rnd(1500, 2600), () => { to("face", 0); to("eyeUp", 0); to("inner", 0); to("lidTop", g.lids); to("lidBottom", g.lids) })
-            sound("arm-m", 0.6)
-        } else if (name === "narrow") {
-            // The flaps close on the eye and the eye sinks in its disc
-            to("lidTop", 0.62); to("lidBottom", 0.55); to("inner", -0.25); to("eyeUp", -0.25)
-            later(rnd(1000, 1900), () => { to("lidTop", g.lids); to("lidBottom", g.lids); to("inner", 0); to("eyeUp", 0) })
-            sound("shutter", 0.5)
-        } else if (name === "tilt") {
-            to("tilt", side() * rnd(0.6, 1))
-            later(rnd(1200, 2200), () => to("tilt", 0))
-            sound("arm-s", 0.4)
-        } else if (name === "scan") {
-            const s = side()
-            to("eyeSide", s); to("twist", s * 0.5)
-            later(520, () => { to("eyeSide", -s); to("twist", -s * 0.4) })
-            later(1150, () => { to("eyeSide", 0); to("twist", 0) })
-            sound("arm-s", 0.5)
-        } else if (name === "rise") {
-            // She draws herself up
-            to("rear", 1); to("shell", -0.7); to("eyeUp", 1)
-            later(rnd(1300, 2000), () => { to("rear", 0); to("shell", 0); to("eyeUp", 0) })
-            sound("arm-l", 0.8)
-        } else if (name === "leanIn") {
-            to("lean", 1); to("inner", 0.7); to("eyeUp", 0.8); to("lidTop", -0.3); to("lidBottom", -0.3)
-            later(rnd(1300, 2100), () => { to("lean", 0); to("inner", 0); to("eyeUp", 0); to("lidTop", g.lids); to("lidBottom", g.lids) })
-            sound("arm-l", 0.7)
-        } else if (name === "shift") {
-            // From one side to the other, as something heavy does that hangs
-            const s = side()
-            to("twist", s); to("tilt", -s * 0.35)
-            later(rnd(1500, 2300), () => { to("twist", 0); to("tilt", 0) })
-            sound("arm-m", 0.5)
-        } else if (name === "stress") {
-            // A word that counts: the disc with her eye dips and the eye ducks in it, wide
-            to("inner", -0.8); to("eyeUp", -0.3); to("lidTop", -0.5); to("lidBottom", -0.5)
-            later(170, () => { to("inner", 0.3); to("eyeUp", 0.25) })
-            later(420, () => { to("inner", 0); to("eyeUp", 0); to("lidTop", g.lids); to("lidBottom", g.lids) })
-            sound("arm-s", 0.45)
-        } else if (name === "dismiss") {
-            // She has heard enough of that
-            // She turns away, and her eye looks aside and down
-            const s = -1
-            to("twist", s); to("shell", 0.8); to("eyeSide", s * 0.8); to("eyeUp", -0.3); to("lidTop", 0.75); to("lidBottom", 0.7)
-            later(rnd(900, 1400), () => { to("twist", 0); to("shell", 0); to("eyeSide", 0); to("eyeUp", 0); to("lidTop", g.lids); to("lidBottom", g.lids) })
-            sound("arm-m", 0.6)
-        } else if (name === "startle") {
-            to("rear", 0.7); to("lidTop", -0.5); to("lidBottom", -0.5); to("eyeUp", 0.7)
-            later(700, () => { to("rear", 0); to("lidTop", g.lids); to("lidBottom", g.lids); to("eyeUp", 0) })
-            sound("arm-m", 0.7)
-        }
-        // `hold` is to keep still
-    }
-    readonly property var moves: ({
-        idle: { regard: 3, narrow: 2, tilt: 2, scan: 2.5, rise: 1, leanIn: 1.5, shift: 2, hold: 3 },
-        thinking: { scan: 4, narrow: 2, tilt: 1, shift: 1, hold: 1 },
-        speaking: { stress: 4, regard: 2, tilt: 1.5, leanIn: 1.5, narrow: 1.2, rise: 0.8, shift: 0.8, hold: 0.6 },
-        listening: { narrow: 2, tilt: 2, dismiss: 1.2, scan: 1, hold: 3 }
-    })
-    function pick(moves) {
-        let sum = 0
-        for (const k in moves) sum += moves[k]
-        let at = Math.random() * sum
-        for (const k in moves) { at -= moves[k]; if (at <= 0) return k }
-        return "hold"
-    }
-    Timer {
-        id: beat
-        running: g.visible && g.ready && !g.still && g.down && g.drawn < 0.05
-        interval: 1400
-        repeat: true
-        onTriggered: {
-            interval = g.mode === "speaking" ? g.rnd(900, 2000) : g.mode === "thinking" ? g.rnd(1100, 2200) : g.rnd(2400, 5200)
-            if (Math.random() < (g.mode === "speaking" ? 0.25 : 0.4)) g.blink()
-            g.act(g.pick(g.moves[g.mode] || g.moves.idle))
-        }
-    }
-    // She begins a line with a look at who she says it to, and looks up when one of the staff
-    // starts to talk
-    onModeChanged: {
-        if (still || !ready) return
-        if (mode === "speaking") { act("regard"); beat.interval = 1300; beat.restart() }
-        else if (mode === "listening") { act("startle"); beat.interval = 1800; beat.restart() }
-    }
+    ApGladosJoints { id: joints }
 
+    // What she does by herself, and when
+    ApGladosMoves { id: life; her: g }
+    function act(name) { life.act(name) }
+    function blink() { life.blink() }
+
+    // ---------------------------------------------------------------- every frame
+    /// She is drawn up out of sight: nothing of her runs and nothing is drawn
+    readonly property bool gone: !down && drawn >= 1
+    /// Someone can see her: she is there, and not in a window that is hidden (the shell runs all
+    /// day, and Aperture only now and then)
+    readonly property bool seen: visible && ready && !gone && Window.visibility !== Window.Hidden
     // The body is slow, the head is quick: between them she bends. Each hangs on a spring of
     // its own, stepped with the frames (a SpringAnimation stands still for as long as its goal
     // moves in every frame, which is what a pointer does)
-    property real bodyX: 0
-    property real headX: 0
-    property real bodyY: 1
-    property real headY: 1
     /// How fast body and head move, across and down
-    property var speed: [0, 0, 0, 0]
+    readonly property var speed: [0, 0, 0, 0]
+    property bool calm: true
     FrameAnimation {
-        running: g.visible && g.ready && !g.still
-        onTriggered: {
-            let bx = g.bodyX, hx = g.headX, by = g.bodyY, hy = g.headY
-            const v = g.speed
-            let left = Math.min(0.06, frameTime)
+        running: g.seen && !g.still
+        onTriggered: g.tick(frameTime)
+    }
+    /// How much of her is drawn. The first drawing is the dear one, a sixth of a second in one
+    /// piece: her pictures are read and go to the graphics card, her materials are made there. So
+    /// one picture more comes with every frame, on specks of nothing (they stay until she has them:
+    /// what a frame does not use is thrown away), and then she herself, first with her lamps
+    /// painted as the rest of her and then with what they are made of: each kind of material is
+    /// compiled when it is first drawn. Until `whole` she is drawn, but not seen
+    property int frames: 0
+    readonly property int stage: still ? maps.length + 3 : frames
+    readonly property bool whole: stage > maps.length + 2
+    onStageChanged: if (stage === maps.length + 2) wear()
+    /// What has more than one material of her, and which
+    property var body: null
+    property var coat: []
+    function dress(node) {
+        if (node.materials !== undefined && node.materials.length > 1) { g.body = node; g.coat = Array.from(node.materials) }
+        for (const c of node.children) g.dress(c)
+    }
+    function wear() { if (g.body) g.body.materials = g.stage > g.maps.length + 1 ? g.coat : g.coat.map(m => m.emissiveMap ? g.coat[0] : m) }
+    /// The pictures of her materials
+    property var maps: []
+    function seek(node, found) {
+        if (node.materials !== undefined) for (const m of node.materials) for (const k of ["baseColorMap", "emissiveMap", "normalMap", "roughnessMap", "metalnessMap", "opacityMap", "occlusionMap"])
+            if (m[k] && found.indexOf(m[k]) < 0) found.push(m[k])
+        for (const c of node.children) g.seek(c, found)
+        return found
+    }
+    function tick(took) {
+        if (!g.whole) g.frames++
+        const now = g.now
+        const dt = took < 0.05 ? took : 0.05
+        g.follow(now, took < 0.06 ? took : 0.06)
+        life.pass(dt)
+        // Her voice follows within a few hundredths of a second
+        const loud = g.mode === "speaking" ? life.voice(dt, g.level) : 0
+        now.loud += (loud - now.loud) * Math.min(1, dt * 18)
+        if (now.loud < 0.0005 && loud === 0) now.loud = 0
+        g.spring(now, dt)
+        now.swing = (now.swing + dt / (g.mode === "thinking" ? 0.9 : 3.4)) % 2
+        now.sway = Math.sin(now.swing * Math.PI)
+        now.askew = g.askew; now.facing = g.facing; now.nod = g.nodBy
+        const went = g.travel(dt)
+        if (joints.pose(now, g.extra, false) || went) g.mark()
+    }
+    /// Body and head on their way to where she looks
+    function follow(now, left) {
+        const v = g.speed, x = g.aimX, y = g.aimY
+        let bx = now.bodyX, hx = now.headX, by = now.bodyY, hy = now.headY
+        let v0 = v[0], v1 = v[1], v2 = v[2], v3 = v[3]
+        // There, and at rest
+        if (Math.abs(x - bx) + Math.abs(x - hx) + Math.abs(y - by) + Math.abs(y - hy) + Math.abs(v0) + Math.abs(v1) + Math.abs(v2) + Math.abs(v3) < 0.0004) { g.calm = true; return }
+        while (left > 0) {
+            const dt = left < 0.008 ? left : 0.008
+            left -= dt
+            v0 += (42 * (x - bx) - 10.4 * v0) * dt; bx += v0 * dt
+            v1 += (170 * (x - hx) - 18 * v1) * dt; hx += v1 * dt
+            v2 += (42 * (y - by) - 10.4 * v2) * dt; by += v2 * dt
+            v3 += (170 * (y - hy) - 18 * v3) * dt; hy += v3 * dt
+        }
+        now.bodyX = bx; now.headX = hx; now.bodyY = by; now.headY = hy
+        v[0] = v0; v[1] = v1; v[2] = v2; v[3] = v3
+        // A turn of her body is a motor that starts: heard once, as large as the turn is fast
+        const fast = Math.abs(v0) + Math.abs(v2)
+        if (fast > 0.5 && g.calm) { g.calm = false; g.sound(fast > 1.3 ? "arm-l" : "arm-m", fast / 2.2) }
+        else if (fast < 0.12) g.calm = true
+    }
+    /// The parts that are awake, a frame further on their springs; one that has arrived sleeps
+    function spring(now, dt) {
+        for (let i = g.awake.length - 1; i >= 0; i--) {
+            const p = g.awake[i], k = g.springs[p], stiff = k[0], damp = k[1], goal = g.goal[p]
+            let at = now[p], v = g.rate[p], left = dt
             while (left > 0) {
-                const dt = Math.min(left, 0.008)
-                left -= dt
-                v[0] += (42 * (g.aimX - bx) - 10.4 * v[0]) * dt; bx += v[0] * dt
-                v[1] += (170 * (g.aimX - hx) - 18 * v[1]) * dt; hx += v[1] * dt
-                v[2] += (42 * (g.aimY - by) - 10.4 * v[2]) * dt; by += v[2] * dt
-                v[3] += (170 * (g.aimY - hy) - 18 * v[3]) * dt; hy += v[3] * dt
+                const h = left < 0.006 ? left : 0.006
+                left -= h
+                v += (stiff * (goal - at) - damp * v) * h
+                at += v * h
             }
-            g.bodyX = bx; g.headX = hx; g.bodyY = by; g.headY = hy
-            // A turn of her body is a motor that starts: heard once, as large as the turn is fast
-            const fast = Math.abs(v[0]) + Math.abs(v[2])
-            if (fast > 0.5 && g.calm) { g.calm = false; g.sound(fast > 1.3 ? "arm-l" : "arm-m", fast / 2.2) }
-            else if (fast < 0.12) g.calm = true
-
-            const dt = Math.min(0.05, frameTime)
-            g.clock += dt
-            if (g.todo.length > 0) {
-                const due = g.todo.filter(t => t.at <= g.clock)
-                if (due.length > 0) {
-                    g.todo = g.todo.filter(t => t.at > g.clock)
-                    for (const t of due) t.run()
-                }
-            }
-            // Her voice: as loud as it is said to be, else the flicker of someone talking
-            let loud = 0
-            if (g.mode === "speaking") {
-                if (g.level >= 0) loud = g.level
-                else { g.quiet -= dt; if (g.quiet <= 0) { g.quiet = g.rnd(0.09, 0.2); g.voiced = Math.random() < 0.22 ? 0.1 : g.rnd(0.35, 1) } loud = g.voiced }
-            }
-            g.loud += (loud - g.loud) * Math.min(1, dt * 18)
-            let step = dt
-            while (step > 0) {
-                const h = Math.min(step, 0.006)
-                step -= h
-                for (const p of g.parts) {
-                    const k = g.springs[p]
-                    g.rate[p] += (k[0] * (g.goal[p] - g[p]) - k[1] * g.rate[p]) * h
-                    g[p] += g.rate[p] * h
-                }
-            }
-            g.pose()
+            if (Math.abs(goal - at) < 0.0002 && Math.abs(v) < 0.001) { at = goal; v = 0; g.awake.splice(i, 1) }
+            now[p] = at; g.rate[p] = v
         }
     }
-    property bool calm: true
+
+    // ---------------------------------------------------------------- down and up
     /// 1 drawn up, 0 down. Hydraulics let her down and pull her up: as long as they are heard
     /// (the sounds lower and raise). Down she travels evenly and meets the stop at the end,
     /// a little past it and back, when the sound has its stop (ApStyle.lowering); up she starts
-    /// slowly and is pulled away
-    property real drawn: down ? 0 : 1
-    Behavior on drawn {
-        // Where she is before her figure is there is not seen: she starts from it at once
-        enabled: g.ready
-        NumberAnimation {
-            duration: g.down ? 900 : 820
-            easing.type: g.down ? Easing.BezierSpline : Easing.InCubic
-            easing.bezierCurve: ApStyle.lowering
-        }
+    /// slowly and is pulled away, within `riseTime`
+    property real drawn: 1
+    property int riseTime: 400
+    onDownChanged: leave()
+    // Before her figure is there nothing of her way is seen: she hangs where she belongs once it
+    // is (unless being there is what lets her down: then she is on her way already)
+    onReadyChanged: if (ready && !way.running) stand()
+    function stand() {
+        way.stop()
+        g.drawn = g.down ? 0 : 1
+        g.push = 0; g.pace = 0
+        g.place(g.drawn)
+        g.mark()
     }
-    property real sway: 0
-    SequentialAnimation on sway {
-        running: g.visible && g.ready
-        loops: Animation.Infinite
-        NumberAnimation { to: 1; duration: g.mode === "thinking" ? 900 : 3400; easing.type: Easing.InOutSine }
-        NumberAnimation { to: -1; duration: g.mode === "thinking" ? 900 : 3400; easing.type: Easing.InOutSine }
+    function leave() {
+        if (!g.ready || g.still) { g.stand(); return }
+        way.stop()
+        // All the way up she stood still: she was not moved any more once she was out of sight
+        if (g.drawn >= 1) { g.pace = 0; g.place(1) }
+        // Turned round halfway she first goes on a little the way she went, and then comes back
+        g.push = Math.max(-4, Math.min(4, g.pace))
+        g.pushed = 0
+        // From hanging, as far up as takes the lowest of her out of sight just now
+        if (!g.down && g.at < 0.02) g.reach = Math.max(5, Math.min(6.5, g.over() + 0.25))
+        way.from = g.drawn
+        way.to = g.down ? 0 : 1
+        way.duration = g.down ? 900 : g.riseTime
+        way.easing.type = g.down ? Easing.BezierSpline : Easing.InCubic
+        way.start()
+    }
+    NumberAnimation { id: way; target: g; property: "drawn"; easing.bezierCurve: ApStyle.lowering }
+    /// How much further up the lower end of her head is out of the picture
+    function over() {
+        const p = joints.chin()
+        if (p === null) return 0
+        const z = eye.z - p[2]
+        return z * (eye.cosine * eye.half + eye.sine) / (eye.cosine - eye.sine * eye.half) - (p[1] - eye.y)
+    }
+    /// How far up is out of sight, in units of her scene
+    property real reach: 5
+    /// Where on her way she was put last, how fast she went there, and what is left of that after
+    /// she was turned round, `pushed` seconds ago
+    property real at: 1
+    property real pace: 0
+    property real push: 0
+    property real pushed: 0
+    /// A frame further on her way; says whether she moved
+    function travel(dt) {
+        let at = g.drawn
+        if (g.push !== 0) {
+            g.pushed += dt
+            const left = 1 - g.pushed / 0.3
+            if (left > 0) at += g.push * g.pushed * left * left
+            else g.push = 0
+        }
+        if (at === g.at) { if (g.pace !== 0) g.pace = 0; return false }
+        if (dt > 0) g.pace = (at - g.at) / dt
+        g.place(at)
+        return true
+    }
+    /// The figure to where it is on its way
+    function place(at) {
+        g.at = at
+        if (loader.item) loader.item.rig.position = Qt.vector3d(0, at * g.reach, 0)
+    }
+
+    /// The lower end of her head, in the coordinates of her item: for a leader that ends at her.
+    /// It follows her, in steps of half a pixel
+    readonly property point chin: lowest
+    property point lowest: Qt.point(width / 2, height * 0.75)
+    function mark() {
+        const p = joints.chin()
+        if (p === null) return
+        // As the camera below sees it
+        const depth = (eye.z - p[2]) * eye.cosine - (p[1] - eye.y) * eye.sine
+        const k = g.height / 2 / (depth * eye.half)
+        const x = g.width / 2 + p[0] * k, y = g.height / 2 - ((p[1] - eye.y) * eye.cosine + (p[2] - eye.z) * eye.sine) * k
+        if (Math.abs(x - g.lowest.x) > 0.5 || Math.abs(y - g.lowest.y) > 0.5) g.lowest = Qt.point(x, y)
     }
     property real nodBy: 0
     SequentialAnimation {
@@ -274,171 +296,75 @@ Item {
     property real askew: mode === "thinking" ? 1 : 0
     Behavior on askew { NumberAnimation { duration: 500; easing.type: Easing.InOutQuad } }
 
-    readonly property var joints: ["rotates", "string1", "string2", "string3", "string4", "string5", "centerX", "centerZ", "shoulder", "neckZ", "neckY", "head",
-        "bolt", "chainbolt", "ear", "headInner", "headOuter", "eyeTurn", "flapTop", "flapBottom"]
-    property var rest: ({})
-    /// More turns on top of what she does by herself: { joint: [x, y, z] } in degrees
-    property var extra: ({})
-    onExtraChanged: pose()
-    function pose() {
-        if (!ready || !rest.rotates) return
-        const upB = 1 - Math.max(0, Math.min(1, bodyY)), upH = 1 - Math.max(0, Math.min(1, headY))
-        // As far up as takes her out of sight and no further: the way is seen from end to end
-        loader.item.rig.position = Qt.vector3d(0, drawn * 5, 0)
-        const by = {}
-        const turn = (name, x, y, z) => { const t = by[name] || (by[name] = [0, 0, 0]); t[0] += x; t[1] += y; t[2] += z }
-        turn("rotates", 0, 34 * bodyX, 0)
-        turn("string1", 0, 0, 7 * (bodyX - headX) + 1.2 * sway)
-        turn("string3", 0, 5 * upB + 0.8 * sway, 0)
-        turn("centerX", 20 * upB, 0, 9 * askew)
-        turn("shoulder", 26 * upH - 10 * nodBy, 0, 0)
-        turn("neckZ", 14 * (headX - bodyX), 0, 0)
-        turn("neckY", 0, 12 * upH - 12 * nodBy, 0)
-        turn("head", 0, 0, 10 * askew + 1.5 * sway + 14 * tilt)
-        // Her own moves: the face to who sits there, the eye, its two flaps, the disc that
-        // carries the eye, the shell around it, and the links of her body. Each part of her head
-        // turns about its true hinge and stops where it would touch another part (the stops were
-        // measured on the model; the workbench LabGView of the rig in ApertureAssets shows them);
-        // a spring that overshoots meets the stop, as a motor does.
-        // The arms hold the body and bend with it (reach()); the further it turns, the more they
-        // have to bend, so it turns no more than twelve degrees
-        turn("centerZ", 0, 0, 12 * Math.max(face, facing))
-        // The eye turns in the disc: up and down freely, to the sides until it meets the edge of
-        // the slot in the shell
-        turn("eyeTurn", stop(7 + 23 * eyeUp - 3 * loud, 0, 30), 0, stop(11 * eyeSide, -8.5, 9.5))
-        // The flaps are two shells around the eye that touch each other at rest: shut, the top
-        // one comes down three degrees and the bottom one up one and a half, until their edges
-        // meet; open, the top one goes back nine degrees and the bottom one two, until the
-        // housing stops them
-        const shutTop = lidTop >= 0 ? 3 * Math.min(1, lidTop) : 9 * Math.max(-1, lidTop)
-        const shutBottom = lidBottom >= 0 ? 1.5 * Math.min(1, lidBottom) : 2 * Math.max(-1, lidBottom)
-        turn("flapTop", stop(shutTop - 1.5 * loud, -10, 3), 0, 0)
-        turn("flapBottom", -stop(shutBottom - 0.6 * loud, -2.2, 1.5), 0, 0)
-        // The shell sits tight on her head and only gives a degree; the disc turns in the shell
-        // until the eye meets the edge of the slot in it
-        const outer = stop(shell, -0.7, 1)
-        turn("headOuter", outer, 0, 0)
-        turn("headInner", outer + stop(4 * inner - 1.5 * loud, -2.4, 3.4), 0, 0)
-        turn("string4", 9 * twist, 0, 0)
-        turn("string5", 0, 6.5 * lean, 0)
-        turn("string2", 0, 3.6 * rear, 0)
-        for (const name in extra) turn(name, extra[name][0], extra[name][1], extra[name][2])
-        for (const name of joints) {
-            const t = by[name]
-            if (!t || !loader.item[name]) continue
-            const q = rest[name].times(Quaternion.fromEulerAngles(t[0], t[1], t[2]))
-            loader.item[name].rotation = q
-            // The two flaps are shells around her eye: they turn about its centre, where the
-            // joint of the eye is. Their own joints sit forty units behind it, in the middle of
-            // her head, and about those they would swing through the eye and through each other
-            if (name === "flapTop" || name === "flapBottom") loader.item[name].position = q.times(rest[name].inverted()).times(restAt[name])
-        }
-        reach()
-    }
-    /// Where the flaps sit in the frame of the eye, at rest
-    property var restAt: ({})
-
-    // Her two arms hang from the top of her body and hold it at its middle. In the model each is
-    // a chain of links that a solver keeps on its holder; Qt Quick 3D solves nothing, so without
-    // this the arms would stay where they hang while the body turns into them. Each pose the
-    // links start from their rest and, from the top down, each turns a share of what brings the
-    // hand to where the body holds it now, over and over: so the whole arm bends a little rather
-    // than its last link a lot. The hand keeps the hold it has at rest
-    property var arms: []
-    function find(node, name) {
-        if (node.objectName === name) return node
-        for (const c of node.children) { const f = find(c, name); if (f) return f }
-        return null
-    }
-    function holdArms(item) {
-        const chains = [["arm02_01", "arm02_02", "arm02_03", "arm02_04", "arm02_05", "arm02_06", "arm02_ik"],
-            ["arm_01_01", "arm_01_03", "arm_01_05", "arm_01_07", "arm_01_09", "arm_01_11", "arm_01_ik"]]
-        const copy = q => Qt.quaternion(q.scalar, q.x, q.y, q.z)
-        const body = item.centerZ
-        const out = []
-        for (const names of chains) {
-            const nodes = names.map(n => find(item, n))
-            if (!body || nodes.some(n => !n)) continue
-            const hand = nodes[5], holder = nodes[6]
-            out.push({
-                links: nodes.slice(0, 5), hand: hand, body: body,
-                rest: nodes.slice(0, 6).map(n => copy(n.rotation)),
-                // where the holder is in the hand and in the body, and how the hand sits in the body
-                grip: hand.mapPositionFromScene(holder.scenePosition),
-                goal: body.mapPositionFromScene(holder.scenePosition),
-                hold: copy(body.sceneRotation.inverted().times(hand.sceneRotation))
-            })
-        }
-        g.arms = out
-    }
-    function reach() {
-        for (const arm of arms) {
-            for (let i = 0; i < 6; i++) (i < 5 ? arm.links[i] : arm.hand).rotation = arm.rest[i]
-            const goal = arm.body.mapPositionToScene(arm.goal)
-            for (let pass = 0; pass < 10; pass++) {
-                arm.hand.rotation = arm.hand.parent.sceneRotation.inverted().times(arm.body.sceneRotation).times(arm.hold)
-                if (arm.hand.mapPositionToScene(arm.grip).minus(goal).length() < 1e-4) break
-                for (let i = 0; i < 5; i++) {
-                    const link = arm.links[i], up = link.parent
-                    const at = link.position
-                    const e = up.mapPositionFromScene(arm.hand.mapPositionToScene(arm.grip)).minus(at)
-                    const t = up.mapPositionFromScene(goal).minus(at)
-                    const axis = e.crossProduct(t)
-                    const s = axis.length()
-                    if (s < 1e-9) continue
-                    const deg = 0.45 * Math.atan2(s, e.dotProduct(t)) * 180 / Math.PI
-                    link.rotation = Quaternion.fromAxisAndAngle(axis.times(1 / s), deg).times(link.rotation)
-                }
-            }
-        }
-    }
-
-    /// More room to the right of her item and under it, in pixels. She is drawn there too, at
+    /// More room to both sides of her item and under it, in pixels. She is drawn there too, at
     /// the same place and size as without it: what she turns or leans over, she covers
+    property real roomLeft: 0
     property real roomRight: 0
     property real roomBottom: 0
 
     View3D {
-        width: g.width + g.roomRight
-        height: g.height + g.roomBottom
+        id: view
+        // As much of that room as she can ever reach into and no more, or every frame would draw
+        // and copy a picture the most of which is empty: over all her poses she stays within 0.51
+        // of her height to either side of the middle, and above 0.85 of it (measured on her mesh;
+        // whole for a workbench that moves the camera)
+        readonly property real before: Math.ceil(g.still ? g.roomLeft : Math.max(0, Math.min(g.roomLeft, 0.58 * g.height - g.width / 2)))
+        x: -before
+        width: before + (g.still ? g.width + g.roomRight : Math.ceil(Math.min(g.width + g.roomRight, g.width / 2 + 0.58 * g.height)))
+        height: g.still ? g.height + g.roomBottom : Math.ceil(Math.min(g.height + g.roomBottom, 0.92 * g.height))
+        visible: !g.gone
+        opacity: g.whole ? 1 : 0.002
         // Only a picture: the pointer goes through it to whatever she hangs before
         containmentMask: QtObject { function contains(point: point): bool { return false } }
+        camera: eye
         environment: SceneEnvironment {
             backgroundMode: SceneEnvironment.Transparent
             antialiasingMode: SceneEnvironment.MSAA
             antialiasingQuality: SceneEnvironment.High
         }
         // An eye that opens 36 degrees over the height of her item, and of what it sees more to
-        // the right and below: the same picture, cut wider
+        // the sides and below: the same picture, cut wider
         FrustumCamera {
-            readonly property real step: 2 * clipNear * Math.tan(18 * Math.PI / 180) / Math.max(1, g.height)
+            id: eye
+            readonly property real half: Math.tan(18 * Math.PI / 180)
+            readonly property real step: 2 * clipNear * half / Math.max(1, g.height)
+            readonly property real cosine: Math.cos(2 * Math.PI / 180)
+            readonly property real sine: Math.sin(2 * Math.PI / 180)
             position: Qt.vector3d(0, -6.3, 11.6)
             eulerRotation.x: 2
             clipNear: 0.1
             clipFar: 200
             top: step * g.height / 2
-            bottom: -step * (g.height / 2 + g.roomBottom)
-            left: -step * g.width / 2
-            right: step * (g.width / 2 + g.roomRight)
+            bottom: -step * (view.height - g.height / 2)
+            left: -step * (g.width / 2 + view.before)
+            right: step * (view.width - view.before - g.width / 2)
         }
         DirectionalLight { eulerRotation: Qt.vector3d(-35, -25, 0); brightness: 1.7 }
         DirectionalLight { eulerRotation: Qt.vector3d(25, 150, 0); brightness: 0.5 }
+        Repeater3D {
+            model: g.whole ? 0 : g.maps.length
+            Model {
+                required property int index
+                visible: g.stage > index
+                source: "#Rectangle"
+                position: Qt.vector3d(0, -6, 0)
+                scale: Qt.vector3d(0.0001, 0.0001, 0.0001)
+                materials: DefaultMaterial { lighting: DefaultMaterial.NoLighting; diffuseMap: g.maps[index] }
+            }
+        }
         Loader3D {
             asynchronous: true
             id: loader
+            visible: g.stage > g.maps.length
             source: g.model
             active: g.model.toString() !== ""
             onLoaded: {
                 item.rig.rotation = Quaternion.fromEulerAngles(0, 180, 0)
                 item.rig.scale = Qt.vector3d(0.02, 0.02, 0.02)
-                const r = {}
-                // A copy: what a joint gives is a view on its rotation, which would follow it
-                for (const j of g.joints) { if (!item[j]) continue; const q = item[j].rotation; r[j] = Qt.quaternion(q.scalar, q.x, q.y, q.z) }
-                const at = {}
-                for (const j of ["flapTop", "flapBottom"]) { if (!item[j]) continue; const p = item[j].position; at[j] = Qt.vector3d(p.x, p.y, p.z) }
-                g.restAt = at
-                g.holdArms(item)
-                g.rest = r
+                joints.hold(item)
+                g.maps = g.seek(item, [])
+                g.dress(item)
+                g.wear()
                 g.pose()
             }
         }

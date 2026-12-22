@@ -63,7 +63,6 @@ Singleton {
     Probe { id: hasRegular; path: typeDir + "univers-cn.ttf" }
     Probe { id: hasHeavy; path: typeDir + "univers-bold-cn.ttf" }
     Probe { id: hasLight; path: typeDir + "univers-light-cn.ttf" }
-    Probe { id: hasMark; path: typeDir + "aperture.png" }
     FontLoader { id: regular; source: hasRegular.there ? "file://" + typeDir + "univers-cn.ttf" : "" }
     FontLoader { id: heavy; source: hasHeavy.there ? "file://" + typeDir + "univers-bold-cn.ttf" : "" }
     FontLoader { id: light; source: hasLight.there ? "file://" + typeDir + "univers-light-cn.ttf" : "" }
@@ -72,8 +71,18 @@ Singleton {
     readonly property bool univers: regular.status === FontLoader.Ready && heavy.status === FontLoader.Ready && light.status === FontLoader.Ready
     readonly property string sans: univers ? regular.name : "Archivo"
     readonly property string mono: "IBM Plex Mono"
-    /// The mark of the house as the chamber signs carry it, or nothing (ApMark)
-    readonly property string markFile: hasMark.there ? "file://" + typeDir + "aperture.png" : ""
+    /// The mark of the house as one path and the box it is drawn in, or null (ApMark)
+    property var mark: null
+    FileView {
+        path: typeDir + "aperture.svg"
+        printErrors: false
+        onPathChanged: ApStyle.mark = null
+        onLoaded: {
+            const box = text().match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/), path = text().match(/ d="([^"]+)"/)
+            ApStyle.mark = box && path ? { width: Number(box[1]), height: Number(box[2]), path: path[1] } : null
+        }
+        onLoadFailed: ApStyle.mark = null
+    }
     /// The widths of Archivo (its axis `wdth`) where it stands in for the condensed Univers:
     /// what names something, what is read, and the tall figures
     readonly property real narrow: 74

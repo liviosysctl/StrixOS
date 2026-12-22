@@ -377,7 +377,7 @@ in
 
   # The shell loads in Quickshell on a Wayland compositor (Weston without a screen): every file of
   # shell/qml, the QML module of StrixUI, no QML error, also in every page of Settings, the welcome,
-  # the news and the frame times once they are opened. PipeWire, Hyprland and D-Bus are missing
+  # the news, the frame times and Aperture's sheet once they are opened. PipeWire, Hyprland and D-Bus are missing
   # here, their warnings are expected.
   shell =
     let
@@ -419,13 +419,13 @@ in
           timeout 30 qs -c ${branding.id} > log.txt 2>&1 &
         shell=$!
         # What is only built when it opens: every page of Settings, the welcome, the news, the
-        # frame times. Their mistakes land in the same log
+        # frame times, Aperture's sheet. Their mistakes land in the same log
         sleep 10
         for page in ${lib.concatStringsSep " " settingsPages}; do
           qs -c ${branding.id} ipc call settings open "$page" "" >> calls.txt 2>&1 || true
           sleep 0.5
         done
-        for call in "welcome open" "news show" "frames toggle"; do
+        for call in "welcome open" "news show" "frames toggle" "aperture show" "aperture hide"; do
           qs -c ${branding.id} ipc call $call >> calls.txt 2>&1 || true
           sleep 0.5
         done

@@ -55,9 +55,9 @@ Singleton {
     readonly property var desk: ["on", "off", "open", "close", "done", "connect", "disconnect"]
 
     /// The motors of Aperture's figures, and how many takes there are of each (packages/sounds,
-    /// motion.rs)
+    /// motion.rs); the wings of a turret only the game has, without it they are the middling servo
     readonly property var motors: ({ "blink": 4, "servo-s": 5, "servo-m": 4, "servo-l": 3, "nod": 4, "shimmy": 3, "twitch": 4, "spin": 3,
-        "arm-s": 4, "arm-m": 4, "arm-l": 4, "shutter": 4, "click": 3 })
+        "arm-s": 4, "arm-m": 4, "arm-l": 4, "shutter": 4, "click": 3, "wings-open": 1, "wings-shut": 1 })
     /// The sounds of the desk and the stage that come in takes, and how many (packages/sounds,
     /// main.rs): the first is name.wav, the others name-2.wav and so on
     readonly property var takes: ({ "tick": 5, "type": 3, "place": 3, "hatch": 3, "volume": 3, "on": 3, "off": 3, "open": 3, "close": 3 })
@@ -93,6 +93,7 @@ Singleton {
     /// as it was made
     function play(name, level) {
         if (!Desktop.sounds || root.dir === "") return false
+        if (name.startsWith("wings-") && !root.gameTakes[name]) name = "servo-m"
         if (root.motors[name]) {
             // A figure spaces its own motors; they are no sound of the desk and none gives way to them
             if (root.locked) return false

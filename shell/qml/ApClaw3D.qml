@@ -23,7 +23,6 @@
 //   ApClaw3D { model: "file:///…/Claw.qml"; turret: "file:///…/Turret.qml"; down: 1; speaking: true }
 import QtQuick
 import QtQuick3D
-import QtQuick3D.Helpers
 
 Item {
     id: claw
@@ -121,7 +120,7 @@ Item {
     // It opens its wings a little when it begins to speak and shuts them when it is done
     onSpeakingChanged: {
         claw.wingsGoal = claw.speaking ? 0.45 : 0
-        claw.sound("servo-m", 0.55)
+        claw.sound(claw.speaking ? "wings-open" : "wings-shut", 0.55)
     }
     /// Turns on its cable to where it should look: straight out as `front`, else to the pointer
     function aim() {
@@ -142,7 +141,7 @@ Item {
 
     /// Now and then it looks about, slowly, and back: never as `front`
     Timer {
-        running: claw.visible && claw.ready && !claw.still && claw.down > 0.98 && !claw.front
+        running: claw.seen && !claw.still && claw.down > 0.98 && !claw.front
         interval: 5000
         repeat: true
         onTriggered: {
@@ -155,53 +154,69 @@ Item {
     }
     Timer { id: back; interval: 1800; onTriggered: claw.aim() }
 
+    /// Someone can see it: it is there, not drawn up, and not in a window that is hidden
+    readonly property bool seen: visible && ready && down > 0.001 && Window.visibility !== Window.Hidden
+    onSeenChanged: if (seen) { lastY = NaN; lastV = 0; calm = 0 }
     FrameAnimation {
-        running: claw.visible && claw.ready && !claw.still
-        onTriggered: {
-            const dt = Math.min(0.05, frameTime)
-            if (dt <= 0) return
-            claw.clock += dt
-            // How fast it travels and how fast that changes: as the travel starts and stops,
-            // the weight behind the cable swings it (a pendulum of 2.3 s, settled in about 4)
-            const y = claw.hangY
-            if (isNaN(claw.lastY)) claw.lastY = y
-            const v = (y - claw.lastY) / dt
-            const push = Math.max(-2500, Math.min(2500, (v - claw.lastV) / dt))
-            claw.lastY = y
-            claw.lastV = v
-            const w = 2 * Math.PI / 2.3, damp = 0.16
-            let step = dt
-            while (step > 0) {
-                const h = Math.min(step, 0.004)
-                step -= h
-                claw.swingXv += (-w * w * claw.swingX - 2 * damp * w * claw.swingXv - push * 0.024) * h
-                claw.swingZv += (-w * w * claw.swingZ - 2 * damp * w * claw.swingZv + claw.side * push * 0.016) * h
-                claw.swingX += claw.swingXv * h
-                claw.swingZ += claw.swingZv * h
-                // The turn on the cable is slow and heavy, the wings are quick and stop softly
-                claw.yawV += (9 * (claw.yawGoal - claw.yaw) - 5.4 * claw.yawV) * h
-                claw.yaw += claw.yawV * h
-                claw.wingsV += (90 * (claw.wingsGoal - claw.wings) - 2 * 0.6 * Math.sqrt(90) * claw.wingsV) * h
-                claw.wings += claw.wingsV * h
-            }
-            claw.calm += ((claw.down >= 0.999 ? 1 : 0) - claw.calm) * (1 - Math.exp(-dt / 1.5))
-            // Its voice: as loud as it is said to be, else the flicker of someone talking
-            let loud = 0
-            if (claw.speaking) {
-                if (claw.level >= 0) loud = claw.level
-                else {
-                    claw.quiet -= dt
-                    if (claw.quiet <= 0) { claw.quiet = claw.rnd(0.07, 0.16); claw.voiced = Math.random() < 0.2 ? 0.1 : claw.rnd(0.35, 1) }
-                    loud = claw.voiced
-                }
-            }
-            claw.voice += (loud - claw.voice) * (1 - Math.exp(-dt / 0.05))
-            claw.lit = claw.speaking ? 0.9 + 0.7 * claw.voice : 0.9 + 0.08 * Math.sin(claw.clock * 1.3)
-        }
+        running: claw.seen && !claw.still
+        onTriggered: claw.tick(Math.min(0.05, frameTime))
     }
-    /// The sway of the game's claw while it hangs (sway_idle), smaller: about a degree, slow
-    readonly property real swayX: calm * 0.7 * Math.sin(clock * 2 * Math.PI / 3.4)
-    readonly property real swayZ: calm * 0.5 * Math.sin(clock * 2 * Math.PI / 4.7 + 1)
+    // (Worked out in plain numbers and written down once a frame, and only what one could see:
+    // every property written has what is bound to it worked out again)
+    function tick(dt) {
+        if (dt <= 0) return
+        const t = claw.clock + dt
+        claw.clock = t
+        // How fast it travels and how fast that changes: as the travel starts and stops,
+        // the weight behind the cable swings it (a pendulum of 2.3 s, settled in about 4)
+        const y = claw.hangY
+        const v = isNaN(claw.lastY) ? 0 : (y - claw.lastY) / dt
+        const push = Math.max(-2500, Math.min(2500, (v - claw.lastV) / dt))
+        claw.lastY = y
+        claw.lastV = v
+        const w = 2 * Math.PI / 2.3, ww = w * w, drag = 2 * 0.16 * w, pushX = push * 0.024, pushZ = claw.side * push * 0.016
+        const wingsC = 2 * 0.6 * Math.sqrt(90), yawTo = claw.yawGoal, wingsTo = claw.wingsGoal
+        let sx = claw.swingX, sxv = claw.swingXv, sz = claw.swingZ, szv = claw.swingZv
+        let yaw = claw.yaw, yawV = claw.yawV, wings = claw.wings, wingsV = claw.wingsV, left = dt
+        while (left > 0) {
+            const h = left < 0.004 ? left : 0.004
+            left -= h
+            sxv += (-ww * sx - drag * sxv - pushX) * h
+            szv += (-ww * sz - drag * szv + pushZ) * h
+            sx += sxv * h
+            sz += szv * h
+            // The turn on the cable is slow and heavy, the wings are quick and stop softly
+            yawV += (9 * (yawTo - yaw) - 5.4 * yawV) * h
+            yaw += yawV * h
+            wingsV += (90 * (wingsTo - wings) - wingsC * wingsV) * h
+            wings += wingsV * h
+        }
+        claw.swingX = sx; claw.swingXv = sxv; claw.swingZ = sz; claw.swingZv = szv
+        if (Math.abs(yawTo - yaw) < 0.001 && Math.abs(yawV) < 0.001) { yaw = yawTo; yawV = 0 }
+        if (Math.abs(wingsTo - wings) < 0.0001 && Math.abs(wingsV) < 0.0001) { wings = wingsTo; wingsV = 0 }
+        claw.yaw = yaw; claw.yawV = yawV; claw.wings = wings; claw.wingsV = wingsV
+        claw.calm += ((claw.down >= 0.999 ? 1 : 0) - claw.calm) * (1 - Math.exp(-dt / 1.5))
+        // Its voice: as loud as it is said to be, else the flicker of someone talking
+        let loud = 0
+        if (claw.speaking) {
+            if (claw.level >= 0) loud = claw.level
+            else {
+                claw.quiet -= dt
+                if (claw.quiet <= 0) { claw.quiet = claw.rnd(0.07, 0.16); claw.voiced = Math.random() < 0.2 ? 0.1 : claw.rnd(0.35, 1) }
+                loud = claw.voiced
+            }
+        }
+        claw.voice += (loud - claw.voice) * (1 - Math.exp(-dt / 0.05))
+        const lit = claw.speaking ? 0.9 + 0.7 * claw.voice : 0.9 + 0.08 * Math.sin(t * 1.3)
+        if (Math.abs(lit - claw.lit) > 0.004) claw.lit = lit
+        // The sway of the game's claw while it hangs (sway_idle), smaller: about a degree, slow
+        const nx = -(sx + claw.calm * 0.7 * Math.sin(t * 2 * Math.PI / 3.4)), nz = sz + claw.calm * 0.5 * Math.sin(t * 2 * Math.PI / 4.7 + 1)
+        // (a hundredth of a degree is less than a tenth of a pixel at its feet)
+        if (Math.abs(nx - claw.hungX) > 0.01 || Math.abs(nz - claw.hungZ) > 0.01) { claw.hungX = nx; claw.hungZ = nz }
+    }
+    /// How it hangs from its cable now, in degrees; for a picture just as its swing is set
+    property real hungX: 0
+    property real hungZ: 0
 
     // ---------------------------------------------------------------- the picture
     View3D {
@@ -211,26 +226,15 @@ Item {
         visible: claw.down > 0.001
         // Only a picture: the pointer goes through it to whatever it hangs before
         containmentMask: QtObject { function contains(point: point): bool { return false } }
-        environment: ExtendedSceneEnvironment {
-            backgroundMode: SceneEnvironment.Transparent
-            antialiasingMode: SceneEnvironment.MSAA
-            antialiasingQuality: SceneEnvironment.High
-            tonemapMode: SceneEnvironment.TonemapModeLinear
-            // The pale room the cores hang in, so that the metal has something to mirror
-            lightProbe: Texture {
-                textureData: ProceduralSkyTextureData {
-                    skyTopColor: "#dfe4ee"; skyHorizonColor: "#f4f5f7"; groundBottomColor: "#565b66"; groundHorizonColor: "#b9bdc6"
-                    sunEnergy: 0; textureQuality: ProceduralSkyTextureData.SkyTextureQualityMedium
-                }
-            }
-            probeExposure: 0.55
-        }
+        camera: eye
+        environment: ApRoom3D {}
         // An eye that opens 30 degrees over the height of the item, at the middle of what the
         // picture shows; of what lies beyond the item it sees as much more as there is room
         Node {
             position: Qt.vector3d(0, (claw.above - claw.under) / 2, 0)
             eulerRotation.x: -claw.elevation
             FrustumCamera {
+                id: eye
                 readonly property real far: (claw.above + claw.under) / 2 / Math.tan(15 * Math.PI / 180)
                 readonly property real step: 2 * clipNear * Math.tan(15 * Math.PI / 180) / Math.max(1, claw.height)
                 z: far
@@ -255,7 +259,7 @@ Item {
             // What hangs from the cable swings about its end
             Node {
                 id: swing
-                eulerRotation: Qt.vector3d(-(claw.swingX + claw.swayX), 0, claw.swingZ + claw.swayZ)
+                eulerRotation: claw.still ? Qt.vector3d(-claw.swingX, 0, claw.swingZ) : Qt.vector3d(claw.hungX, 0, claw.hungZ)
                 Loader3D {
                     id: figure
                     eulerRotation.y: -90

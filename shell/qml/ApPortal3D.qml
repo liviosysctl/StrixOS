@@ -123,6 +123,14 @@ Node {
             }
         }
     }
-    Face { z: 0.5; rim: true; grow: Math.pow(portal.shown, 0.55) * (1 + 0.05 * portal.flare) }
-    Face { z: 0.8; rim: false; grow: Math.pow(portal.shown, 1.6) }
+    // Painted when it first opens: most portals of the test chamber do not for hours
+    property bool used: false
+    onVisibleChanged: if (visible) used = true
+    Loader3D {
+        active: portal.used
+        sourceComponent: Node {
+            Face { z: 0.5; rim: true; grow: Math.pow(portal.shown, 0.55) * (1 + 0.05 * portal.flare) }
+            Face { z: 0.8; rim: false; grow: Math.pow(portal.shown, 1.6) }
+        }
+    }
 }

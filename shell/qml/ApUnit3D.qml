@@ -21,9 +21,11 @@ Item {
     property bool mirrored: false
     /// How bright the lamp is: it flickers with the voice
     property real level: 0.35
+    /// Someone can see it: it is there, not drawn up, and not in a window that is hidden
+    readonly property bool seen: visible && down > 0.001 && Window.visibility !== Window.Hidden
     SequentialAnimation on swing {
         loops: Animation.Infinite
-        running: unit.visible
+        running: unit.seen
         NumberAnimation { from: -3; to: 3; duration: 2100; easing.type: Easing.InOutSine }
         NumberAnimation { from: 3; to: -3; duration: 2100; easing.type: Easing.InOutSine }
     }
@@ -31,7 +33,7 @@ Item {
     Behavior on level { NumberAnimation { duration: 90 } }
     Timer {
         interval: 110
-        running: unit.visible
+        running: unit.seen
         repeat: true
         property int n: 0
         onTriggered: {
@@ -43,8 +45,10 @@ Item {
 
     View3D {
         anchors.fill: parent
+        visible: unit.down > 0.001
+        camera: eye
         environment: SceneEnvironment { backgroundMode: SceneEnvironment.Transparent; antialiasingMode: SceneEnvironment.MSAA; antialiasingQuality: SceneEnvironment.High }
-        PerspectiveCamera { position: Qt.vector3d(0, 0, 190); fieldOfView: 30; clipNear: 1; clipFar: 1000 }
+        PerspectiveCamera { id: eye; position: Qt.vector3d(0, 0, 190); fieldOfView: 30; clipNear: 1; clipFar: 1000 }
         DirectionalLight { eulerRotation: Qt.vector3d(-38, -28, 0); brightness: 1.9; ambientColor: Qt.rgba(0.35, 0.36, 0.38, 1) }
         DirectionalLight { eulerRotation: Qt.vector3d(10, 150, 0); brightness: 0.5 }
 

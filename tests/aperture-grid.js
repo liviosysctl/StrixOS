@@ -377,6 +377,20 @@ test("the ways to draw the building are worked out once for a grid", () => {
     assert.ok(Date.now() - t < 2000, "twenty moves took " + (Date.now() - t) + " ms")
 })
 
+test("the ways to draw the building come best first, each once, though only the blocks are sorted", () => {
+    const list = G.spots(g, buildings), seen = new Set()
+    let last = Infinity
+    for (let i = 0; i < list.length; i++) {
+        const s = G.spot(list, i)
+        assert.ok(s.score <= last + 1e-9, "the " + i + "th is better than the one before it")
+        assert.ok(Math.abs(s.k - G.fit(buildings[s.b], G.rect(g, s.x, s.y, s.w, s.h), s.part).k) < 1e-9)
+        last = s.score
+        seen.add([s.x, s.y, s.w, s.h, s.b, s.part].join())
+    }
+    assert.strictEqual(seen.size, list.length)
+    assert.strictEqual(G.spot(list, list.length), null)
+})
+
 // ------------------------------------------------------------------ Notes at a machine
 const bounds = { x: g.left, y: g.top, width: g.width, height: g.height }
 const tile = (x, y, w, h) => { const r = G.rect(g, x, y, w, h); return { x: r.x, y: r.y, width: r.width, height: r.height } }

@@ -217,33 +217,55 @@ function outline(b, r, part) {
 const parts = [1, 0.94, 0.88, 0.83, 0.78, 0.73, 0.69, 0.65]
 
 // Every way to draw a building on the cells of a grid, once for a grid and its buildings
-let spotsKey = "", spotsMade = []
+let ways = null
 /// Every way to draw one of the buildings (one per number of rows, `buildings`): on every block
 /// of at least 3 × 2 cells, fitted into it at each of `parts` of its full scale. Each { x, y, w,
 /// h, b (which), part, k, score, d (how far its middle is from the middle of the grid, in
 /// cells) }, the best first: a building with more rows counts only where it is clearly larger
 /// (4 % a row), as ApScene chose its rows before.
+///
+/// There are tens of thousands of them and the first few hundred answer nearly every question,
+/// so only the blocks are sorted; `spot(ways, n)` finds the nth when it is asked for: smaller
+/// parts have the blocks in the same order, so the next is the best of the heads of `parts` lists.
 function spots(g, buildings) {
+    // Asked again with the same things: the key need not even be written
+    if (ways && ways.grid === g && ways.buildings === buildings) return ways
     const key = JSON.stringify([g.left, g.top, g.width, g.height, g.columns, g.rows, g.gap,
         buildings.map(b => [b.rows, b.left, b.right, b.top, b.bottom, b.outline])])
-    if (key === spotsKey) return spotsMade
-    const out = []
+    if (ways && ways.key === key) { ways.grid = g; ways.buildings = buildings; return ways }
+    const blocks = []
+    // How much a building counts, once for each and not for every place
+    const worth = buildings.map(b => 1 / Math.pow(1.04, Math.max(0, b.rows - 2)))
     for (let h = 2; h <= g.rows; h++)
         for (let w = 3; w <= g.columns; w++)
             for (let y = 0; y + h <= g.rows; y++)
                 for (let x = 0; x + w <= g.columns; x++) {
                     const r = rect(g, x, y, w, h)
                     const d = Math.hypot(x + w / 2 - g.columns / 2, (y + h / 2 - g.rows / 2) * g.pitchY / g.pitchX)
-                    buildings.forEach((b, i) => {
-                        const k = fit(b, r).k
-                        for (const part of parts)
-                            out.push({ x: x, y: y, w: w, h: h, b: i, part: part, k: k * part, score: k * part / Math.pow(1.04, Math.max(0, b.rows - 2)), d: d, mask: null })
-                    })
+                    for (let i = 0; i < buildings.length; i++) {
+                        const k = fit(buildings[i], r).k
+                        blocks.push({ x: x, y: y, w: w, h: h, b: i, k: k, score: k * worth[i], d: d })
+                    }
                 }
-    out.sort((a, b) => b.score - a.score || a.d - b.d || a.w * a.h - b.w * b.h)
-    spotsKey = key
-    spotsMade = out
-    return out
+    blocks.sort((a, b) => b.score - a.score || a.d - b.d || a.w * a.h - b.w * b.h)
+    ways = { key: key, grid: g, buildings: buildings, blocks: blocks, heads: parts.map(() => 0), found: [], length: blocks.length * parts.length }
+    return ways
+}
+/// The nth best of the ways to draw a building
+function spot(from, n) {
+    while (from.found.length <= n) {
+        let at = -1, top = -1
+        for (let i = 0; i < parts.length; i++) {
+            if (from.heads[i] >= from.blocks.length) continue
+            const score = from.blocks[from.heads[i]].score * parts[i]
+            if (score > top) { top = score; at = i }
+        }
+        if (at < 0) return null
+        const o = from.blocks[from.heads[at]]
+        from.heads[at] += 1
+        from.found.push({ x: o.x, y: o.y, w: o.w, h: o.h, b: o.b, part: parts[at], k: o.k * parts[at], score: top, d: o.d, mask: null, clear: 0 })
+    }
+    return from.found[n]
 }
 
 /// Where the building stands among the tiles of `layout` and the cells `keep` ({ x, y, w, h }):
@@ -260,7 +282,8 @@ function house(g, layout, buildings, opts) {
     // No way further down the list is as large as the least: k is at most score × this
     const boost = Math.max(...buildings.map(b => Math.pow(1.04, Math.max(0, b.rows - 2))))
     let best = null, pick = null
-    for (const s of list) {
+    for (let i = 0; i < list.length; i++) {
+        const s = spot(list, i)
         if (best && s.score < best.score * 0.96) break
         if (s.score * boost < least) break
         if (s.k < least) continue
@@ -600,10 +623,12 @@ function settle(layout, columns, opts) {
     return compact(out, null)
 }
 
+/// Whether two things take the same cells
+function sameCells(a, b) { return a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h }
 /// Whether two layouts put every tile at the same place and size
 function same(a, b) {
     if (!a || !b || a.length !== b.length) return false
-    return a.every(t => { const o = b.find(p => p.id === t.id); return !!o && o.x === t.x && o.y === t.y && o.w === t.w && o.h === t.h })
+    return a.every(t => { const o = b.find(p => p.id === t.id); return !!o && sameCells(o, t) })
 }
 
 // ------------------------------------------------------------------ Notes at a point
@@ -678,7 +703,7 @@ function leader(p, r) {
 }
 
 if (typeof module !== "undefined") module.exports = {
-    meets, reach, label, leader, sizes, squeeze, covered, maskOf, rooms, fit, outline, spots, house, roomy,
+    meets, reach, label, leader, sizes, squeeze, covered, maskOf, rooms, fit, outline, spots, spot, house, roomy,
     geometry, lineX, lineY, rect, column, row, rowsFor, onGrid, cellsUnder, convexMeet, hull, stack, shrunk, room, positions, placed,
-    overlaps, compact, pushDown, makeRoom, fits, nearest, move, resize, free, rows, settle, same
+    overlaps, compact, pushDown, makeRoom, fits, nearest, move, resize, free, rows, settle, same, sameCells
 }

@@ -31,9 +31,9 @@ Item {
             id: name
             x: ApStyle.px(24)
             anchors.verticalCenter: parent.verticalCenter
-            width: ApStyle.px(150)
+            width: ApStyle.px(160)
             spacing: ApStyle.px(8)
-            ApText { width: parent.width; kind: "lead"; size: 20; color: ApStyle.pale; text: caption.who }
+            ApText { width: parent.width; kind: "lead"; size: 23; color: ApStyle.pale; text: caption.who }
             // The meter: it moves while the voice is heard. Its columns are cells of lamps, as
             // the clocks and indicator boards of the test chambers are made: the unlit cells
             // stay faintly there
@@ -76,10 +76,10 @@ Item {
             visible: false
             width: line.width
             kind: "body"
-            size: 19
+            size: 22
             // Every line as high as the next, whatever face a sign in it is taken from
             lineHeightMode: Text.FixedHeight
-            lineHeight: ApStyle.px(24)
+            lineHeight: ApStyle.px(28)
             wrapMode: Text.Wrap
             maximumLineCount: 4
             text: ApStyle.unwidowed(caption.text)
@@ -92,10 +92,10 @@ Item {
             y: Math.max(ApStyle.px(10), (parent.height - whole.implicitHeight) / 2)
             width: parent.width - x - ApStyle.px(26)
             kind: "body"
-            size: 19
+            size: 22
             color: ApStyle.pale
             lineHeightMode: Text.FixedHeight
-            lineHeight: ApStyle.px(24)
+            lineHeight: ApStyle.px(28)
             wrapMode: Text.Wrap
             maximumLineCount: 4
             elide: Text.ElideNone

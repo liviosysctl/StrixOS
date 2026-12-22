@@ -3,8 +3,8 @@
 // Condensed, slanted, for the title and the first words of a note; 57 Condensed, upright, for
 // what is read; and slanted 57 or 47 Light Condensed for the legal lines and the name at the
 // foot. The game has no oblique faces: the slant is the one Qt gives an upright face. Sizes are
-// few and small beside the drawing; nothing but the mark of the house is larger than the title,
-// and a figure stands in its sentence, never alone.
+// few and those of the slides themselves, measured in the films of the game: a title at 47, what
+// is read at 20 to 23, the first words of a note at 27, and only the legal print under that.
 //   display  the title of the slide
 //   lead     the first words of a note; the text runs on after them (ApNote)
 //   title    a label on a leader, a name
@@ -23,15 +23,15 @@ Text {
     property string kind: "body"
     readonly property var kinds: ({
         display: { size: 46, weight: Font.Bold, slant: true, tight: -0.2, width: ApStyle.narrow },
-        lead: { size: 24, weight: Font.Bold, slant: true, tight: 0, width: ApStyle.narrow },
-        title: { size: 15, weight: Font.Bold, slant: true, tight: 0.1, width: ApStyle.narrow },
-        body: { size: 17, weight: Font.Normal, slant: false, tight: 0, width: ApStyle.plain },
-        small: { size: 15, weight: Font.Normal, slant: false, tight: 0.1, width: ApStyle.plain },
-        legal: { size: 14, weight: Font.Normal, slant: true, tight: 0.1, width: ApStyle.plain },
+        lead: { size: 27, weight: Font.Bold, slant: true, tight: 0, width: ApStyle.narrow },
+        title: { size: 17, weight: Font.Bold, slant: true, tight: 0.1, width: ApStyle.narrow },
+        body: { size: 20, weight: Font.Normal, slant: false, tight: 0, width: ApStyle.plain },
+        small: { size: 17, weight: Font.Normal, slant: false, tight: 0.1, width: ApStyle.plain },
+        legal: { size: 15, weight: Font.Normal, slant: true, tight: 0.1, width: ApStyle.plain },
         caps: { size: 40, weight: Font.Light, slant: true, tight: 0.6, width: ApStyle.narrow },
-        code: { size: 15, weight: Font.Normal, slant: false, tight: 0.2, width: ApStyle.plain },
+        code: { size: 17, weight: Font.Normal, slant: false, tight: 0.2, width: ApStyle.plain },
         numeral: { size: 40, weight: Font.Light, slant: false, tight: -0.4, width: ApStyle.tall },
-        label: { size: 12, weight: Font.Normal, slant: false, tight: 1.8, width: ApStyle.plain }
+        label: { size: 13, weight: Font.Normal, slant: false, tight: 1.8, width: ApStyle.plain }
     })
     readonly property var face: kinds[kind] || kinds.body
     /// Another size than the kind's, in units

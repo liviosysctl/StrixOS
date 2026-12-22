@@ -26,7 +26,6 @@
 //   ApBot3D { model: "file:///…/atlas/Atlas.qml"; who: "atlas"; here: true; speaking: true }
 import QtQuick
 import QtQuick3D
-import QtQuick3D.Helpers
 
 Item {
     id: bot
@@ -39,6 +38,8 @@ Item {
     readonly property bool arrived: bot.where === "stand"
     readonly property bool away: bot.where === "away"
     readonly property bool ready: figure.status === Loader3D.Ready && bot.moves !== null && bot.turns.length > 0
+    /// Its figure cannot be shown: the file is not there or not whole, or its moves are not
+    readonly property bool broken: figure.status === Loader3D.Error || (bot.model.toString() !== "" && bot.moves === null)
     property bool speaking: false
     /// How loud its voice is right now, 0 to 1, where that is known (-1: it is not)
     property real level: -1
@@ -144,6 +145,8 @@ Item {
         bot.pos = new Float64Array(slides.length * 3)
         bot.mixRot = new Float64Array(turns.length * 4)
         bot.mixPos = new Float64Array(slides.length * 3)
+        bot.putRot = new Float64Array(turns.length * 4)
+        bot.putPos = new Float64Array(slides.length * 3).fill(1e9)
         // Where its feet are when it stands: the floor they come down on
         const walkW = bot.walkW
         bot.walkW = 0
@@ -160,6 +163,10 @@ Item {
     property var pos: null
     property var mixRot: null
     property var mixPos: null
+    /// How the joints were put last: one is only put anew once one could see it (its whole limb
+    /// is worked out again for every joint that is written)
+    property var putRot: null
+    property var putPos: null
 
     /// One frame of a clip, between two of its frames, into `r` and `p`
     function sample(clip, frame, r, p) {
@@ -310,7 +317,7 @@ Item {
             bot.stepPhase = Math.random()
             bot.walkW = 1
             bot.offX = 0; bot.offZ = 0
-            bot.lock = null
+            bot.lock = -1
         }
         bot.wayLength = bot.way[bot.way.length - 1].at
         bot.along = 0
@@ -322,7 +329,7 @@ Item {
         // It sets off from where it stands, a little off its place
         bot.px += bot.offX; bot.pz += bot.offZ
         bot.offX = 0; bot.offZ = 0
-        bot.lock = null
+        bot.lock = -1
         const x3 = bot.side * 0.75 * bot.span
         const z3 = hiddenAt(x3) + 20
         const chord = Math.hypot(x3 - bot.px, z3 - bot.pz)
@@ -350,10 +357,10 @@ Item {
     // Turns on top of the clips, in degrees in the figure's own axes (yaw about the vertical,
     // pitch up, roll to its right), each on a spring
     property var look: ({ yaw: 0, pitch: 0, roll: 0 })
-    property var lookGoal: ({ yaw: 0, pitch: 0, roll: 0 })
     property var lookRate: ({ yaw: 0, pitch: 0, roll: 0 })
     /// A glance or a tilt of its own, on top of where it looks
-    property var own: ({ yaw: 0, pitch: 0, roll: 0 })
+    readonly property var none: ({ yaw: 0, pitch: 0, roll: 0 })
+    property var own: none
     property real ownUntil: 0
     property real clock: 0
     property real loud: 0
@@ -362,10 +369,15 @@ Item {
     function rnd(a, b) { return a + Math.random() * (b - a) }
     /// Where it looks: at who sits there, up at the screen from where it stands, else at lookX,
     /// lookY; on its way it looks where it goes
+    /// (yaw and pitch, into `aimed`: worked out in every frame)
+    readonly property var aimed: [0, 0]
     function aim() {
-        if (bot.where === "in" || bot.where === "out") return { yaw: 0, pitch: 4, roll: 0 }
-        if (bot.front) return { yaw: 0, pitch: bot.tilt + 2, roll: 0 }
-        return { yaw: -38 * Math.max(-1, Math.min(1, bot.lookX)), pitch: bot.tilt - 28 * Math.max(-1, Math.min(1, bot.lookY)), roll: 0 }
+        const a = bot.aimed
+        a[0] = 0
+        if (bot.where === "in" || bot.where === "out") a[1] = 4
+        else if (bot.front) a[1] = bot.tilt + 2
+        else { a[0] = -38 * Math.max(-1, Math.min(1, bot.lookX)); a[1] = bot.tilt - 28 * Math.max(-1, Math.min(1, bot.lookY)) }
+        return a
     }
     /// Now and then, while it stands, a move of its own: a glance aside, its head askew, a look
     /// down and back
@@ -403,8 +415,10 @@ Item {
     }
 
     // ---------------------------------------------------------------- every frame
+    /// Someone can see it: it is there, and not in a window that is hidden
+    readonly property bool seen: visible && ready && where !== "away" && Window.visibility !== Window.Hidden
     FrameAnimation {
-        running: bot.visible && bot.ready && !bot.still && bot.where !== "away"
+        running: bot.seen && !bot.still
         onTriggered: bot.tick(Math.min(0.05, frameTime))
     }
     function tick(dt) {
@@ -461,24 +475,26 @@ Item {
             bot.nextLife = bot.clock + (bot.speaking ? bot.rnd(0.9, 2) : bot.rnd(2.2, 5.5))
             liveOn()
         }
-        if (bot.clock >= bot.ownUntil) bot.own = { yaw: 0, pitch: 0, roll: 0 }
+        if (bot.own !== bot.none && bot.clock >= bot.ownUntil) bot.own = bot.none
         let loud = 0
         if (bot.speaking && bot.where === "stand") {
             if (bot.level >= 0) loud = bot.level
             else { bot.quiet -= dt; if (bot.quiet <= 0) { bot.quiet = bot.rnd(0.1, 0.24); bot.voiced = Math.random() < 0.25 ? 0.1 : bot.rnd(0.4, 1) } loud = bot.voiced }
         }
-        bot.loud += (loud - bot.loud) * Math.min(1, dt * 14)
-        const a = aim()
-        const goal = { yaw: a.yaw + bot.own.yaw, pitch: a.pitch + bot.own.pitch - bot.me.nod * bot.loud, roll: a.roll + bot.own.roll + bot.me.bob * 3 * bot.loud * Math.sin(bot.clock * 7) }
-        let h = dt
+        if (loud > 0 || bot.loud > 0) { const l = bot.loud + (loud - bot.loud) * Math.min(1, dt * 14); bot.loud = l < 0.0005 ? 0 : l }
+        const a = aim(), own = bot.own, look = bot.look, rate = bot.lookRate
+        const yaw = a[0] + own.yaw, pitch = a[1] + own.pitch - bot.me.nod * bot.loud
+        const roll = own.roll + (bot.loud > 0 ? bot.me.bob * 3 * bot.loud * Math.sin(bot.clock * 7) : 0)
+        let ly = look.yaw, lp = look.pitch, lr = look.roll, vy = rate.yaw, vp = rate.pitch, vr = rate.roll, h = dt
         while (h > 0) {
-            const st = Math.min(h, 0.008)
+            const st = h < 0.008 ? h : 0.008
             h -= st
-            for (const k of ["yaw", "pitch", "roll"]) {
-                bot.lookRate[k] += (60 * (goal[k] - bot.look[k]) - 12 * bot.lookRate[k]) * st
-                bot.look[k] += bot.lookRate[k] * st
-            }
+            vy += (60 * (yaw - ly) - 12 * vy) * st; ly += vy * st
+            vp += (60 * (pitch - lp) - 12 * vp) * st; lp += vp * st
+            vr += (60 * (roll - lr) - 12 * vr) * st; lr += vr * st
         }
+        look.yaw = ly; look.pitch = lp; look.roll = lr
+        rate.yaw = vy; rate.pitch = vp; rate.roll = vr
         pose()
         if (bot.where !== "stand" || bot.clock < bot.settleUntil) plant(dt)
     }
@@ -489,7 +505,10 @@ Item {
     // far as keeps that foot where it came down; when no foot is down it eases back onto its way
     property var feet: []
     property real footFloor: 0
-    property var lock: null
+    /// Which foot is held, or -1, and where it came down
+    property int lock: -1
+    property real lockX: 0
+    property real lockZ: 0
     property real offX: 0
     property real offZ: 0
     property real settleUntil: 0
@@ -503,16 +522,16 @@ Item {
         const ease = Math.exp(-dt * 1.2)
         if (low < bot.footFloor + 1.5) {
             const p = bot.feet[i].scenePosition
-            if (bot.lock && bot.lock.i === i) {
-                bot.offX -= p.x - bot.lock.x
-                bot.offZ -= p.z - bot.lock.z
+            if (bot.lock === i) {
+                bot.offX -= p.x - bot.lockX
+                bot.offZ -= p.z - bot.lockZ
                 if (bot.where !== "stand") { bot.offX *= ease; bot.offZ *= ease }
                 body.position = Qt.vector3d(bot.px + bot.offX, 0, bot.pz + bot.offZ)
                 const q = bot.feet[i].scenePosition
-                bot.lock = { i: i, x: q.x, z: q.z }
-            } else bot.lock = { i: i, x: p.x, z: p.z }
+                bot.lockX = q.x; bot.lockZ = q.z
+            } else { bot.lock = i; bot.lockX = p.x; bot.lockZ = p.z }
         } else {
-            bot.lock = null
+            bot.lock = -1
             const e = Math.exp(-dt * 6)
             bot.offX *= e; bot.offZ *= e
         }
@@ -543,25 +562,36 @@ Item {
             sample(bot.gesture.clip, bot.gesture.t, bot.mixRot, bot.mixPos)
             blend(r, p, bot.mixRot, bot.mixPos, bot.gestureW)
         }
-        const T = bot.turns, S = bot.slides
+        const T = bot.turns, S = bot.slides, was = bot.putRot, at = bot.putPos
         for (let j = 0; j < S.length; j++) {
-            if (S[j]) S[j].position = Qt.vector3d(p[j * 3], p[j * 3 + 1], p[j * 3 + 2])
+            const i = j * 3
+            if (!S[j] || Math.abs(p[i] - at[i]) + Math.abs(p[i + 1] - at[i + 1]) + Math.abs(p[i + 2] - at[i + 2]) < 0.004) continue
+            at[i] = p[i]; at[i + 1] = p[i + 1]; at[i + 2] = p[i + 2]
+            S[j].position = Qt.vector3d(p[i], p[i + 1], p[i + 2])
         }
         for (let j = 0; j < T.length; j++) {
             if (!T[j]) continue
             const i = j * 4
-            const l = Math.hypot(r[i], r[i + 1], r[i + 2], r[i + 3]) || 1
-            T[j].rotation = Qt.quaternion(r[i + 3] / l, r[i] / l, r[i + 1] / l, r[i + 2] / l)
+            const l = Math.sqrt(r[i] * r[i] + r[i + 1] * r[i + 1] + r[i + 2] * r[i + 2] + r[i + 3] * r[i + 3]) || 1
+            const x = r[i] / l, y = r[i + 1] / l, z = r[i + 2] / l, w = r[i + 3] / l
+            // (the squares of what the four differ by: a fortieth of a degree. The head is turned
+            // further below, and put in every frame)
+            const dx = x - was[i], dy = y - was[i + 1], dz = z - was[i + 2], dw = w - was[i + 3]
+            if (j !== bot.headAt && dx * dx + dy * dy + dz * dz + dw * dw < 5e-8) continue
+            was[i] = x; was[i + 1] = y; was[i + 2] = z; was[i + 3] = w
+            if (j !== bot.headAt) T[j].rotation = Qt.quaternion(w, x, y, z)
         }
-        body.position = Qt.vector3d(bot.px + bot.offX, 0, bot.pz + bot.offZ)
-        body.eulerRotation = Qt.vector3d(0, bot.heading, 0)
+        const bx = bot.px + bot.offX, bz = bot.pz + bot.offZ
+        if (body.x !== bx || body.z !== bz) body.position = Qt.vector3d(bx, 0, bz)
+        if (body.eulerRotation.y !== bot.heading) body.eulerRotation = Qt.vector3d(0, bot.heading, 0)
         // What carries the eye turns about the figure's own axes: the turn is carried into the
         // frame of the joint it hangs on
         const head = bot.nodes.head
         if (head && head.parent) {
             const e = Quaternion.fromEulerAngles(-bot.look.pitch, bot.look.yaw, -bot.look.roll)
             const frame = body.sceneRotation.inverted().times(head.parent.sceneRotation)
-            head.rotation = frame.inverted().times(e).times(frame).times(head.rotation)
+            const i = bot.headAt * 4
+            head.rotation = frame.inverted().times(e).times(frame).times(Qt.quaternion(was[i + 3], was[i], was[i + 1], was[i + 2]))
         }
     }
 
@@ -574,23 +604,12 @@ Item {
         visible: bot.where !== "away"
         // Only a picture: the pointer goes through it to whatever lies under it
         containmentMask: QtObject { function contains(point: point): bool { return false } }
-        environment: ExtendedSceneEnvironment {
-            backgroundMode: SceneEnvironment.Transparent
-            antialiasingMode: SceneEnvironment.MSAA
-            antialiasingQuality: SceneEnvironment.High
-            tonemapMode: SceneEnvironment.TonemapModeLinear
-            // The pale room the other figures mirror
-            lightProbe: Texture {
-                textureData: ProceduralSkyTextureData {
-                    skyTopColor: "#dfe4ee"; skyHorizonColor: "#f4f5f7"; groundBottomColor: "#565b66"; groundHorizonColor: "#b9bdc6"
-                    sunEnergy: 0; textureQuality: ProceduralSkyTextureData.SkyTextureQualityMedium
-                }
-            }
-            probeExposure: 0.55
-        }
+        camera: eye
+        environment: ApRoom3D {}
         // An eye far off, a little above, that sees `span` units over the height of the item
         // where the figure stands; of what lies around the item the same picture, cut wider
         FrustumCamera {
+            id: eye
             readonly property real t: bot.tilt * Math.PI / 180
             readonly property real step: 2 * clipNear * (bot.span * Math.cos(t) / 2 / bot.distance) / Math.max(1, bot.height)
             position: Qt.vector3d(0, bot.aimY + bot.distance * Math.sin(t), bot.distance * Math.cos(t))

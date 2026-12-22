@@ -145,106 +145,105 @@ Node {
     }
 
     // Animations:
-    // The arm follows the ball in the socket on the back of the core
-    readonly property vector3d shoulder: Qt.vector3d(-6, 29, 0)
-    readonly property real reach: 26
-    readonly property vector3d port: {
+    // The arm follows the ball in the socket on the back of the core. All of it is worked out in
+    // one go and in plain numbers whenever the core has leaned or nodded: as properties bound to
+    // each other every step of it was worked out again for each of the ones before, up to nine
+    // milliseconds for one nod
+    Component.onCompleted: { strand.visible = false; upperArm.position = Qt.vector3d(-6, 29, 0); root.bend() }
+    Connections { target: fork; function onEulerRotationChanged() { root.bend() } }
+    Connections { target: cradle; function onEulerRotationChanged() { root.bend() } }
+    function bend() {
+        // The shoulder and the length of a link
+        const sx = -6, sy = 29, sz = 0, reach = 26
         const r = fork.eulerRotation.x * Math.PI / 180, p = cradle.eulerRotation.z * Math.PI / 180
-        return Qt.vector3d(-25 * Math.cos(p), -25 * Math.sin(p) * Math.cos(r), -25 * Math.sin(p) * Math.sin(r))
+        // The ball, and the way from the shoulder to it
+        const px = -25 * Math.cos(p), py = -25 * Math.sin(p) * Math.cos(r), pz = -25 * Math.sin(p) * Math.sin(r)
+        let ax = px - sx, ay = py - sy, az = pz - sz
+        const far = Math.hypot(ax, ay, az)
+        ax /= far; ay /= far; az /= far
+        // The elbow lies off that way, up and to the back
+        const along = -0.8 * ax + 0.6 * ay
+        let bx = -0.8 - ax * along, by = 0.6 - ay * along, bz = -az * along
+        const b = Math.hypot(bx, by, bz)
+        bx /= b; by /= b; bz /= b
+        const half = far / 2, off = Math.sqrt(Math.max(0, reach * reach - half * half))
+        const ex = sx + ax * half + bx * off, ey = sy + ay * half + by * off, ez = sz + az * half + bz * off
+        // The pins of the joints lie across both
+        let hx = ay * bz - az * by, hy = az * bx - ax * bz, hz = ax * by - ay * bx
+        const h = Math.hypot(hx, hy, hz)
+        hx /= h; hy /= h; hz /= h
+        // The two links, and the ways along them
+        const ux = (ex - sx) / reach, uy = (ey - sy) / reach, uz = (ez - sz) / reach
+        let lx = px - ex, ly = py - ey, lz = pz - ez
+        const l = Math.hypot(lx, ly, lz)
+        lx /= l; ly /= l; lz /= l
+        upperArm.rotation = root.turn(ux, uy, uz, hx, hy, hz)
+        lowerArm.position = Qt.vector3d(ex, ey, ez)
+        lowerArm.rotation = root.turn(lx, ly, lz, hx, hy, hz)
+        // The cable runs along the side of both links, as far out as `cable`, and between them
+        // and into the swivel it has some slack
+        const cable = 3.1, cx = hx * cable, cy = hy * cable, cz = hz * cable
+        root.slack(shoulderCable, -1, 30.6, -3.1, sx + ux * 3.6 + cx, sy + uy * 3.6 + cy, sz + uz * 3.6 + cz, 0, 1, 0, 10.5, hx, hy, hz)
+        const fx = sx + ux * (reach - 2.2) + cx, fy = sy + uy * (reach - 2.2) + cy, fz = sz + uz * (reach - 2.2) + cz
+        const tx = ex + lx * 3.6 + cx, ty = ey + ly * 3.6 + cy, tz = ez + lz * 3.6 + cz
+        root.slack(elbowCable, fx, fy, fz, tx, ty, tz, ex - (fx + tx) / 2, ey - (fy + ty) / 2, ez - (fz + tz) / 2, 6.5, hx, hy, hz)
     }
-    readonly property vector3d along: port.minus(shoulder).normalized()
-    readonly property vector3d bend: {
-        const u = Qt.vector3d(-0.8, 0.6, 0)
-        return u.minus(along.times(u.dotProduct(along))).normalized()
-    }
-    readonly property vector3d elbow: {
-        const half = port.minus(shoulder).length() / 2
-        return shoulder.plus(along.times(half)).plus(bend.times(Math.sqrt(Math.max(0, reach * reach - half * half))))
-    }
-    readonly property vector3d hinge: along.crossProduct(bend).normalized()
-    // The turn that lays a link (drawn along x, its pins along z) from one joint to the next
-    function lay(from, to) {
-        const x = to.minus(from).normalized(), z = root.hinge, y = z.crossProduct(x)
-        const t = x.x + y.y + z.z
+    // The turn that lays a thing drawn along x from one point to the next: x is the way there, and
+    // its z comes as near to the pins of the joints (h) as it can
+    function turn(xx, xy, xz, hx, hy, hz) {
+        const d = hx * xx + hy * xy + hz * xz
+        let zx = hx - xx * d, zy = hy - xy * d, zz = hz - xz * d
+        const n = Math.hypot(zx, zy, zz)
+        if (n > 0.001) { zx /= n; zy /= n; zz /= n } else { zx = 0; zy = 0; zz = 1 }
+        const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx
+        const t = xx + yy + zz
         if (t > 0) {
             const s = Math.sqrt(t + 1) * 2
-            return Qt.quaternion(s / 4, (y.z - z.y) / s, (z.x - x.z) / s, (x.y - y.x) / s)
+            return Qt.quaternion(s / 4, (yz - zy) / s, (zx - xz) / s, (xy - yx) / s)
         }
-        if (x.x > y.y && x.x > z.z) {
-            const s = Math.sqrt(1 + x.x - y.y - z.z) * 2
-            return Qt.quaternion((y.z - z.y) / s, s / 4, (y.x + x.y) / s, (z.x + x.z) / s)
+        if (xx > yy && xx > zz) {
+            const s = Math.sqrt(1 + xx - yy - zz) * 2
+            return Qt.quaternion((yz - zy) / s, s / 4, (yx + xy) / s, (zx + xz) / s)
         }
-        if (y.y > z.z) {
-            const s = Math.sqrt(1 + y.y - x.x - z.z) * 2
-            return Qt.quaternion((z.x - x.z) / s, (y.x + x.y) / s, s / 4, (z.y + y.z) / s)
+        if (yy > zz) {
+            const s = Math.sqrt(1 + yy - xx - zz) * 2
+            return Qt.quaternion((zx - xz) / s, (yx + xy) / s, s / 4, (zy + yz) / s)
         }
-        const s = Math.sqrt(1 + z.z - x.x - y.y) * 2
-        return Qt.quaternion((x.y - y.x) / s, (z.x + x.z) / s, (z.y + y.z) / s, s / 4)
+        const s = Math.sqrt(1 + zz - xx - yy) * 2
+        return Qt.quaternion((xy - yx) / s, (zx + xz) / s, (zy + yz) / s, s / 4)
     }
-    Binding { target: upperArm; property: "position"; value: root.shoulder }
-    Binding { target: upperArm; property: "rotation"; value: root.lay(root.shoulder, root.elbow) }
-    Binding { target: lowerArm; property: "position"; value: root.elbow }
-    Binding { target: lowerArm; property: "rotation"; value: root.lay(root.elbow, root.port) }
-    // The cable runs along the side of both links, as far out as `cable`, and between them
-    // and into the swivel it has some slack: a curve of fixed length from one end to the
-    // other, which bows out further the more the joint closes
-    readonly property real cable: 3.1
-    readonly property vector3d gland: Qt.vector3d(-1, 30.6, -3.1)
-    readonly property vector3d upperDir: elbow.minus(shoulder).normalized()
-    readonly property vector3d lowerDir: port.minus(elbow).normalized()
-    readonly property var shoulderSlack: slack(gland, shoulder.plus(upperDir.times(3.6)).plus(hinge.times(cable)), Qt.vector3d(0, 1, 0), 10.5)
-    readonly property var elbowSlack: {
-        const a = shoulder.plus(upperDir.times(reach - 2.2)).plus(hinge.times(cable))
-        const b = elbow.plus(lowerDir.times(3.6)).plus(hinge.times(cable))
-        return slack(a, b, elbow.minus(a.plus(b).times(0.5)), 6.5)
+    // Lays the pieces of a cable along a curve of the length `length` from a to b, which bows out
+    // to the side of o, further the more the joint closes
+    function slack(pieces, ax, ay, az, bx, by, bz, ox, oy, oz, length, hx, hy, hz) {
+        let tx = bx - ax, ty = by - ay, tz = bz - az
+        const d = Math.hypot(tx, ty, tz)
+        tx /= d; ty /= d; tz /= d
+        const ot = ox * tx + oy * ty + oz * tz, oh = ox * hx + oy * hy + oz * hz
+        ox -= tx * ot + hx * oh; oy -= ty * ot + hy * oh; oz -= tz * ot + hz * oh
+        const o = Math.hypot(ox, oy, oz)
+        if (o > 0.001) { ox /= o; oy /= o; oz /= o } else { ox = 0; oy = 1; oz = 0 }
+        const rise = d < length ? 2 * Math.min(3.5, Math.sqrt(3 * d * (length - d) / 8)) : 0
+        const cx = (ax + bx) / 2 + ox * rise, cy = (ay + by) / 2 + oy * rise, cz = (az + bz) / 2 + oz * rise
+        let x = ax, y = ay, z = az
+        for (let i = 0; i < 7; i++) {
+            const s = (i + 1) / 7, u = (1 - s) * (1 - s), v = 2 * s * (1 - s), w = s * s
+            const nx = ax * u + cx * v + bx * w, ny = ay * u + cy * v + by * w, nz = az * u + cz * v + bz * w
+            const far = Math.hypot(nx - x, ny - y, nz - z), piece = pieces.objectAt(i)
+            if (piece) {
+                piece.position = Qt.vector3d(x, y, z)
+                piece.rotation = root.turn((nx - x) / far, (ny - y) / far, (nz - z) / far, hx, hy, hz)
+                piece.scale = Qt.vector3d(far, 1, 1)
+            }
+            x = nx; y = ny; z = nz
+        }
     }
-    function slack(a, b, out, length) {
-        const d = b.minus(a).length(), t = b.minus(a).normalized(), h = root.hinge
-        let o = out.minus(t.times(out.dotProduct(t))).minus(h.times(out.dotProduct(h)))
-        o = o.length() > 0.001 ? o.normalized() : Qt.vector3d(0, 1, 0)
-        const rise = d < length ? Math.min(3.5, Math.sqrt(3 * d * (length - d) / 8)) : 0
-        const c = a.plus(b).times(0.5).plus(o.times(2 * rise))
-        const points = []
-        for (let i = 0; i <= 7; i++) {
-            const s = i / 7
-            points.push(a.times((1 - s) * (1 - s)).plus(c.times(2 * s * (1 - s))).plus(b.times(s * s)))
-        }
-        return points
-    }
-    // The turn that lays a piece of cable (drawn along x) from one point to the next
-    function lie(from, to) {
-        const x = to.minus(from).normalized(), h = root.hinge
-        let z = h.minus(x.times(h.dotProduct(x)))
-        z = z.length() > 0.001 ? z.normalized() : Qt.vector3d(0, 0, 1)
-        const y = z.crossProduct(x), t = x.x + y.y + z.z
-        if (t > 0) {
-            const s = Math.sqrt(t + 1) * 2
-            return Qt.quaternion(s / 4, (y.z - z.y) / s, (z.x - x.z) / s, (x.y - y.x) / s)
-        }
-        if (x.x > y.y && x.x > z.z) {
-            const s = Math.sqrt(1 + x.x - y.y - z.z) * 2
-            return Qt.quaternion((y.z - z.y) / s, s / 4, (y.x + x.y) / s, (z.x + x.z) / s)
-        }
-        if (y.y > z.z) {
-            const s = Math.sqrt(1 + y.y - x.x - z.z) * 2
-            return Qt.quaternion((z.x - x.z) / s, (y.x + x.y) / s, s / 4, (z.y + y.z) / s)
-        }
-        const s = Math.sqrt(1 + z.z - x.x - y.y) * 2
-        return Qt.quaternion((x.y - y.x) / s, (z.x + x.z) / s, (z.y + y.z) / s, s / 4)
-    }
-    Binding { target: strand; property: "visible"; value: false }
     component Piece: Model {
-        required property var points
-        required property int index
         source: "meshes/strand_mesh.mesh"
         materials: [rubber_material]
-        position: points[index]
-        rotation: root.lie(points[index], points[index + 1])
-        scale: Qt.vector3d(points[index + 1].minus(points[index]).length(), 1, 1)
     }
     Node {
         parent: swivel
-        Repeater3D { model: 7; Piece { points: root.shoulderSlack } }
-        Repeater3D { model: 7; Piece { points: root.elbowSlack } }
+        Repeater3D { id: shoulderCable; model: 7; Piece {} }
+        Repeater3D { id: elbowCable; model: 7; Piece {} }
     }
 }
