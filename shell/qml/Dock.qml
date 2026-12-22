@@ -244,13 +244,26 @@ Scope {
                 // The keys go to Popups from the dock and from the player, whichever was clicked
                 focus: true
                 Keys.onPressed: event => Popups.key(event)
+                /// The button that plays and pauses: Space and Enter are for it when the player opens,
+                /// not for the tools of the dock beside it. The player of StrixUI does not name it
+                property Item play: null
+                Component.onCompleted: play = find(mediaPanel)
+                function find(item) {
+                    if (item.iconName === "play" || item.iconName === "pause") return item
+                    for (const child of item.children) {
+                        const found = find(child)
+                        if (found) return found
+                    }
+                    return null
+                }
 
                 WayOut {
                     name: "media"
                     names: root.player ? ["media"] : []
                     open: win.open
                     windows: [win]
-                    first: panelBox
+                    first: panelBox.play || panelBox
+                    arrows: true
                     here: win.modelData.name === Popups.here()
                     onAsked: Popups.show("media", win.modelData.name)
                     onDismissed: Popups.leave(["media"], win.modelData.name)
