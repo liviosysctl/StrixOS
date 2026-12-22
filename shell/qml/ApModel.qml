@@ -215,7 +215,12 @@ Scope {
     // The answers of the first load come one by one: a moment after the last of them, what is
     // there counts as known
     Timer { id: settle; interval: 2500; onTriggered: { root.settled = true; root.announce() } }
-    onAlertsChanged: announceSoon.restart()
+    onAlertsChanged: {
+        announceSoon.restart()
+        // Who brings a new one will speak in a moment
+        const fresh = root.settled && root.announced ? root.alerts.find(a => root.announced.indexOf(a.id) < 0) : null
+        if (fresh) ApVoice.warm(fresh.who)
+    }
     onStaffChanged: announceSoon.restart()
 
     function events(list) {

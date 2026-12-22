@@ -48,9 +48,10 @@ Scope {
     }
     // Settings › Sound switches the voice off
     Binding { target: ApVoice; property: "enabled"; value: Desktop.voice }
-    // The voices are ready before the first line: at the start, and whenever the sheet opens
-    Component.onCompleted: { ApVoice.warm(); ApStage.wave = 0 }
-    onOpenChanged: { if (open) ApVoice.warm(); else ApStage.wave = 0 }
+    // Nothing of the voices is loaded here: ApStage does it when a line is near (ApVoice.warm). The
+    // figures go as soon as the sheet leaves
+    Component.onCompleted: ApStage.wave = 0
+    onOpenChanged: if (!open) ApStage.wave = 0
     Connections {
         target: ApStage
         // The closing ding and the voices and steps of Atlas and P-body are only the game's:

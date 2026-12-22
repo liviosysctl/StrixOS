@@ -124,6 +124,9 @@ Singleton {
         if (Play.active && !Desks.apertureOpen) return 0
         if (list.some(c => c.scene !== "say" && c.scene !== "wait")) stage.sheetWanted()
         stage.queue = stage.queue.concat(list)
+        // The voice of the first of the staff to speak is made ready while the gong rings
+        const cast = list.find(c => c.scene === "say" && ApVoice.light.indexOf(String(c.who || "")) < 0)
+        if (cast) ApVoice.warm(cast.who)
         leave.stop()
         if (!stage.now) stage.step()
         return list.length
