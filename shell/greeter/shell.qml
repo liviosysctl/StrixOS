@@ -6,7 +6,8 @@
 //
 //   cage -s -- qs -c strix-greeter
 //
-// Enter in the name goes to the password, Enter in the password logs in. The last name is kept
+// Enter in the name goes to the password, Enter in the password logs in. Escape empties the
+// password, then goes back to the name. Restart and shut down ask once more. The last name is kept
 // in GREETER_STATE (a folder of the greeter user). Five minutes without a key or a movement
 // and the screen goes black, with the backlight off (GREETER_BRIGHTNESSCTL); the first key or
 // movement brings both back.
@@ -86,6 +87,11 @@ ShellRoot {
         function ready(): bool { return root.fieldReady }
     }
 
+    PowerAsk { id: ways }
+    CapsLock { id: caps }
+    Connections { target: user.field.Keys; function onPressed(event) { caps.hear(event) } }
+    Connections { target: pass.field.Keys; function onPressed(event) { caps.hear(event) } }
+
     SystemClock { id: clock; precision: SystemClock.Minutes }
 
     // No key and no pointer for a minute and a half: the owl sleeps, as on the lock screen
@@ -106,6 +112,16 @@ ShellRoot {
         id: window
         color: Theme.background
         title: "Strix"
+
+        Shortcut {
+            sequence: "Escape"
+            enabled: ways.asking === "" && pass.field.activeFocus
+            onActivated: {
+                if (pass.text !== "") { pass.text = ""; return }
+                user.field.forceActiveFocus()
+                user.field.selectAll()
+            }
+        }
 
         // cage gives the window its size only after it exists, and the blurred picture kept the
         // first, tiny one stretched over the screen: draw it again once the size has settled
@@ -201,6 +217,8 @@ ShellRoot {
                             width: parent.width
                             placeholderText: "Name"
                             enabled: !root.busy
+                            // What is typed is no answer to whether to restart
+                            onTextChanged: ways.no()
                             onAccepted: pass.field.forceActiveFocus()
                         }
 
@@ -225,13 +243,7 @@ ShellRoot {
                             onTriggered: (user.text === "" ? user : pass).field.forceActiveFocus()
                         }
 
-                        Row {
-                            anchors.right: parent.right
-                            spacing: Theme.space1
-                            IconButton { iconName: "moon"; onClicked: Quickshell.execDetached(["systemctl", "suspend"]) }
-                            IconButton { iconName: "rotate-cw"; onClicked: Quickshell.execDetached(["systemctl", "reboot"]) }
-                            IconButton { iconName: "power"; danger: true; onClicked: Quickshell.execDetached(["systemctl", "poweroff"]) }
-                        }
+                        PowerRow { width: parent.width; ask: ways; typed: pass.text !== ""; capsLock: caps.on }
                     }
                 }
             }

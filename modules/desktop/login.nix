@@ -87,13 +87,17 @@ in
       };
     };
 
-    # The login with what it shares with the lock screen: the owl, the word, the brow
+    # The login with what it shares with the lock screen: the owl, the word, the brow, the line
+    # under the password
     environment.etc."xdg/quickshell/${id}-greeter".source = pkgs.runCommand "${id}-greeter" { } ''
       mkdir $out
       cp ${../../shell/greeter/shell.qml} $out/shell.qml
       cp ${../../shell/qml/Brow.qml} $out/Brow.qml
+      cp ${../../shell/qml/CapsLock.qml} $out/CapsLock.qml
       cp ${../../shell/qml/Drawing.qml} $out/Drawing.qml
       cp ${../../shell/qml/Owl.qml} $out/Owl.qml
+      cp ${../../shell/qml/PowerAsk.qml} $out/PowerAsk.qml
+      cp ${../../shell/qml/PowerRow.qml} $out/PowerRow.qml
       cp ${../../shell/qml/Word.qml} $out/Word.qml
     '';
 

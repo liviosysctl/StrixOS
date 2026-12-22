@@ -88,10 +88,12 @@ PanelWindow {
 
                     /// Which of the staff sent it, or "": then its face stands where the symbol is
                     readonly property string staff: Staff.sender(modelData)
+                    /// Strix itself sent it: then its letter does
+                    readonly property bool own: staff === "" && Notifs.own(modelData)
 
                     // It arrives from the edge of the screen, cut in from there, and goes by folding
                     // into a line of light (Notification in StrixUI)
-                    iconName: staff !== "" ? "" : modelData.urgency === NotificationUrgency.Critical ? "triangle-alert" : "bell"
+                    iconName: staff !== "" || letter.there ? "" : modelData.urgency === NotificationUrgency.Critical ? "triangle-alert" : "bell"
                     title: modelData.summary
                     body: modelData.body
                     time: modelData.appName
@@ -127,6 +129,15 @@ PanelWindow {
                         who: note.staff || "glados"
                         mood: note.modelData.urgency === NotificationUrgency.Critical ? "alert" : Staff.mood(who)
                         size: 24
+                        x: Theme.space2
+                        y: Theme.space3 - 2
+                    }
+                    Drawing {
+                        id: letter
+                        needed: note.own
+                        piece: "-letter-small"
+                        width: 24
+                        height: 24
                         x: Theme.space2
                         y: Theme.space3 - 2
                     }

@@ -139,8 +139,8 @@ Scope {
     readonly property bool listening: microphone.linkGroups.some(g => g.target && g.target.isStream)
 
     // Staying awake (strix-idle awake): nothing dims, locks or sleeps by itself. The cup of the bar
-    // switches it and steams for as long. Read at the start and whenever the power panel opens:
-    // it is also switched from a terminal, and from the phone, which the link tells
+    // switches it and gives way to the open eye for as long. Read at the start and whenever the
+    // power panel opens: it is also switched from a terminal, and from the phone, which the link tells
     property bool awake: false
     Process {
         id: readAwake
@@ -148,14 +148,20 @@ Scope {
         running: true
         stdout: StdioCollector { onStreamFinished: root.awake = text.trim() === "on" }
     }
-    function stayAwake(on) {
+    /// It was switched, here or on the phone: a line says so, once
+    function awakeIs(on) {
+        if (root.awake === on) return
         root.awake = on
+        Pill.say("coffee", on ? "Staying awake" : "Resting again", on ? "-eye" : "-eye-off")
+    }
+    function stayAwake(on) {
+        root.awakeIs(on)
         Quickshell.execDetached(["strix-idle", "awake", on ? "on" : "off"])
     }
     onDropChanged: if (drop === "power") readAwake.running = true
     Connections {
         target: PhoneLink
-        function onAwakeSet(on) { root.awake = on }
+        function onAwakeSet(on) { root.awakeIs(on) }
     }
 
     // CPU from /proc/stat, memory from /proc/meminfo, every two seconds
@@ -492,9 +498,25 @@ Scope {
                         }
                         NamedChip {
                             name: root.awake ? "Let the desktop rest again" : "Stay awake"
-                            iconName: "coffee"
+                            // A theme without drawings (the guest of Desktop 0) keeps the cup
+                            iconName: eye.there ? "" : "coffee"
                             on: root.awake
                             onClicked: { Popups.close(); Sounds.switched(!root.awake); root.stayAwake(!root.awake) }
+                            // In the room of a symbol, so nothing beside it moves
+                            Item {
+                                visible: eye.there
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Theme.icon
+                                height: Theme.icon
+                                Drawing {
+                                    id: eye
+                                    anchors.centerIn: parent
+                                    width: 18
+                                    height: 18
+                                    piece: "-eye-small"
+                                    needed: root.awake
+                                }
+                            }
                         }
                         // Who of the staff is at work or waits for an answer, while one is
                         StaffSign {}

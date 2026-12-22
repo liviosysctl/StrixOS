@@ -7,6 +7,8 @@ Column {
     id: root
 
     property string motto: "nocte vigilat"
+    /// Not shown at all just now: no picture is held (Drawing)
+    property alias needed: word.needed
 
     spacing: 2
 
@@ -15,7 +17,7 @@ Column {
         anchors.horizontalCenter: parent.horizontalCenter
         width: 78
         height: 40
-        Drawing { piece: "-word"; x: 1; y: -2; width: 77; height: 29 }
+        Drawing { id: word; piece: "-word"; x: 1; y: -2; width: 77; height: 29 }
     }
     Rule { width: Math.max(78, motto.implicitWidth); anchors.horizontalCenter: parent.horizontalCenter }
     Label { id: motto; anchors.horizontalCenter: parent.horizontalCenter; text: root.motto; textStyle: "motto"; color: Theme.textMuted }

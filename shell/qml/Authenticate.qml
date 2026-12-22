@@ -2,7 +2,8 @@
 // drive of another user, Settings writing for the machine. Quickshell is the polkit agent of the
 // session; this is its window, in the middle over a scrim, with the keyboard to itself until it is
 // answered. Enter allows, Esc cancels. A wrong password shakes the field, sounds as on the lock
-// screen and asks again; several requests are answered one after the other.
+// screen and asks again; several requests are answered one after the other. The owl beside the
+// question wakes, for something needs an answer; nothing waits for it.
 import QtQuick
 import Quickshell
 import Quickshell.Services.Polkit
@@ -90,9 +91,23 @@ Scope {
                 spacing: Theme.space2
 
                 Row {
-                    spacing: Theme.space2
-                    Icon { name: "lock"; size: 20; color: Theme.accentText; anchors.verticalCenter: parent.verticalCenter }
-                    Label { textStyle: "title"; color: Theme.accentText; text: "Password needed" }
+                    spacing: Theme.space3
+                    Item {
+                        width: 64
+                        height: 64
+                        // There only while the question is
+                        Loader {
+                            active: presence.present
+                            sourceComponent: Owl {
+                                id: owl
+                                width: 64
+                                height: 64
+                                mood: "asleep"
+                                Timer { interval: 320; running: true; onTriggered: owl.mood = "awake" }
+                            }
+                        }
+                    }
+                    Label { anchors.verticalCenter: parent.verticalCenter; textStyle: "title"; color: Theme.text; text: "Password needed" }
                 }
 
                 Label {
