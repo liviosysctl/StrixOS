@@ -18,7 +18,7 @@ Item {
     readonly property var box: name !== "" ? drawing.boxes.find(b => b.name === name) || null : null
     readonly property var seat: box ? drawing.seatOf(name) : null
     readonly property point tip: drawing.tipOf(seat, true, place.above)
-    readonly property bool shows: pointed !== "" && seat !== null && !drawing.quiet
+    readonly property bool shows: pointed !== "" && seat !== null && !drawing.quiet && drawing.chosen === ""
     readonly property var mon: box ? box.asset.monitoring || null : null
     function percent(v) { return v === null || v === undefined ? "unknown" : Math.round(v) + " %" }
 

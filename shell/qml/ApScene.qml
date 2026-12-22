@@ -316,8 +316,19 @@ Item {
             return [scene.at(u0, r.v, h + 0.22), scene.at(u1, r.v, h + 0.22), scene.at(u1, r.v, h - 0.22), scene.at(u0, r.v, h - 0.22)]
         }))
 
-    /// The machine under the pointer, by its name
+    /// The machine under the pointer, by its name, and the one whose panel is open (ApPanel)
     property string pointed: ""
+    property string chosen: ""
+    /// A machine has a panel of its own where it is an instance of Incus: it lights up under the
+    /// pointer (ApMachines3D), and a click opens it
+    function opens(name) {
+        const b = ApInstances.there && name !== "" ? scene.boxes.find(o => o.name === name) : null
+        return !!b && b.state !== "planned" && String(b.asset.data && b.asset.data.target || "").startsWith("incus-")
+    }
+    readonly property string lit: chosen !== "" ? chosen : opens(pointed) ? pointed : ""
+    /// A machine was clicked, or the floor beside them
+    signal opened(string name)
+    signal missed()
 
     Loader {
         id: three
@@ -359,7 +370,9 @@ Item {
     MouseArea {
         anchors.fill: parent
         hoverEnabled: true
-        acceptedButtons: Qt.NoButton
+        acceptedButtons: Qt.LeftButton
+        cursorShape: scene.opens(scene.pointed) ? Qt.PointingHandCursor : Qt.ArrowCursor
+        onClicked: if (scene.opens(scene.pointed)) scene.opened(scene.pointed); else scene.missed()
         onPositionChanged: mouse => {
             if (scene.quiet) return
             let best = null, near = scene.plan.k * 0.75

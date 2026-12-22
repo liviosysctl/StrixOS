@@ -104,6 +104,40 @@ Node {
         labels: machines.standing.map(m => machines.label(m, m.u, m.v))
     }
 
+    // ------------------------------------------------------------------ The one that lights up
+    // A machine that can be opened glows in a light orange under the pointer, and as long as its
+    // panel is open: a skin of light over the cabinet, which leaves its name and its lamps to be
+    // read, and a glow on the floor around it
+    Node {
+        id: glow
+        readonly property var seat: machines.scene.lit !== "" ? machines.scene.seatOf(machines.scene.lit) : null
+        /// It fades where it was when the pointer has gone on
+        property real u: 0
+        property real v: 0
+        onSeatChanged: if (seat) { u = seat.u + 0.5; v = seat.v + 0.5 }
+        property real on: seat ? 1 : 0
+        Behavior on on { NumberAnimation { duration: 140; easing.type: Easing.OutQuad } }
+        visible: on > 0.01
+        position: Qt.vector3d(u * machines.s, 0, v * machines.s)
+        opacity: on
+        component Light: PrincipledMaterial { lighting: PrincipledMaterial.NoLighting; alphaMode: PrincipledMaterial.Blend }
+        ApMesh3D {
+            s: machines.s
+            castsShadows: false
+            // Before the names
+            depthBias: 400
+            materials: Light {}
+            parts: [["t", 0.34], ["r", 0.5], ["f", 0.42]].map(l => ({ at: [0, 0.505, 0], size: [0.96, 1.01, 0.96], sides: l[0], colour: Qt.rgba(1, 0.58, 0.16, l[1]) }))
+        }
+        ApMesh3D {
+            s: machines.s
+            castsShadows: false
+            depthBias: 500
+            materials: Light {}
+            parts: [0.72, 0.64, 0.57].map((r, i) => ({ at: [0, 0.012 + i * 0.002, 0], size: [2 * r, 0.004, 2 * r], sides: "t", colour: Qt.rgba(1, 0.55, 0.12, 0.16) }))
+        }
+    }
+
     // ------------------------------------------------------------------ Those that restart
     Repeater3D {
         // By their number: the same as long as there are as many, whatever the data says of them
