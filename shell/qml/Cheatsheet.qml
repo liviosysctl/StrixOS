@@ -2,6 +2,7 @@
 // the search service, which reads the same menu.toml the Hyprland bindings are made from.
 // Typing filters by action or by keys; Esc clears and a second Esc closes.
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -117,6 +118,18 @@ Scope {
 
             MouseArea { anchors.fill: parent }
 
+            // More follows below: a click goes there, as Page Down does
+            Icon {
+                anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Theme.space1 }
+                name: "chevron-down"
+                hovered: down.hovered
+                opacity: scroll.below ? 1 : 0
+                visible: opacity > 0
+                Behavior on opacity { NumberAnimation { duration: Theme.durFast } }
+                HoverHandler { id: down; margin: Theme.space1; cursorShape: Qt.PointingHandCursor }
+                TapHandler { margin: Theme.space1; onTapped: scroll.turn(scroll.height) }
+            }
+
             Column {
                 id: body
                 x: Theme.space5
@@ -144,6 +157,24 @@ Scope {
                     text: root.filter !== "" ? "No key does “" + root.filter + "”." : "One moment."
                 }
 
+                // What the groups are seen through while some of them are out of sight
+                Item {
+                    id: edges
+                    visible: false
+                    width: scroll.width
+                    height: scroll.height
+                    layer.enabled: scroll.layer.enabled
+                    readonly property real fade: Theme.space6 / Math.max(1, height)
+                    Rectangle {
+                        anchors.fill: parent
+                        gradient: Gradient {
+                            GradientStop { position: 0; color: scroll.above ? "transparent" : "white" }
+                            GradientStop { position: edges.fade; color: "white" }
+                            GradientStop { position: 1 - edges.fade; color: "white" }
+                            GradientStop { position: 1; color: scroll.below ? "transparent" : "white" }
+                        }
+                    }
+                }
                 // The groups scroll when they are taller than the screen (a small or scaled one)
                 Flickable {
                     id: scroll
@@ -153,6 +184,12 @@ Scope {
                     contentHeight: flow.implicitHeight
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
+                    function turn(by) { contentY = Math.max(0, Math.min(contentHeight - height, contentY + by)) }
+                    // Where more follows, below or above, the rows fade towards that edge
+                    readonly property bool below: contentY + height < contentHeight - 1
+                    readonly property bool above: contentY > 1
+                    layer.enabled: below || above
+                    layer.effect: MultiEffect { maskEnabled: true; maskSource: edges; maskThresholdMin: 0.5; maskSpreadAtMin: 1 }
 
                     // Columns that fill from the top in the order of the sheet: a long group
                     // beside a short one leaves no hole under the short one
@@ -179,7 +216,7 @@ Scope {
                                         Label { textStyle: "aside"; text: group.modelData.name }
                                         Repeater {
                                             model: group.modelData.rows
-                                            HotkeyRow {
+                                            KeyLine {
                                                 required property var modelData
                                                 width: group.width
                                                 action: modelData.title
@@ -200,10 +237,10 @@ Scope {
         }
 
         // Up, Down and the page keys scroll; typing still goes to the filter
-        Shortcut { sequence: "Down"; enabled: root.open; onActivated: scroll.contentY = Math.min(scroll.contentY + 72, Math.max(0, scroll.contentHeight - scroll.height)) }
-        Shortcut { sequence: "Up"; enabled: root.open; onActivated: scroll.contentY = Math.max(0, scroll.contentY - 72) }
-        Shortcut { sequence: "PgDown"; enabled: root.open; onActivated: scroll.contentY = Math.min(scroll.contentY + scroll.height, Math.max(0, scroll.contentHeight - scroll.height)) }
-        Shortcut { sequence: "PgUp"; enabled: root.open; onActivated: scroll.contentY = Math.max(0, scroll.contentY - scroll.height) }
+        Shortcut { sequence: "Down"; enabled: root.open; onActivated: scroll.turn(72) }
+        Shortcut { sequence: "Up"; enabled: root.open; onActivated: scroll.turn(-72) }
+        Shortcut { sequence: "PgDown"; enabled: root.open; onActivated: scroll.turn(scroll.height) }
+        Shortcut { sequence: "PgUp"; enabled: root.open; onActivated: scroll.turn(-scroll.height) }
 
         WayOut {
             name: "cheatsheet"
