@@ -208,7 +208,9 @@ Singleton {
         // goes on at once, and GLaDOS on the sheet hangs there already
         // Atlas and P-body walk in from below on their own legs, which takes longer
         const walks = stage.walkers.indexOf(stage.caption.who) >= 0
-        const lead = again ? 250 : walks ? 3800 + (gong ? stage.gongLead : 0) : gong ? 1500 + stage.gongLead : !(stage.sheetUp && stage.caption.who === "glados") ? 1500 : 700
+        // and on the desktop they walk out again before the next one comes down
+        const leaves = before !== null && !again && !stage.sheetUp && stage.walkers.indexOf(before.who) >= 0 ? 1200 : 0
+        const lead = leaves + (again ? 250 : walks ? 3800 + (gong ? stage.gongLead : 0) : gong ? 1500 + stage.gongLead : !(stage.sheetUp && stage.caption.who === "glados") ? 1500 : 700)
         // The voice makes the line meanwhile and says when it begins; without a voice the
         // line is written when that time is over
         // They do not talk, as in the games: the line is written and they chirp along (write)
