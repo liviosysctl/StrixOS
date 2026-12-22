@@ -3,7 +3,7 @@
 # the color of the theme, `strix-theme set janus` changes it while Hyprland runs, the lock screen
 # locks and takes the password, Search and the cheat sheet open, the session's theme moves on by
 # itself and stays when kept, the theme picker opens and sets the machine's theme through polkit,
-# Settings opens at a page.
+# Settings opens at a page. Everything of the shell that opens is opened and left with Escape.
 # Screenshots of each; at the end they are compared with the references in shots/desktop
 # (dev shots, see shots/README.md).
 #
@@ -51,7 +51,9 @@ pkgs.testers.runNixOSTest {
         "-vga none"
         "-device virtio-gpu-pci,xres=1280,yres=800"
       ];
-      virtualisation.memorySize = 3072;
+      # What the shell draws lies in this memory too, for want of a graphics card, and the test opens
+      # everything it has
+      virtualisation.memorySize = 6144;
       virtualisation.cores = 2;
       environment.sessionVariables.LIBGL_ALWAYS_SOFTWARE = "1";
 
@@ -264,13 +266,125 @@ pkgs.testers.runNixOSTest {
         machine.send_key("meta_l-ret")
         alice_until("hyprctl -j clients | grep -q com.mitchellh.ghostty")
         machine.sleep(10)
-        expect_border("saturnus", "#712829")
+        expect_border("saturnus", border_of("saturnus"))
+
+    with subtest("Escape leaves everything that opens"):
+        import shlex
+
+        def shell(*call):
+            return as_alice("qs -c ${id} ipc call " + " ".join(shlex.quote(c) for c in call)).strip()
+
+        def is_open(name, wanted=True, seconds=30):
+            for _ in range(seconds):
+                if shell("front", "isOpen", name) == ("true" if wanted else "false"):
+                    return True
+                machine.sleep(1)
+            return False
+
+        def hears(name, seconds=60):
+            """Whether it is really there and has the keys: drawn in software that takes a while"""
+            for _ in range(seconds):
+                if shell("front", "hears", name) == "true":
+                    return True
+                machine.sleep(1)
+            return False
+
+        def front(name, seconds=30):
+            """Whether that stands in front of the windows, "" for nothing"""
+            for _ in range(seconds):
+                if shell("front", "current") == name:
+                    return True
+                machine.sleep(1)
+            return False
+
+        # The shell names them itself (Front), so a new one is tried without being written here
+        surfaces = shell("front", "surfaces").splitlines()
+        print("what opens:", surfaces)
+        for name in ["search", "assistant", "clipboard", "notifications", "sound", "session", "overview", "theme picker", "planner"]:
+            assert name in surfaces, f"{name} is not among {surfaces}"
+        stuck = []
+        for name in surfaces:
+            shell("front", "open", name)
+            if not is_open(name):
+                stuck.append(f"{name} did not open")
+                continue
+            if not hears(name):
+                stuck.append(f"{name} never had the keys")
+            machine.sleep(1)
+            steps = int(shell("front", "steps"))
+            for _ in range(steps + 1):
+                machine.send_key("esc")
+                machine.sleep(1)
+            if not is_open(name, False, 5) or not front("", 5):
+                stuck.append(f"{name} stayed after {steps + 1} times Escape")
+                # Who had the keys instead
+                print(as_alice("hyprctl activewindow"), as_alice("hyprctl clients"), as_alice("hyprctl layers"))
+                machine.screenshot("stuck-" + name.replace(" ", "-"))
+                shell("planner" if name == "planner" else "front", "close")
+        assert not stuck, stuck
+
+        # A text that is typed goes first, then the surface; an open group of Search is a step too
+        for name in ["search", "cheatsheet", "clipboard"]:
+            shell("front", "open", name)
+            assert hears(name), name
+            machine.sleep(1)
+            machine.send_chars("te")
+            alice_until("qs -c ${id} ipc call front steps | grep -qx 1", timeout=60)
+            machine.send_key("esc")
+            alice_until("qs -c ${id} ipc call front steps | grep -qx 0", timeout=60)
+            assert front(name, 1), f"{name} closed with its text"
+            machine.send_key("esc")
+            assert front(""), f"{name} stayed"
+
+        # One at a time: what opens takes the place of what was there and keeps the keys when the
+        # old one has faded, which Hyprland would give to the window behind
+        for before, name in [("sound", "cheatsheet"), ("search", "sound"), ("clipboard", "notifications"), ("overview", "session")]:
+            shell("front", "open", before)
+            assert hears(before), before
+            machine.sleep(1)
+            shell("front", "open", name)
+            assert front(name), f"{name} over {before}"
+            assert shell("front", "isOpen", before) == "false", f"{before} stays under {name}"
+            machine.sleep(3)
+            assert hears(name, 10), f"{name} lost the keys to the window behind"
+            machine.send_key("esc")
+            assert front("", 10), f"{name} does not hear Escape after {before}"
+
+        # What ends the session asks first, and Escape is a no
+        shell("front", "open", "search")
+        assert hears("search")
+        machine.sleep(1)
+        machine.send_chars("shut down")
+        machine.sleep(3)
+        machine.send_key("ret")
+        assert hears("session"), "Search does not ask before it shuts down"
+        machine.screenshot("shut-down-asks")
+        machine.send_key("esc")
+        machine.sleep(1)
+        machine.send_key("esc")
+        assert front("")
+
+        # The password for more rights, asked for by a program of the session
+        asks = "hl.dsp.exec_cmd(\"sh -c 'pkexec true; echo $? > /tmp/asked'\")"
+        as_alice("hyprctl dispatch " + shlex.quote(asks))
+        alice_until("hyprctl -j layers | grep -q ${id}-authenticate", timeout=60)
+        machine.sleep(2)
+        machine.screenshot("authenticate")
+        machine.send_key("esc")
+        machine.wait_for_file("/tmp/asked", timeout=60)
+        assert machine.succeed("cat /tmp/asked").strip() != "0"
+
+        # And the keys are back in the window from before
+        machine.sleep(2)
+        machine.send_chars("touch /tmp/back\n")
+        machine.wait_for_file("/tmp/back", timeout=60)
 
     with subtest("a theme switch reaches the running desktop"):
         print(machine.succeed("${id}-theme set janus"))
+        border = border_of("janus")
         try:
             machine.wait_until_succeeds(
-                f"runuser -u alice -- env {env} hyprctl -j getoption general:col.active_border | grep -qi 3f5149",
+                f"runuser -u alice -- env {env} hyprctl -j getoption general:col.active_border | grep -qi {border.lstrip('#')}",
                 timeout=600,
             )
         except Exception:
@@ -279,7 +393,7 @@ pkgs.testers.runNixOSTest {
             print(machine.execute("journalctl -b --no-pager _UID=$(id -u alice) -t strix-theme -t ${id}-theme-reload | tail -n 30")[1])
             print(machine.execute("journalctl -b --no-pager --user-unit ${id}-theme-session | tail -n 30")[1])
             raise
-        expect_border("janus", "#3f5149")
+        expect_border("janus", border)
 
     with subtest("the session's theme moves on and stays when kept"):
         machine.wait_for_unit("${id}-theme-session.service", "alice")
@@ -297,7 +411,7 @@ pkgs.testers.runNixOSTest {
         machine.succeed("grep -q true /home/alice/.local/state/${id}/theme-session.json")
 
     with subtest("the theme picker opens and sets the machine's theme"):
-        machine.send_key("meta_l-ctrl-spc")
+        machine.send_key("meta_l-g")
         alice_until("qs -c ${id} ipc call theme ready | grep -qx true", timeout=300)
         machine.sleep(3)
         machine.screenshot("picker")

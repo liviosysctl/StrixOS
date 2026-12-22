@@ -10,7 +10,7 @@
 // StepBack. This keeps who is in front and which steps are open. A new surface needs those two
 // and nothing else, and is then tried by the test of the desktop too (tests/desktop-vm.nix), which
 // asks here for all of them:
-//   qs -c strix ipc call front surfaces | current | open NAME | back | close
+//   qs -c strix ipc call front surfaces | current | open NAME | isOpen NAME | hears NAME | back | close
 pragma Singleton
 import QtQuick
 import Quickshell
@@ -87,6 +87,8 @@ Singleton {
             return root.ways.reduce((all, w) => all.concat(w.names.filter(n => all.indexOf(n) < 0)), Object.keys(root.offers)).join("\n")
         }
         function isOpen(name: string): bool { return root.ways.some(w => w.open && w.name === name) }
+        /// It is there and has the keys
+        function hears(name: string): bool { return root.ways.some(w => w.open && w.keyed && w.name === name) }
         function open(name: string): void {
             const way = root.ways.find(w => w.names.indexOf(name) >= 0 && w.here) || root.ways.find(w => w.names.indexOf(name) >= 0)
             if (root.offers[name]) root.offers[name]()

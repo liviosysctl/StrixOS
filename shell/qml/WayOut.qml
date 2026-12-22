@@ -113,8 +113,8 @@ Item {
     // open and deaf. Grabbing anew brings the keys back: at once where they were here before, so no
     // key falls into the gap. Not for ever: something may rightly have them (a region that is being
     // chosen for a picture)
-    readonly property bool deaf: root.open && root.windows.length > 0
-        && !Window.active && !root.windows.some(w => w && w.contentItem && w.contentItem.Window.active)
+    readonly property bool keyed: Window.active || root.windows.some(w => w && w.contentItem && w.contentItem.Window.active)
+    readonly property bool deaf: root.open && root.windows.length > 0 && !root.keyed
     property bool loose: false
     property int grabs: 0
     property bool heard: false
