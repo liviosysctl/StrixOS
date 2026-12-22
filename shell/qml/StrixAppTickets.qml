@@ -84,6 +84,7 @@ Item {
                                     transform: Translate { x: grip.active ? grip.activeTranslation.x : 0; y: grip.active ? grip.activeTranslation.y : 0 }
                                     HoverHandler { id: over; cursorShape: grip.active ? Qt.ClosedHandCursor : Qt.PointingHandCursor }
                                     TapHandler { onTapped: root.app.show(card.modelData.key) }
+                                    StrixAppFocus { name: card.modelData.title; onPressed: root.app.show(card.modelData.key) }
                                     DragHandler {
                                         id: grip
                                         target: null
@@ -140,13 +141,18 @@ Item {
             sortRole: "at"
             descending: true
             onActivated: row => root.app.show(row.key)
+            activeFocusOnTab: true
+            onActiveFocusChanged: if (activeFocus && currentIndex < 0) currentIndex = 0
+            Keys.onDownPressed: event => { if (currentIndex < rows.length - 1) currentIndex++; else event.accepted = false }
+            Keys.onUpPressed: event => { if (currentIndex > 0) currentIndex--; else event.accepted = false }
+            Keys.onReturnPressed: if (current) activated(current)
             /// The row of the thing that is open beside the list
             function sync() { currentIndex = rows.findIndex(r => r.key === root.app.item) }
             onRowsChanged: Qt.callLater(sync)
             Connections { target: root.app || null; function onItemChanged() { Qt.callLater(faults.sync) } }
             // A row that is picked opens; one the list picks by itself does not
             HoverHandler { id: near }
-            onCurrentChanged: if (current && (near.hovered || activeFocus)) Qt.callLater(root.app.show, current.key)
+            onCurrentChanged: if (current && near.hovered) Qt.callLater(root.app.show, current.key)
         }
     }
 }

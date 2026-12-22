@@ -23,14 +23,14 @@ Scope {
     readonly property alias store: store
 
     readonly property var parts: [
-        { id: "today", title: "Today", icon: "sun" },
-        { id: "glados", title: "GLaDOS", icon: "message-square" },
-        { id: "todos", title: "To-dos", icon: "check" },
-        { id: "calendar", title: "Calendar", icon: "calendar" },
-        { id: "tickets", title: "Tickets", icon: "ticket" },
-        { id: "notes", title: "Notes", icon: "file-text" },
-        { id: "docs", title: "Docs", icon: "book-open" },
-        { id: "homelab", title: "Homelab", icon: "server" }
+        { id: "today", title: "Today", icon: "sun", wide: 1480 },
+        { id: "glados", title: "GLaDOS", icon: "message-square", wide: 1300 },
+        { id: "todos", title: "To-dos", icon: "check", wide: 960 },
+        { id: "calendar", title: "Calendar", icon: "calendar", wide: 2000 },
+        { id: "tickets", title: "Tickets", icon: "ticket", wide: 1600 },
+        { id: "notes", title: "Notes", icon: "file-text", wide: 1480 },
+        { id: "docs", title: "Docs", icon: "book-open", wide: 1560 },
+        { id: "homelab", title: "Homelab", icon: "server", wide: 1400 }
     ]
     property string part: "today"
     /// The view inside a part that has several: the homelab's machines, git, staff
@@ -42,6 +42,8 @@ Scope {
     /// What was looked at before, newest last, for the way back
     property var past: []
     readonly property bool canBack: root.past.length > 0
+    /// The arrows walk along the list of the parts: no part takes the keys then
+    property bool walking: false
 
     function place() { return { part: root.part, view: root.view, item: root.item, doc: root.doc } }
     function leave() { root.past = root.past.concat([root.place()]).slice(-40) }
@@ -88,9 +90,15 @@ Scope {
     }
     /// A link in a text: to a thing, to a page, or out into the browser
     function follow(link) {
-        const thing = String(link).match(/^item:(.+)$/), page = Markdown.page(link)
+        const thing = String(link).match(/^item:(.+)$/), forge = Markdown.onForge(link), page = Markdown.page(link) || forge
+        const source = page ? store.docs.find(s => s.repo === page.repo) : null
         if (thing) root.show(thing[1])
-        else if (page) root.read(page.repo, page.path, page.anchor)
+        else if (page && source && (!forge || forge.branch === source.branch)) {
+            const at = Markdown.place(source.pages || [], page.path)
+            if (at !== "") root.read(page.repo, at, at === page.path ? page.anchor : "")
+            // A folder of pictures, or a page that is gone: Forgejo shows what there is
+            else Quickshell.execDetached(["xdg-open", "https://git.strix-lab.ch/" + page.repo + "/src/branch/" + source.branch + "/" + encodeURI(page.path.replace(/readme\.md$/i, ""))])
+        } else if (page && !forge) root.read(page.repo, page.path, page.anchor)
         else if (/^(https?|mailto):/.test(link)) Quickshell.execDetached(["xdg-open", link])
     }
     signal searchWanted()
@@ -119,7 +127,8 @@ Scope {
         if (!root.used) root.recall()
         root.used = true
         root.open = true
-        if (part) root.go(part)
+        // A name nobody has opens the first part, and not silently the one from before
+        if (part) root.go(root.parts.some(p => p.id === part) ? part : part === "chat" ? "glados" : "today")
     }
     StrixAppData { id: store; open: root.open }
 
@@ -128,7 +137,8 @@ Scope {
         function open(part: string): void { root.start(part) }
         /// Opens a thing by its key, TODO-12
         function thing(key: string): void { root.start(""); root.find(key) }
-        function read(repo: string, path: string): void { root.start(""); root.read(repo, path, "") }
+        // The path may name a heading: setup/stage-1-runbook.md#deviations
+        function read(repo: string, path: string): void { root.start(""); root.read(repo, path.split("#")[0], path.split("#")[1] || "") }
         function search(): void { root.start(""); root.searchWanted() }
         function close(): void { root.open = false }
         function isOpen(): bool { return root.open }

@@ -58,8 +58,10 @@ Item {
             if (seen[id] || !/\.md$/i.test(d.path)) continue
             seen[id] = true
             const repo = d.repo.indexOf("/") > 0 ? d.repo : (root.store.docs.find(s => s.repo.split("/")[1] === d.repo) || { repo: "" }).repo
-            if (repo === "") continue
-            add("In the docs", "scroll-text", d.heading || Markdown.title(d.path), [repo.split("/")[1], Markdown.title(d.path)], () => root.app.read(repo, d.path, d.heading ? Markdown.anchor(String(d.heading).split(" › ").pop()) : ""))
+            // The search knows more repositories than the docs: what GLaDOS remembers is no page here
+            const source = root.store.docs.find(s => s.repo === repo)
+            if (!source || (source.pages || []).indexOf(d.path) < 0) continue
+            add("In the docs", "scroll-text", Markdown.plain(d.heading || "") || Markdown.title(d.path), [repo.split("/")[1], Markdown.title(d.path)], () => root.app.read(repo, d.path, d.heading ? Markdown.anchor(String(d.heading).split(" › ").pop()) : ""))
         }
         return out
     }
@@ -97,6 +99,8 @@ Item {
             onAccepted: root.open(root.hits[root.at])
             Keys.onUpPressed: root.step(-1)
             Keys.onDownPressed: root.step(1)
+            Keys.onTabPressed: root.step(1)
+            Keys.onBacktabPressed: root.step(-1)
             Keys.onEscapePressed: root.hide()
         }
         ListView {
