@@ -4,7 +4,7 @@
 //   error                 a wrong password, there and in the password window (Lock, Authenticate)
 //   notify                a message (Notifs); urgent a critical one, capture one of Capture, timer
 //                         the timer of the desktop when it is over
-//   done                  a to-do ticked off (Planner, Assistant), a file that reached the phone
+//   done                  a to-do ticked off (StrixApp, Assistant), a file that reached the phone
 //                         (PhoneLink)
 //   connect, disconnect   the charger, a Bluetooth device that carries sound, the network
 //                         (ConnectionWatch)
