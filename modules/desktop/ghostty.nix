@@ -11,8 +11,8 @@ let
   inherit (branding) id;
   cfg = config.${id}.desktop;
 
-  # Copied once into a new user's ~/.config/ghostty/config, then theirs to change
-  ghosttyUser = pkgs.writeText "ghostty-config" ''
+  # Written once into a new user's ~/.config/ghostty/config, then theirs to change
+  ghosttyUser = ''
     # Made by ${branding.name} for you; change it as you like.
     # The look of ${branding.name} first, then the colors of the current theme, which follow every
     # switch (strix-theme is a link to the session's colors). Remove a line to keep your own.
@@ -44,7 +44,7 @@ in
 {
   config = lib.mkIf cfg.enable {
     environment.etc."xdg/${id}/ghostty/defaults".source = ghosttyDefaults;
-    environment.etc."xdg/${id}/ghostty/user".source = ghosttyUser;
+    environment.etc."xdg/${id}/ghostty/user".text = ghosttyUser;
 
     environment.systemPackages = [ pkgs.ghostty ];
 
@@ -66,10 +66,14 @@ in
       );
     };
 
-    # A new user gets the Ghostty config that follows the theme, copied once and then theirs to
-    # change. The link to the session's colors is made again at every login.
+    # A new user gets the Ghostty config that follows the theme, written once and then theirs to
+    # change. Not copied (C): a file in /etc is a link and would be copied as one, and the copy
+    # fails for a user who may not give it the owner of the original. The link to the session's
+    # colors is made again at every login.
     systemd.user.tmpfiles.rules = [
-      "C %h/.config/ghostty/config 0644 - - - /etc/xdg/${id}/ghostty/user"
+      "f %h/.config/ghostty/config 0644 - - - ${
+        lib.replaceStrings [ "\\" "%" "\n" ] [ "\\\\" "%%" "\\n" ] ghosttyUser
+      }"
       "L+ %h/.config/ghostty/${id}-theme - - - - %t/${id}/theme/ghostty"
     ];
   };
