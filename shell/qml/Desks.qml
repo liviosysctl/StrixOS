@@ -27,14 +27,23 @@ Singleton {
     /// Aperture, GLaDOS's sheet, is down (Aperture.qml), and on which screen
     property bool apertureOpen: false
     property var apertureScreen: null
-    function toggleAperture() {
-        // Not over a game (Play)
-        if (!root.apertureOpen && Play.active) return
-        if (!root.apertureOpen) {
-            const name = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
-            root.apertureScreen = Quickshell.screens.find(s => s.name === name) || Quickshell.screens[0] || null
-        }
-        root.apertureOpen = !root.apertureOpen
+    /// By hand it always opens, over a film or a game too: whoever presses the key means it. What
+    /// comes by itself keeps out of a game (Play, asked by ApStage and ApModel)
+    function toggleAperture() { if (root.apertureOpen) root.apertureOpen = false; else root.openAperture() }
+    /// Down over the screen in front, where one looks
+    function openAperture() {
+        if (!root.apertureOpen) root.apertureScreen = root.front()
+        root.apertureOpen = true
+    }
+    function front() {
+        const name = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
+        return Quickshell.screens.find(s => s.name === name) || Quickshell.screens[0] || null
+    }
+    // Its screen was switched off or pulled out: it would stay open where nobody sees it, and the
+    // next press of the key would only close it
+    Connections {
+        target: Quickshell
+        function onScreensChanged() { if (root.apertureOpen && Quickshell.screens.indexOf(root.apertureScreen) < 0) root.apertureOpen = false }
     }
     /// Kept for the bar and the rail: their mark of Aperture
     readonly property bool atZero: root.apertureOpen
@@ -129,7 +138,7 @@ Singleton {
     IpcHandler {
         target: "aperture"
         function toggle(): void { root.toggleAperture() }
-        function show(): void { if (!root.apertureOpen) root.toggleAperture() }
+        function show(): void { root.openAperture() }
         function hide(): void { root.apertureOpen = false }
         function isOpen(): bool { return root.apertureOpen }
         /// Plays cues on the stage of Aperture (ApStage): a JSON list of scenes

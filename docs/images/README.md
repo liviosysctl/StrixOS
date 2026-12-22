@@ -3,7 +3,8 @@
 | File | Source |
 |---|---|
 | `banner.jpg` | Drawn for this repository from StrixUI's fonts and wallpaper; the owl over the moon from the theme engine (`theme render mark-flight saturnus:dark`) |
-| `desktop.jpg`, `lock-screen.jpg`, `theme-picker.jpg`, `search.jpg`, `dock.jpg`, `cheat-sheet.jpg`, `settings.jpg` | The shell of this repository (`shell/qml`), run without a screen on sway with Quickshell and the search service; the same renderings are in `docs/renders/` of [StrixUI](https://github.com/liviosysctl/StrixUI) |
+| `desktop.jpg`, `lock-screen.jpg`, `theme-picker.jpg`, `search.jpg`, `dock.jpg`, `cheat-sheet.jpg` | The shell of this repository (`shell/qml`), run without a screen on sway with Quickshell and the search service; the same renderings are in `docs/renders/` of [StrixUI](https://github.com/liviosysctl/StrixUI) |
+| `settings.jpg` | The shell of this repository in Hyprland without a screen, Settings at the page Themes |
 | `boot-splash.jpg` | Rendering `docs/renders/BootSplash.png` of StrixUI |
 | `gods.jpg` | Rendering `docs/renders/Themes-plates.jpg` of StrixUI |
 

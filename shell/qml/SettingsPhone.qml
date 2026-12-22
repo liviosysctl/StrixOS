@@ -1,121 +1,148 @@
-// Settings › Phone: the phones paired with this desktop, and pairing a new one with the QR code
-// the link service makes (packages/link). The code holds this desktop's key, a one-time token and
-// its addresses; it is drawn here in the theme's colours, always dark on light, and is valid for
-// five minutes. Below it: which kinds of notice go to the phone, and its macro keys.
+// Settings › Phone: the phones paired with this desktop, and pairing a new one with the QR code of
+// the link service (packages/link): it holds this desktop's key, a one-time token and its addresses
+// and is good for five minutes. Then what the phone is told, and its macro keys (PhoneMacros).
 import QtQuick
 import Strix
 
 SettingsPage {
     id: page
 
-    property bool active: false
-
     readonly property var pairing: PhoneLink.status.pairing || null
+    readonly property var devices: PhoneLink.devices || []
+    readonly property var linked: page.devices.filter(d => d.connected)
     /// Each kind of notice with whether it goes to the phone: { command: true, ... }
     property var notices: ({})
     readonly property var kinds: [
-        { kind: "command", title: "Long commands that end", text: "A command in a terminal that ran a minute or longer, while nobody looks at it" },
-        { kind: "desktop", title: "Notifications while locked", text: "What this desktop notifies while its screen is locked" },
-        { kind: "login", title: "Logins over SSH", text: "Every login over SSH, with where it came from" },
-        { kind: "update", title: "The end of an update", text: "When an update of the distribution is done or could not start" },
-        { kind: "warning", title: "Warnings", text: "A disk that is almost full, a processor that runs hot" }
+        { kind: "command", title: "A long command has ended", text: "One that ran for a minute or more, while nobody was looking" },
+        { kind: "desktop", title: "Notifications while locked", text: "" },
+        { kind: "login", title: "Logins over SSH", text: "With where they come from" },
+        { kind: "update", title: "The end of an update", text: "" },
+        { kind: "warning", title: "Warnings", text: "A disk that is nearly full, a processor that runs hot" }
     ]
+
+    status: !PhoneLink.running ? "The link service is not running"
+        : page.linked.length > 0 ? page.linked.map(d => d.name).join(", ") + (page.linked.length === 1 ? " is connected" : " are connected")
+        : page.devices.length > 0 ? "Not connected" : "No phone paired"
 
     // The code goes away with the page; what the service keeps is read when it comes
     onActiveChanged: {
-        if (!active && page.pairing)
-            PhoneLink.stopPairing()
+        if (!active && page.pairing) PhoneLink.stopPairing()
         if (active && PhoneLink.running) {
             PhoneLink.call("notices", {}, result => page.notices = result)
             macros.load()
         }
     }
 
-    SettingGroup {
-        title: "The phone"
-        Label {
-            width: parent.width
-            wrapMode: Text.WordWrap
-            textStyle: "body"
-            color: Theme.textMuted
-            // What it is in two lines; everything it can do shows in the app itself
-            text: "The Strix app makes the phone a remote for this desktop: files, links and the clipboard "
-                + "both ways, what plays, touchpad and keyboard, and what happens here. At home and over Tailscale."
-        }
-        SettingRow {
-            width: parent.width
-            visible: !PhoneLink.running
-            title: "The link service is not running"
-            text: "It starts with the session; logging out and in again starts it."
+    SettingsGroup {
+        title: "Phones"
+        aside: Button {
+            visible: page.devices.length > 0 && !page.pairing
+            variant: "quiet"
+            iconName: "plus"
+            text: "Pair another"
+            enabled: PhoneLink.running
+            onClicked: PhoneLink.startPairing()
         }
         Repeater {
-            model: PhoneLink.devices
-            SettingRow {
+            model: page.devices
+            SettingsRow {
                 required property var modelData
-                width: parent.width
+                required property int index
+                row: index === 0 ? "pair" : ""
+                iconName: "smartphone"
                 title: modelData.name
-                text: (modelData.connected ? (modelData.via === "tailnet" ? "Connected over Tailscale" : "Connected") : "Not connected")
-                    + (modelData.battery !== null && modelData.battery !== undefined ? " · battery " + modelData.battery + "%" : "")
-                    + " · key " + modelData.short
-                Row {
-                    spacing: Theme.space2
-                    Button {
-                        visible: modelData.connected
-                        text: "Ring"
-                        iconName: "bell"
-                        onClicked: PhoneLink.ring()
+                text: [modelData.connected ? (modelData.via === "tailnet" ? "Connected over Tailscale" : "Connected") : "Not connected",
+                    modelData.battery !== null && modelData.battery !== undefined ? modelData.battery + "% battery" : "",
+                    "key " + modelData.short].filter(t => t).join(" · ")
+                Button { visible: modelData.connected; iconName: "bell"; text: "Ring"; onClicked: PhoneLink.ring() }
+                IconButton {
+                    id: drop
+                    iconName: "trash-2"
+                    Accessible.name: "Forget " + modelData.name
+                    onClicked: {
+                        // Kept by itself: the row may be gone from the list before the answer
+                        const key = modelData.fingerprint
+                        page.confirm({
+                            title: "Forget " + modelData.name + "?",
+                            text: "The phone can no longer reach this desktop. To use it again it has to be paired again.",
+                            accept: "Forget"
+                        }, () => PhoneLink.forget(key))
                     }
-                    Button {
-                        variant: "quiet"
-                        text: "Forget"
-                        onClicked: PhoneLink.forget(modelData.fingerprint)
-                    }
+                    ToolTip { text: "Forget"; visible: drop.hovered }
                 }
             }
         }
-        SettingRow {
-            width: parent.width
-            title: page.pairing ? "Scan this code with the Strix app" : "Pair a phone"
-            text: page.pairing ? "Valid for five minutes. The key of this desktop is " + PhoneLink.status.fingerprint + "."
-                : PhoneLink.paired !== "" ? PhoneLink.paired + " is paired." : ""
-            Button {
-                variant: page.pairing ? "quiet" : "primary"
-                iconName: page.pairing ? "" : "smartphone"
-                text: page.pairing ? "Cancel" : "Pair a phone"
-                enabled: PhoneLink.running
-                onClicked: page.pairing ? PhoneLink.stopPairing() : PhoneLink.startPairing()
-            }
+        SettingsEmpty {
+            visible: page.devices.length === 0 && !page.pairing
+            iconName: "smartphone"
+            standsFor: PhoneLink.running ? ["pair", "notices"] : ["pair", "notices", "macros"]
+            title: PhoneLink.running ? "No phone paired" : "The link service is not running"
+            text: PhoneLink.running
+                ? "The Strix app shares files, links and the clipboard with this desktop and controls it from the sofa, at home and over Tailscale."
+                : "It starts with the session. Log out and in again to start it."
+            action: PhoneLink.running ? "Pair a phone" : ""
+            primary: true
+            onTriggered: PhoneLink.startPairing()
         }
-        PairCode {
+        // The code to scan
+        Item {
+            readonly property string row: "pair"
+            function flash() {}
             visible: page.pairing !== null
-            anchors.horizontalCenter: parent.horizontalCenter
-            rows: page.pairing ? page.pairing.rows : []
+            width: parent.width
+            height: visible ? code.height + 2 * Theme.space5 : 0
+            Column {
+                id: code
+                anchors.centerIn: parent
+                width: parent.width - 2 * Theme.space5
+                spacing: Theme.space3
+                Label { width: parent.width; horizontalAlignment: Text.AlignHCenter; textStyle: "label"; text: "Scan this with the Strix app" }
+                PairCode { anchors.horizontalCenter: parent.horizontalCenter; rows: page.pairing ? page.pairing.rows : [] }
+                Label {
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    textStyle: "caption"
+                    color: Theme.textMuted
+                    text: "Good for five minutes. The app shows the key of this desktop: " + PhoneLink.status.fingerprint
+                }
+                Button { anchors.horizontalCenter: parent.horizontalCenter; text: "Cancel"; variant: "quiet"; onClicked: PhoneLink.stopPairing() }
+            }
         }
     }
 
-    SettingGroup {
+    SettingsGroup {
         title: "Tell the phone"
+        visible: page.devices.length > 0
         Repeater {
             model: page.kinds
-            SettingRow {
+            SettingsSwitch {
                 required property var modelData
-                width: parent.width
+                required property int index
+                row: index === 0 ? "notices" : ""
                 title: modelData.title
                 text: modelData.text
-                Switch {
-                    checked: page.notices[modelData.kind] !== false
-                    enabled: PhoneLink.running
-                    onToggled: { Sounds.switched(checked); PhoneLink.call("notices.set", { kind: modelData.kind, on: checked }, result => page.notices = result) }
-                }
+                checked: page.notices[modelData.kind] !== false
+                fixed: !PhoneLink.running
+                onToggled: on => PhoneLink.call("notices.set", { kind: modelData.kind, on: on }, result => page.notices = result)
             }
         }
     }
 
-    SettingGroup {
+    SettingsGroup {
         title: "Macro keys"
-        PhoneMacros {
-            id: macros
+        visible: PhoneLink.running
+        Item {
+            readonly property string row: "macros"
+            function flash() {}
             width: parent.width
+            height: macros.height + 2 * Theme.space4
+            PhoneMacros {
+                id: macros
+                x: Theme.space4
+                y: Theme.space4
+                width: parent.width - 2 * x
+            }
         }
     }
 }
