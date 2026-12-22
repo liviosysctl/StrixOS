@@ -151,7 +151,7 @@ words = ["repository", "repo", "git", "github", "connect", "outside", "more them
 id = "display"
 title = "Display"
 symbol = "monitor"
-words = ["screen", "monitor", "scale", "resolution", "hidpi", "arrange", "second screen", "mirror", "projector", "beamer"]
+words = ["screen", "monitor", "scale", "resolution", "hidpi", "arrange", "second screen", "place", "position", "mirror", "projector", "beamer", "turn off a screen"]
 
 [[row]]
 id = "scale"
@@ -166,7 +166,14 @@ id = "resolution"
 page = "display"
 title = "Resolution"
 type = "choice"
-words = ["size", "pixels", "4k", "refresh rate", "hz", "hertz"]
+words = ["size", "pixels", "4k"]
+
+[[row]]
+id = "rate"
+page = "display"
+title = "Refresh rate"
+type = "choice"
+words = ["hz", "hertz", "144", "fps"]
 
 [[row]]
 id = "vrr"
@@ -186,7 +193,7 @@ words = ["warm", "evening", "blue light", "sunset", "eyes"]
 id = "sound"
 title = "Sound"
 symbol = "volume-2"
-words = ["audio", "volume", "speakers", "headphones", "microphone", "mute"]
+words = ["audio", "volume", "speakers", "headphones", "microphone", "mute", "voice"]
 
 [[row]]
 id = "output"
@@ -408,7 +415,7 @@ words = ["ssh", "key", "github", "public key"]
 id = "power"
 title = "Power"
 symbol = "zap"
-words = ["battery", "energy", "lid", "suspend", "hibernate", "profile", "charge limit"]
+words = ["battery", "energy", "lid", "profile", "charge limit", "charge", "percent"]
 
 [[row]]
 id = "profile"
@@ -457,6 +464,14 @@ title = "Open the last apps again"
 description = "After the login, each on its desktop"
 type = "switch"
 words = ["session", "restore", "login", "apps", "startup", "autostart"]
+
+[[row]]
+id = "sleep-now"
+page = "power"
+title = "Sleep now"
+description = "Suspend or hibernate this machine"
+type = "action"
+words = ["suspend", "hibernate", "standby"]
 
 [[row]]
 id = "lid"

@@ -12,6 +12,8 @@ SettingsPage {
     /// null until they were read
     property var kinds: null
     property string error: ""
+    /// As Search calls them (settings.toml); the service names what they open
+    readonly property var titles: ({ browser: "Browser", editor: "Text editor", files: "File manager", images: "Picture viewer", video: "Video player", music: "Music player", pdf: "PDF viewer", archives: "Archive manager" })
     readonly property var symbols: ({ browser: "globe", editor: "file-text", files: "folder", images: "image", video: "play", music: "music", pdf: "book-open", archives: "package", mail: "inbox", terminal: "square-terminal" })
 
     onActiveChanged: if (active) list.running = true
@@ -58,8 +60,9 @@ SettingsPage {
                 readonly property var apps: page.offered(modelData)
                 row: modelData.kind
                 iconName: page.symbols[modelData.kind] || "app-window"
-                title: modelData.title
+                title: page.titles[modelData.kind] || modelData.title
                 SettingsChoice {
+                    least: 200
                     visible: kind.apps.length > 1
                     model: kind.apps.map(a => a.name)
                     currentIndex: kind.apps.findIndex(a => a.id === kind.modelData.current)

@@ -35,7 +35,9 @@ SettingsPage {
             model: page.printers || []
             SettingsRow {
                 required property var modelData
-                row: modelData.default ? "printer" : ""
+                required property int index
+                // The default one; without one, the first that could be it
+                row: modelData.default || index === 0 && !page.printers.some(p => p.default) ? "printer" : ""
                 iconName: "file-text"
                 title: modelData.name.replace(/_/g, " ")
                 text: (modelData.state === "printing" ? "Printing" : modelData.state === "off" ? "Turned off" : "Ready") + (modelData.default ? " · Default" : "")
