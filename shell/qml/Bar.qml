@@ -231,7 +231,7 @@ Scope {
             WlrLayershell.namespace: "strix-bar"
             // A panel that hangs from the bar takes typing (the password of a Wi-Fi network):
             // Hyprland gives the layer the keyboard through the focus grab while one is open
-            WlrLayershell.keyboardFocus: bar.dropHere !== "" ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: Popups.open && Popups.screen === bar.modelData.name ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
             anchors { top: true; left: true; right: true }
             implicitHeight: Theme.barHeight
             exclusiveZone: Math.round(Look.top)

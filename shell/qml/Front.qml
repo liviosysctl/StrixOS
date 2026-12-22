@@ -14,6 +14,7 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 
 Singleton {
@@ -40,6 +41,7 @@ Singleton {
     /// A surface opened: what was in front leaves
     function entered(way) {
         const before = root.top
+        if (!before) root.behind = Hyprland.activeToplevel
         root.top = way
         if (before && before !== way) before.giveWay()
         Qt.callLater(root.breathe)
@@ -67,6 +69,21 @@ Singleton {
         for (let i = root.steps.length - 1; i >= 0; i--)
             if (root.steps[i].window === window) return root.steps[i]
         return null
+    }
+
+    /// The window that had the keys before something came in front of it. When a focus grab ends,
+    /// Hyprland gives them to the window under the pointer, which need not be the same
+    property var behind: null
+    function handBack() { hand.restart() }
+    Timer {
+        id: hand
+        interval: 60
+        onTriggered: {
+            const window = root.behind
+            if (root.top || !window || window === Hyprland.activeToplevel) return
+            if (Hyprland.toplevels.values.indexOf(window) < 0 || window.workspace !== Hyprland.focusedWorkspace) return
+            Hyprland.dispatch("hl.dsp.focus({ window = \"address:0x" + window.address + "\" })")
+        }
     }
 
     /// Escape, wherever it was pressed: for what stands in front

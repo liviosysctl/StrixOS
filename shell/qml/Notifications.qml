@@ -24,6 +24,9 @@ PanelWindow {
 
     WlrLayershell.namespace: "strix-notifications"
     WlrLayershell.layer: WlrLayer.Overlay
+    // Only a surface that may have the keys gives them back to the window from before. Otherwise
+    // Hyprland hands them to whatever lies under the pointer
+    WlrLayershell.keyboardFocus: Notifs.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     exclusionMode: ExclusionMode.Ignore
     anchors { top: true; right: true }
     // Up to the edge of the screen, so a message that slides in or out is not cut off before it

@@ -26,7 +26,7 @@ PanelWindow {
 
     WlrLayershell.namespace: "strix-rail"
     // A panel that hangs from the rail takes typing, as one from the bar does (Bar.qml)
-    WlrLayershell.keyboardFocus: rail.dropHere !== "" ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: Popups.open && Popups.screen === rail.screenName ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     anchors { top: true; bottom: true; left: true }
     implicitWidth: Look.rail
     exclusiveZone: Math.round(Look.left)

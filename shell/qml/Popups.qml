@@ -65,6 +65,8 @@ Singleton {
             root.folded = root.current + "@" + root.screen
             root.foldedAt = Date.now()
             root.close()
+            // The hotkey means the window from before, not the one under the pointer
+            Front.handBack()
         }
     }
 

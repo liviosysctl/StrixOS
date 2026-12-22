@@ -57,7 +57,10 @@ Item {
     function back() {
         const step = Front.stepOf(root.window)
         if (step) step.take()
-        else root.leave()
+        else {
+            root.leave()
+            if (root.floats) Front.handBack()
+        }
     }
 
     /// The next thing that takes the keys, with its ring to be seen
@@ -104,17 +107,19 @@ Item {
 
     // Hyprland gives a layer the keyboard through a focus grab; a click outside ends it
     HyprlandFocusGrab {
-        windows: root.windows
+        windows: root.alone ? [root.window] : root.windows
         active: root.open && root.windows.length > 0 && !root.loose
         onCleared: if (root.open && !root.stays) root.leave()
     }
     // When a surface goes that had the pointer or the keys, Hyprland gives them to the window
     // behind, grab or not: what this took the place of, once it has faded, would leave this one
-    // open and deaf. Grabbing anew brings the keys back: at once where they were here before, so no
-    // key falls into the gap. Not for ever: something may rightly have them (a region that is being
-    // chosen for a picture)
+    // open and deaf. It gives them to the grab again when the windows of the grab change, so the
+    // others leave it for a moment; a window that has no others has to let go and grab anew. At once
+    // where the keys were here before, so none falls into the gap, and not for ever: something may
+    // rightly have them (a region that is being chosen for a picture)
     readonly property bool keyed: Window.active || root.windows.some(w => w && w.contentItem && w.contentItem.Window.active)
     readonly property bool deaf: root.open && root.windows.length > 0 && !root.keyed
+    property bool alone: false
     property bool loose: false
     property int grabs: 0
     property bool heard: false
@@ -123,16 +128,22 @@ Item {
         if (!root.deaf) root.heard = root.open
     }
     Timer {
-        interval: root.heard && root.grabs === 0 ? 1 : 120 * (root.grabs + 1)
+        interval: root.heard && root.grabs === 0 ? 1 : 200 * (root.grabs + 1)
         running: root.deaf && root.grabs < 8
         repeat: true
         onTriggered: {
-            root.loose = true
-            root.loose = false
+            if (root.windows.length > 1) {
+                root.alone = true
+                together.restart()
+            } else {
+                root.loose = true
+                root.loose = false
+            }
             root.heard = false
             root.grabs++
         }
     }
+    Timer { id: together; interval: 30; onTriggered: root.alone = false }
 
     // ---------------------------------------------------------------- the focus
     /// `first` had the focus since the surface opened, or since nothing had it
