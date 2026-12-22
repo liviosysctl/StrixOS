@@ -1,4 +1,4 @@
-// A line of a list to press: its row is text, detail and on; the one that holds carries a tick.
+// A line of a list to press: its row is text, detail, icon and on; the one that holds carries a tick.
 import QtQuick
 import Strix
 import qs.widgets.parts
@@ -12,7 +12,7 @@ Entry {
     presses: true
     text: row.text || ""
     detail: row.detail || ""
-    iconName: row.on === true ? "check" : ""
+    iconName: row.on === true ? "check" : row.icon || ""
     activeFocusOnTab: true
     Keys.onReturnPressed: pressed()
     Keys.onSpacePressed: pressed()

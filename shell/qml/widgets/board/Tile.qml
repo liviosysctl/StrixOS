@@ -12,12 +12,14 @@ Item {
     required property var shelf
     /// The grid of the shelf it stands in
     required property GridView view
-    readonly property bool chosen: tile.shelf.chosen === modelData
+    // By its id: the view hands out copies
+    readonly property bool chosen: !!tile.shelf.chosen && tile.shelf.chosen.id === modelData.id
     width: view.cellWidth
     height: view.cellHeight
     Accessible.role: Accessible.ListItem
     Accessible.name: modelData.name + ". " + modelData.text
     Accessible.selected: chosen
+    Accessible.onPressAction: { tile.view.currentIndex = tile.index; tile.shelf.put() }
 
     Rectangle {
         anchors { fill: parent; margins: 2 }

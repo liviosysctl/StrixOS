@@ -44,6 +44,7 @@ FocusScope {
         Loader {
             id: control
             focus: true
+            onLoaded: { const f = item.input || item.field; if (f) f.Accessible.name = root.option.name }
             width: root.line ? implicitWidth : root.option.type === "choice" ? Math.min(implicitWidth, parent.width) : parent.width
             sourceComponent: root.item === null ? null : ({ "switch": toggle, text: text, choice: choice, number: number, date: date, zone: zone, zones: zones, place: place, disk: disk, path: path, apps: apps })[root.option.type]
         }
@@ -87,9 +88,9 @@ FocusScope {
         Row {
             readonly property var o: root.option
             function step(n) { root.kept(Math.max(o.min, Math.min(o.max, root.value + n * o.step))) }
-            IconButton { iconName: "minus"; enabled: root.value > parent.o.min; Accessible.name: "Less"; onClicked: parent.step(-1) }
+            IconButton { iconName: "minus"; enabled: root.value > parent.o.min; Accessible.name: root.option.name + ", less"; onClicked: parent.step(-1) }
             Label { width: 56; height: Theme.control; horizontalAlignment: Text.AlignHCenter; text: root.value + (parent.o.unit ? " " + parent.o.unit : "") }
-            IconButton { iconName: "plus"; enabled: root.value < parent.o.max; Accessible.name: "More"; onClicked: parent.step(1) }
+            IconButton { iconName: "plus"; enabled: root.value < parent.o.max; Accessible.name: root.option.name + ", more"; onClicked: parent.step(1) }
         }
     }
     // A date as one types it: 24.12.2026, 24.12. (the next one) or 2026-12-24
@@ -187,18 +188,7 @@ FocusScope {
             }
         }
     }
-    // A file or a folder, by its path; what is wrong with it the widget itself says
-    Component {
-        id: path
-        TextField {
-            focus: true
-            placeholderText: "~/Pictures"
-            help: "A picture, or a folder with some"
-            Component.onCompleted: text = root.value || ""
-            onAccepted: root.kept(text.trim() === "" ? undefined : text.trim())
-            field.onActiveFocusChanged: if (!field.activeFocus && text !== (root.value || "")) accepted()
-        }
-    }
+    Component { id: path; Browser { value: root.value || ""; onTaken: value => root.kept(value === "" ? undefined : value) } }
     Component {
         id: apps
         Finder {

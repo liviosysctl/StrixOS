@@ -8,6 +8,7 @@
 // dragged or put, and shows the tools of each widget; Escape closes the options, then the shelf's
 // search, then ends it.
 import QtQuick
+import QtQuick.Shapes
 import Strix
 import qs.widgets
 import qs.widgets.parts
@@ -111,17 +112,20 @@ FocusScope {
         opacity: root.arranging || root.holding > 0 ? 1 : 0
         visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
-        Repeater {
-            model: dots.visible ? (root.columns + 1) * (root.rows + 1) : 0
-            Rectangle {
-                required property int index
-                x: (index % (root.columns + 1)) * root.step - Theme.space2 / 2 - 1
-                y: Math.floor(index / (root.columns + 1)) * root.step - Theme.space2 / 2 - 1
-                width: 2
-                height: 2
-                radius: 1
-                color: Theme.alpha(Theme.text, 0.32)
+        // Small crosses with a dark edge: they stand on the lines of any print
+        readonly property string marks: {
+            if (!visible) return ""
+            let path = ""
+            for (let c = 0; c <= root.columns; c++) for (let r = 0; r <= root.rows; r++) {
+                const x = c * root.step - Theme.space2 / 2 + 0.5, y = r * root.step - Theme.space2 / 2 + 0.5
+                path += "M" + (x - 3) + " " + y + "H" + (x + 3) + "M" + x + " " + (y - 3) + "V" + (y + 3)
             }
+            return path
+        }
+        Shape {
+            anchors.fill: parent
+            ShapePath { strokeColor: Theme.alpha(Theme.background, 0.7); strokeWidth: 3; fillColor: "transparent"; PathSvg { path: dots.marks } }
+            ShapePath { strokeColor: Theme.alpha(Theme.text, 0.8); strokeWidth: 1; fillColor: "transparent"; PathSvg { path: dots.marks } }
         }
     }
 
