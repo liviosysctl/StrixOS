@@ -1,6 +1,7 @@
 // The power symbol's quick panel: lock, sleep, log out, restart and shut down, the same actions
-// as the System group of Search (shell/menu.toml). Shutting down is the last row, in the error
-// color, so it is never the one hit by accident.
+// as the System group of Search (shell/menu.toml). What ends the session or the machine asks once
+// more in its own row, for a few seconds: the second click or Enter does it, Escape goes back.
+// Found in Search they ask here as well (Popups.ask).
 import QtQuick
 import Quickshell
 import Strix
@@ -16,26 +17,56 @@ QuickPanel {
         Quickshell.execDetached(command)
     }
 
+    /// The row that asks: "", "log-out", "restart" or "shut-down", and the row itself
+    property string asking: ""
+    readonly property Item answer: rows.find(r => r.asks) || null
+    readonly property var rows: [out, again, off]
+    function ask(what) {
+        root.asking = what
+        patience.restart()
+    }
+    Timer { id: patience; interval: 6000; onTriggered: root.asking = "" }
+    onVisibleChanged: {
+        root.asking = ""
+        if (root.visible && Popups.question !== "") root.ask(Popups.question)
+        Popups.question = ""
+    }
+    Connections {
+        target: Popups
+        function onQuestionChanged() {
+            if (!root.visible || Popups.question === "") return
+            root.ask(Popups.question)
+            Popups.question = ""
+        }
+    }
+    StepBack { when: root.visible && root.asking !== ""; onTaken: root.asking = "" }
+
+    component Ending: ListRow {
+        id: ending
+        property string what
+        property string title
+        property string question
+        property var command
+        readonly property bool asks: root.asking === ending.what
+        width: parent.width
+        text: ending.asks ? ending.question : ending.title
+        onClicked: ending.asks ? root.run(ending.command) : root.ask(ending.what)
+        Rectangle {
+            anchors.fill: parent
+            radius: Theme.radiusMd
+            color: Theme.error
+            opacity: ending.asks ? 0.3 : ending.what === "shut-down" && ending.hovered ? 0.14 : 0
+            Behavior on opacity { NumberAnimation { duration: Theme.durFast } }
+        }
+    }
+
     reading: Quickshell.env("USER") || "Session"
     caption: "Signed in"
     implicitWidth: 240
 
     ListRow { width: parent.width; iconName: "lock"; text: "Lock"; detail: "Super Esc"; onClicked: root.run(["loginctl", "lock-session"]) }
     ListRow { width: parent.width; iconName: "moon"; text: "Suspend"; onClicked: root.run(["systemctl", "suspend"]) }
-    ListRow { width: parent.width; iconName: "log-out"; text: "Log out"; onClicked: root.run(["hyprctl", "dispatch", "hl.dsp.exit()"]) }
-    ListRow { width: parent.width; iconName: "rotate-cw"; text: "Restart"; onClicked: root.run(["systemctl", "reboot"]) }
-    ListRow {
-        id: off
-        width: parent.width
-        iconName: "power"
-        text: "Shut down"
-        onClicked: root.run(["systemctl", "poweroff"])
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.radiusMd
-            color: Theme.error
-            opacity: off.hovered ? 0.14 : 0
-            Behavior on opacity { NumberAnimation { duration: Theme.durFast } }
-        }
-    }
+    Ending { id: out; what: "log-out"; iconName: "log-out"; title: "Log out"; question: "Log out now?"; command: ["hyprctl", "dispatch", "hl.dsp.exit()"] }
+    Ending { id: again; what: "restart"; iconName: "rotate-cw"; title: "Restart"; question: "Restart now?"; command: ["systemctl", "reboot"] }
+    Ending { id: off; what: "shut-down"; iconName: "power"; title: "Shut down"; question: "Shut down now?"; command: ["systemctl", "poweroff"] }
 }

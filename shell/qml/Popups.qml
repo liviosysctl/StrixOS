@@ -18,6 +18,13 @@ Singleton {
     property string screen: ""
     readonly property bool open: root.current !== ""
 
+    /// What the session panel asks when it opens: "log-out", "restart" or "shut-down" (SessionPanel)
+    property string question: ""
+    function ask(what) {
+        root.question = what
+        root.show("session", root.here())
+    }
+
     function show(name, screen) {
         root.screen = screen
         root.current = name

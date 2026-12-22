@@ -137,6 +137,13 @@ Scope {
 
     function activate(hit, inside) {
         if (!hit) return
+        // What ends the session asks first, where the session is ended (SessionPanel)
+        const ends = ["action:log-out", "action:restart", "action:shut-down"].indexOf(hit.id) >= 0
+        if (ends) {
+            root.open = false
+            Popups.ask(hit.id.slice("action:".length))
+            return
+        }
         search.call("activate", { id: hit.id, inside: !!inside }, r => {
             if (r && r.enter) {
                 root.trail = root.trail.concat([{ id: hit.id, title: hit.title }])

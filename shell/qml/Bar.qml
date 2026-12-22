@@ -649,7 +649,8 @@ Scope {
                         names: root.drops.filter(n => n !== "update" || root.updateReady)
                         open: bar.dropHere !== ""
                         windows: bar.rail ? [bar, dropWindow, bar.rail] : [bar, dropWindow]
-                        first: dropStage
+                        // A question is where the answer is
+                        first: bar.dropShowing === "session" && sessionDrop.answer ? sessionDrop.answer : dropStage
                         arrows: true
                         here: bar.modelData.name === Popups.here()
                         onAsked: which => Popups.show(which, bar.modelData.name)
