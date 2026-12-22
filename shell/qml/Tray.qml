@@ -4,6 +4,7 @@
 // of the shell. The middle button on an app is its second action. The panel is one of Popups,
 // which folds it back.
 import QtQuick
+import QtQml.Models
 import Quickshell
 import Quickshell.Services.SystemTray
 import Quickshell.Widgets
@@ -57,6 +58,15 @@ Chip {
 
         Presence { id: presence; open: root.open }
         QsMenuOpener { id: opener; menu: root.shownMenu }
+        // The menus above it stay open as well: a menu that closes takes its submenus along, and the
+        // one shown would be empty
+        Instantiator {
+            model: root.item && root.item.hasMenu ? [root.item.menu].concat(root.path) : []
+            QsMenuOpener {
+                required property var modelData
+                menu: modelData
+            }
+        }
 
         Surface {
             id: trayPlate
