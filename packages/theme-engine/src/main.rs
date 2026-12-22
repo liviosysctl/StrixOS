@@ -11,7 +11,7 @@ mod completion;
 mod cursor;
 mod draw;
 mod layout;
-mod owl;
+mod mark;
 mod repos;
 mod session;
 mod shader;
@@ -48,8 +48,13 @@ Build and boot:
   render KIND THEME [--themes DIR]
                           Print what an adapter needs: tokens, plymouth,
                           palette, hyprland, ghostty, btop, gtk3, gtk4, mpv, lazygit
-                          (gtk.css of GTK apps, Files among them), owl (SVG),
-                          owl-half and owl-closed (the frames of a blink)
+                          (gtk.css of GTK apps, Files among them), or an SVG:
+                          mark, mark-half, mark-closed, mark-awake (its states),
+                          mark-small, mark-small-closed (for 40 pixels and below),
+                          flight, flight-half, flight-none (large pictures), word,
+                          side, stacked (mark and word), letter, letter-small (the
+                          icon of the app), brow (for the lens), eye, eye-off,
+                          eye-small (staying awake; eye-small among line icons)
   complete DIR --base BASE [--wallpaper FILE]
                           Fill in what the theme in DIR leaves out from the theme
                           in BASE and write it back as a full theme.toml; without
@@ -60,8 +65,8 @@ Build and boot:
                           for rsvg-convert, the box pieces, theme.txt)
   draw plymouth OUT THEME --themes DIR --id ID --name NAME --script FILE
                           Write the pieces of a Plymouth theme into OUT
-                          (wordmark.svg for rsvg-convert, accent.png, ID.script,
-                          ID.plymouth)
+                          (accent.png, ID.script, ID.plymouth); its pictures are
+                          drawn with render
   boot-select             In the initrd: pick the boot splash of the stored theme
   cursor THEME SOURCE TARGET --themes DIR --name NAME
                           Write the Xcursor theme SOURCE (Bibata) into TARGET in the
@@ -770,24 +775,14 @@ fn render(config: &Config, kind: &str, text: &str, themes: Option<&Path>) -> Res
         "gtk4" => adapters::gtk4(theme, variant),
         "mpv" => adapters::mpv(theme, variant),
         "lazygit" => adapters::lazygit(theme, variant),
-        // The owl in the accent, its lines in the terminal's background; the two frames of a blink
-        "owl" | "owl-half" | "owl-closed" => {
-            let lid = match kind {
-                "owl-half" => 0.55,
-                "owl-closed" => 1.0,
-                _ => 0.0,
-            };
-            owl::svg(
-                &variant.color("accent").hex(),
-                &variant.terminal.background.hex(),
-                lid,
-            )
-        }
-        other => {
-            return Err(format!(
-                "unknown kind \"{other}\" (known: tokens, plymouth, palette, hyprland, ghostty, btop, gtk3, gtk4, mpv, lazygit, owl, owl-half, owl-closed)"
-            ));
-        }
+        other => mark::Mark::named(other)
+            .map(|mark| mark.svg(variant, ""))
+            .ok_or_else(|| {
+                format!(
+                    "unknown kind \"{other}\" (known: tokens, plymouth, palette, hyprland, ghostty, btop, gtk3, gtk4, mpv, lazygit, {})",
+                    mark::NAMES.join(", ")
+                )
+            })?,
     };
     print!("{output}");
     Ok(true)

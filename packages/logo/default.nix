@@ -1,13 +1,23 @@
-# The owl of the distro for every theme variant, as <theme>-<variant>.png: the owl and its
-# double ring in the accent of the variant, the engraved lines in its terminal background, the
-# eyes white. Beside it <theme>-<variant>-half.png and -closed.png, the frames of a blink.
-# The theme engine draws it (render owl), rsvg-convert makes the PNGs.
-# fastfetch shows the one of the session's theme (modules/apps/fastfetch.nix), the lock screen
-# (shell/qml/Owl.qml) and the boot splash (packages/plymouth-theme) blink with them.
+# The drawings of the distro for every theme variant, as <theme>-<variant><piece>.png: the light in
+# the text colour, the accent in that of the theme, the night in its background. The pieces:
+#   (none)                    the mark, one eye asleep and one awake
+#   -half, -closed, -awake    its other states: waking, asleep, both eyes open
+#   -small, -small-closed     drawn with fewer parts for 40 pixels and below
+#   -flight, -flight-none     the owl over the moon for large pictures, and without it for a busy
+#                             ground (fastfetch)
+#   -word, -side, -stacked    the word, and mark and word side by side or one above the other
+#   -brow                     the brow alone, for the lens of the desktop
+#   -eye, -eye-off            staying awake, switched on and off, for the line that tells of it
+#   -eye-small                the same switched on, as an icon among the line icons of the bar
+# As <piece>.svg there are the mark and the letter, with their small forms, for the icons
+# (modules/desktop/look.nix).
+# The theme engine draws them (render), rsvg-convert makes the PNGs, large enough for a screen at
+# 200 %. The shell and the login show them (shell/qml/Drawing.qml).
 {
   lib,
   runCommand,
   librsvg,
+  oxipng,
 }:
 
 {
@@ -20,13 +30,29 @@
 let
   branding = import ../../branding.nix;
 in
-runCommand "${branding.id}-logos" { nativeBuildInputs = [ librsvg ]; } ''
-  mkdir $out
-  ${lib.concatMapStrings (v: ''
-    for frame in "" -half -closed; do
-      # An assignment fails the build if the engine fails
-      svg=$(${lib.getExe engine} render owl$frame ${lib.escapeShellArg v.selection} --themes ${themes})
-      rsvg-convert -w 512 -h 512 -o "$out/${v.theme}-${v.variant}$frame.png" <<<"$svg"
-    done
-  '') variants}
-''
+runCommand "${branding.id}-logos"
+  {
+    nativeBuildInputs = [
+      librsvg
+      oxipng
+    ];
+  }
+  ''
+    mkdir $out
+    ${lib.concatMapStrings (v: ''
+      for picture in mark:512 mark-half:512 mark-closed:512 mark-awake:512 mark-small:512 \
+        mark-small-closed:512 flight:720 flight-none:720 word:512 side:800 stacked:400 brow:640 \
+        eye:96 eye-off:96 eye-small:64; do
+        name=''${picture%:*}
+        piece=''${name#mark}
+        # An assignment fails the build if the engine fails
+        svg=$(${lib.getExe engine} render $name ${lib.escapeShellArg v.selection} --themes ${themes})
+        rsvg-convert -w ''${picture#*:} -o "$out/${v.theme}-${v.variant}''${piece:+-''${piece#-}}.png" <<<"$svg"
+      done
+      for name in mark mark-small letter letter-small; do
+        ${lib.getExe engine} render $name ${lib.escapeShellArg v.selection} --themes ${themes} \
+          > $out/${v.theme}-${v.variant}-$name.svg
+      done
+    '') variants}
+    oxipng --quiet $out/*.png
+  ''

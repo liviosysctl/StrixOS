@@ -1,7 +1,8 @@
 # The only place where the distro name is written down.
 # Everything else derives from it. Renaming means changing this file only.
 rec {
-  # Display name for people: boot menu, os-release, user interface.
+  # Display name for people: os-release, user interface. The word in the boot menu, the splash and
+  # the login is a drawing (packages/theme-engine/src/mark), as the mark is.
   name = "Strix";
 
   # Technical name: packages, programs, services, NixOS options, folders,

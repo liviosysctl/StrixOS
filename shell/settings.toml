@@ -124,6 +124,14 @@ type = "switch"
 words = ["cycle", "rotate", "change", "interval", "keep", "plate"]
 
 [[row]]
+id = "widgets"
+page = "themes"
+title = "Widgets"
+description = "Add, move, size and set up the widgets of the desktop"
+type = "action"
+words = ["widget", "arrange", "desktop", "shelf", "clock", "weather", "calendar", "note", "photo", "gadget"]
+
+[[row]]
 id = "clock"
 page = "themes"
 title = "Clock"

@@ -3,6 +3,7 @@
 // (SettingsRepos). The theme picker of the shell speaks with the theme service of the session and
 // does the applying; the lines of the terminal are the one thing it has no word for.
 import QtQuick
+import Quickshell
 import Strix
 import Strix.Shell
 
@@ -64,6 +65,15 @@ SettingsPage {
 
     SettingsGroup {
         title: "On the desktop"
+        SettingsRow {
+            row: "widgets"
+            title: "Widgets"
+            text: "Clock, weather, calendar, notes and more, each where it is wanted"
+            Button {
+                text: "Arrange"
+                onClicked: { page.settings.open = false; Quickshell.execDetached(["qs", "-c", "strix", "ipc", "call", "widgets", "arrange"]) }
+            }
+        }
         SettingsSwitch {
             row: "clock"
             title: "Clock"

@@ -24,16 +24,15 @@ in
   config = lib.mkIf (cfg.enable && !cfg.live) {
     environment.systemPackages = [ historyCommand ];
 
+    # Without MakeDirectory: it would make a folder of mimeapps.list too, and no default app could be
+    # saved any more. What is not there yet, systemd waits for in the folder above.
     systemd.user.paths."${id}-history" = {
       description = "Watch the files of Settings";
       wantedBy = [ "graphical-session.target" ];
-      pathConfig = {
-        PathChanged = [
-          "%h/.config/${id}"
-          "%h/.config/mimeapps.list"
-        ];
-        MakeDirectory = true;
-      };
+      pathConfig.PathChanged = [
+        "%h/.config/${id}"
+        "%h/.config/mimeapps.list"
+      ];
     };
 
     # Also once at every login: the first time it takes the copies the changes are compared with,

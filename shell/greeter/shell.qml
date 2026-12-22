@@ -23,6 +23,8 @@ ShellRoot {
 
     property string error: ""
     property bool busy: false
+    /// The right password: the session takes over
+    property bool leaving: false
     property string password: ""
     /// A field of the window takes keys
     property bool fieldReady: false
@@ -71,6 +73,7 @@ ShellRoot {
             if (root.error === "") root.error = error
         }
         function onReadyToLaunch() {
+            root.leaving = true
             if (root.stateDir !== "") last.setText(user.text + "\n")
             Greetd.launch(root.session, [], true)
         }
@@ -84,6 +87,9 @@ ShellRoot {
     }
 
     SystemClock { id: clock; precision: SystemClock.Minutes }
+
+    // No key and no pointer for a minute and a half: the owl sleeps, as on the lock screen
+    IdleMonitor { id: stillThere; timeout: 90 }
 
     // Nobody at the machine: dark until someone is (cage tells idle like any compositor)
     IdleMonitor {
@@ -134,6 +140,7 @@ ShellRoot {
             source: wallpaper.item ? wallpaper.item.source : ""
             visible: !!Theme.aboutPlate && !Theme.aboutPlate.light && !!wallpaper.item
             mode: root.busy ? "think" : "rest"
+            Brow { looks: root.busy && parent.visible; arrival: Theme.durSlow }
         }
 
         Column {
@@ -142,20 +149,16 @@ ShellRoot {
             spacing: Theme.space3
             width: 320
 
-            // The owl of the machine's god, as on the lock screen; it blinks now and then and at a
-            // wrong password
+            // The mark in the colours of the machine's god, as wide as the hour under it, with the
+            // owl of the lock screen
             Owl {
                 id: owl
-                dir: Quickshell.env("STRIX_LOGOS") || ""
-                width: 128
-                height: 128
-                Timer {
-                    interval: 6000 + Math.random() * 6000
-                    running: !idle.isIdle
-                    repeat: true
-                    onTriggered: { owl.blink(); interval = 6000 + Math.random() * 6000 }
-                }
+                width: 104
+                height: 104
+                mood: root.leaving ? "awake" : stillThere.isIdle ? "asleep" : "watch"
+                blinks: true
             }
+            Item { width: 1; height: Theme.space2 }
 
             // As on the lock screen: hour over minute, as close as the lines of the clock style
             Ticker { textStyle: "clock"; color: Theme.text; text: Qt.formatDateTime(clock.date, "HH") }
@@ -236,7 +239,7 @@ ShellRoot {
 
         Column {
             anchors { right: parent.right; bottom: parent.bottom; margins: Theme.space8 }
-            Wordmark { anchors.right: parent.right }
+            Word { anchors.right: parent.right }
         }
 
         // Black over everything while nobody is there; it fades, so waking up is not a flash
