@@ -1,9 +1,11 @@
 # Boot splash. Generated from theme.script, the theme engine fills in the colors of
 # the theme variant. Same layout as the project documents: everything
-# left-aligned, the mark, the wordmark, a thin line in the accent color below it.
-# The mark fades in and blinks once, then again every eight seconds. A
-# short segment runs along the line while the system boots. It is an activity indicator, not a progress bar: Plymouth
-# can only guess how long a boot takes, and the guess was visibly wrong.
+# left-aligned, the mark, the word, a thin line in the accent color below it.
+# The owl of the mark is asleep when it fades in, wakes at once and blinks every eight seconds. A
+# short segment runs along the line while the system boots. It is an activity indicator, not a
+# progress bar: Plymouth can only guess how long a boot takes, and the guess was visibly wrong.
+# When the machine shuts down or restarts the owl leaves: it stands there in flight over half a
+# moon, at once, since that may be over in half a second, and nothing moves.
 
 Window.SetBackgroundTopColor(@BG_R@, @BG_G@, @BG_B@);
 Window.SetBackgroundBottomColor(@BG_R@, @BG_G@, @BG_B@);
@@ -17,37 +19,43 @@ text_size = Math.Int(Math.Max(14, unit * 2.2));
 # The initrd holds this one font (modules/boot/splash.nix), any name would get it
 font = "Hanken Grotesk " + text_size;
 
-# Wordmark
-wordmark_image = Image("wordmark.png");
-wordmark_h = Math.Int(unit * 10);
-wordmark_w = Math.Int(wordmark_image.GetWidth() * wordmark_h / wordmark_image.GetHeight());
-wordmark_sprite = Sprite(wordmark_image.Scale(wordmark_w, wordmark_h));
-wordmark_y = Math.Int(screen_h * 0.42 - wordmark_h);
-wordmark_sprite.SetPosition(left, wordmark_y, 10);
+leaving = Plymouth.GetMode() == "shutdown" || Plymouth.GetMode() == "reboot";
 
-# The mark above the wordmark, with the two frames of its blink. Plymouth takes single pixels when
-# it makes a picture smaller, which breaks fine lines, so nothing is scaled here: the pictures are
-# there in steps of 32 pixels (default.nix) and the one nearest to 16 % of the screen is shown.
-mark_size = Math.Clamp(Math.Int(unit / 2 + 0.5) * 32, 96, 384);
-mark_open = Image("mark-" + mark_size + ".png");
-mark_half = Image("mark-half-" + mark_size + ".png");
-mark_closed = Image("mark-closed-" + mark_size + ".png");
-mark_sprite = Sprite(mark_open);
+# Plymouth takes single pixels when it makes a picture smaller, which breaks fine lines, so nothing
+# is scaled here: the pictures are there for marks in steps of 32 pixels (default.nix) and the ones
+# for the mark nearest to 16 % of the screen are shown.
+size = Math.Clamp(Math.Int(unit / 2 + 0.5) * 32, 96, 384);
+
+# The word
+word_image = Image("word-" + size + ".png");
+word_sprite = Sprite(word_image);
+word_y = Math.Int(screen_h * 0.42 - word_image.GetHeight());
+word_sprite.SetPosition(left, word_y, 10);
+
+# Above it the mark, with the frames in which it sleeps, wakes and blinks, or the owl in flight.
+if (leaving) {
+  mark_first = Image("flight-half-" + size + ".png");
+} else {
+  mark_open = Image("mark-" + size + ".png");
+  mark_half = Image("mark-half-" + size + ".png");
+  mark_closed = Image("mark-closed-" + size + ".png");
+  mark_first = mark_closed;
+}
+mark_sprite = Sprite(mark_first);
 # Round, so it stands a little out of the edge of the text to look level with it
-mark_x = Math.Int(left - mark_size * 0.01);
-mark_sprite.SetPosition(mark_x, wordmark_y - mark_size - Math.Int(unit * 4), 10);
-mark_sprite.SetOpacity(0);
+mark_sprite.SetPosition(Math.Int(left - size * 0.01), word_y - mark_first.GetHeight() - Math.Int(unit * 4), 10);
+mark_sprite.SetOpacity(leaving);
 mark_frame = 0;
 
 # Accent line: a faint track with a moving segment on top
 accent = Image("accent.png");
-line_w = Math.Int(Math.Max(wordmark_w, screen_w * 0.22));
+line_w = Math.Int(Math.Max(word_image.GetWidth(), screen_w * 0.22));
 line_h = Math.Int(Math.Max(2, unit * 0.35));
-line_y = wordmark_y + wordmark_h + Math.Int(unit * 2.5);
+line_y = word_y + word_image.GetHeight() + Math.Int(unit * 2.5);
 
 track_sprite = Sprite(accent.Scale(line_w, line_h));
 track_sprite.SetPosition(left, line_y, 10);
-track_sprite.SetOpacity(0.25);
+track_sprite.SetOpacity(0.25 * !leaving);
 
 segment_w = Math.Int(line_w * 0.25);
 segment_sprite = Sprite();
@@ -58,18 +66,27 @@ segment_step = (line_w + segment_w) / 80;
 segment_pos = 0 - segment_w;
 waiting_for_passphrase = 0;
 
-# 50 refreshes a second: the mark fades in over 0.6 s, blinks at 1.4 s and then every 8 s.
-# A blink is 2 frames half closed, 5 closed, 2 half closed.
+# 50 refreshes a second: the mark fades in over 0.6 s asleep, opens its eye at 0.9 s over 0.2 s and
+# blinks every 8 s. A blink is 2 frames half closed, 5 closed, 2 half closed.
 fun mark_refresh() {
+  if (leaving) {
+    return;
+  }
   global.mark_frame = global.mark_frame + 1;
   if (global.mark_frame <= 30) {
     t = global.mark_frame / 30;
     mark_sprite.SetOpacity(1 - (1 - t) * (1 - t) * (1 - t));
   }
-  if (global.mark_frame < 70) {
+  if (global.mark_frame == 45) {
+    mark_sprite.SetImage(mark_half);
+  }
+  if (global.mark_frame == 55) {
+    mark_sprite.SetImage(mark_open);
+  }
+  if (global.mark_frame < 455) {
     return;
   }
-  step = (global.mark_frame - 70) % 400;
+  step = (global.mark_frame - 455) % 400;
   if (step == 0 || step == 7) {
     mark_sprite.SetImage(mark_half);
   }
@@ -83,7 +100,7 @@ fun mark_refresh() {
 
 fun refresh_callback() {
   mark_refresh();
-  if (global.waiting_for_passphrase) {
+  if (global.waiting_for_passphrase || leaving) {
     segment_sprite.SetOpacity(0);
     return;
   }

@@ -1,15 +1,12 @@
-# A Plymouth theme for one theme variant: the mark, the distro name as
-# wordmark, the colors from the theme engine. The engine writes the pieces
-# (draw plymouth), rsvg-convert draws the wordmark in the serif italic of the
-# boot menu and the shell.
+# A Plymouth theme for one theme variant: the mark, the word, and the owl in
+# flight for shutting down. The theme engine writes the script with the colors
+# (draw plymouth) and draws the pictures (render), rsvg-convert makes them PNGs.
 {
   lib,
   runCommand,
-  cormorant,
-  imagemagick,
   librsvg,
-  makeFontsConf,
   oxipng,
+  pngquant,
 }:
 
 {
@@ -24,32 +21,32 @@
 
 let
   branding = import ../../branding.nix;
-  # The sizes the mark is drawn in, for screens from 600 to 2400 lines (theme.script)
+  # The sizes the mark is drawn in, for screens from 600 to 2400 lines (theme.script), and in
+  # tenths of them how wide the word and the owl in flight stand beside it
   sizes = lib.genList (i: toString (96 + 32 * i)) 10;
 in
 runCommand name
   {
     nativeBuildInputs = [
-      imagemagick
       librsvg
       oxipng
+      pngquant
     ];
-    FONTCONFIG_FILE = makeFontsConf { fontDirectories = [ cormorant ]; };
   }
   ''
     dir=$out/share/plymouth/themes/${name}
     ${lib.getExe engine} draw plymouth $dir ${lib.escapeShellArg selection} --themes ${themes} \
       --id ${name} --name ${lib.escapeShellArg branding.name} --script ${./theme.script}
-    # Cut to the letters: the script scales the wordmark by its height
-    rsvg-convert $dir/wordmark.svg | magick png:- -trim +repage PNG32:$dir/wordmark.png
-    rm $dir/wordmark.svg
-    for frame in "" -half -closed; do
+    for picture in mark:10 mark-half:10 mark-closed:10 word:18 flight-half:18; do
+      name=''${picture%:*}
       # An assignment fails the build if the engine fails
-      svg=$(${lib.getExe engine} render mark$frame ${lib.escapeShellArg selection} --themes ${themes})
+      svg=$(${lib.getExe engine} render $name ${lib.escapeShellArg selection} --themes ${themes})
       for size in ${toString sizes}; do
-        rsvg-convert -w $size -h $size -o $dir/mark$frame-$size.png <<<"$svg"
+        rsvg-convert -w $((size * ''${picture#*:} / 10)) -o $dir/$name-$size.png <<<"$svg"
       done
     done
-    # The initrd holds the pictures of every theme: smaller without losing a pixel
+    # The initrd holds the pictures of every theme. They have three colors and their edges: 256
+    # shades hold them without a visible loss, at half the size
+    pngquant --speed 1 --strip --ext .png --force 256 $dir/*-*.png
     oxipng --quiet $dir/*.png
   ''
