@@ -22,9 +22,11 @@ panel {
   font-family: var(--strix-font) !important;
   font-size: var(--strix-font-size) !important;
 }
-/* The compositor does not blur the page behind a panel that stays until it is answered, nor behind
-   one that Zen draws inside its window: there the plate is solid, or the page is read through it */
-panel:is([noautohide="true"], [nonnative]) {
+/* The compositor does not blur the page behind a panel that stays until it is answered, behind the
+   list a field of a page drops down, nor behind what Zen draws inside its window: there the plate
+   is solid, or the page is read through it */
+panel:is([noautohide="true"], [nonnative], [type="autocomplete-richlistbox"]),
+#ContentSelectDropdown > menupopup {
   --panel-background-color: var(--strix-card) !important;
   --arrowpanel-background: var(--strix-card) !important;
 }
