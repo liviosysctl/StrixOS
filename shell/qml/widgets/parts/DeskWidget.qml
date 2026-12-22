@@ -23,8 +23,9 @@ Surface {
     /// It stands in the shelf, to be looked at
     property bool preview: false
     /// Somebody can see it: no window fills the screen and the screen is not locked. Everything
-    /// that reads or ticks does so only while this holds
-    property bool live: true
+    /// that reads or ticks does so only while this holds. Off until the board or the shelf has said
+    /// what it is, so a preview in the making asks nobody
+    property bool live: false
 
     /// It is being written in: the board gets it the keys, and takes them back by setting it false
     property bool typing: false

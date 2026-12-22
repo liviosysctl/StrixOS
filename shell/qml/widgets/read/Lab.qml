@@ -44,7 +44,6 @@ Reader {
                 if (root.state !== "looking") root.state = "absent"
                 root.missed(line, true)
             }
-            Component.onCompleted: if (connected) ask()
             Component.onDestruction: root.missed(line, true)
             onFailed: (method, message) => {
                 if (method === "status" || /not signed in/.test(message)) root.state = method === "status" ? "absent" : "signedout"
