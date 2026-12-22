@@ -19,6 +19,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import Strix
 import Strix.Shell
+import "ApDue.js" as Due
 
 Scope {
     id: root
@@ -542,7 +543,8 @@ Scope {
                     id: todoList
                     anchors { top: todoField.bottom; bottom: parent.bottom; left: parent.left; right: parent.right; topMargin: Theme.space3 }
                     todos: root.todos
-                    when: root.when
+                    // What is due on a day has no hour to name
+                    when: iso => Due.wholeDay(iso) ? Qt.formatDate(new Date(iso), "ddd d MMM") : root.when(iso)
                     empty: root.blank || "Nothing open."
                     onTicked: todo => root.done(todo)
                 }
