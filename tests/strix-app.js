@@ -11,12 +11,18 @@ function is(what, got, want) {
 }
 const kinds = s => md.blocks(s).map(b => b.type)
 
-is("blocks in order", kinds("# A\n\nText\nover two lines\n\n- one\n- two\n  more\n\n1. a\n\n> said\n\n---\n\n```sh\nls\n```"), ["heading", "text", "list", "quote", "rule", "code"].flatMap(k => k === "list" ? ["list"] : [k]))
+is("blocks in order", kinds("# A\n\nText\nover two lines\n\n- one\n- two\n  more\n\n1. a\n\n> said\n\n---\n\n```sh\nls\n```"), ["heading", "text", "list", "list", "quote", "rule", "code"])
 is("front matter is left out", md.blocks("---\ntitle: x\n---\nHello"), [{ type: "text", text: "Hello" }])
 is("dashes without an end are a rule", kinds("---\nHello"), ["rule", "text"])
 is("code keeps its lines and marks", md.blocks("```nix\n# not a heading\n\n  a | b\n```")[0], { type: "code", lang: "nix", text: "# not a heading\n\n  a | b" })
+is("four spaces in are code", md.blocks("Text\n\n    { a = 1;\n\n      # b\n    }\n\nafter"), [{ type: "text", text: "Text" }, { type: "code", lang: "", text: "{ a = 1;\n\n  # b\n}" }, { type: "text", text: "after" }])
+is("a line that goes on is no code", kinds("one\n    two"), ["text"])
 is("an open fence ends with the page", md.blocks("```\nabc")[0].text, "abc")
 is("a list keeps what is under its items", md.blocks("- a\n\n  under a\n- b\n\nafter").map(b => b.type), ["list", "text"])
+is("code under an item stands by itself, and the list goes on", md.blocks("1. one\n\n   ```sh\n   ls\n     -a\n   ```\n\n   and then\n2. two\n   more"),
+    [{ type: "list", text: "1. one" }, { type: "code", lang: "sh", text: "ls\n  -a", inset: true }, { type: "text", text: "and then", inset: true }, { type: "list", text: "2. two\n   more" }])
+is("another mark is another list", kinds("- a\n- b\n\n1. c"), ["list", "list"])
+is("a list inside a list stays with it", kinds("- a\n  1. b\n- c"), ["list"])
 is("a heading ends a list", kinds("- a\n# B"), ["list", "heading"])
 is("a table", md.blocks("| Name | GiB |\n|---|---:|\n| a \\| b | 1.5 |\n| `x|y` | 2 |\n\nend")[0],
     { type: "table", head: ["Name", "GiB"], rows: [["a | b", "1.5"], ["`x|y`", "2"]], numeric: [false, true] })
@@ -54,6 +60,15 @@ is("nothing of a page is markup", line("<script>x</script> & <b>"), "&lt;script&
 is("the first words", md.brief("## Where\n\n- in **the** hall\n- there\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\nAnd so on."), "in the hall there · And so on.")
 is("a list in a list", bare(md.list("- a\n  more\n  - b\n- [x] c\n\n  under", look)), "<ul><li>a more<ul><li>b</li></ul></li><li>\u2611 c<br>under</li></ul>")
 is("a list that counts", bare(md.list("3. a\n4. b", look)), '<ol start="3"><li>a</li><li>b</li></ol>')
+
+const pages = ["README.md", "homelab/README.md", "homelab/app/overview.md", "homelab/app/strix-app.md", "processes/a/one.md"]
+is("a page is itself", md.place(pages, "homelab/app/strix-app.md"), "homelab/app/strix-app.md")
+is("a folder without a page of its own opens with its first", md.place(pages, "homelab/app/README.md"), "homelab/app/overview.md")
+is("also one folder further down", md.place(pages, "processes/README.md"), "processes/a/one.md")
+is("a folder of pictures has nothing to read", md.place(pages, "homelab/img/README.md"), "")
+is("a page that is gone stays gone", md.place(pages, "homelab/gone.md"), "")
+is("an address on Forgejo is a page", md.onForge("https://git.strix-lab.ch/infra/StrixLAB-Docs/src/branch/main/setup/run.md#a"), { repo: "infra/StrixLAB-Docs", branch: "main", path: "setup/run.md", anchor: "a" })
+is("another address is not", md.onForge("https://git.strix-lab.ch/infra/StrixLAB-Docs/commits/branch/main"), null)
 
 console.log(passed + " passed, " + failed + " failed")
 process.exit(failed ? 1 : 0)
