@@ -5,7 +5,7 @@
 #   -small, -small-closed     drawn with fewer parts for 40 pixels and below
 #   -flight, -flight-none     the owl over the moon for large pictures, and without it for a busy
 #                             ground (fastfetch)
-#   -word, -side              the word, and mark and word side by side
+#   -word, -side, -stacked    the word, and mark and word side by side or one above the other
 #   -brow                     the brow alone, for the lens of the desktop
 # As <piece>.svg there are the mark and the letter, with their small forms, for the icons
 # (modules/desktop/look.nix).
@@ -39,7 +39,7 @@ runCommand "${branding.id}-logos"
     mkdir $out
     ${lib.concatMapStrings (v: ''
       for picture in mark:512 mark-half:512 mark-closed:512 mark-awake:512 mark-small:512 \
-        mark-small-closed:512 flight:720 flight-none:720 word:512 side:800 brow:640; do
+        mark-small-closed:512 flight:720 flight-none:720 word:512 side:800 stacked:400 brow:640; do
         name=''${picture%:*}
         piece=''${name#mark}
         # An assignment fails the build if the engine fails
