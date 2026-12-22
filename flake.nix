@@ -323,7 +323,11 @@
         import ./tests/eval.nix { inherit self pkgs; }
         // import ./tests/server-eval.nix { inherit self pkgs; }
         // import ./tests/impermanence-eval.nix { inherit self pkgs; }
-        // import ./tests/style.nix { inherit self pkgs formatter; };
+        // import ./tests/style.nix { inherit self pkgs formatter; }
+        // {
+          # What the assistant tells GLaDOS of Aperture's sheet, against the sheet
+          assistant-contract = self.packages.${system}.assistant.override { sheet = ./shell/qml; };
+        };
 
       # Tests that boot VMs, too slow for every push: nix build .#tests.theme -L
       legacyPackages.${system}.tests = {
@@ -331,6 +335,8 @@
         # Hyprland after the login, a window in the theme's colors, a switch while it runs
         desktop = import ./tests/desktop-vm.nix { inherit self pkgs; };
         live = import ./tests/live-vm.nix { inherit self pkgs; };
+        # A USB device that never answers, and how soon the keyboard comes in spite of it
+        usb = import ./tests/usb-vm.nix { inherit self pkgs; };
         # The installer on an empty disk, then the installed disk booted.
         # Needs a clean, committed tree. nix build .#tests.install -L
         install = import ./tests/install.nix { inherit self pkgs; };

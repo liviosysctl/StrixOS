@@ -1,66 +1,34 @@
-// A page of Settings: its groups (SettingGroup) in two columns of nearly the same height, in their
-// order, the first ones on the left; one column where the page is narrow (the welcome) or shows a
-// single group, which then takes the whole width. Nothing on a page scrolls: a long list turns
-// pages in its own group (Pager).
-// The page holds its services (Process, FileView and the like) beside its groups.
-// The groups stay children of the page and are only moved: taking them out and back in (into
-// columns) left a group that showed again later undrawn.
+// A page of Settings: its groups (SettingsGroup) one under the other in one column. The window gives
+// it its width, says when it is on screen (`active`) and draws its title; the page tells how things
+// stand in one line (`status`). It holds its services (Process, FileView and the like) beside its
+// groups. The welcome shows SettingsNetwork without a window: `settings` is null there.
 import QtQuick
 import Strix
 
-Item {
+Column {
     id: root
 
-    /// The gap between two groups
-    property real spacing: Theme.space3
-    default property alias content: root.data
-    /// Two columns where the page is wide and has more than one group to show
-    readonly property int columns: width >= 720 && shown > 1 ? 2 : 1
-    /// The groups that show
-    property int shown: 0
-    /// The groups, in their order
-    property var groups: []
-    readonly property real columnWidth: root.columns === 2 ? (root.width - root.spacing) / 2 : root.width
+    /// The scope of Settings (Settings.qml), null outside its window
+    property var settings: null
+    property bool active: false
+    /// Its title, where it is another than its name in the list
+    property string title: ""
+    /// How things stand, under the title
+    property string status: ""
+    /// One control at the right of the title
+    property Component aside: null
 
-    implicitHeight: 0
+    spacing: Theme.space5
 
-    /// Sets the groups in their columns, split where the two come out nearest in height
-    function place() {
-        const showing = root.groups.filter(g => g.visible)
-        root.shown = showing.length
-        const h = showing.map(g => g.height + root.spacing)
-        let split = showing.length
-        if (root.columns === 2) {
-            const total = h.reduce((a, b) => a + b, 0)
-            let best = Infinity
-            let above = 0
-            for (let i = 0; i <= showing.length; i++) {
-                const worse = Math.max(above, total - above)
-                // On a tie the left column takes more: a page never starts in its right half
-                if (worse < best || (worse === best && above >= total - above)) { best = worse; split = i }
-                if (i < showing.length) above += h[i]
-            }
-        }
-        let left = 0
-        let right = 0
-        showing.forEach((g, i) => {
-            g.width = root.columnWidth
-            if (i < split) { g.x = 0; g.y = left; left += h[i] }
-            else { g.x = root.columnWidth + root.spacing; g.y = right; right += h[i] }
-        })
-        root.implicitHeight = Math.max(0, Math.max(left, right) - root.spacing)
+    /// Asks before something that cannot be taken back: { title, text, accept }
+    function confirm(question, done) {
+        if (root.settings && root.settings.window) root.settings.window.confirm(question, done)
+        else done()
     }
-    Timer { id: later; interval: 0; onTriggered: root.place() }
-    onColumnsChanged: later.restart()
-    onWidthChanged: later.restart()
-    Component.onCompleted: {
-        const found = []
-        for (const c of root.children) found.push(c)
-        for (const g of found) {
-            g.heightChanged.connect(later.restart)
-            g.visibleChanged.connect(later.restart)
-        }
-        root.groups = found
-        root.place()
-    }
+    /// A form or a field that had the keyboard is gone: the window takes it back
+    function release() { if (root.settings && root.settings.window) root.settings.window.release() }
+    /// A command that needs root, in the terminal of Settings: one at a time, so whatever starts one
+    /// waits while it is `busy`
+    readonly property bool busy: !!root.settings && root.settings.busy
+    function asRoot(script, what) { if (root.settings) root.settings.asRoot(script, what) }
 }

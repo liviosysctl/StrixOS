@@ -1,6 +1,6 @@
-// Settings › Printers: the printers CUPS knows (strix-printers) and which one is yours by
-// default. Printers on the network that speak IPP come by themselves; others, and the queue of
-// one, are in the printer settings of CUPS (system-config-printer).
+// Settings › Printers: the printers CUPS knows (strix-printers) and which one prints by default.
+// Printers on the network that speak IPP come by themselves; others, and the queue of one, are in
+// the printer settings of CUPS (system-config-printer).
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -9,8 +9,10 @@ import Strix
 SettingsPage {
     id: page
 
-    property bool active: false
-    property var printers: []
+    /// null until they were read
+    property var printers: null
+    readonly property var usual: (page.printers || []).find(p => p.default) || null
+    status: !page.printers ? "" : page.usual ? "Prints on " + page.usual.name.replace(/_/g, " ") : page.printers.length === 0 ? "No printer" : "No default printer"
 
     onActiveChanged: if (active) list.running = true
 
@@ -26,23 +28,19 @@ SettingsPage {
     // A printer that comes or goes on the network shows up without opening the page again
     Timer { interval: 5000; repeat: true; running: page.active; onTriggered: list.running = true }
 
-    SettingGroup {
-        Label {
-            visible: page.printers.length === 0
-            width: parent.width
-            wrapMode: Text.WordWrap
-            textStyle: "body"
-            color: Theme.textFaint
-            text: "No printer yet. A printer on the same network shows up here by itself once it is on; one on a cable or an older one is added in the printer settings."
-        }
+    SettingsGroup {
+        title: "Printers"
+        visible: page.printers !== null
         Repeater {
-            model: page.printers
-            SettingRow {
+            model: page.printers || []
+            SettingsRow {
                 required property var modelData
-                width: parent.width
+                required property int index
+                // The default one; without one, the first that could be it
+                row: modelData.default || index === 0 && !page.printers.some(p => p.default) ? "printer" : ""
+                iconName: "file-text"
                 title: modelData.name.replace(/_/g, " ")
-                text: (modelData.state === "printing" ? "Printing" : modelData.state === "off" ? "Switched off in CUPS" : "Ready")
-                    + (modelData.default ? ", the default" : "")
+                text: (modelData.state === "printing" ? "Printing" : modelData.state === "off" ? "Turned off" : "Ready") + (modelData.default ? " · Default" : "")
                 Button {
                     visible: !modelData.default
                     text: "Make default"
@@ -53,14 +51,21 @@ SettingsPage {
                 }
             }
         }
-        Row {
-            spacing: Theme.space2
-            topPadding: Theme.space2
-            Button {
-                text: "Printer settings"
-                iconName: "settings"
-                onClicked: Quickshell.execDetached(["system-config-printer"])
-            }
+        SettingsEmpty {
+            visible: (page.printers || []).length === 0
+            iconName: "file-text"
+            standsFor: ["printer"]
+            title: "No printer found"
+            text: "Turn on a printer in this network and it shows up here by itself. One on a cable is added in the printer settings."
+        }
+    }
+    SettingsGroup {
+        SettingsRow {
+            row: "printer-settings"
+            title: "Printer settings"
+            text: "Add a printer by hand, and see what waits to be printed"
+            link: true
+            onPressed: Quickshell.execDetached(["system-config-printer"])
         }
     }
 }

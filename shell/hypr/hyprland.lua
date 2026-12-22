@@ -46,13 +46,29 @@ hl.config({
         col = { active_border = "rgb(712829)", inactive_border = "rgb(2f2c28)" },
     },
     decoration = {
-        rounding = 6,
-        inactive_opacity = 0.92,
+        -- radius-md of the design system, like the controls and the cards
+        rounding = 8,
+        -- No window is seen through for being out of focus: the border tells which one has it
+        inactive_opacity = 1.0,
         shadow = { enabled = true, range = 22, render_power = 3, color = 0x80000000 },
         -- Smoked glass: what lies behind a translucent window is blurred, and behind what drops
-        -- out of one (menus, the panels of the bar)
-        blur = { enabled = true, size = 6, passes = 3, popups = true, popups_ignorealpha = 0.3 },
+        -- out of one (menus, the panels of the bar). It is darkened by half, so the glass stays
+        -- dark and its text readable over a white page as well.
+        -- The blur grows with how much a pixel covers (proportional, which needs the blending
+        -- below): it comes and goes with the fade of a panel, and leaves its shadow a shadow.
+        -- With a threshold instead (ignorealpha) the glass snapped from light to dark halfway
+        -- through the fade, so there is none.
+        blur = {
+            enabled = true,
+            size = 6,
+            passes = 3,
+            brightness = 0.45,
+            proportional = true,
+            popups = true,
+            popups_ignorealpha = 0,
+        },
     },
+    render = { use_shader_blur_blend = true },
     animations = { enabled = true },
     dwindle = { preserve_split = true },
     input = {
@@ -139,14 +155,13 @@ hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 5, bezier = "w
 
 hl.layer_rule({
     -- Smoked glass: what lies behind the surfaces of the shell is blurred. Their clear parts stay
-    -- clear, so the bar is still only its buttons on the picture.
+    -- clear, so the bar is still only its buttons on the picture (blur.proportional, above).
     name = "shell-glass",
     match = {
-        namespace = "^strix-(bar|dock|search|notifications|osd|clipboard|cheatsheet|switcher|theme-picker|authenticate|overview)$",
+        namespace = "^strix-(bar|dock|search|notifications|osd|clipboard|cheatsheet|switcher|theme-picker|authenticate|overview|assistant|welcome|news)$",
     },
     blur = true,
     blur_popups = true,
-    ignore_alpha = 0.3,
 })
 
 hl.window_rule({
@@ -157,6 +172,23 @@ hl.window_rule({
     center = true,
     -- Of the screen, so btop gets its 80 columns and it still fits a small or scaled one
     size = "monitor_w*0.9 monitor_h*0.86",
+})
+
+hl.window_rule({
+    -- A terminal inside a container (strix-instances, from its panel in Aperture)
+    name = "instance",
+    match = { class = "^strix\\.instance$" },
+    float = true,
+    center = true,
+    size = "monitor_w*0.7 monitor_h*0.75",
+})
+
+hl.window_rule({
+    -- Settings floats in the middle at the size it asks for (Settings.qml)
+    name = "settings",
+    match = { class = "^org\\.quickshell$", title = "^Settings$" },
+    float = true,
+    center = true,
 })
 
 hl.window_rule({

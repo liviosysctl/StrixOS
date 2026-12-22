@@ -22,7 +22,7 @@ const float TWIST = 1.2;
 // Contour lines across the field, how strong a line is at most, how soft its edge (in pixels)
 // and their grey
 const float LINES = 3.0;
-const float STRENGTH = 0.045;
+const float STRENGTH = 0.012;
 const float SOFT = 2.2;
 const vec3 GREY = vec3(0.8);
 // How far the lines keep from text, in pixels

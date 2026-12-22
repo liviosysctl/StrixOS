@@ -48,7 +48,10 @@ Singleton {
         "twitch": { least: 0.5, voiced: false, same: 3000, rest: 2500, level: 0.9 },
         "nod": { least: 0.4, voiced: false, same: 3000, rest: 2500, level: 0.9 },
         "servo-s": { least: 0.35, voiced: false, same: 4000, rest: 3000, level: 0.8 },
-        "blink": { least: 0, voiced: false, same: 3000, rest: 600, level: 1 }
+        "blink": { least: 0, voiced: false, same: 3000, rest: 0, level: 1 },
+        // A turret opens its wings to speak and shuts them after
+        "wings-open": { least: 0.3, voiced: true, same: 1000, rest: 0, level: 0.9 },
+        "wings-shut": { least: 0.3, voiced: true, same: 1000, rest: 0, level: 0.9 }
     })
 
     /// While a voice speaks, a figure is heard at most once in this many ms
@@ -72,9 +75,9 @@ Singleton {
         const now = Date.now()
         const mine = motors.heard[who] || (motors.heard[who] = {})
         if (now - (mine[kind] || 0) < rule.same) return
-        if (now - (mine.any || 0) < (voiced ? motors.voicedRest : rule.rest)) return
         // The blink is not a move of the body: it neither waits for one nor holds one back
         const body = kind !== "blink"
+        if (body && now - (mine.any || 0) < (voiced ? motors.voicedRest : rule.rest)) return
         if (body && now - motors.last < motors.apart) return
         mine[kind] = now
         if (body) { mine.any = now; motors.last = now }

@@ -2,10 +2,10 @@
 // down from the top over the whole screen in front, and takes it back up; Escape does too. It
 // changes no theme and no workspace: everything underneath stays.
 //
-// What it shows is one technical sheet (ApSheet, in the look of ApStyle): the sign of the day,
-// GLaDOS on her arm with the line to ask her, and figures with live data on a grid: the to-dos,
-// the day, this machine, the facility, the staff, and the plates GLaDOS puts there herself
-// (board_put). What it knows and where the figures stand is ApModel's.
+// What it shows is one slide (ApSheet, in the look of ApStyle): GLaDOS with the line to ask her,
+// the house as a building cut open, and notes with live data on a grid: the to-dos, the day, this
+// machine, the facility, the staff, and the plates GLaDOS puts there herself (board_put). What it
+// knows and where the notes stand is ApModel's.
 //
 // The keys of Aperture (Super Alt and a key, menu.toml) work while it is down: Hyprland is in its
 // submap then (Desks).
@@ -48,16 +48,17 @@ Scope {
     }
     // Settings › Sound switches the voice off
     Binding { target: ApVoice; property: "enabled"; value: Desktop.voice }
-    // The voices are ready before the first line: at the start, and whenever the sheet opens
-    Component.onCompleted: { ApVoice.warm(); ApStage.wave = 0 }
-    onOpenChanged: { if (open) ApVoice.warm(); else ApStage.wave = 0 }
+    // Nothing of the voices is loaded here: ApStage does it when a line is near (ApVoice.warm). The
+    // figures go as soon as the sheet leaves
+    Component.onCompleted: ApStage.wave = 0
+    onOpenChanged: if (!open) ApStage.wave = 0
     Connections {
         target: ApStage
         // The closing ding and the voices and steps of Atlas and P-body are only the game's:
         // without them the announcement simply ends and the two are quiet
         function onSound(name) { if (!/^(chime-off|atlas-|pbody-|bot-|portal-|press$|land$)/.test(name) || Sounds.gameTakes[name]) Sounds.play(name) }
         function onMotor(name, level) { Sounds.play(name, level) }
-        function onSheetWanted() { Desks.apertureOpen = true }
+        function onSheetWanted() { Desks.openAperture() }
     }
     // While the sheet is not up, who speaks comes down at the top left of the desktop
     ApAnnouncer {
@@ -79,8 +80,11 @@ Scope {
     }
 
     // ================================================================== The keys of Aperture
+    // One the assistant added is told of at the foot of the sheet, with the way back
+    Connections { target: model; function onKeyUndone(key) { Desks.undo(key) } }
     Connections {
         target: Desks
+        function onAdded(key) { model.addedKey = key }
         function onPressed(key) {
             if (!root.open) return
             const arg = key.arg || ""
@@ -88,7 +92,7 @@ Scope {
                 sheet.ask()
                 if (arg !== "") model.say(arg)
             } else if (key.act === "open") {
-                const order = model.layout.slice().sort((a, b) => a.y - b.y || a.x - b.x)
+                const order = model.shown.slice().sort((a, b) => a.y - b.y || a.x - b.x)
                 const t = order[parseInt(arg) - 1]
                 if (t) model.expanded = t.id
             } else if (key.act === "back") {
@@ -156,8 +160,8 @@ Scope {
             id: sheet
             width: parent.width
             height: parent.height
-            // It comes down from above the screen
-            // It stops at the top of the screen: the swing past the end of the curve is not seen
+            // It comes down from above the screen and stops at its top: the swing past the end of
+            // the curve is not seen
             y: -height * (1 - Math.min(1, root.drop))
             arrived: root.drop >= 0.999
             ap: model

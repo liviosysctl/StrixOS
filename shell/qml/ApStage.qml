@@ -45,7 +45,7 @@ Singleton {
     property var caption: null
     property real typed: 0
     /// While the voice is heard, or the line is being written
-    readonly property bool speaking: caption !== null && (ApVoice.speaking || typing.running)
+    readonly property bool speaking: caption !== null && (ApVoice.speaking === true || typing.running === true)
     /// { machine, note, tone }
     property var focus: null
     /// [{ id, title, kind, lines, number, unit, note, built }]: `built` goes from 0 to 1 while
@@ -124,6 +124,9 @@ Singleton {
         if (Play.active && !Desks.apertureOpen) return 0
         if (list.some(c => c.scene !== "say" && c.scene !== "wait")) stage.sheetWanted()
         stage.queue = stage.queue.concat(list)
+        // The voice of the first of the staff to speak is made ready while the gong rings
+        const cast = list.find(c => c.scene === "say" && ApVoice.light.indexOf(String(c.who || "")) < 0)
+        if (cast) ApVoice.warm(cast.who)
         leave.stop()
         if (!stage.now) stage.step()
         return list.length
@@ -131,11 +134,16 @@ Singleton {
     function stop() {
         stage.queue = []
         stage.now = null
-        typing.stop(); hold.stop(); start.stop(); keys.stop()
+        // Nothing that was under way may still happen, or move on what is played next
+        for (const t of [typing, hold, start, keys, patter, chirp, building, leave, unload, overdue]) t.stop()
+        travel.stop()
+        travel.then = null
+        if (building.card !== "") { stage.cards = stage.cards.map(k => k.id === building.card ? Object.assign({}, k, { built: 1 }) : k); building.card = "" }
         stage.swept()
         ApVoice.stop()
         stage.caption = null
         stage.load = null
+        stage.hand = null
         stage.rung = false
     }
 
@@ -203,7 +211,9 @@ Singleton {
         // goes on at once, and GLaDOS on the sheet hangs there already
         // Atlas and P-body walk in from below on their own legs, which takes longer
         const walks = stage.walkers.indexOf(stage.caption.who) >= 0
-        const lead = again ? 250 : walks ? 3800 + (gong ? stage.gongLead : 0) : gong ? 1500 + stage.gongLead : !(stage.sheetUp && stage.caption.who === "glados") ? 1500 : 700
+        // and on the desktop they walk out again before the next one comes down
+        const leaves = before !== null && !again && !stage.sheetUp && stage.walkers.indexOf(before.who) >= 0 ? 1200 : 0
+        const lead = leaves + (again ? 250 : walks ? 3800 + (gong ? stage.gongLead : 0) : gong ? 1500 + stage.gongLead : !(stage.sheetUp && stage.caption.who === "glados") ? 1500 : 700)
         // The voice makes the line meanwhile and says when it begins; without a voice the
         // line is written when that time is over
         // They do not talk, as in the games: the line is written and they chirp along (write)
@@ -217,6 +227,7 @@ Singleton {
         typing.to = stage.caption.text.length
         typing.duration = ms > 0 ? Math.max(400, ms * 0.97) : Math.max(400, stage.caption.text.length * 34)
         typing.restart()
+        if (ms > 0) { overdue.interval = ms + 6000; overdue.restart() }
         if (ms <= 0 && stage.walkers.indexOf(stage.caption.who) >= 0) { stage.chirps = Math.max(1, Math.min(5, Math.round(stage.caption.text.split(/\s+/).length / 3))); chirp.interval = 300; chirp.restart() }
         else if (ms <= 0) patter.restart()
     }
@@ -233,6 +244,11 @@ Singleton {
             interval = Math.max(500, typing.duration / Math.max(1, stage.chirps + 1)) * (0.8 + 0.4 * Math.random())
             restart()
         }
+    }
+    // A voice that began and does not end (the sound has gone away): the stage goes on without it
+    Timer {
+        id: overdue
+        onTriggered: if (stage.now && stage.now.scene === "say") { ApVoice.stop(); stage.after(500) }
     }
     // Without a voice, or with one that does not begin
     Timer { id: start; onTriggered: stage.write(0) }
@@ -254,6 +270,7 @@ Singleton {
     /// The line is over when it is written and no longer heard
     function saidWhen() {
         if (!stage.now || stage.now.scene !== "say" || typing.running || ApVoice.speaking) return
+        overdue.stop()
         const more = stage.queue.length > 0 && stage.queue[0].scene === "say"
         // As in the games, the announcement that was opened with a ding is closed with one
         if (!more && stage.rung && !stage.closed) { stage.closed = true; stage.sound("chime-off") }

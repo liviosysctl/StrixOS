@@ -1,5 +1,5 @@
-// Settings › Bluetooth: on and off, the paired devices with their battery, and new ones while
-// searching. BlueZ through Quickshell.Bluetooth.
+// Settings › Bluetooth: on and off, your devices with their battery, and what is near while it
+// searches. BlueZ through Quickshell.Bluetooth. Searching stops when the page is left.
 import QtQuick
 import Quickshell.Bluetooth
 import Strix
@@ -7,97 +7,82 @@ import Strix
 SettingsPage {
     id: page
 
-    /// The head of the page: whether it is on and what is connected
-    readonly property var linked: page.adapter ? page.adapter.devices.values.filter(d => d.connected) : []
-    readonly property string reading: !page.adapter ? "None" : !page.adapter.enabled ? "Off" : page.linked.length === 1 ? page.linked[0].name : page.linked.length > 1 ? String(page.linked.length) : "On"
-    readonly property string unit: page.adapter && page.adapter.enabled && page.linked.length > 1 ? "devices" : ""
-    readonly property string caption: "Bluetooth"
-
-    property bool active: false
-
     readonly property var adapter: Bluetooth.defaultAdapter
-    readonly property var devices: page.adapter
-        ? page.adapter.devices.values.slice().sort((a, b) => (b.connected - a.connected) || (b.paired - a.paired) || a.name.localeCompare(b.name))
+    readonly property bool on: !!(page.adapter && page.adapter.enabled)
+    readonly property bool searching: page.on && page.adapter.discovering
+    readonly property var devices: page.on
+        ? page.adapter.devices.values.slice().sort((a, b) => (b.connected - a.connected) || (a.name || "").localeCompare(b.name || ""))
         : []
+    readonly property var mine: page.devices.filter(d => d.paired)
+    // Without a name it is a passer-by nobody wants to pair with
+    readonly property var near: page.devices.filter(d => !d.paired && (d.name || "") !== "")
+    readonly property var linked: page.mine.filter(d => d.connected)
 
-    // Stop searching when the page goes away
-    onActiveChanged: if (!active && page.adapter && page.adapter.discovering) page.adapter.discovering = false
+    status: page.adapter === null ? "This machine has no Bluetooth"
+        : !page.on ? "Off"
+        : page.linked.length > 0 ? "Connected to " + page.linked.map(d => d.name).join(", ") : "On, nothing connected"
 
-    SettingGroup {
-        title: "Bluetooth"
-        SettingRow {
-            width: parent.width
-            title: "On"
-            text: page.adapter === null ? "No Bluetooth on this machine"
-                : !page.adapter.enabled ? "Turn it on to pair and connect devices" : ""
-            Switch {
-                enabled: page.adapter !== null
-                checked: !!(page.adapter && page.adapter.enabled)
-                onToggled: { Sounds.switched(checked); page.adapter.enabled = checked }
-            }
-        }
-        SettingRow {
-            visible: !!(page.adapter && page.adapter.enabled)
-            width: parent.width
-            title: "Find new devices"
-            text: page.adapter && page.adapter.discovering ? "Searching; put the device into pairing mode" : ""
-            Switch {
-                checked: !!(page.adapter && page.adapter.discovering)
-                onToggled: { Sounds.switched(checked); page.adapter.discovering = checked }
-            }
+    function search(on) { if (page.adapter) page.adapter.discovering = on }
+    onActiveChanged: if (!active && page.searching) search(false)
+
+    SettingsGroup {
+        SettingsSwitch {
+            row: "bluetooth"
+            title: "Bluetooth"
+            text: page.adapter === null ? "No adapter found. Plug one in, or turn it on in the firmware." : ""
+            checked: page.on
+            fixed: page.adapter === null
+            onToggled: on => page.adapter.enabled = on
         }
     }
 
-    // The devices, while Bluetooth is on
-    SettingGroup {
-        title: "Devices"
-        visible: !!(page.adapter && page.adapter.enabled)
-        aside: Pager { id: devicePages; count: page.adapter && page.adapter.enabled ? page.devices.length : 0; per: 8 }
+    SettingsGroup {
+        title: "Your devices"
+        visible: page.on
         Repeater {
-            model: page.adapter && page.adapter.enabled ? page.devices.slice(devicePages.from, devicePages.to) : []
-            SettingRow {
+            model: page.mine
+            SettingsBluetoothRow {
                 required property var modelData
-                visible: modelData.paired || page.adapter.discovering
-                width: parent.width
-                title: modelData.name || modelData.address
-                text: (modelData.connected ? "Connected" : modelData.paired ? "Paired" : "New")
-                    + (modelData.batteryAvailable ? " · battery " + Math.round(modelData.battery * (modelData.battery > 1 ? 1 : 100)) + "%" : "")
-                Row {
-                    spacing: Theme.space2
-                    Button {
-                        visible: !modelData.paired
-                        variant: "primary"
-                        loading: modelData.pairing
-                        text: "Pair"
-                        onClicked: { modelData.trusted = true; modelData.pair() }
-                    }
-                    Button {
-                        visible: modelData.paired
-                        text: modelData.connected ? "Disconnect" : "Connect"
-                        onClicked: modelData.connected ? modelData.disconnect() : modelData.connect()
-                    }
-                    Button {
-                        visible: modelData.paired
-                        variant: "quiet"
-                        text: "Forget"
-                        onClicked: modelData.forget()
-                    }
+                device: modelData
+                onForget: {
+                    // Kept by itself: the row may be gone from the list before the answer
+                    const gone = modelData
+                    page.confirm({
+                        title: "Forget " + gone.name + "?",
+                        text: "To use it again it has to be paired again.",
+                        accept: "Forget"
+                    }, () => gone.forget())
                 }
             }
         }
-        EmptyState {
-            visible: !page.devices.some(d => d.paired) && !(page.adapter && page.adapter.discovering)
-            width: parent.width
-            title: "No device paired yet."
-            text: "Put the device into pairing mode, then search for it here."
-            action: "Find devices"
-            onTriggered: page.adapter.discovering = true
+        SettingsEmpty {
+            visible: page.mine.length === 0
+            iconName: "bluetooth"
+            title: "Nothing paired yet"
+            text: "Put the device into pairing mode, then search for it."
+            action: page.searching ? "" : "Search"
+            primary: true
+            onTriggered: page.search(true)
         }
-        EmptyState {
-            visible: !page.devices.some(d => d.paired) && !!(page.adapter && page.adapter.discovering) && page.devices.length === 0
-            width: parent.width
-            title: "Searching."
-            text: "Devices in pairing mode nearby show up here."
+    }
+
+    SettingsGroup {
+        title: "Near you"
+        visible: page.on && (page.searching || page.mine.length > 0)
+        aside: Button {
+            variant: "quiet"
+            text: page.searching ? "Stop" : "Search"
+            loading: page.searching
+            onClicked: page.search(!page.searching)
+        }
+        Repeater {
+            model: page.searching ? page.near : []
+            SettingsBluetoothRow { required property var modelData; device: modelData }
+        }
+        SettingsEmpty {
+            visible: !page.searching || page.near.length === 0
+            title: page.searching ? "Searching" : "Not searching"
+            text: page.searching ? "Devices in pairing mode show up here." : "Search finds devices that are in pairing mode."
         }
     }
 }

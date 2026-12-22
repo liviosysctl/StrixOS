@@ -55,6 +55,19 @@ let
     ]
   );
 
+  # For the panel of a machine in Aperture (ApPanel.qml): the containers of the owner's Incus
+  # servers, with the servers and the certificate of the client (`incus remote add`)
+  instancesCommand = desk.command "instances" (
+    with pkgs;
+    [
+      incus.client
+      coreutils
+      ghostty
+      uwsm
+      xdg-utils
+    ]
+  );
+
   # For Settings: which app opens what, what the disk holds, the printers
   defaultsCommand = desk.command "defaults" [ pkgs.uwsm ];
   storageCommand = desk.command "storage" [ pkgs.snapper ];
@@ -127,6 +140,7 @@ in
         plannerEntry
         captureCommand
         monitorCommand
+        instancesCommand
         defaultsCommand
         storageCommand
         printersCommand
@@ -180,6 +194,7 @@ in
         STRIX_SOUNDS = "${sounds}/share/${id}-sounds";
         # Empty without the voice: the lines are then only written (ApVoice.qml)
         STRIX_SAY = lib.optionalString cfg.voice (lib.getExe say);
+        STRIX_INSTANCES = lib.getExe instancesCommand;
         # The welcome at the first login (Welcome.qml); not on the ISO, and off for tests
         STRIX_WELCOME = if cfg.welcome && !cfg.live then "1" else "0";
       };

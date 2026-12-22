@@ -52,7 +52,7 @@ Singleton {
     /// does not start again for a sound that still plays. Messages that come in a row sound once a
     /// second; the small ones are over at once and may come faster, the tick of a tile dragged
     /// over the grid of the sheet fastest of all
-    readonly property var gaps: ({ notify: 1000, urgent: 1000, volume: 180, on: 120, off: 120, open: 150, close: 150, tick: 45, hatch: 120 })
+    readonly property var gaps: ({ notify: 1000, urgent: 1000, volume: 180, on: 120, off: 120, open: 150, close: 150, tick: 45, "menu-focus": 45, hatch: 120 })
     /// The small ones, heard often: one gives way to another sound that started in the 150 ms
     /// before it, so a panel that folds back as the screen locks says nothing
     readonly property var small: ["volume", "on", "off", "open", "close"]
@@ -62,12 +62,15 @@ Singleton {
         "answer", "add", "remove", "copy", "record", "recorded", "theme"]
 
     /// The motors of Aperture's figures, and how many takes there are of each (packages/sounds,
-    /// motion.rs)
+    /// motion.rs); the wings of a turret only the game has, without it they are the middling servo
     readonly property var motors: ({ "blink": 4, "servo-s": 5, "servo-m": 4, "servo-l": 3, "nod": 4, "shimmy": 3, "twitch": 4, "spin": 3,
-        "arm-s": 4, "arm-m": 4, "arm-l": 4, "shutter": 4, "click": 3 })
+        "arm-s": 4, "arm-m": 4, "arm-l": 4, "shutter": 4, "click": 3, "wings-open": 1, "wings-shut": 1 })
     /// The sounds of the desk and the stage that come in takes, and how many (packages/sounds,
     /// main.rs): the first is name.wav, the others name-2.wav and so on
     readonly property var takes: ({ "tick": 5, "type": 3, "place": 3, "hatch": 3, "volume": 3, "on": 3, "off": 3, "open": 3, "close": 3 })
+    /// The menus of the game (the panel of a machine in Aperture, ApPanel) have sounds only there;
+    /// without it one of ours stands in
+    readonly property var standIns: ({ "menu-focus": "tick", "menu-accept": "on", "menu-back": "off", "menu-invalid": "error" })
     /// The volume every sound is played at
     readonly property real volume: 0.7
 
@@ -100,6 +103,8 @@ Singleton {
     /// as it was made
     function play(name, level) {
         if (!Desktop.sounds || root.dir === "") return false
+        if (root.standIns[name] !== undefined && !root.gameTakes[name]) name = root.standIns[name]
+        if (name.startsWith("wings-") && !root.gameTakes[name]) name = "servo-m"
         if (root.motors[name]) {
             // A figure spaces its own motors; they are no sound of the desk and none gives way to them
             if (root.locked) return false

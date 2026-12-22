@@ -1,0 +1,236 @@
+
+/* ---------------------------------------------------------------------------------------------
+   What opens over the window: menus, panels, prompts, hints, dialogs, and what Zen says in a
+   corner. All of them are plates of smoked glass with a hair line.
+   --------------------------------------------------------------------------------------------- */
+
+menupopup,
+panel {
+  --panel-background-color: var(--strix-plate) !important;
+  --panel-text-color: var(--strix-text) !important;
+  --panel-border-color: var(--strix-line) !important;
+  --panel-border-radius: var(--strix-radius-plate) !important;
+  /* The window of a plate ends eight pixels off, and a stronger shadow would be blurred with it */
+  --panel-box-shadow: 0 2px 7px rgb(0 0 0 / 30%) !important;
+  --panel-separator-color: var(--strix-line-soft) !important;
+  --panel-footer-background-color: transparent !important;
+  --arrowpanel-background: var(--strix-plate) !important;
+  --arrowpanel-menuitem-border-radius: var(--strix-radius-control) !important;
+  --panel-menuitem-border-radius: var(--strix-radius-control) !important;
+  --panel-menuitem-padding-block: 6px !important;
+  --panel-menuitem-padding: 6px 8px !important;
+  font-family: var(--strix-font) !important;
+  font-size: var(--strix-font-size) !important;
+}
+/* The compositor does not blur the page behind a panel that stays until it is answered, behind the
+   list a field of a page drops down, nor behind what Zen draws inside its window: there the plate
+   is solid, or the page is read through it */
+panel:is([noautohide="true"], [nonnative], [type="autocomplete-richlistbox"]),
+#ContentSelectDropdown > menupopup {
+  --panel-background-color: var(--strix-card) !important;
+  --arrowpanel-background: var(--strix-card) !important;
+}
+/* The parts of Firefox's own elements are asked for by their attribute: ::part() is only read
+   from the sheets of a page, while a rule of this one reaches into the element itself */
+:is(menupopup, panel) [part~="content"],
+[part~="content"]:is(.menupopup-arrowscrollbox, .panel-arrowcontent) {
+  background-image: var(--strix-sheen) !important;
+}
+
+/* ---- Menus: rows as high as every control ---- */
+menupopup {
+  --panel-border-radius: var(--strix-radius-menu) !important;
+  --panel-padding: 4px !important;
+  --menuitem-border-radius: var(--strix-radius-control) !important;
+  --menuitem-padding-block: 6px !important;
+  --menuitem-padding-inline: 8px !important;
+}
+@media (max-height: 900px) {
+  menupopup {
+    --menuitem-padding-block: 4px !important;
+  }
+}
+menu,
+menuitem {
+  color: var(--strix-text) !important;
+}
+:is(menu, menuitem)[_moz-menuactive]:not([disabled]) {
+  background-color: var(--strix-well-selected) !important;
+  color: var(--strix-text) !important;
+}
+:is(menu, menuitem)[disabled] {
+  color: var(--strix-faint) !important;
+}
+:is(menu, menuitem) .menu-accel,
+.subviewbutton[shortcut]::after {
+  color: var(--strix-muted) !important;
+  opacity: 1 !important;
+  font-size: calc(var(--strix-font-size) - 2px) !important;
+}
+:is(menu, menuitem)[_moz-menuactive]:not([disabled]) .menu-accel,
+.subviewbutton[shortcut]:not([disabled]):hover::after {
+  color: var(--strix-text) !important;
+}
+menuseparator,
+toolbarseparator {
+  border-color: var(--strix-line-soft) !important;
+}
+
+/* ---- Panels ---- */
+.subviewbutton,
+.panel-subview-body toolbarbutton {
+  border-radius: var(--strix-radius-control) !important;
+  color: var(--strix-text) !important;
+}
+.subviewbutton > .toolbarbutton-icon {
+  color: var(--strix-muted) !important;
+}
+.subviewbutton:not([disabled]):hover {
+  background-color: var(--strix-well-selected) !important;
+}
+/* What drops a list down is a control like the buttons beside it */
+panel menulist {
+  background-color: transparent !important;
+  border: 1px solid var(--strix-line-strong) !important;
+  border-radius: var(--strix-radius-control) !important;
+  color: var(--strix-text) !important;
+  font-weight: 500 !important;
+}
+panel menulist:hover {
+  background-color: var(--strix-well-hover) !important;
+  border-color: var(--strix-muted) !important;
+}
+/* The words before a field of the bookmark panel keep off it */
+#editBookmarkPanelContent label[control] {
+  margin-inline-end: 8px !important;
+}
+/* The headings of a panel are names */
+.panel-header > h1,
+.zen-site-data-section-header label {
+  font-family: var(--strix-font-serif) !important;
+  font-size: calc(var(--strix-font-size) + 5px) !important;
+  font-style: italic !important;
+  font-weight: 500 !important;
+  color: var(--strix-muted) !important;
+}
+/* The buttons at the head of a site's panel: controls with a hair line */
+.zen-raised-button::before {
+  background: var(--strix-well) !important;
+  border: 1px solid var(--strix-line) !important;
+  border-radius: var(--strix-radius-control) !important;
+}
+.zen-raised-button:hover::before {
+  background: var(--strix-well-hover) !important;
+  border-color: var(--strix-muted) !important;
+}
+
+/* What a site may do: a disc of thinned ink, and a full one with a dark symbol where it is allowed */
+:is(.permission-popup-permission-icon, .permission-popup-boost-icon) {
+  color: var(--strix-text) !important;
+}
+:is(.permission-popup-permission-icon, .permission-popup-boost-icon)::before {
+  background: var(--strix-well-selected) !important;
+  opacity: 1 !important;
+}
+.permission-popup-permission-item[state="allow"] .permission-popup-permission-icon,
+.permission-popup-boost-item[state="enabled"] .permission-popup-boost-icon {
+  color: var(--strix-background) !important;
+}
+.permission-popup-permission-item[state="allow"] .permission-popup-permission-icon::before,
+.permission-popup-boost-item[state="enabled"] .permission-popup-boost-icon::before {
+  background: var(--strix-text) !important;
+}
+.zen-permission-popup-permission-state-label,
+.zen-permission-popup-boost-state-label {
+  color: var(--strix-muted) !important;
+  font-size: calc(var(--strix-font-size) - 2px) !important;
+  opacity: 1 !important;
+}
+#appMenu-zoom-controls {
+  border-radius: 0 !important;
+}
+
+/* ---- Prompts: a page asks for something ---- */
+popupnotification,
+.popup-notification-description,
+.popup-notification-body {
+  font: 13px/18px var(--strix-font) !important;
+  font-size: var(--strix-font-size) !important;
+}
+.popup-notification-description {
+  font-weight: 600 !important;
+}
+
+/* ---- Hints ---- */
+tooltip {
+  appearance: none !important;
+  background: var(--strix-card) !important;
+  color: var(--strix-text) !important;
+  border: 1px solid var(--strix-border-strong) !important;
+  border-radius: var(--strix-radius-control) !important;
+  padding: 4px 8px !important;
+  font-family: var(--strix-font) !important;
+  font-size: calc(var(--strix-font-size) - 1px) !important;
+}
+
+/* ---- Dialogs ---- */
+.dialogBox {
+  background: var(--strix-surface) !important;
+  border: 1px solid var(--strix-line) !important;
+  border-radius: var(--strix-radius-plate) !important;
+  outline: none !important;
+  box-shadow: 0 14px 36px rgb(0 0 0 / 60%) !important;
+}
+[part="dialog-button"],
+.footer-button {
+  --button-background-color: transparent !important;
+  --button-background-color-hover: var(--strix-well-hover) !important;
+  --button-background-color-active: var(--strix-well-selected) !important;
+  --button-background-color-primary: var(--strix-accent) !important;
+  --button-background-color-primary-hover: var(--strix-accent-hover) !important;
+  --button-background-color-primary-active: var(--strix-accent-pressed) !important;
+  border-radius: var(--strix-radius-control) !important;
+  font-family: var(--strix-font) !important;
+  font-size: var(--strix-font-size) !important;
+  font-weight: 500 !important;
+}
+[part="dialog-button"]:not([default]) {
+  border: 1px solid var(--strix-line-strong) !important;
+}
+.zen-big-accent-button {
+  border-radius: var(--strix-radius-control) !important;
+  font-size: var(--strix-font-size) !important;
+  font-weight: 500 !important;
+  padding: 8px 12px !important;
+}
+.zen-big-accent-button.primary {
+  color: var(--strix-on-accent) !important;
+}
+
+/* ---- What Zen says in a corner, and what a page is told ---- */
+#zen-toast-container .zen-toast {
+  background: var(--strix-sheen), var(--strix-card) !important;
+  border: 1px solid var(--strix-line) !important;
+  border-radius: var(--strix-radius-menu) !important;
+  box-shadow: 0 8px 22px rgb(0 0 0 / 50%) !important;
+  color: var(--strix-text) !important;
+  font-size: var(--strix-font-size) !important;
+  font-weight: 500 !important;
+}
+#zen-toast-container .zen-toast .description {
+  color: var(--strix-muted) !important;
+  opacity: 1 !important;
+}
+#confirmation-hint {
+  --arrowpanel-background: var(--strix-card) !important;
+  --panel-background-color: var(--strix-card) !important;
+  --panel-text-color: var(--strix-text) !important;
+}
+notification-message {
+  --message-bar-text-color: var(--strix-text) !important;
+  background: var(--strix-sheen), var(--strix-card) !important;
+  border: 1px solid var(--strix-line) !important;
+  border-radius: var(--strix-radius-menu) !important;
+  font-family: var(--strix-font) !important;
+  font-size: var(--strix-font-size) !important;
+}

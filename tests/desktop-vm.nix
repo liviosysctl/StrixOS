@@ -440,7 +440,11 @@ pkgs.testers.runNixOSTest {
         machine.sleep(5)
         machine.screenshot("settings-themes")
         assert as_alice("qs -c ${id} ipc call settings repositories").strip() == "0"
-        as_alice("qs -c ${id} ipc call settings close")
+        # The row that was asked for is found on the page
+        alice_until("qs -c ${id} ipc call settings row | grep -qx repositories", timeout=300)
+        # Escape closes the window where there is no page to go back to
+        machine.send_key("esc")
+        alice_until("qs -c ${id} ipc call settings isOpen | grep -qx false", timeout=300)
 
     with subtest("the lock screen locks and takes the password"):
         as_alice("qs -c ${id} ipc call lock lock")

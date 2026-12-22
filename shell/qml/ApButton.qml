@@ -19,7 +19,9 @@ Item {
     /// "", "on", "off" or "now"
     property string lamp: ""
     /// The size of the word, in units
-    property real size: stamp ? 13 : 15
+    property real size: stamp ? 13 : 19
+    /// The one of several that is meant: the line stands under it from the start
+    property bool main: false
     /// The ink of the word, where it stands on something else than the slide
     property color ink: ApStyle.ink
     /// Faint until the pointer is near it or on it
@@ -30,7 +32,7 @@ Item {
     readonly property bool hot: hover.hovered && enabled
     readonly property bool pressable: text !== ""
 
-    implicitHeight: stamp ? ApStyle.px(22) : ApStyle.px(26)
+    implicitHeight: stamp ? ApStyle.px(22) : ApStyle.px(30)
     implicitWidth: row.width + ApStyle.px(4)
     opacity: !enabled ? 0.35 : quiet && !near && !hot ? 0.55 : 1
     Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
@@ -69,9 +71,9 @@ Item {
             text: root.text
             Behavior on color { ColorAnimation { duration: 120 } }
             Rectangle {
-                visible: !root.stamp && root.hot
+                visible: !root.stamp && (root.hot || root.main)
                 anchors { left: parent.left; right: parent.right; top: parent.baseline; topMargin: ApStyle.px(3) }
-                height: ApStyle.line
+                height: root.hot && root.main ? 2 * ApStyle.leader : ApStyle.leader
                 color: root.ink
             }
         }

@@ -17,8 +17,11 @@ Text {
     /// The colour of the first words, and of what is wrong
     property color tone: ApStyle.ink
     property color alarmTone: ApStyle.ink
-    property real leadSize: 24
-    property real size: 17
+    /// What follows stands on a line of its own, not after the first words
+    property bool apart: false
+    readonly property string next: apart ? "<br>" : "&nbsp; "
+    property real leadSize: 27
+    property real size: 20
     /// The longest line, in units: about 45 letters of the face that is read
     readonly property real measure: ApStyle.px(size * 20)
 
@@ -37,18 +40,23 @@ Text {
     wrapMode: Text.WordWrap
     color: ApStyle.inkSoft
     font.family: ApStyle.sans
-    font.pixelSize: Math.round(ApStyle.px(size))
+    font.pixelSize: Math.max(1, ApStyle.px(size))
     font.variableAxes: ApStyle.univers ? ({}) : ({ "wdth": ApStyle.plain })
     // About one and a quarter of the size, as the slides set their notes (the faces of the
     // game keep about one and a half)
     lineHeight: ApStyle.univers ? 0.86 : 1.1
     renderType: Text.NativeRendering
+    /// The first words stay on one line, unless they alone are longer than one
+    readonly property string leading: {
+        const s = plain(ApStyle.whole(lead)), wide = lead.length * Math.max(1, ApStyle.px(leadSize)) * 0.45
+        return wide > width - ApStyle.px(8) ? s.replace(/ (?=\S+$)/, "&nbsp;") : s.replace(/ /g, "&nbsp;")
+    }
     text: {
         const parts = after.split("\u0001")
         const said = note.said !== "" ? parts[0] : ""
         const alarm = note.alarm !== "" ? parts[parts.length - 1] : ""
-        return "<span style=\"font-size:" + Math.round(ApStyle.px(leadSize)) + "px; font-weight:700; font-style:italic; color:" + hex(tone) + "\">"
-            + plain(ApStyle.whole(lead)).replace(/ /g, "&nbsp;") + "</span>" + (said !== "" ? "&nbsp; " + plain(said) : "")
-            + (alarm !== "" ? (said !== "" ? " " : "&nbsp; ") + "<span style=\"font-weight:700; font-style:italic; color:" + hex(alarmTone) + "\">" + plain(alarm) + "</span>" : "")
+        return "<span style=\"font-size:" + Math.round(Math.max(1, ApStyle.px(leadSize))) + "px; font-weight:700; font-style:italic; color:" + hex(tone) + "\">"
+            + leading + "</span>" + (said !== "" ? next + plain(said) : "")
+            + (alarm !== "" ? (said !== "" ? " " : next) + "<span style=\"font-weight:700; font-style:italic; color:" + hex(alarmTone) + "\">" + plain(alarm) + "</span>" : "")
     }
 }

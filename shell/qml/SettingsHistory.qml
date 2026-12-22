@@ -1,23 +1,23 @@
-// Settings › History: what was changed in Settings, newest first and by day, in words (strix-history,
-// which notes every change of the files Settings writes). The newest change of each page can be
-// undone: its files come back as they were and the desktop reads them again; the undo is a change
-// of its own in the list. Older ones would take back what came after them, so they cannot.
+// Settings › History: what was changed in Settings, newest first and by day, in words. The newest
+// change of each page can be undone (SettingsChanges); the undo is a change of its own in the list.
 import QtQuick
-import Quickshell
-import Quickshell.Io
 import Strix
 
 SettingsPage {
     id: page
 
-    property bool active: false
-    property var list: []
-
+    /// Days shown at first; the button adds as many again
+    property int most: 5
     /// The changes by day: [{ day, entries }]
     readonly property var days: {
+        const today = new Date()
+        const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1)
         const out = []
-        for (const entry of page.list) {
-            const day = Qt.formatDate(new Date(entry.at * 1000), "dddd, d MMMM yyyy")
+        for (const entry of log.list || []) {
+            const at = new Date(entry.at * 1000)
+            const day = at.toDateString() === today.toDateString() ? "Today"
+                : at.toDateString() === yesterday.toDateString() ? "Yesterday"
+                : Qt.formatDate(at, at.getFullYear() === today.getFullYear() ? "dddd, d MMMM" : "d MMMM yyyy")
             let group = out.find(d => d.day === day)
             if (!group) { group = { day: day, entries: [] }; out.push(group) }
             group.entries.push(entry)
@@ -25,66 +25,39 @@ SettingsPage {
         return out
     }
 
-    Process {
-        id: read
-        command: ["strix-history", "list"]
-        stdout: StdioCollector {
-            onStreamFinished: { try { page.list = JSON.parse(text) } catch (e) { page.list = [] } }
+    status: page.days.length > 0 ? "The newest change of each page can be undone" : ""
+    onActiveChanged: if (active) page.most = 5
+
+    SettingsChanges { id: log; active: page.active }
+
+    SettingsGroup {
+        visible: log.list !== null && log.list.length === 0
+        SettingsEmpty {
+            iconName: "history"
+            title: "Nothing changed yet"
+            text: "What you change in Settings is listed here, and can be undone."
         }
     }
-    onActiveChanged: if (active) read.running = true
-
-    // A change made meanwhile, or an undo, shows at once
-    FileView {
-        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/strix/history/log.json"
-        watchChanges: true
-        printErrors: false
-        onFileChanged: if (page.active) read.running = true
-    }
-
-    SettingGroup {
-        title: "Changes"
-        aside: Pager { id: dayPages; count: page.days.length; per: 4 }
-        Label {
-            width: parent.width
-            wrapMode: Text.WordWrap
-            textStyle: "body"
-            color: Theme.textMuted
-            text: "What was changed in Settings. The newest change of each page can be undone."
-        }
-        Label {
-            visible: page.list.length === 0
-            textStyle: "body"
-            color: Theme.textFaint
-            text: "Nothing changed yet."
-        }
-        Repeater {
-            model: page.days.slice(dayPages.from, dayPages.to)
-            Column {
-                id: day
-                required property var modelData
-                width: parent.width
-                spacing: Theme.space1
-                Label { textStyle: "aside"; color: Theme.textMuted; text: day.modelData.day; topPadding: Theme.space3 }
-                Repeater {
-                    model: day.modelData.entries
-                    SettingRow {
-                        required property var modelData
-                        width: day.width
-                        title: modelData.page + ", " + Qt.formatTime(new Date(modelData.at * 1000), "HH:mm")
-                            + (modelData.undoes ? ", undone" : "")
-                        text: modelData.lines.join("\n")
-                        opacity: modelData.undone ? Theme.dimDisabled : 1
-                        Button {
-                            visible: modelData.canUndo
-                            variant: "quiet"
-                            iconName: "undo-2"
-                            text: "Undo"
-                            onClicked: Quickshell.execDetached(["strix-history", "undo", String(modelData.id)])
-                        }
-                    }
+    Repeater {
+        model: page.days.slice(0, page.most)
+        SettingsGroup {
+            id: day
+            required property var modelData
+            title: modelData.day
+            Repeater {
+                model: day.modelData.entries
+                SettingsChange {
+                    required property var modelData
+                    changes: log
+                    entry: modelData
+                    dated: true
                 }
             }
         }
+    }
+    Button {
+        visible: page.days.length > page.most
+        text: "Earlier days"
+        onClicked: page.most += 5
     }
 }

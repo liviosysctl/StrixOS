@@ -6,13 +6,15 @@
 //! Livio's pointer is never moved. Looking and pointing run at once; every other tool waits for
 //! Livio's yes, and the cursor shows what it is about while it waits and while it acts.
 
-use crate::config;
+use crate::{aperture, config};
 use serde_json::{Value, json};
 use std::{
     env, fs,
+    io::Read,
     path::PathBuf,
     process::{Command, Stdio},
-    time::{SystemTime, UNIX_EPOCH},
+    thread,
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 /// The tools that run without a yes: looking, pointing, arranging Aperture (Livio puts a tile
@@ -24,126 +26,16 @@ pub fn free(name: &str) -> bool {
     )
 }
 
-/// Where Aperture keeps its figures (shell/qml/ApModel.qml): { sheet, tiles: { id: {x, y, w, h} }, hidden }
-fn grid_file() -> PathBuf {
-    let base = env::var("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from(env::var("HOME").unwrap_or_default()).join(".config"));
-    base.join(config::id()).join("aperture-grid.json")
-}
-
-fn tile_ok(id: &str) -> bool {
-    matches!(id, "todos" | "today" | "system" | "facility" | "staff")
-        || id
-            .strip_prefix("board-")
-            .is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
-}
-
-fn tiles() -> Result<String, String> {
-    let grid: Value = fs::read_to_string(grid_file())
-        .ok()
-        .and_then(|t| serde_json::from_str(&t).ok())
-        .unwrap_or_else(|| json!({ "tiles": {}, "hidden": [] }));
-    Ok(json!({
-        "columns": 12,
-        "tiles": grid["tiles"],
-        "hidden": grid["hidden"],
-        "limits": {
-            "todos": "w 2-6, h 2-8", "today": "w 2-6, h 2-8", "system": "w 2-6, h 2-3",
-            "facility": "w 4-12, h 3-8", "staff": "w 3-12, h 2-6", "board-*": "w 2-8, h 2-8"
-        },
-        "note": "A tile without a place here stands where Aperture put it; open Aperture once to see all."
-    })
-    .to_string())
-}
-
-/// One tile moved, sized, hidden or shown; Aperture sees the file change and makes room
-fn arrange(input: &Value) -> Result<String, String> {
-    let id = input["tile"].as_str().unwrap_or("");
-    if !tile_ok(id) {
-        return Err(format!("no tile {id}"));
-    }
-    let path = grid_file();
-    let mut grid: Value = fs::read_to_string(&path)
-        .ok()
-        .and_then(|t| serde_json::from_str(&t).ok())
-        .unwrap_or_else(|| json!({ "tiles": {}, "hidden": [] }));
-    if !grid["tiles"].is_object() {
-        grid["tiles"] = json!({});
-    }
-    if !grid["hidden"].is_array() {
-        grid["hidden"] = json!([]);
-    }
-    let mut place = grid["tiles"][id].clone();
-    if !place.is_object() {
-        place = json!({ "x": 0, "y": 0, "w": 3, "h": 3 });
-    }
-    for (k, lo, hi) in [("x", 0, 11), ("y", 0, 99), ("w", 1, 12), ("h", 1, 12)] {
-        if let Some(v) = input[k].as_i64() {
-            place[k] = json!(v.clamp(lo, hi));
-        }
-    }
-    grid["tiles"][id] = place;
-    if let Some(hide) = input["hidden"].as_bool() {
-        let mut hidden: Vec<Value> = grid["hidden"].as_array().cloned().unwrap_or_default();
-        hidden.retain(|h| h != id);
-        if hide && !id.starts_with("board-") {
-            hidden.push(json!(id));
-        }
-        grid["hidden"] = Value::Array(hidden);
-    }
-    // Aperture applies it as if Livio had dragged it: this mark tells it which one
-    grid["moved"] = json!(id);
-    let text = serde_json::to_string_pretty(&grid).map_err(|e| e.to_string())? + "\n";
-    let tmp = path.with_extension("json.tmp");
-    fs::write(&tmp, text)
-        .and_then(|_| fs::rename(&tmp, &path))
-        .map_err(|e| format!("cannot write the grid: {e}"))?;
-    Ok("arranged".into())
-}
-
-/// Where the shell looks for what the stage of Aperture is to play (shell/qml/Aperture.qml)
-fn stage_file() -> Option<PathBuf> {
-    env::var("XDG_RUNTIME_DIR").ok().map(|d| {
-        PathBuf::from(d)
-            .join(config::id())
-            .join("aperture-stage.json")
-    })
-}
-
-/// What GLaDOS wants to show, as the scenes the director of the service picked for it
-/// (`cues`): the shell sees the file change and plays them (shell/qml/ApStage.qml). Every list
-/// has an id, so one that was played is not played again.
-fn show(input: &Value) -> Result<String, String> {
-    let path = stage_file().ok_or("no session to show it in")?;
-    show_to(&path, input)
-}
-
-fn show_to(path: &std::path::Path, input: &Value) -> Result<String, String> {
-    let cues = input["cues"]
-        .as_array()
-        .filter(|c| !c.is_empty())
-        .ok_or("nothing to show: no scenes")?;
-    let at = now_ms() as u64;
-    let body = json!({ "id": at.to_string(), "at": at, "cues": cues });
-    if let Some(dir) = path.parent() {
-        fs::create_dir_all(dir).map_err(|e| format!("cannot write the cues: {e}"))?;
-    }
-    // Written beside and moved over, so the shell never reads half a list
-    let tmp = path.with_extension("json.tmp");
-    fs::write(&tmp, body.to_string() + "\n")
-        .and_then(|_| fs::rename(&tmp, path))
-        .map_err(|e| format!("cannot write the cues: {e}"))?;
-    let scenes: Vec<&str> = cues.iter().filter_map(|c| c["scene"].as_str()).collect();
-    Ok(format!("showing on Aperture: {}", scenes.join(", ")))
-}
-
 /// Whether there is a desktop to act on
 pub fn present() -> bool {
     env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some()
 }
 
 fn cursor_file() -> Option<PathBuf> {
+    // A test must not move her cursor in the session it is run from
+    if cfg!(test) {
+        return None;
+    }
     env::var("XDG_RUNTIME_DIR").ok().map(|d| {
         PathBuf::from(d)
             .join(config::id())
@@ -158,22 +50,55 @@ fn now_ms() -> u128 {
         .unwrap_or(0)
 }
 
+/// How long Hyprland may take to answer, and wtype to type: one that hangs must not keep GLaDOS,
+/// and Livio's question, waiting for ever
+const HYPRLAND: Duration = Duration::from_secs(5);
+const TYPING: Duration = Duration::from_secs(20);
+
+/// Runs a program to its end and gives what it wrote; one that takes longer than `limit` is ended
+fn run_within(cmd: &mut Command, limit: Duration) -> Result<(bool, Vec<u8>), String> {
+    let name = cmd.get_program().to_string_lossy().into_owned();
+    let mut child = cmd
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("{name}: {e}"))?;
+    // Read beside the waiting: a long list of windows would fill the pipe and stop the program
+    let mut out = child.stdout.take().ok_or("no output to read")?;
+    let reader = thread::spawn(move || {
+        let mut said = vec![];
+        let _ = out.read_to_end(&mut said);
+        said
+    });
+    let until = Instant::now() + limit;
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                let said = reader.join().unwrap_or_default();
+                return Ok((status.success(), said));
+            }
+            Ok(None) if Instant::now() < until => thread::sleep(Duration::from_millis(10)),
+            Ok(None) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(format!("{name} did not answer"));
+            }
+            Err(e) => return Err(format!("{name}: {e}")),
+        }
+    }
+}
+
 fn hyprctl_json(what: &str) -> Value {
-    Command::new("hyprctl")
-        .args(["-j", what])
-        .output()
+    run_within(Command::new("hyprctl").args(["-j", what]), HYPRLAND)
         .ok()
-        .and_then(|o| serde_json::from_slice(&o.stdout).ok())
+        .and_then(|(_, said)| serde_json::from_slice(&said).ok())
         .unwrap_or(Value::Null)
 }
 
 fn dispatch(lua: &str) -> Result<String, String> {
-    let out = Command::new("hyprctl")
-        .args(["dispatch", lua])
-        .output()
-        .map_err(|e| format!("hyprctl: {e}"))?;
-    let said = String::from_utf8_lossy(&out.stdout).trim().to_string();
-    if out.status.success() && (said.is_empty() || said == "ok") {
+    let (ok, said) = run_within(Command::new("hyprctl").args(["dispatch", lua]), HYPRLAND)?;
+    let said = String::from_utf8_lossy(&said).trim().to_string();
+    if ok && (said.is_empty() || said == "ok") {
         Ok("done".into())
     } else {
         Err(format!("Hyprland: {said}"))
@@ -242,32 +167,28 @@ pub fn hide() {
     }
 }
 
-fn look() -> String {
-    let monitors: Vec<Value> = hyprctl_json("monitors")
-        .as_array()
-        .cloned()
-        .unwrap_or_default()
+fn look() -> Result<String, String> {
+    let all = |what: &str| hyprctl_json(what).as_array().cloned();
+    // Without this answer the list below would be empty, and GLaDOS would take it that nothing
+    // is open
+    let monitors: Vec<Value> = all("monitors")
+        .ok_or("Hyprland did not answer")?
         .iter()
         .map(|m| json!({ "name": m["name"], "x": m["x"], "y": m["y"], "width": m["width"], "height": m["height"], "focused": m["focused"], "workspace": m["activeWorkspace"]["id"] }))
         .collect();
     let active = hyprctl_json("activewindow")["address"].clone();
-    let windows: Vec<Value> = hyprctl_json("clients")
-        .as_array()
-        .cloned()
-        .unwrap_or_default()
+    let windows: Vec<Value> = all("clients")
+        .ok_or("Hyprland did not answer")?
         .iter()
         .filter(|c| c["mapped"] == true)
         .map(|c| json!({ "address": c["address"], "class": c["class"], "title": c["title"], "workspace": c["workspace"]["id"], "at": c["at"], "size": c["size"], "focused": c["address"] == active }))
         .collect();
-    json!({ "monitors": monitors, "windows": windows }).to_string()
+    Ok(json!({ "monitors": monitors, "windows": windows }).to_string())
 }
 
 fn wtype(args: &[String]) -> Result<String, String> {
-    let st = Command::new("wtype")
-        .args(args)
-        .status()
-        .map_err(|e| format!("wtype: {e}"))?;
-    if st.success() {
+    let (ok, _) = run_within(Command::new("wtype").args(args), TYPING)?;
+    if ok {
         Ok("done".into())
     } else {
         Err("wtype failed".into())
@@ -318,11 +239,11 @@ pub fn run(name: &str, input: &Value, label: &str) -> String {
         point(name, input, label, false);
     }
     let r: Result<String, String> = match name {
-        "desktop_look" => Ok(look()),
+        "desktop_look" => look(),
         "desktop_point" => Ok("pointed".into()),
-        "desktop_tiles" => tiles(),
-        "desktop_arrange" => arrange(input),
-        "desktop_show" => show(input),
+        "desktop_tiles" => aperture::tiles(),
+        "desktop_arrange" => aperture::arrange(input),
+        "desktop_show" => aperture::show(input),
         "desktop_open" => {
             let words: Vec<String> = input["command"]
                 .as_str()
@@ -340,7 +261,11 @@ pub fn run(name: &str, input: &Value, label: &str) -> String {
                     .stdout(Stdio::null())
                     .stderr(Stdio::null())
                     .spawn()
-                    .map(|_| "started".to_string())
+                    .map(|mut child| {
+                        // Waited for beside, else every program she opened stays as a zombie
+                        thread::spawn(move || child.wait());
+                        "started".to_string()
+                    })
                     .map_err(|e| format!("could not start: {e}"))
             }
         }
@@ -372,66 +297,38 @@ pub fn run(name: &str, input: &Value, label: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use super::*;
 
     #[test]
     fn keys() {
         assert_eq!(
-            super::keys_args("ctrl+shift+t").unwrap(),
+            keys_args("ctrl+shift+t").unwrap(),
             [
                 "-M", "ctrl", "-M", "shift", "-k", "t", "-m", "shift", "-m", "ctrl"
             ]
         );
-        assert_eq!(super::keys_args("Return").unwrap(), ["-k", "Return"]);
-        assert!(super::keys_args("ctrl+;rm").is_err());
-        assert!(super::keys_args("hyper+a").is_err());
-    }
-
-    #[test]
-    fn tiles() {
-        assert!(super::tile_ok("todos"));
-        assert!(super::tile_ok("board-12"));
-        assert!(!super::tile_ok("board-"));
-        assert!(!super::tile_ok("../x"));
-    }
-
-    #[test]
-    fn nothing_to_show_is_an_error() {
-        let path = std::env::temp_dir().join(format!("stage-none-{}.json", std::process::id()));
-        assert!(super::show_to(&path, &json!({ "show": "words only" })).is_err());
-        assert!(super::show_to(&path, &json!({ "cues": [] })).is_err());
-        assert!(!path.exists());
-        assert!(super::free("desktop_show"));
-    }
-
-    #[test]
-    fn the_cues_reach_the_file_the_shell_reads() {
-        let dir = std::env::temp_dir().join(format!("stage-{}", std::process::id()));
-        let path = dir.join("aperture-stage.json");
-        let input = json!({ "show": "tell him", "cues": [
-            { "scene": "say", "who": "glados", "text": "DEG-CI-01 is down." },
-            { "scene": "focus", "machine": "DEG-CI-01" },
-        ] });
-        assert_eq!(
-            super::show_to(&path, &input).unwrap(),
-            "showing on Aperture: say, focus"
-        );
-        let read: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-        assert_eq!(read["cues"], input["cues"]);
-        assert!(read["id"].as_str().is_some_and(|id| !id.is_empty()));
-        assert!(read["at"].as_u64().is_some());
-        assert!(!dir.join("aperture-stage.json.tmp").exists());
-        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(keys_args("Return").unwrap(), ["-k", "Return"]);
+        assert!(keys_args("ctrl+;rm").is_err());
+        assert!(keys_args("hyper+a").is_err());
     }
 
     #[test]
     fn addresses() {
-        assert_eq!(
-            super::address(&json!({ "window": "0x61ab" })).unwrap(),
-            "0x61ab"
-        );
-        assert!(super::address(&json!({ "window": "0x61\" })" })).is_err());
-        assert!(super::address(&json!({})).is_err());
+        assert_eq!(address(&json!({ "window": "0x61ab" })).unwrap(), "0x61ab");
+        assert!(address(&json!({ "window": "0x61\" })" })).is_err());
+        assert!(address(&json!({})).is_err());
+    }
+
+    #[test]
+    fn a_program_that_hangs_is_ended() {
+        let since = Instant::now();
+        let hung = run_within(Command::new("sleep").arg("30"), Duration::from_millis(100));
+        assert_eq!(hung.unwrap_err(), "sleep did not answer");
+        assert!(since.elapsed() < Duration::from_secs(5));
+        // More than a pipe holds comes through whole
+        let args = ["-c", "100000", "/dev/zero"];
+        let (ok, said) = run_within(Command::new("head").args(args), HYPRLAND).unwrap();
+        assert!(ok && said.len() == 100_000);
+        assert!(run_within(&mut Command::new("no-such-program"), HYPRLAND).is_err());
     }
 }

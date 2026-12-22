@@ -1,6 +1,6 @@
-// Settings › Sound: where the sound goes and where it comes from, with the volume of each, and the
-// sounds of the desktop (Sounds). PipeWire through Quickshell.Services.Pipewire; the choice is
-// PipeWire's default device.
+// Settings › Sound: where the sound goes and where it comes from, each device with its volume and
+// how loud it is right now, the apps that play, and the sounds of the desktop itself (Sounds).
+// PipeWire through Quickshell.Services.Pipewire; the choice is PipeWire's default device.
 import QtQuick
 import Quickshell.Services.Pipewire
 import Strix
@@ -8,136 +8,103 @@ import Strix
 SettingsPage {
     id: page
 
-    /// The head of the page: the volume of the output in use
     readonly property var sink: Pipewire.defaultAudioSink
-    readonly property bool heard: !!(page.sink && page.sink.audio)
-    readonly property string reading: !page.heard ? "None" : page.sink.audio.muted ? "Muted" : String(Math.round(page.sink.audio.volume * 100))
-    readonly property string unit: page.heard && !page.sink.audio.muted ? "%" : ""
-    readonly property string caption: page.heard ? (page.sink.description || page.sink.nickname || page.sink.name) : "No output"
-
     readonly property var devices: Pipewire.nodes.values.filter(n => n.audio && !n.isStream)
     readonly property var outputs: page.devices.filter(n => n.isSink)
     readonly property var inputs: page.devices.filter(n => !n.isSink)
-
     PwObjectTracker { objects: page.devices }
+    // What plays into the output right now, app by app
+    PwNodeLinkTracker { id: playing; node: page.sink }
+    readonly property var apps: playing.linkGroups.map(g => g.source).filter(n => n && n.isStream)
+    PwObjectTracker { objects: page.apps }
 
-    // A device: its whole name and whether it is in use on the first line, its volume over the
-    // full width under it, so a long name is never cut for the slider
-    component Device: Item {
-        id: device
-        required property var node
-        required property bool chosen
-        property bool output: true
-        /// Set by the group: the last row draws no line under it
-        property bool last: false
-        readonly property real level: node.audio ? node.audio.volume : 0
-        readonly property bool muted: !!(node.audio && node.audio.muted)
-        width: parent.width
-        implicitHeight: Math.ceil((lines.implicitHeight + 2 * Theme.space3) / Theme.space1) * Theme.space1
+    function called(node) { return node.description || node.nickname || node.name }
+    status: page.sink && page.sink.audio
+        ? page.called(page.sink) + (page.sink.audio.muted ? ", muted" : ", " + Math.round(page.sink.audio.volume * 100) + "%") : "No speakers or headphones"
 
-        Column {
-            id: lines
-            y: Theme.space3
-            width: parent.width
-            spacing: Theme.space2
-            Item {
-                width: parent.width
-                height: Math.max(words.implicitHeight, use.height)
-                Column {
-                    id: words
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - (use.visible ? use.width + Theme.space3 : 0)
-                    Label { width: parent.width; text: device.node.description || device.node.nickname || device.node.name; textStyle: "label"; elide: Text.ElideRight }
-                    Label { width: parent.width; visible: device.chosen; text: device.output ? "The sound plays here" : "Listened to"; textStyle: "caption"; color: Theme.accentText }
-                }
-                Button {
-                    id: use
-                    visible: !device.chosen
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "Use"
-                    onClicked: {
-                        if (device.output) Pipewire.preferredDefaultAudioSink = device.node
-                        else Pipewire.preferredDefaultAudioSource = device.node
-                    }
-                }
-            }
-            Row {
-                width: parent.width
-                spacing: Theme.space3
-                IconButton {
-                    id: mute
-                    anchors.verticalCenter: parent.verticalCenter
-                    iconName: device.muted ? "x" : "volume-2"
-                    onClicked: if (device.node.audio) device.node.audio.muted = !device.node.audio.muted
-                }
-                Slider {
-                    anchors.verticalCenter: parent.verticalCenter
-                    // The slider shows its value itself
-                    width: parent.width - mute.width - parent.spacing
-                    from: 0
-                    to: 1
-                    value: device.level
-                    onMoved: if (device.node.audio) device.node.audio.volume = value
-                }
-            }
-        }
-
-        Rectangle {
-            visible: !device.last
-            anchors.bottom: parent.bottom
-            width: parent.width
-            height: Theme.lineHair
-            color: Theme.border
-        }
-    }
-
-    SettingGroup {
+    SettingsGroup {
         title: "Output"
-        Label { visible: page.outputs.length === 0; textStyle: "body"; color: Theme.textFaint; text: "No speakers or headphones found." }
         Repeater {
             model: page.outputs
-            Device { required property var modelData; node: modelData; chosen: Pipewire.defaultAudioSink === modelData }
+            SettingsDevice {
+                required property var modelData
+                row: chosen ? "output" : ""
+                node: modelData
+                chosen: page.sink === modelData
+                active: page.active
+                onPressed: Pipewire.preferredDefaultAudioSink = modelData
+            }
+        }
+        SettingsEmpty {
+            visible: page.outputs.length === 0
+            iconName: "volume-x"
+            standsFor: ["output"]
+            title: "No speakers or headphones"
+            text: "Plug some in, or connect them on the page Bluetooth."
+            action: "Open Bluetooth"
+            onTriggered: page.settings.go("bluetooth", "")
         }
     }
 
-    SettingGroup {
-        title: "Input"
-        Label { visible: page.inputs.length === 0; textStyle: "body"; color: Theme.textFaint; text: "No microphone found." }
+    SettingsGroup {
+        title: "Microphone"
         Repeater {
             model: page.inputs
-            Device { required property var modelData; node: modelData; chosen: Pipewire.defaultAudioSource === modelData; output: false }
+            SettingsDevice {
+                required property var modelData
+                row: chosen ? "input" : ""
+                node: modelData
+                chosen: Pipewire.defaultAudioSource === modelData
+                active: page.active
+                microphone: true
+                onPressed: Pipewire.preferredDefaultAudioSource = modelData
+            }
+        }
+        SettingsEmpty {
+            visible: page.inputs.length === 0
+            iconName: "mic"
+            standsFor: ["input"]
+            title: "No microphone"
+            text: "Plug one in and it shows up here."
         }
     }
 
-    SettingGroup {
-        title: "The desktop"
-        SettingRow {
-            width: parent.width
-            last: ApVoice.program === ""
+    SettingsGroup {
+        title: "Playing now"
+        visible: page.apps.length > 0
+        Repeater {
+            model: page.apps
+            SettingsRow {
+                required property var modelData
+                iconName: "music"
+                title: modelData.properties && modelData.properties["application.name"] || page.called(modelData)
+                SettingsVolume { width: 240; node: modelData }
+            }
+        }
+    }
+
+    SettingsGroup {
+        title: "Desktop"
+        SettingsSwitch {
+            row: "desktop"
             title: "Sounds of the desktop"
-            text: "Soft, short sounds for locking, messages, the volume, switches, panels and devices, in the key of the god"
-            Switch {
-                checked: Desktop.sounds
-                onToggled: {
-                    Desktop.set("sounds", checked)
-                    if (checked) Sounds.play("notify")
-                }
+            text: "Short, soft sounds for messages, locking, switches and devices"
+            checked: Desktop.sounds
+            onToggled: on => {
+                Desktop.set("sounds", on)
+                if (on) Sounds.play("notify")
             }
         }
         // Only where the machine has the voice (desktop.voice, packages/say)
-        SettingRow {
+        SettingsSwitch {
             visible: ApVoice.program !== ""
-            width: parent.width
-            last: true
+            row: "voice"
             title: "Voice of Aperture"
-            text: "What GLaDOS and the staff announce is read aloud after a gong, by a voice made on this machine"
-            Switch {
-                checked: Desktop.voice
-                onToggled: {
-                    Desktop.set("voice", checked)
-                    if (checked) ApStage.play([{ scene: "say", who: "glados", text: "The voice is on." }])
-                }
+            text: "GLaDOS and the staff say aloud what they announce"
+            checked: Desktop.voice
+            onToggled: on => {
+                Desktop.set("voice", on)
+                if (on) ApStage.play([{ scene: "say", who: "glados", text: "The voice is on." }])
             }
         }
     }

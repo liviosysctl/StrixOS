@@ -4,8 +4,10 @@
 // its room: white when it runs, orange when it is down, pale when nothing watches it, a ghost
 // when it is only planned; how busy it is rises in its side. The box under the pointer says
 // what it is. `marks` says where on the drawing the notes of the slide point to.
+// The picture itself is ApScene3D, or drawn in lines (ApHouseDrawing); here are the plan of the
+// house, what is said over it, and the leaders of the slide's notes to it (ApLeaders).
 import QtQuick
-import QtQuick.Effects
+import QtQuick.Shapes
 import "ApGrid.js" as Grid
 
 Item {
@@ -31,66 +33,46 @@ Item {
             : Grid.label(scene.grid, from, w, h, scene.taken.concat(keep, more || []), scene.bounds, { rise: ApStyle.px(40) })
         return Qt.rect(at.x - scene.x, at.y - scene.y, at.width, at.height)
     }
-    /// A place for a note straight over a point of the drawing, above the building, clear of it,
-    /// of the notes of the slide and of `more`, with the point under its words, so that its
-    /// leader drops straight from under them; or, with `under`, straight below the building, the
-    /// leader rising to the point. Null where there is none.
-    function over(p, w, h, more, under) {
-        if (!scene.arrangement || !scene.grid || scene.plan.rooms.length === 0) return null
-        // The building as the box it stands in, from under its floor to the tops of its walls
-        const corners = []
-        for (const u of [0, scene.plan.maxU]) for (const v of [0, scene.plan.maxV]) for (const z of [-scene.baseH, scene.wallH]) {
-            const c = scene.at(u, v, z)
-            corners.push({ x: scene.x + c.x, y: scene.y + c.y })
-        }
-        const house = Grid.hull(corners)
-        const all = scene.taken.concat(more || [])
-        const gap = ApStyle.px(14), b = scene.bounds
-        // The leader drops from under its words, anywhere between their first and their last
-        const xs = []
-        for (let f = 0; f <= 1; f += 0.25) xs.push(scene.x + p.x - ApStyle.px(10) - f * (w - ApStyle.px(20)))
-        xs.splice(0, xs.length, ...xs.filter(x => x >= b.x && x + w <= b.x + b.width))
-        // The lowest place that is free, nearest to the point
-        const step = ApStyle.px(6) * (under ? 1 : -1)
-        for (let y = scene.y + p.y + (under ? ApStyle.px(30) : -h - ApStyle.px(30)); y >= b.y && y + h <= b.y + b.height; y += step)
-            for (const x of xs) {
-                const r = { x: x, y: y, width: w, height: h }
-                const box = [{ x: x - gap, y: y - gap }, { x: x + w + gap, y: y - gap }, { x: x + w + gap, y: y + h + gap }, { x: x - gap, y: y + h + gap }]
-                if (Grid.convexMeet(box, house) || all.some(t => Grid.meets(t, r, gap))) continue
-                return Qt.rect(x - scene.x, y - scene.y, w, h)
-            }
-        return null
-    }
     /// The notes at machines as they stand now, in the slide's coordinates, for the sheet's log
     readonly property var notes: {
-        const out = []
-        if (mark.visible && mark.box) out.push({ name: "callout", r: Qt.rect(scene.x + plateOf.spot.x, scene.y + plateOf.spot.y, plateOf.spot.width, plateOf.spot.height) })
+        const out = [], here = r => Qt.rect(scene.x + r.x, scene.y + r.y, r.width, r.height)
+        if (mark.shows) out.push({ name: "callout", r: here(mark.spot) })
         for (let i = 0; i < faults.count; i++) {
             const f = faults.itemAt(i)
-            if (f && f.opacity > 0.5) out.push({ name: "fault:" + f.name, r: Qt.rect(scene.x + f.spot.x, scene.y + f.spot.y, f.spot.width, f.spot.height) })
+            if (f && f.opacity > 0.5) out.push({ name: "fault:" + f.name, r: here(f.spot) })
         }
         return out
     }
     property color theme: ApStyle.theme
 
     readonly property var order: ["management", "core", "development", "aperture", "monitoring", "media", "dmz", "clients"]
-    function short(a) { return ((a.data && a.data.name) || a.title || "").replace(/^DEG-/, "") }
+    function nameOf(a) { return (a.data && a.data.name) || a.title || "" }
+    /// What it is known by from one list of the data to the next
+    function keyOf(a, i) { return String(a.id !== undefined && a.id !== null ? a.id : nameOf(a) || i) }
+    function short(a) { return nameOf(a).replace(/^DEG-/, "") }
     function state(a) {
         if (a.status === "planned") return "planned"
         if (!a.monitoring) return "blind"
         return a.monitoring.status === "up" ? "up" : a.monitoring.status === "down" ? "down" : "blind"
     }
+
+    // The data brings a new list of new objects every time, though mostly only a reading in it is
+    // another one. So what the house looks like hangs on `roster` alone: which machines there are
+    // and in which network, as text, which is the same as long as they are. From it come the
+    // rooms, the arrangement, the plan and the places (`seats`); the readings are laid over the
+    // places in `boxes`, and nothing that takes long hangs on those.
+    readonly property string roster: JSON.stringify(scene.ap.assets.map((a, i) => [keyOf(a, i), nameOf(a), (a.data && a.data.vlan) || "other"]))
+    /// The machines by their networks: [{ net, list: [{ id, name, short }] }]
     readonly property var groups: {
         const by = {}
-        for (const a of scene.ap.assets) {
-            const net = (a.data && a.data.vlan) || "other"
+        for (const [id, name, net] of JSON.parse(scene.roster)) {
             if (!by[net]) by[net] = []
-            by[net].push(a)
+            by[net].push({ id: id, name: name, short: name.replace(/^DEG-/, "") })
         }
         return Object.keys(by).sort((a, b) => {
             const ia = scene.order.indexOf(a), ib = scene.order.indexOf(b)
             return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b)
-        }).map(net => ({ net: net, list: by[net].slice().sort((a, b) => scene.short(a).localeCompare(scene.short(b))) }))
+        }).map(net => ({ net: net, list: by[net].slice().sort((a, b) => a.short.localeCompare(b.short)) }))
     }
 
     // The measures of the building, in sides of a box
@@ -99,11 +81,18 @@ Item {
     readonly property real deep: 1 + 2 * pad
     readonly property real wallH: 1.7
     readonly property real baseH: 0.45
-    readonly property real street: 1.5
+    readonly property real street: 1.8
+    /// Between two rooms the wall keeps its height only as far as this from the back and is cut
+    /// down to `cutH` before it (by whole tiles): the last machine of a room stands behind it
+    readonly property real cutAt: 0.8
+    readonly property real cutH: 0.425
     /// The room before the house for the conveyor, where the picture is in three dimensions
-    readonly property real belt: solid ? 1.2 : 0
-    /// How wide the test chamber is, where the portals play (ApPortalScene3D)
+    readonly property real belt: flat ? 0 : 1.2
+    /// How wide the test chamber is, where the portals play (ApPortalScene3D), and how much floor
+    /// the room before it has besides: its wall is as high as its round door, and would hide
+    /// the machine behind it
     readonly property real chamberW: 3.6
+    readonly property real aside: 0.9
     /// The test chamber, as a room of the plan ({ u, v, w }), or null
     readonly property var chamber: plan.rooms.find(r => r.chamber) || null
     /// The QML file of the turret's figure, or nothing (ApScene3D sets its size on the belt)
@@ -122,13 +111,15 @@ Item {
     property bool live: true
     /// Something is carried over the picture: it does not answer the pointer meanwhile
     property bool quiet: false
-    onQuietChanged: if (quiet) scene.pointed = null
+    onQuietChanged: if (quiet) scene.pointed = ""
     /// Where the leaders of the notes begin: [{ kind, x, y }], in the coordinates of the slide
     /// (of what this stands in). Each runs level out of its note and then straight to the
     /// place `marks` names for its kind, and ends there. A note far from its place gets none.
     property var leaders: []
-    /// The turret rides past now
+    /// The turret rides past now (as soon as the picture in three dimensions is there: ApBelt3D)
     signal rideNow()
+    property bool rideWanted: false
+    onRideNow: if (!solid) rideWanted = true
     /// The turret has fallen into the hatch at the end of the belt, and the hatch shuts
     signal dropped()
     /// Something in the test chamber or at a machine is heard: shoot (the portal gun fires), open
@@ -141,21 +132,19 @@ Item {
     /// The picture in three dimensions (ApScene3D), where Qt Quick 3D is there; else the
     /// building is drawn here, in lines
     readonly property bool solid: three.status === Loader.Ready
-    /// The building in three dimensions is not only loaded but drawn: its first frames take a
-    /// moment after loading, and the ghost stays until then
-    property bool shown: false
-    onSolidChanged: if (solid) firstFrames.restart(); else { firstFrames.stop(); shown = false }
-    Timer { id: firstFrames; interval: 450; onTriggered: scene.shown = true }
+    /// The building in three dimensions is not only loaded but whole and drawn: it comes together
+    /// over some frames, and the ghost stays until then
+    readonly property bool shown: solid && three.item.whole
     // How a point of the building falls on the picture: a unit to the right and down the
     // picture for each unit along u, along v and up. The picture in three dimensions is seen
     // at the true angle of the isometric view, the drawing at the flatter one of 2 to 1.
-    readonly property var fall: solid ? solidFall : flatFall
+    readonly property var fall: flat ? flatFall : solidFall
 
     /// The most boxes in one room: a net with more takes several rooms, side by side
     readonly property int most: 8
     /// The measures of the building for ApGrid.rooms
     readonly property var measures: ({ gap: scene.gap, pad: scene.pad, deep: scene.deep, wallH: scene.wallH, baseH: scene.baseH,
-        street: scene.street, belt: scene.belt, chamberW: scene.chamberW })
+        street: scene.street, belt: scene.belt, chamberW: scene.chamberW + scene.aside })
     /// The rooms of the house in order: a room per network, more where a network has more than
     /// `most` machines
     readonly property var parts: {
@@ -175,10 +164,19 @@ Item {
     readonly property var buildings: {
         if (scene.parts.length === 0) return []
         const all = scene.parts.concat(scene.flat ? [] : [{ net: "test chamber", list: [], chamber: true }])
-        const m = Object.assign({}, scene.measures, { belt: scene.flat ? 0 : 1.2 })
         const out = []
-        for (let rows = Math.min(2, all.length); rows <= Math.min(4, all.length); rows++) out.push(Grid.rooms(all, m, rows, scene.flat ? scene.flatFall : scene.solidFall))
+        for (let rows = Math.min(2, all.length); rows <= Math.min(4, all.length); rows++) out.push(scene.lay(all, rows))
         return out
+    }
+    /// The rooms in so many rows (ApGrid.rooms), and in front of the test chamber's wall some of
+    /// its width as floor of the room before it
+    function lay(all, rows) {
+        const a = Grid.rooms(all, scene.measures, rows, scene.fall)
+        const i = a.rooms.findIndex(r => r.chamber)
+        if (i < 0) return a
+        a.rooms[i].w = scene.chamberW
+        if (i > 0 && a.rooms[i - 1].row === a.rooms[i].row) { a.rooms[i - 1].w += scene.aside; a.rooms[i].u += scene.aside }
+        return a
     }
     readonly property var solidFall: ({ ux: 0.7071, uy: 0.4082, zy: 0.8165 })
     readonly property var flatFall: ({ ux: 0.866, uy: 0.5, zy: 1 })
@@ -189,8 +187,8 @@ Item {
     /// three dimensions has it. It changes only with the rooms and their rows, not with the size
     readonly property var arrangement: {
         if (scene.parts.length === 0) return null
-        const all = scene.parts.concat(scene.solid ? [{ net: "test chamber", list: [], chamber: true }] : [])
-        const lay = rows => Grid.rooms(all, scene.measures, rows, scene.fall)
+        const all = scene.parts.concat(scene.flat ? [] : [{ net: "test chamber", list: [], chamber: true }])
+        const lay = rows => scene.lay(all, rows)
         if (scene.rows > 0) return lay(Math.min(scene.rows, all.length))
         // Unasked: two rows as long as that is enough; with more machines the house gets
         // another row where that keeps the boxes clearly larger
@@ -210,17 +208,18 @@ Item {
         const f = scene.fitIn(scene.width, scene.height)
         return { rooms: a.rooms, k: f.k, ox: f.ox, oy: f.oy, maxU: a.maxU, maxV: a.maxV, rows: a.rows }
     }
-    /// The box of a machine by its name (DEG-CI-01, CI-01 or what stands on it), or null
-    function find(machine) {
-        const want = String(machine || "").toUpperCase()
-        return scene.boxes.find(b => {
-            const n = ((b.asset.data && b.asset.data.name) || b.asset.title || "").toUpperCase()
-            return n === want || n === "DEG-" + want || scene.short(b.asset).toUpperCase() === want
-        }) || null
+    /// Whether a machine (a seat, a box) goes by that name: DEG-CI-01, CI-01 or what stands on it
+    function called(b, machine) {
+        const want = String(machine || "").toUpperCase(), n = b.name.toUpperCase()
+        return want !== "" && (n === want || n === "DEG-" + want || b.short.toUpperCase() === want)
     }
+    /// The box of a machine by its name, or null: where it stands and how it is
+    function find(machine) { return scene.boxes.find(b => scene.called(b, machine)) || null }
+    /// Where a machine stands, by its name, or null: this does not change with its readings
+    function seatOf(machine) { return scene.seats.find(b => scene.called(b, machine)) || null }
     /// Where the top of that machine is in this picture, or null: for who points at it
     function spot(machine) {
-        const b = scene.find(machine)
+        const b = scene.seatOf(machine)
         return b ? scene.at(b.u + 0.5, b.v + 0.5, 0.75) : null
     }
     /// Where the conveyor begins
@@ -234,78 +233,116 @@ Item {
         const a = (width / 2 - plan.ox) / (fall.ux * plan.k), b = (height / 2 - plan.oy) / (fall.uy * plan.k)
         return Qt.point((a + b) / 2, (b - a) / 2)
     }
-    /// Every box: the machine, where it stands and the middle of its top
-    readonly property var boxes: {
+    /// The building as the box it stands in, from under its floor to the tops of its walls: its
+    /// outline in this picture
+    readonly property var ground: {
+        const corners = []
+        if (plan.rooms.length > 0)
+            for (const u of [0, plan.maxU]) for (const v of [0, plan.maxV]) for (const z of [-baseH, wallH]) { const c = scene.at(u, v, z); corners.push({ x: c.x, y: c.y }) }
+        return Grid.hull(corners)
+    }
+    /// The place of every machine, the middle of its top, and the corners of it where a leader
+    /// ends beside its name, not on it (`side` for one that comes from the right or below,
+    /// `back` for one from above): { id, name, short, u, v, room, top, side, back }
+    readonly property var seats: {
         const out = []
-        for (const r of plan.rooms)
-            r.list.forEach((a, i) => {
-                const u = r.u + scene.pad + i * (1 + scene.gap), v = r.v + scene.pad
-                out.push({ asset: a, u: u, v: v, top: scene.at(u + 0.5, v + 0.5, 1), state: scene.state(a) })
-            })
+        plan.rooms.forEach((r, n) => r.list.forEach((m, i) => {
+            const u = r.u + scene.pad + i * (1 + scene.gap), v = r.v + scene.pad
+            out.push({ id: m.id, name: m.name, short: m.short, u: u, v: v, room: n, top: scene.at(u + 0.5, v + 0.5, 1), side: scene.at(u + 0.88, v + 0.12, 1), back: scene.at(u + 0.1, v + 0.1, 1) })
+        }))
         return out
     }
-    /// Where the notes of the slide point to
+    /// Every box: the machine as the data has it now, on its place
+    readonly property var boxes: {
+        const by = {}
+        scene.ap.assets.forEach((a, i) => by[keyOf(a, i)] = a)
+        return seats.filter(p => by[p.id]).map(p => Object.assign({ asset: by[p.id], state: scene.state(by[p.id]) }, p))
+    }
+    /// The machine the slide already tells of over the building (the core that brings its alert,
+    /// ApHanger): it does not say so itself then
+    property string told: ""
+    /// The machines that are down, the first three: each says so itself on the slide
+    readonly property var faulty: boxes.filter(b => b.state === "down").slice(0, 3)
+    /// Where an upright leader ends at a machine: from above at the back of its top, or on the lamp
+    /// over it where it is down; from below at its foot, so that it does not run over its face
+    function tipOf(seat, down, above) {
+        return !seat ? Qt.point(0, 0) : !above ? scene.at(seat.u + 0.96, seat.v + 0.96, 0)
+            : down && !flat ? scene.at(seat.u + 0.5, seat.v + 0.5, 1.56) : seat.back
+    }
+    /// Where the machine stands that the stage speaks of, while it does
+    readonly property var marked: ApStage.focus && !quiet ? seatOf(ApStage.focus.machine) : null
+
+    /// Where the staff walks: one employee to a room, in the street before it, between `a` and `b`
+    /// along it. Each keeps to its own room's length, far enough from the next one's that the two
+    /// never stand one before the other, and those along the conveyor turn back well before its
+    /// end, so that nobody stands in front of what goes over the roller into the hatch
+    readonly property var lanes: !arrangement ? [] : arrangement.rooms.filter(r => !r.chamber).map((r, i) => {
+        const front = r.row === arrangement.rows - 1
+        const lo = front && r.u < 1 && !flat ? r.u + 1.4 : r.u + 0.6
+        const hi = Math.max(lo + 0.2, Math.min(r.u + r.w - 1, front ? arrangement.maxU - 2.75 : Infinity))
+        const way = Math.min(hi - lo, 0.8 + (i % 3) * 0.7), from = lo + (hi - lo - way) * ((i * 7) % 3) / 2
+        // In the back rows on the edge of their room: the walls of the row before hide the street
+        const z = r.v + deep + (front ? 0.36 + 0.14 * (i % 2) : 0.1 * (i % 2) - 0.05)
+        return { room: r, z: z, a: i % 2 ? from + way : from, b: i % 2 ? from : from + way }
+    })
+    /// The rooms with a machine that is down, as text: who works there has gone in to it
+    readonly property string alarmed: JSON.stringify([...new Set(boxes.filter(b => b.state === "down").map(b => b.room))])
+
+    /// Where the machine stands that the newest message of the staff is about, or null
+    readonly property var toldOf: {
+        const list = (scene.ap.staff || []).slice().sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+        const words = list.length > 0 ? String(list[0].text || "").toUpperCase().match(/[A-Z0-9]+(-[A-Z0-9]+)+/g) || [] : []
+        for (const w of words) { const b = scene.seatOf(w); if (b) return b }
+        return null
+    }
+    /// Where the notes of the slide point to: a place each, or several of which the nearest counts
     readonly property var marks: {
-        if (plan.rooms.length === 0 || boxes.length === 0) return ({})
-        const mine = boxes.find(b => scene.machine !== "" && ("DEG-" + scene.short(b.asset)).toUpperCase() === scene.machine.toUpperCase()) || boxes[boxes.length - 1]
-        const cores = plan.rooms.find(r => r.net === "aperture") || plan.rooms[0]
+        if (plan.rooms.length === 0 || seats.length === 0) return ({})
+        const mine = seatOf(scene.machine) || seats[seats.length - 1]
         const first = plan.rooms[0]
-        // The staff note points at an employee along the conveyor, where they stand about
-        // before their room (ApScene3D): the one nearest to the note
-        const workers = plan.rooms.map((r, i) => ({ r: r, i: i })).filter(o => !o.r.chamber && o.r.row === plan.rows - 1)
-            .map(o => scene.at(o.r.u + o.r.w * (0.3 + 0.4 * ((o.i * 7) % 3) / 2), o.r.v + scene.deep + 0.45 + 0.3 * (o.i % 2), 0.75))
+        const wrong = seatOf(scene.told)
         return {
-            system: mine.top,
+            alert: wrong ? scene.tipOf(wrong, true, true) : undefined,
+            system: mine.side,
             facility: scene.at(first.u + first.w * 0.3, first.v, scene.wallH),
-            staff: workers.length > 0 ? workers : scene.at(cores.u + cores.w / 2, cores.v + scene.deep, 0)
+            // The machine the newest message tells of; one that tells of none has no leader
+            staff: toldOf ? toldOf.side : undefined
         }
     }
+    /// What the leaders should not run over: the tops of the boxes and the names on the walls, as
+    /// outlines
+    readonly property var written: seats.map(b => [scene.at(b.u, b.v, 1), scene.at(b.u + 1, b.v, 1), scene.at(b.u + 1, b.v + 1, 1), scene.at(b.u, b.v + 1, 1)])
+        .concat(plan.rooms.map(r => {
+            const h = r.chamber ? 1.47 : 1.075, u0 = r.u + 0.2, u1 = u0 + Math.min(2.8, 0.25 * r.net.length)
+            return [scene.at(u0, r.v, h + 0.22), scene.at(u1, r.v, h + 0.22), scene.at(u1, r.v, h - 0.22), scene.at(u0, r.v, h - 0.22)]
+        }))
 
-    property var pointed: null
-
-    // A leader from a point to a note in two pieces, up or down and then across, solid or dotted:
-    // thin and in the slate of the ink, as the slides draw theirs
-    component Leader: Item {
-        id: lead
-        property point from
-        property rect to
-        property color color: ApStyle.rule
-        property bool dotted: false
-        readonly property var path: Grid.leader({ x: from.x, y: from.y }, { x: to.x, y: to.y, width: to.width, height: to.height })
-        readonly property real dot: Math.max(1, Math.round(2 * ApStyle.u))
-        Repeater {
-            model: lead.dotted ? 0 : 2
-            Rectangle {
-                required property int index
-                readonly property var a: index === 0 ? lead.from : lead.path.corner
-                readonly property var b: index === 0 ? lead.path.corner : lead.path.end
-                x: Math.min(a.x, b.x) - (a.x === b.x ? width / 2 : 0)
-                y: Math.min(a.y, b.y) - (a.y === b.y ? height / 2 : 0)
-                width: a.x === b.x ? ApStyle.leader : Math.abs(b.x - a.x)
-                height: a.y === b.y ? ApStyle.leader : Math.abs(b.y - a.y)
-                antialiasing: true
-                color: lead.color
-            }
-        }
-        // Dotted: a dot every three of its widths along both pieces
-        readonly property real up: Math.abs(path.corner.y - from.y)
-        readonly property real across: Math.abs(path.end.x - path.corner.x)
-        Repeater {
-            model: lead.dotted ? Math.floor((lead.up + lead.across) / (3 * lead.dot)) : 0
-            Rectangle {
-                required property int index
-                readonly property real at: index * 3 * lead.dot
-                readonly property bool first: at < lead.up
-                x: (first ? lead.from.x : lead.path.corner.x + Math.sign(lead.path.end.x - lead.path.corner.x) * (at - lead.up)) - width / 2
-                y: (first ? lead.from.y + Math.sign(lead.path.corner.y - lead.from.y) * at : lead.path.corner.y) - height / 2
-                width: lead.dot; height: lead.dot
-                color: lead.color
-            }
-        }
+    /// The machine under the pointer, by its name, and the one whose panel is open (ApPanel)
+    property string pointed: ""
+    property string chosen: ""
+    /// A machine has a panel of its own where it is an instance of Incus: it lights up under the
+    /// pointer (ApMachines3D), and a click opens it
+    function opens(name) {
+        const b = ApInstances.there && name !== "" ? scene.boxes.find(o => o.name === name) : null
+        return !!b && b.state !== "planned" && String(b.asset.data && b.asset.data.target || "").startsWith("incus-")
     }
-    onPlanChanged: canvas.requestPaint()
-    onThemeChanged: canvas.requestPaint()
-    onPointedChanged: canvas.requestPaint()
+    /// Machines that are on their way through the floor just now, by their names (ApMachines3D):
+    /// there is nothing to light up then
+    property var fallen: ({})
+    /// The machine at a place of this picture, by its name, or nothing
+    function hit(x, y) {
+        let best = "", near = scene.plan.k * 0.75
+        for (const b of scene.seats) {
+            const d = Math.hypot(b.top.x - x, b.top.y + scene.plan.k * 0.3 - y)
+            if (d < near) { near = d; best = b.name }
+        }
+        return best
+    }
+    readonly property string lit: chosen !== "" ? chosen : opens(pointed) ? pointed : ""
+    onLitChanged: if (lit !== "") ApInstances.expect()
+    /// A machine was clicked, or the floor beside them
+    signal opened(string name)
+    signal missed()
 
     Loader {
         id: three
@@ -316,468 +353,125 @@ Item {
         asynchronous: true
         onWantedChanged: setSource(wanted ? Qt.resolvedUrl("ApScene3D.qml") : "", { scene: scene })
         Component.onCompleted: if (wanted) setSource(Qt.resolvedUrl("ApScene3D.qml"), { scene: scene })
-        opacity: scene.shown ? 1 : 0
+        // While it comes together it is drawn already, but not seen: what is at nothing is not
+        // drawn at all, and would be all at once when it is shown
+        opacity: scene.shown ? 1 : 0.002
         scale: scene.shown ? 1 : 0.94
         Behavior on opacity { NumberAnimation { duration: 380; easing.type: Easing.OutCubic } }
         Behavior on scale { NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
     }
 
-    Canvas {
-        id: canvas
+    // Without Qt Quick 3D the building as drawn; while the 3D one is still coming, the same
+    // drawing as its ghost, faint and breathing
+    ApHouseDrawing {
+        id: drawing
         anchors.fill: parent
-        // Without Qt Quick 3D the building as drawn; while the 3D one is still coming, the same
-        // drawing as its ghost, faint and breathing
-        visible: !scene.shown
-        onVisibleChanged: if (visible) requestPaint()
-        readonly property bool ghost: three.status !== Loader.Error
-        opacity: ghost ? breath : 1
+        scene: scene
+        pointed: scene.pointed
+        readonly property bool ghost: !scene.flat
+        visible: opacity > 0.01
+        opacity: scene.shown ? 0 : ghost ? breath : 1
+        Behavior on opacity { enabled: scene.shown; NumberAnimation { duration: 380; easing.type: Easing.OutCubic } }
         property real breath: 0.3
         SequentialAnimation on breath {
-            running: canvas.visible && canvas.ghost
+            running: !scene.shown && drawing.ghost && scene.live
             loops: Animation.Infinite
             NumberAnimation { to: 0.16; duration: 800; easing.type: Easing.InOutSine }
             NumberAnimation { to: 0.3; duration: 800; easing.type: Easing.InOutSine }
         }
-        onPaint: {
-            const ctx = getContext("2d")
-            ctx.reset()
-            const p = scene.plan, k = p.k
-            if (p.rooms.length === 0) return
-            const P = (u, v, z) => scene.at(u, v, z)
-            const quad = (pts, fill, stroke, width) => {
-                ctx.beginPath()
-                ctx.moveTo(pts[0].x, pts[0].y)
-                for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y)
-                ctx.closePath()
-                if (fill) { ctx.fillStyle = fill; ctx.fill() }
-                if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = width || 1; ctx.stroke() }
-            }
-            const line = (a, b, stroke, width) => { ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.strokeStyle = stroke; ctx.lineWidth = width || 1; ctx.stroke() }
-            const dark = "#585c5f", darker = "#45494c", tile = "rgba(0,0,0,0.13)", ink = "#1b1e21"
-            ctx.lineJoin = "round"
+    }
 
-            // The base: its top in the colour of the slide, its sides dark
-            const U = p.maxU, V = p.maxV, m = -0.6
-            quad([P(m, V, 0), P(U, V, 0), P(U, V, -scene.baseH), P(m, V, -scene.baseH)], dark)
-            quad([P(U, m, 0), P(U, V, 0), P(U, V, -scene.baseH), P(U, m, -scene.baseH)], darker)
-            quad([P(m, m, 0), P(U, m, 0), P(U, V, 0), P(m, V, 0)], "#c9ccd3", darker, 1)
-
-            // The people of the slides: black, a round head over a body that widens to the feet
-            const person = (u, v, h) => {
-                const f = P(u, v, 0), s = h * k
-                ctx.fillStyle = ink
-                ctx.beginPath(); ctx.arc(f.x, f.y - s * 0.82, s * 0.17, 0, 2 * Math.PI); ctx.fill()
-                ctx.beginPath()
-                ctx.moveTo(f.x - s * 0.13, f.y - s * 0.62); ctx.lineTo(f.x + s * 0.13, f.y - s * 0.62)
-                ctx.lineTo(f.x + s * 0.2, f.y - s * 0.3); ctx.lineTo(f.x + s * 0.12, f.y - s * 0.3); ctx.lineTo(f.x + s * 0.12, f.y)
-                ctx.lineTo(f.x + s * 0.02, f.y); ctx.lineTo(f.x, f.y - s * 0.26); ctx.lineTo(f.x - s * 0.02, f.y)
-                ctx.lineTo(f.x - s * 0.12, f.y); ctx.lineTo(f.x - s * 0.12, f.y - s * 0.3); ctx.lineTo(f.x - s * 0.2, f.y - s * 0.3)
-                ctx.closePath(); ctx.fill()
-            }
-
-            for (const r of p.rooms) {
-                const u0 = r.u, u1 = r.u + r.w, v0 = r.v, v1 = r.v + scene.deep, H = scene.wallH
-                // The floor and its tiles
-                quad([P(u0, v0, 0), P(u1, v0, 0), P(u1, v1, 0), P(u0, v1, 0)], "#ffffff", darker, 1)
-                for (let u = u0 + 0.85; u < u1 - 0.1; u += 0.85) line(P(u, v0, 0), P(u, v1, 0), tile)
-                for (let v = v0 + 0.85; v < v1 - 0.1; v += 0.85) line(P(u0, v, 0), P(u1, v, 0), tile)
-                // The two walls behind, tiled, with their dark tops
-                quad([P(u0, v0, 0), P(u1, v0, 0), P(u1, v0, H), P(u0, v0, H)], "#f7f8f8", darker, 1)
-                quad([P(u0, v0, 0), P(u0, v1, 0), P(u0, v1, H), P(u0, v0, H)], "#e6e9ea", darker, 1)
-                for (let z = 0.425; z < H - 0.1; z += 0.425) { line(P(u0, v0, z), P(u1, v0, z), tile); line(P(u0, v0, z), P(u0, v1, z), tile) }
-                for (let u = u0 + 0.85; u < u1 - 0.1; u += 0.85) line(P(u, v0, 0), P(u, v0, H), tile)
-                for (let v = v0 + 0.85; v < v1 - 0.1; v += 0.85) line(P(u0, v, 0), P(u0, v, H), tile)
-                const t = 0.16
-                quad([P(u0 - t, v0 - t, H), P(u1, v0 - t, H), P(u1, v0, H), P(u0, v0, H)], dark, darker, 1)
-                quad([P(u0 - t, v0 - t, H), P(u0, v0, H), P(u0, v1, H), P(u0 - t, v1, H)], dark, darker, 1)
-                quad([P(u1, v0 - t, H), P(u1, v0, H), P(u1, v0, 0), P(u1, v0 - t, 0)], darker)
-                quad([P(u0 - t, v1, H), P(u0, v1, H), P(u0, v1, 0), P(u0 - t, v1, 0)], dark)
-
-                // The machines
-                r.list.forEach((a, i) => {
-                    const u = r.u + scene.pad + i * (1 + scene.gap), v = r.v + scene.pad
-                    const st = scene.state(a), hot = scene.pointed === a
-                    const load = Math.min(1, ((a.monitoring && a.monitoring.cpu) || 0) / 100)
-                    const A = P(u, v, 1), B = P(u + 1, v, 1), C = P(u + 1, v + 1, 1), D = P(u, v + 1, 1)
-                    const C0 = P(u + 1, v + 1, 0), D0 = P(u, v + 1, 0), B0 = P(u + 1, v, 0)
-                    if (st === "planned") {
-                        ctx.setLineDash([3, 3])
-                        quad([A, B, C, D], null, dark, 1); quad([D, C, C0, D0], null, dark, 1); quad([C, B, B0, C0], null, dark, 1)
-                        ctx.setLineDash([])
-                    } else {
-                        const edge = st === "down" ? "#d9620a" : darker
-                        quad([D, C, C0, D0], st === "down" ? "#ffd9b8" : st === "up" ? "#f3f4f5" : "#dfe2e4", edge, 1)
-                        quad([C, B, B0, C0], st === "down" ? "#ffc594" : st === "up" ? "#dcdfe1" : "#cfd3d5", edge, 1)
-                        if (st === "up" && load > 0.02) {
-                            const C1 = P(u + 1, v + 1, load), B1 = P(u + 1, v, load)
-                            quad([C1, B1, B0, C0], load > 0.85 ? "#ff9a4d" : Qt.tint("#ffffff", Qt.rgba(scene.theme.r, scene.theme.g, scene.theme.b, 0.75)))
-                            quad([C, B, B0, C0], null, edge, 1)
-                        }
-                        quad([A, B, C, D], st === "down" ? "#ffe9d6" : hot ? "#eef1f2" : "#ffffff", edge, 1)
-                    }
-                    // Its name on its face, along the edge
-                    const parts = scene.short(a).split("-")
-                    ctx.save()
-                    ctx.transform(0.866, 0.5, 0, 1, D.x, D.y)
-                    ctx.fillStyle = st === "down" ? "#a34400" : st === "up" ? ink : "rgba(0,0,0,0.45)"
-                    ctx.textAlign = "center"
-                    ctx.font = "italic bold " + Math.max(7, Math.round(k * 0.3)) + "px '" + ApStyle.sans + "'"
-                    ctx.fillText(parts[0] || "", k * 0.58, k * 0.46)
-                    ctx.font = Math.max(6, Math.round(k * 0.24)) + "px '" + ApStyle.mono + "'"
-                    ctx.fillText(parts.slice(1).join("-"), k * 0.58, k * 0.78)
-                    ctx.restore()
-                })
-                // The name of the room along its front edge
-                ctx.save()
-                const n = P(u0 + 0.15, v1, 0)
-                ctx.transform(0.866, 0.5, 0, 1, n.x, n.y)
-                ctx.fillStyle = ink
-                ctx.font = "italic bold " + Math.max(8, Math.round(k * 0.3)) + "px '" + ApStyle.sans + "'"
-                ctx.textAlign = "left"
-                ctx.fillText(r.net, 0, k * 0.42)
-                ctx.restore()
-            }
-            // Somebody is always about
-            person(0.5, V - 0.9, 1.1)
-            person(U - 1.1, (scene.deep + scene.street * 0.5), 1.1)
+    // The light around the machine that lights up (ApMachines3D gives it its colour): as the puzzle
+    // maker of the game draws it, solid at the edge of the thing and gone a few pixels further out,
+    // around its outline only
+    Shape {
+        id: halo
+        readonly property var seat: scene.lit !== "" && !scene.fallen[scene.lit] ? scene.seatOf(scene.lit) : null
+        property var kept: null
+        onSeatChanged: if (seat) kept = seat
+        /// The outline of the box `d` pixels further out, all six corners from its middle
+        function around(d) {
+            if (!kept) return []
+            const u0 = kept.u + 0.04, u1 = kept.u + 0.96, v0 = kept.v + 0.04, v1 = kept.v + 0.96
+            const p = [scene.at(u0, v0, 1), scene.at(u1, v0, 1), scene.at(u1, v0, 0), scene.at(u1, v1, 0), scene.at(u0, v1, 0), scene.at(u0, v1, 1)]
+            const cx = p.reduce((s, q) => s + q.x, 0) / 6, cy = p.reduce((s, q) => s + q.y, 0) / 6
+            const out = p.map(q => { const l = Math.hypot(q.x - cx, q.y - cy) || 1; return Qt.point(q.x + (q.x - cx) / l * d * 1.15, q.y + (q.y - cy) / l * d * 1.15) })
+            return out.concat([out[0]])
         }
+        opacity: seat ? 1 : 0
+        visible: opacity > 0.01
+        Behavior on opacity { NumberAnimation { duration: 100 } }
+        preferredRendererType: Shape.CurveRenderer
+        component Ring: ShapePath { property real out: 0; fillColor: "transparent"; joinStyle: ShapePath.RoundJoin; PathPolyline { path: halo.around(ApStyle.u * out) } }
+        Ring { out: 1.5; strokeWidth: 3 * ApStyle.u; strokeColor: Qt.rgba(1, 0.514, 0.13, 0.8) }
+        Ring { out: 4; strokeWidth: 2 * ApStyle.u; strokeColor: Qt.rgba(1, 0.514, 0.13, 0.4) }
+        Ring { out: 6; strokeWidth: 2 * ApStyle.u; strokeColor: Qt.rgba(1, 0.514, 0.13, 0.16) }
     }
 
     MouseArea {
         anchors.fill: parent
         hoverEnabled: true
-        acceptedButtons: Qt.NoButton
+        acceptedButtons: Qt.LeftButton
+        cursorShape: scene.opens(scene.pointed) ? Qt.PointingHandCursor : Qt.ArrowCursor
+        onClicked: if (scene.opens(scene.pointed)) scene.opened(scene.pointed); else scene.missed()
         onPositionChanged: mouse => {
-            if (scene.quiet) return
-            let best = null, near = scene.plan.k * 0.75
-            for (const b of scene.boxes) {
-                const d = Math.hypot(b.top.x - mouse.x, b.top.y + scene.plan.k * 0.3 - mouse.y)
-                if (d < near) { near = d; best = b }
-            }
-            scene.pointed = best ? best.asset : null
+            if (!scene.quiet) scene.pointed = scene.hit(mouse.x, mouse.y)
         }
-        onExited: scene.pointed = null
-    }
-
-    // What the box under the pointer is
-    Rectangle {
-        id: note
-        readonly property var box: scene.pointed ? scene.boxes.find(b => b.asset === scene.pointed) : null
-        readonly property var mon: scene.pointed ? scene.pointed.monitoring : null
-        visible: !!box
-        x: box ? Math.max(0, Math.min(scene.width - width, box.top.x - width / 2)) : 0
-        y: box ? box.top.y - height - scene.plan.k * 0.7 : 0
-        width: said.width + ApStyle.px(22)
-        height: said.height + ApStyle.px(14)
-        color: ApStyle.slateGlass
-        Column {
-            id: said
-            anchors.centerIn: parent
-            spacing: ApStyle.px(1)
-            ApText { kind: "title"; color: ApStyle.pale; text: scene.pointed ? ((scene.pointed.data && scene.pointed.data.name) || scene.pointed.title || "") : "" }
-            ApText {
-                kind: "legal"
-                color: ApStyle.paleSoft
-                text: {
-                    const a = scene.pointed
-                    if (!a) return ""
-                    const where = [a.data && a.data.vlan, a.data && a.data.address].filter(v => !!v).join(" · ")
-                    const pc = v => v === null || v === undefined ? "–" : Math.round(v) + " %"
-                    const how = a.status === "planned" ? "planned" : !note.mon ? "not watched" : note.mon.status !== "up" ? note.mon.status
-                        : "cpu " + pc(note.mon.cpu) + " · mem " + pc(note.mon.memory) + " · disk " + pc(note.mon.disk)
-                    return where + "\n" + how
-                }
-            }
-        }
+        onExited: scene.pointed = ""
     }
 
     // ------------------------------------------------------------------ The leaders of the notes
-    // Each is one run across and one up or down, ending in a dot at its place: across first,
-    // unless that would cross another leader, then up or down first. While the notes are
-    // arranged (ap.editing) they draw back into their dot, which goes into the note, and grow out of
-    // it again when that is done.
-    Canvas {
-        id: lines
-        x: -scene.x
-        y: -scene.y
-        width: scene.parent ? scene.parent.width : 0
-        height: scene.parent ? scene.parent.height : 0
-        /// The leaders last given, kept while they draw back (the sheet gives none meanwhile)
-        property var kept: []
-        readonly property var given: scene.leaders
-        onGivenChanged: if (given.length > 0 || !scene.ap.editing) kept = given
-        /// How far they reach, from 0 (in their dot) to 1
-        property real reach: 1
-        readonly property bool arranging: scene.ap.editing === true
-        onArrangingChanged: {
-            reachTo.stop()
-            reachTo.to = arranging ? 0 : 1
-            reachTo.duration = arranging ? 200 : 240
-            reachTo.easing.type = arranging ? Easing.InCubic : Easing.OutCubic
-            reachTo.start()
-        }
-        NumberAnimation { id: reachTo; target: lines; property: "reach" }
-        /// Each leader as its three points: from the note, the corner, the place
-        /// The longest leader: a note further from its place than this gets none, and the
-        /// place says what it is about by itself
-        readonly property real reachMost: scene.grid ? 4.5 * scene.grid.pitchY : ApStyle.px(560)
-        readonly property var routes: {
-            const out = []
-            for (const a of kept) {
-                const at = scene.marks[a.kind]
-                // Of several places, the nearest
-                const far = p => Math.abs(scene.x + p.x - a.x) + Math.abs(scene.y + p.y - a.y)
-                const to = Array.isArray(at) ? at.slice().sort((p, q) => far(p) - far(q))[0] : at
-                if (to && Math.abs(scene.x + to.x - a.x) + Math.abs(scene.y + to.y - a.y) <= reachMost)
-                    out.push({ a: { x: a.x, y: a.y }, b: { x: scene.x + to.x, y: scene.y + to.y } })
-            }
-            const runs = r => [[r.a, r.c], [r.c, r.b]]
-            const across = r => ({ x: r.b.x, y: r.a.y })
-            const upFirst = r => ({ x: r.a.x, y: r.b.y })
-            // Two runs cross where one is level, the other upright and each passes the other
-            const cross = (p, q) => {
-                const level = s => s[0].y === s[1].y, lo = (s, k) => Math.min(s[0][k], s[1][k]), hi = (s, k) => Math.max(s[0][k], s[1][k])
-                if (level(p) === level(q)) return false
-                const h = level(p) ? p : q, v = level(p) ? q : p
-                return v[0].x > lo(h, "x") && v[0].x < hi(h, "x") && h[0].y > lo(v, "y") && h[0].y < hi(v, "y")
-            }
-            for (const r of out) r.c = across(r)
-            for (const r of out) {
-                const others = out.filter(o => o !== r)
-                const crosses = () => runs(r).some(p => others.some(o => runs(o).some(q => cross(p, q))))
-                if (crosses()) {
-                    r.c = upFirst(r)
-                    if (crosses()) r.c = across(r)
-                }
-            }
-            return out
-        }
-        readonly property var seen: [routes, reach, width, height]
-        onSeenChanged: requestPaint()
-        onPaint: {
-            const ctx = getContext("2d")
-            ctx.reset()
-            ctx.strokeStyle = ApStyle.rule
-            ctx.lineWidth = ApStyle.leader
-            ctx.lineCap = "butt"
-            for (const r of routes) {
-                const first = Math.hypot(r.c.x - r.a.x, r.c.y - r.a.y), second = Math.hypot(r.b.x - r.c.x, r.b.y - r.c.y)
-                let left = (first + second) * reach
-                const tip = left <= first
-                    ? { x: r.a.x + (r.c.x - r.a.x) * (first ? left / first : 0), y: r.a.y + (r.c.y - r.a.y) * (first ? left / first : 0) }
-                    : { x: r.c.x + (r.b.x - r.c.x) * (second ? (left - first) / second : 0), y: r.c.y + (r.b.y - r.c.y) * (second ? (left - first) / second : 0) }
-                if (reach > 0) {
-                    ctx.beginPath()
-                    ctx.moveTo(r.a.x, r.a.y)
-                    if (left > first) ctx.lineTo(r.c.x, r.c.y)
-                    ctx.lineTo(tip.x, tip.y)
-                    ctx.stroke()
-                }
-                // It ends in a dot on what it is about
-                if (reach >= 1) {
-                    ctx.fillStyle = ApStyle.rule
-                    ctx.beginPath()
-                    ctx.arc(r.b.x, r.b.y, ApStyle.dot / 2, 0, 2 * Math.PI)
-                    ctx.fill()
-                }
-            }
-        }
+    ApLeaders {
+        id: leads
+        given: scene.leaders.map(l => ({ kind: l.kind, x: l.x - scene.x, y: l.y - scene.y, to: l.to === undefined ? 0 : l.to - scene.x }))
+        marks: scene.marks
+        names: scene.written
+        blocks: scene.taken.map(r => ({ x: r.x - scene.x, y: r.y - scene.y, width: r.width, height: r.height }))
+        most: scene.grid ? 4.5 * scene.grid.pitchY : ApStyle.px(560)
+        arranging: scene.ap.editing === true
     }
 
-    // ------------------------------------------------------------------ What the stage marks
-    // One machine, with rings that spread on the floor around it, a post up from its top and a
-    // note on the post, written while one watches (ApStage.focus)
-    Item {
+    // ------------------------------------------------------------------ What is said at machines
+    // The one the stage marks, and those that are down
+    ApSceneMark {
         id: mark
-        readonly property var cue: ApStage.focus
-        property var last: null
-        onCueChanged: if (cue) { last = cue; written.restart() }
-        readonly property var box: last ? scene.boxes.find(b => {
-            const n = ((b.asset.data && b.asset.data.name) || b.asset.title || "").toUpperCase(), want = last.machine.toUpperCase()
-            return n === want || n === "DEG-" + want || scene.short(b.asset).toUpperCase() === want
-        }) || null : null
-        readonly property color tint: ApStyle.mood(last ? last.tone : "info")
-        readonly property point foot: box ? scene.at(box.u + 0.5, box.v + 0.5, 0) : Qt.point(0, 0)
-        property real typed: 0
-        NumberAnimation { id: written; target: mark; property: "typed"; from: 0; to: 1; duration: 500 + (mark.last ? mark.last.note.length * 30 : 0) }
         anchors.fill: parent
-        opacity: cue !== null && box && !scene.quiet ? 1 : 0
-        visible: opacity > 0.01
-        Behavior on opacity { NumberAnimation { duration: 260 } }
-
-        // The rings on the floor: a circle there is this ellipse in the picture
-        Repeater {
-            model: 3
-            Rectangle {
-                id: ring
-                required property int index
-                property real grow: 0
-                readonly property real r: scene.plan.k * (0.8 + grow * 0.9)
-                x: mark.foot.x - width / 2
-                y: mark.foot.y - height / 2
-                width: 2 * r * scene.fall.ux * 1.414
-                height: 2 * r * scene.fall.uy * 1.414
-                radius: height / 2
-                color: "transparent"
-                border.width: ApStyle.leader
-                border.color: mark.tint
-                opacity: (1 - grow) * 0.9
-                SequentialAnimation on grow {
-                    loops: Animation.Infinite
-                    running: mark.visible
-                    PauseAnimation { duration: ring.index * 520 }
-                    NumberAnimation { from: 0; to: 1; duration: 1560; easing.type: Easing.OutCubic }
-                    PauseAnimation { duration: (2 - ring.index) * 520 }
-                }
-            }
-        }
-        // The post, dotted, and the note on it, in a free place near the machine; its size is
-        // that of the whole note, so it does not move while the note is written
-        ApText { id: wholeName; visible: false; kind: "title"; elide: Text.ElideNone; text: plateOf.name }
-        ApText {
-            id: wholeNote
-            visible: false
-            width: Math.min(implicitWidth, ApStyle.px(340))
-            kind: "body"; wrapMode: Text.Wrap; maximumLineCount: 4
-            text: ApStyle.unwidowed(mark.last ? mark.last.note : "")
-        }
-        Leader {
-            dotted: true
-            from: mark.box ? mark.box.top : Qt.point(0, 0)
-            to: Qt.rect(plateOf.x, plateOf.y, plateOf.width, plateOf.height)
-        }
-        Item {
-            id: plateOf
-            readonly property string name: mark.box ? ((mark.box.asset.data && mark.box.asset.data.name) || mark.box.asset.title || "") : ""
-            readonly property real wide: Math.max(ApStyle.px(180), Math.min(ApStyle.px(380), Math.max(wholeName.implicitWidth, wholeNote.width) + ApStyle.px(14 + 14)))
-            readonly property real high: wholeName.implicitHeight + ApStyle.px(2) + (wholeNote.text !== "" ? wholeNote.implicitHeight : 0) + 2 * ApStyle.px(14)
-            readonly property rect spot: mark.box ? scene.noteAt(mark.box.top, wide, high, mark.box, []) : Qt.rect(0, 0, wide, high)
-            x: spot.x
-            y: spot.y
-            width: wide
-            height: high
-            Behavior on x { enabled: mark.visible; NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
-            Behavior on y { enabled: mark.visible; NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
-            scale: mark.cue ? 1 : 0.9
-            transformOrigin: Item.BottomLeft
-            Behavior on scale { NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
-            // It stands over the drawing on the card of the slides' "FACT:" notes, pale glass
-            // with a light inner edge; what it is about is said by the rings around the machine
-            Rectangle {
-                anchors.fill: parent
-                radius: ApStyle.cardRound
-                color: ApStyle.card
-                border.width: Math.max(1, Math.round(2 * ApStyle.u))
-                border.color: ApStyle.cardEdge
-            }
-            Column {
-                id: words
-                x: ApStyle.px(14)
-                y: ApStyle.px(14)
-                width: parent.width - x - ApStyle.px(14)
-                spacing: ApStyle.px(2)
-                ApText { kind: "title"; elide: Text.ElideNone; color: mark.last && (mark.last.tone === "alert" || mark.last.tone === "bad") ? ApStyle.orangeText : ApStyle.ink; text: plateOf.name }
-                ApText {
-                    width: Math.min(implicitWidth, ApStyle.px(340))
-                    kind: "body"
-                    color: ApStyle.inkSoft
-                    wrapMode: Text.Wrap
-                    maximumLineCount: 4
-                    readonly property string all: mark.last ? ApStyle.held(mark.last.note) : ""
-                    text: ApStyle.wholeTyped(all, Math.ceil(all.length * mark.typed)) + (mark.typed < 1 ? "▌" : "")
-                    visible: all !== ""
-                }
-            }
-        }
+        scene: scene
+        others: sign.visible ? [{ x: scene.x + sign.x, y: scene.y + sign.y, width: sign.width, height: sign.height }] : []
     }
-
-    // ------------------------------------------------------------------ What is down
-    // A machine that is down says so itself, once on the slide: a fine orange ring spreading on
-    // the floor around its box, and a note in the free ground over the building, its name in
-    // the orange of the fault and the incident that is open for it, with a leader dropping
-    // straight to the top of the box
     Repeater {
         id: faults
-        model: scene.boxes.filter(b => b.state === "down").slice(0, 3)
-        Item {
-            id: fault
-            required property var modelData
+        // As many as there can be, whether their machines are down or not: nothing is made or
+        // taken away in the moment one goes down
+        model: 3
+        ApSceneFault {
             required property int index
-            readonly property real wide: Math.max(ApStyle.px(150), Math.min(ApStyle.px(300), Math.max(faultLead.implicitWidth, faultBody.implicitWidth)))
-            readonly property real high: faultLead.implicitHeight + (faultBody.visible ? faultBody.implicitHeight : 0)
-            /// Over the building, or a free place near its machine: clear of the note of the stage
-            /// and of the faults before it
-            readonly property var more: {
-                const out = []
-                if (mark.visible && mark.box) out.push({ x: scene.x + plateOf.spot.x, y: scene.y + plateOf.spot.y, width: plateOf.spot.width, height: plateOf.spot.height })
-                for (let j = 0; j < index; j++) {
-                    const f = faults.itemAt(j)
-                    if (f && f.opacity > 0.5) out.push({ x: scene.x + f.spot.x, y: scene.y + f.spot.y, width: f.spot.width, height: f.spot.height })
-                }
-                // and of the leaders of the notes
-                for (const r of lines.routes)
-                    for (const [p, q] of [[r.a, r.c], [r.c, r.b]])
-                        out.push({ x: Math.min(p.x, q.x) - 1, y: Math.min(p.y, q.y) - 1, width: Math.abs(q.x - p.x) + 2, height: Math.abs(q.y - p.y) + 2 })
-                return out
-            }
-            readonly property var overIt: scene.over(modelData.top, wide, high, more, false)
-            readonly property var underIt: overIt === null ? scene.over(modelData.top, wide, high, more, true) : null
-            readonly property bool straight: overIt !== null || underIt !== null
-            readonly property rect spot: overIt !== null ? overIt : underIt !== null ? underIt : scene.noteAt(modelData.top, wide, high, modelData, more)
-            readonly property string name: (modelData.asset.data && modelData.asset.data.name) || modelData.asset.title || ""
-            readonly property var incident: scene.ap.incidents.find(i => (i.title || "").indexOf(fault.name) >= 0) || null
-            readonly property point foot: scene.at(modelData.u + 0.5, modelData.v + 0.5, 0)
-            // The stage speaks of this very machine: its own note stands there then
-            readonly property string marked: mark.cue !== null && mark.box !== null ? ((mark.box.asset.data && mark.box.asset.data.name) || mark.box.asset.title || "") : ""
-            // Not before the building stands: its place is the building's; and not while a note
-            // is carried, when the building may be on its way elsewhere
-            opacity: (marked !== "" && marked === name) || !scene.shown || scene.quiet ? 0 : 1
-            Behavior on opacity { NumberAnimation { duration: 200 } }
-            Rectangle {
-                id: alarm
-                property real grow: 0
-                readonly property real r: scene.plan.k * (0.75 + grow * 0.7)
-                x: fault.foot.x - width / 2
-                y: fault.foot.y - height / 2
-                width: 2 * r * scene.fall.ux * 1.414
-                height: 2 * r * scene.fall.uy * 1.414
-                radius: height / 2
-                color: "transparent"
-                border.width: ApStyle.leader
-                border.color: ApStyle.orange
-                opacity: (1 - grow) * 0.9
-                NumberAnimation on grow { running: scene.live && scene.visible; loops: Animation.Infinite; from: 0; to: 1; duration: 1800; easing.type: Easing.OutCubic }
-            }
-            // Straight down from under its words to the top of the box, or up to it from under the
-            // building, ending in a dot there
-            Item {
-                visible: fault.straight
-                x: fault.modelData.top.x
-                readonly property real from: fault.overIt !== null ? fault.spot.y + fault.spot.height + ApStyle.px(6) : fault.spot.y - ApStyle.px(6)
-                Rectangle { x: -width / 2; y: Math.min(parent.from, fault.modelData.top.y); width: ApStyle.leader; height: Math.abs(fault.modelData.top.y - parent.from); antialiasing: true; color: ApStyle.rule }
-                Rectangle { x: -width / 2; y: fault.modelData.top.y - height / 2; width: ApStyle.dot; height: width; radius: width / 2; antialiasing: true; color: ApStyle.rule }
-            }
-            Leader { visible: !fault.straight; from: fault.modelData.top; to: fault.spot }
-            Column {
-                x: fault.spot.x
-                y: fault.spot.y
-                Behavior on x { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
-                Behavior on y { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
-                ApText { id: faultLead; kind: "title"; size: 20; elide: Text.ElideNone; color: ApStyle.orangeText; text: ApStyle.whole(fault.name) + " is down" }
-                ApText {
-                    id: faultBody
-                    visible: fault.incident !== null
-                    size: 16
-                    elide: Text.ElideNone
-                    text: !fault.incident ? "" : (fault.incident.key || "Incident")
-                        + (fault.incident.created_at ? ", since " + Qt.formatDateTime(new Date(fault.incident.created_at), "HH:mm") : "") + "."
-                }
-            }
+            drawing: scene
+            name: scene.faulty[index] ? scene.faulty[index].name : ""
+            marked: mark.cue !== null ? mark.name : ""
+            told: scene.told
+            // Clear of the note of the stage, of the faults before it, and of the leaders
+            others: scene.crowd(index)
         }
     }
+
+    /// What a note at a machine keeps clear of: the note of the stage, the first `n` faults, and
+    /// the leaders; in the slide's coordinates
+    function crowd(n) {
+        const out = [], here = r => out.push({ x: scene.x + r.x, y: scene.y + r.y, width: r.width, height: r.height })
+        if (mark.shows) here(mark.spot)
+        for (let j = 0; j < n; j++) { const f = faults.itemAt(j); if (f && f.opacity > 0.5) here(f.spot) }
+        for (const r of leads.routes)
+            for (const [p, q] of [[r.a, r.c], [r.c, r.b]])
+                here({ x: Math.min(p.x, q.x) - 1, y: Math.min(p.y, q.y) - 1, width: Math.abs(q.x - p.x) + 2, height: Math.abs(q.y - p.y) + 2 })
+        return out
+    }
+    // The one under the pointer
+    ApSceneLook { drawing: scene; others: scene.crowd(faults.count) }
 
     // What the conveyor carries, said beside it
     Item {
+        id: sign
         readonly property var what: ApStage.load
         property var last: null
         onWhatChanged: if (what) last = what
@@ -788,11 +482,11 @@ Item {
         Behavior on opacity { NumberAnimation { duration: 240 } }
         x: at.x - width
         y: at.y - height / 2
-        width: sign.implicitWidth + ApStyle.px(22)
+        width: signed.implicitWidth + ApStyle.px(22)
         height: ApStyle.px(32)
         Rectangle { anchors.fill: parent; color: ApStyle.slateGlass }
         Row {
-            id: sign
+            id: signed
             anchors.centerIn: parent
             spacing: ApStyle.px(8)
             // A lamp of the sign: blue, it is happening now

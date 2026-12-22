@@ -7,5 +7,6 @@
     ./memory.nix
     ./nvidia.nix
     ./thermal.nix
+    ./usb.nix
   ];
 }

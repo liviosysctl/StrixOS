@@ -15,7 +15,7 @@ let
   # The browser: Zen, the only one installed (flake input zen-browser, not in nixpkgs)
   # It reads userChrome.css of the profile, where the colors of the theme arrive (see the
   # <id>-zen-colors service); Zen leaves that switched off by itself.
-  zen = distroFlake.inputs.zen-browser.packages.${pkgs.stdenv.hostPlatform.system}.default.override {
+  raw = distroFlake.inputs.zen-browser.packages.${pkgs.stdenv.hostPlatform.system}.default.override {
     extraPolicies.Preferences."toolkit.legacyUserProfileCustomizations.stylesheets" = {
       Value = true;
       Status = "default";
@@ -23,6 +23,11 @@ let
     # A new tab shows the home page (browser.startup.homepage, e.g. from ~/.config/strix/browser.toml)
     # when that is a page of its own and not Firefox's start; Alt+Home opens it as ever. Firefox
     # keeps the address of a new tab out of its settings, so autoconfig sets it at every start.
+    # On a release channel it runs in a sandbox that knows neither Services nor modules, unless
+    # this is off; the file is ours alone, in the store.
+    extraAutoConfig = ''
+      pref("general.config.sandbox_enabled", false);
+    '';
     extraPrefs = ''
       try {
         Services.obs.addObserver(function strixNewTab() {
@@ -36,6 +41,22 @@ let
       } catch (e) {}
     '';
   };
+  # Zen looks for autoconfig and policies beside the file it runs from. The wrapper of nixpkgs copies
+  # the executable for that reason, but only one that is called like the application, zen-beta.
+  # Zen's is called zen: it stayed a link into the package without autoconfig, and extraPrefs was
+  # never read. The policies come from that package, the wrapper has none of its own; without them
+  # Zen would leave the stylesheets out, so the build stops when they are missing.
+  zen = raw.overrideAttrs (old: {
+    buildCommand = old.buildCommand + ''
+      cd "$out"/lib/zen-*
+      package=$(dirname "$(readlink -f zen)")
+      cp --remove-destination "$package/zen" zen
+      cp --remove-destination "$package/zen-bin" zen-bin
+      ln -sf "$package/distribution/policies.json" distribution/policies.json
+      grep -q legacyUserProfileCustomizations distribution/policies.json
+      test -s mozilla.cfg
+    '';
+  });
 in
 {
   config = lib.mkIf cfg.enable {

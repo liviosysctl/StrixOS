@@ -27,8 +27,8 @@ in
   config = lib.mkIf cfg.enable {
     boot.plymouth = {
       enable = true;
-      # One font file for all text in the initrd
-      font = "${pkgs.inter}/share/fonts/truetype/InterVariable.ttf";
+      # One font file for all text in the initrd: the typeface of the shell
+      font = "${pkgs.hanken-grotesk}/share/fonts/truetype/HankenGrotesk-Regular.ttf";
     };
 
     # Quiet boot: no kernel or udev messages on top of the splash.

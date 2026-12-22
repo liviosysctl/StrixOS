@@ -10,65 +10,64 @@ import Strix
 SettingsPage {
     id: page
 
-    property bool active: false
-    /// A command for the terminal of Settings, which asks for the password
-    signal run(string script)
+    property var report: ({})
+    readonly property string state: page.report.state || "off"
+    readonly property bool on: page.state !== "off"
+    readonly property var last: page.report.last || null
 
-    property var status: ({})
-    readonly property string state: page.status.state || "off"
-    readonly property var last: page.status.last || null
+    status: !page.on ? "Not set up" : page.state === "running" ? "Backing up"
+        : page.last ? (page.state === "failed" ? "Last good one " : "Last one ") + page.when(page.last.at) : "None made yet"
 
     FileView {
         path: "/var/lib/strix/backup/status.json"
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
-        onLoaded: {
-            try { page.status = JSON.parse(text()) } catch (e) { page.status = {} }
-        }
-        onLoadFailed: page.status = {}
+        onLoaded: { try { page.report = JSON.parse(text()) } catch (e) { page.report = {} } }
+        onLoadFailed: page.report = {}
     }
 
     function when(seconds) {
-        return Qt.formatDateTime(new Date(seconds * 1000), "d MMM yyyy, HH:mm")
+        const at = new Date(seconds * 1000)
+        return new Date().toDateString() === at.toDateString() ? "today at " + Qt.formatTime(at, "HH:mm") : "on " + Qt.formatDateTime(at, "d MMMM 'at' HH:mm")
     }
     /// 1234567 as "1.2 MB"
     function size(bytes) {
-        const units = ["bytes", "kB", "MB", "GB", "TB"]
+        const units = ["bytes", "KB", "MB", "GB", "TB"]
         let value = bytes || 0
         let unit = 0
         while (value >= 1000 && unit < units.length - 1) { value /= 1000; unit++ }
         return unit === 0 ? value + " bytes" : value.toFixed(1) + " " + units[unit]
     }
 
-    SettingGroup {
-        title: "Copies"
-        Label {
-            width: parent.width
-            wrapMode: Text.WordWrap
-            textStyle: "body"
-            color: Theme.textMuted
-            text: "Your home folder and what the machine keeps, copied to a place away from it about once a day "
-                + "while it is on power. Should this disk break, everything comes back from there."
+    /// The last backup that went well, in numbers
+    readonly property string told: page.last ? page.size(page.last.added) + " new, " + (page.report.snapshots || 0) + " backups kept" : ""
+
+    SettingsGroup {
+        visible: !page.on
+        note: "Setting up runs in a terminal and asks for your password."
+        SettingsEmpty {
+            standsFor: ["setup", "backup-now", "restore"]
+            iconName: "cloud"
+            title: "If this disk breaks, your files are gone with it"
+            text: "A backup copies your home and the machine's own data to another place, once a day: a server over SSH, Proton Drive, a disk or any restic repository."
+            action: page.busy ? "" : "Set up a backup"
+            primary: true
+            onTriggered: page.asRoot("sudo strix-backup setup", "Setting up the backup")
         }
-        SettingRow {
-            width: parent.width
-            title: page.state === "off" ? "Not set up" : "Backups go to " + (page.status.where || "the repository")
-            text: page.state === "off" ? "A server of your homelab over SSH, Proton Drive, a disk, or any restic repository" : ""
-            Button {
-                variant: page.state === "off" ? "primary" : "default"
-                text: page.state === "off" ? "Set up" : "Change"
-                onClicked: page.run("sudo strix-backup setup")
-            }
-        }
-        SettingRow {
-            visible: page.state !== "off"
-            width: parent.width
-            title: page.state === "running" ? "Backing up" : "Last backup"
-            text: page.state === "running" ? "Runs in the background, also when Settings is closed"
-                : page.last ? page.when(page.last.at) + ", " + page.size(page.last.added) + " new, "
-                    + (page.status.snapshots || 0) + " kept"
-                : "None yet"
+    }
+
+    SettingsGroup {
+        visible: page.on
+        note: "Runs once a day while the machine is on power."
+        SettingsRow {
+            row: "backup-now"
+            iconName: page.state === "failed" ? "circle-alert" : page.state === "running" ? "arrow-up" : page.last ? "circle-check" : "clock"
+            title: page.state === "running" ? "Backing up" : page.state === "failed" ? "The last try failed" : page.state === "waiting" ? "Waiting" : page.last ? "Backed up " + page.when(page.last.at) : "No backup made yet"
+            text: page.state === "running" ? "Goes on when Settings is closed"
+                : (page.report.message || "") !== "" ? page.report.message
+                : page.told
+            problem: page.state === "failed"
             Button {
                 text: "Back up now"
                 loading: page.state === "running"
@@ -76,32 +75,44 @@ SettingsPage {
                 onClicked: Quickshell.execDetached(["systemctl", "start", "--no-block", "strix-backup.service"])
             }
         }
+        // A try that failed or has not begun says so above; what there is stays in sight
+        SettingsRow {
+            visible: page.last !== null && (page.report.message || "") !== ""
+            iconName: "circle-check"
+            title: "Backed up " + (page.last ? page.when(page.last.at) : "")
+            text: page.told
+        }
+        SettingsRow {
+            row: "setup"
+            iconName: "server"
+            title: "Goes to"
+            text: page.report.where || "The repository"
+            Button { text: "Change"; enabled: !page.busy; onClicked: page.asRoot("sudo strix-backup setup", "Changing the backup") }
+        }
+        SettingsRow {
+            row: "restore"
+            iconName: "undo-2"
+            title: "Bring files back"
+            text: "From any backup, into the folder Restored in your home"
+            Button { text: "Restore"; enabled: !page.busy; onClicked: page.asRoot("sudo strix-backup restore", "Bringing files back") }
+        }
     }
 
-    // Only with a backup set up: before, there is nothing to bring back
-    SettingGroup {
-        title: "Bringing back"
-        visible: page.state !== "off"
-        SettingRow {
-            visible: (page.state === "failed" || page.state === "waiting" || page.state === "ok") && (page.status.message || "") !== ""
-            width: parent.width
-            title: page.state === "failed" ? "The last try failed" : page.state === "waiting" ? "Waiting" : "Note"
-            text: page.status.message || ""
-        }
-        SettingRow {
-            visible: page.state !== "off"
-            width: parent.width
-            title: "Bring files back"
-            text: "A file or a folder from any backup, into Restored in your home folder"
-            Button { text: "Restore"; onClicked: page.run("sudo strix-backup restore") }
-        }
-        SettingRow {
-            visible: page.state !== "off"
-            width: parent.width
-            last: true
+    SettingsGroup {
+        visible: page.on
+        SettingsRow {
             title: "Stop the backups"
-            text: "The ones already made stay where they are, and so does their key"
-            Button { variant: "quiet"; text: "Stop"; onClicked: page.run("sudo strix-backup off") }
+            text: "The ones already made stay where they are"
+            Button {
+                variant: "danger"
+                text: "Stop"
+                enabled: !page.busy
+                onClicked: page.confirm({
+                    title: "Stop the backups?",
+                    text: "New files are no longer copied. The backups already made and their key stay.",
+                    accept: "Stop"
+                }, () => page.asRoot("sudo strix-backup off", "Stopping the backups"))
+            }
         }
     }
 }

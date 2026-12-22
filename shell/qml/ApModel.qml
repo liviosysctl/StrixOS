@@ -16,12 +16,15 @@ import Quickshell.Io
 import Qt.labs.folderlistmodel
 import Strix.Shell
 import "ApGrid.js" as Grid
+import "ApDue.js" as Due
 
 Scope {
     id: root
 
     /// The sheet is down: only then is anything asked
     property bool open: false
+    /// Whether it asks the assistant by itself: the rig of ApertureAssets brings its own data
+    property bool asks: true
     property bool editing: false
     /// The figure whose detail is open
     property string expanded: ""
@@ -32,7 +35,17 @@ Scope {
         service: "assistant"
         onFailed: (method, message) => {
             if (method === "status") root.signedIn = false
-            else if (method === "chat" || method === "confirm") { root.thinking = false; root.reply = "That did not work: " + message }
+            else if (method === "chat" || method === "confirm") {
+                root.thinking = false
+                // What waited for a yes still waits for it
+                if (method === "confirm" && root.pending.length === 0) root.pending = root.asked
+                root.reply = "That did not work: " + message
+            } else if (["item_create", "item_update", "ack", "board_remove"].indexOf(method) >= 0) {
+                // It was shown as done already: say that it is not, and show what is
+                root.reply = "That was not written down: " + message
+                root.gone = ({})
+                root.load()
+            }
         }
     }
     signal refreshed()
@@ -50,9 +63,21 @@ Scope {
     property var incidents: []
     property var seenPlates: null
     property var placed: null
+    /// A key the assistant has just added ({ name, keys, title }, Desks), and that it is not
+    /// wanted: whoever knows the keys takes it away again
+    property var addedKey: null
+    signal keyUndone(var key)
+    onAddedKeyChanged: if (addedKey) addedTimer.restart()
+    Timer { id: addedTimer; interval: 12000; onTriggered: root.addedKey = null }
     property date now: clock.date
     property string conversation: ""
     property var pending: []
+    /// What was waiting when it was last decided, should the answer not arrive
+    property var asked: []
+    /// What was ticked off or read here a moment ago, by key and id, with the time: an answer
+    /// that was already on its way does not bring it back
+    property var gone: ({})
+    function away(id) { return Date.now() - (root.gone[id] || 0) < 8000 }
     property string reply: ""
     property bool thinking: false
     readonly property var names: ({
@@ -106,17 +131,51 @@ Scope {
         return said.charAt(0).toUpperCase() + said.slice(1)
     }
 
+    // ================================================================== What matters now
+    /// A little of the clock in words: 12:04
+    function clockOf(date) { return Qt.formatDateTime(new Date(date), "HH:mm") }
+    /// What GLaDOS says beside her greeting, without being asked, and the question that suggests
+    /// itself: { said, ask }. One thing only, the most pressing: an appointment within the hour,
+    /// a to-do that is late, a machine that is down, the next thing of the day.
+    readonly property var hint: {
+        if (!root.signedIn) return { said: "I cannot see the house while you are signed out. I am sure it is fine.", ask: "" }
+        if (root.thinking) return { said: "I am thinking. One of us has to.", ask: "" }
+        const now = root.now.getTime(), minute = 60000
+        const timed = root.today.filter(e => !e.all_day && e.starts_at).sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at))
+        const next = timed.find(e => new Date(e.starts_at).getTime() > now)
+        const left = next ? Math.ceil((new Date(next.starts_at).getTime() - now) / minute) : -1
+        if (next && left <= 60) return { said: next.title + " begins in " + (left === 1 ? "a minute." : left + " minutes."), ask: "What do I need for " + next.title + "?" }
+        const late = root.todos.filter(t => Due.overdue(t.due, root.now))
+        if (late.length > 0) return { said: (late.length === 1 ? "One to-do is" : late.length + " to-dos are") + " overdue. I am not counting. I am.", ask: "Move what is overdue to tomorrow" }
+        const down = root.incidents[0]
+        if (down) return { said: String(down.title || "Something is wrong").replace(/[.!]+$/, "") + ". Still.", ask: / is down$/.test(down.title || "") ? "Why is " + down.title.replace(/ is down$/, "") + " down?" : "What happened with " + (down.key || "the incident") + "?" }
+        if (next) return { said: "Nothing until " + next.title + " at " + root.clockOf(next.starts_at) + ".", ask: "" }
+        return { said: "Ask. I already have an opinion.", ask: "" }
+    }
+
     // ================================================================== What is announced
-    /// What hangs down as an alert: the open incidents, and this machine's disk when it fills
+    /// The disk counts as full from 90 percent on, until it is under 87 again: a disk right at
+    /// the edge is told of once
+    property bool diskFull: false
+    onDiskChanged: diskFull = root.disk >= (diskFull ? 0.87 : 0.9)
+    /// What hangs down as an alert: the open incidents, and this machine's disk when it fills:
+    /// { id, who, machine, lead, facts, text }: who brings it, the machine it is about or nothing,
+    /// the matter in a few words and what is known of it, as the slide writes it, and how it is said
     readonly property var alerts: {
         const out = []
         // Each says it in its own words (ApCast): the facts are the same
         const percent = Math.round(root.disk * 100)
-        if (root.disk >= 0.9) out.push({ id: "disk", who: "space",
+        if (root.diskFull) out.push({ id: "disk", who: "space", machine: "", lead: "The disk is filling", facts: percent + " percent of this machine is full.",
             text: ApCast.says("space", "disk", { percent: percent }, percent, "The disk of this machine is " + percent + " percent full.") })
         for (const i of root.incidents) {
-            const title = String(i.title || "").replace(/[.!]+$/, ""), number = parseInt(String(i.key || "").replace(/\D/g, "")) || title.length
-            out.push({ id: "inc-" + (i.key || i.title), who: "anger",
+            const all = String(i.title || "").replace(/^\[[^\]]*\]\s*/, "").replace(/[\s.!]*[^\x00-ɏ]*[\s.!]*$/, "")
+            // The machine it names, wherever in the title ("Connection to DEG-APP-01 is down"); of
+            // one that is down no more is to be said than that
+            const machine = (all.match(/\b[A-Z]+-[A-Z]+-\d{2}\b/) || [""])[0]
+            const title = machine !== "" && /\bdown$/i.test(all) ? machine + " is down" : all
+            const number = parseInt(String(i.key || "").replace(/\D/g, "")) || title.length
+            out.push({ id: "inc-" + (i.key || i.title), who: "anger", machine: machine, lead: title,
+                facts: [i.key || "", i.created_at ? "since " + root.clockOf(i.created_at) : ""].filter(s => s !== "").join(", ") + ".",
                 text: ApCast.says("anger", "incident", { title: title, key: i.key || "" }, number, (i.key ? i.key + ". " : "") + title + ".") })
         }
         return out
@@ -156,33 +215,46 @@ Scope {
     // The answers of the first load come one by one: a moment after the last of them, what is
     // there counts as known
     Timer { id: settle; interval: 2500; onTriggered: { root.settled = true; root.announce() } }
-    onAlertsChanged: announceSoon.restart()
+    onAlertsChanged: {
+        announceSoon.restart()
+        // Who brings a new one will speak in a moment
+        const fresh = root.settled && root.announced ? root.alerts.find(a => root.announced.indexOf(a.id) < 0) : null
+        if (fresh) ApVoice.warm(fresh.who)
+    }
     onStaffChanged: announceSoon.restart()
 
     function events(list) {
         return (list || []).filter(i => i.kind === "event" || i.due)
             .sort((a, b) => (a.starts_at || a.due || "").localeCompare(b.starts_at || b.due || ""))
     }
+    /// Takes in what was answered, but only where it says something new: the same list in a new
+    /// array would have the whole sheet worked out again
+    function take(name, value) {
+        if (JSON.stringify(root[name]) !== JSON.stringify(value)) root[name] = value
+    }
     function load() {
         assistant.call("status", {}, r => {
             root.signedIn = !!(r && r.signed_in)
             if (!root.signedIn) return
-            assistant.call("items", { kind: "todo", status: "open", limit: 100 }, list => root.todos = list || [])
+            assistant.call("items", { kind: "todo", status: "open", limit: 100 }, list => root.take("todos", (list || []).filter(t => !root.away(t.key))))
             const from = new Date(clock.date.getFullYear(), clock.date.getMonth(), clock.date.getDate())
             const day = 24 * 3600 * 1000
             assistant.call("calendar", { from: from.toISOString(), to: new Date(from.getTime() + day).toISOString() }, list =>
-                root.today = root.events(list).filter(i => i.kind === "event"))
+                root.take("today", root.events(list).filter(i => i.kind === "event")))
             assistant.call("calendar", { from: from.toISOString(), to: new Date(from.getTime() + 7 * day).toISOString() }, list =>
-                root.week = root.events(list))
-            assistant.call("messages", { limit: 50 }, list => root.staff = (list || []).filter(m => !m.acked_at))
+                root.take("week", root.events(list)))
+            assistant.call("messages", { limit: 50 }, root.staffArrived)
             assistant.call("board", {}, list => root.boardArrived(list || []))
-            assistant.call("homelab", {}, list => root.assets = (list || []).filter(a => a.status !== "retired"))
+            root.loadHouse()
             assistant.call("items", { kind: "incident", status: "open", limit: 50 }, list => {
-                root.incidents = list || []
+                root.take("incidents", list || [])
                 if (!root.settled) settle.restart()
             })
             root.refreshed()
         })
+    }
+    function loadHouse() {
+        assistant.call("homelab", {}, list => root.take("assets", (list || []).filter(a => a.status !== "retired")))
     }
     function boardArrived(list) {
         if (root.seenPlates !== null) {
@@ -190,10 +262,13 @@ Scope {
             if (fresh.length > 0) { root.placed = fresh[fresh.length - 1]; placedTimer.restart() }
         }
         root.seenPlates = list.map(p => p.id)
-        root.plates = list
-        root.rebuild()
+        const before = root.plates
+        root.take("plates", list)
+        if (root.plates !== before) root.rebuild()
     }
+    function staffArrived(list) { root.take("staff", (list || []).filter(m => !m.acked_at && !root.away("msg-" + m.id))) }
     function tick(item) {
+        root.gone[item.key] = Date.now()
         root.todos = root.todos.filter(t => t.key !== item.key)
         assistant.call("item_update", { key: item.key, status: "done" }, () => {})
     }
@@ -201,6 +276,7 @@ Scope {
         assistant.call("item_create", { kind: "todo", title: title }, () => root.load())
     }
     function ack(message) {
+        root.gone["msg-" + message.id] = Date.now()
         root.staff = root.staff.filter(m => m.id !== message.id)
         assistant.call("ack", { id: message.id }, () => {})
     }
@@ -213,12 +289,15 @@ Scope {
     }
     function answered(r) {
         root.thinking = false
+        if (!r) return
         if (r.conversation) root.conversation = r.conversation
         root.pending = r.pending || []
         root.reply = (r.reply || "").replace(/\*\*|`/g, "")
         root.load()
     }
     function decide(approve) {
+        if (root.pending.length === 0) return
+        root.asked = root.pending
         root.pending = []
         root.thinking = true
         assistant.call("confirm", { conversation: root.conversation, approve: approve }, r => root.answered(r))
@@ -243,7 +322,10 @@ Scope {
             done(root.staff.map(m => ({ code: Qt.formatDateTime(new Date(m.created_at), "HH:mm"), text: m.text })))
         } else done([])
     }
-    Timer { interval: 60000; running: root.open; repeat: true; triggeredOnStart: true; onTriggered: root.load() }
+    // When it opens, what is known is there at once, and what is new is asked for when the sheet
+    // stands: nothing is worked out while it comes down
+    Timer { interval: 60000; running: root.open && root.asks; repeat: true; onTriggered: root.load() }
+    Timer { interval: root.assets.length > 0 ? 700 : 1; running: root.open && root.asks; onTriggered: root.load() }
     // While the sheet is up the lab is still listened to: twice a minute its open incidents and
     // what the staff has to say are asked for, and the disk of this machine is measured. What
     // is new is announced (announce()), and who says it comes down on the desktop (ApAnnouncer)
@@ -252,14 +334,16 @@ Scope {
         assistant.call("status", {}, r => {
             root.signedIn = !!(r && r.signed_in)
             if (!root.signedIn) return
-            assistant.call("messages", { limit: 50 }, list => root.staff = (list || []).filter(m => !m.acked_at))
+            assistant.call("messages", { limit: 50 }, root.staffArrived)
+            // The machines are known before the sheet comes down for the first time
+            if (root.assets.length === 0) root.loadHouse()
             assistant.call("items", { kind: "incident", status: "open", limit: 50 }, list => {
-                root.incidents = list || []
+                root.take("incidents", list || [])
                 if (!root.settled) settle.restart()
             })
         })
     }
-    Timer { interval: 30000; running: !root.open && !Play.active; repeat: true; triggeredOnStart: true; onTriggered: root.watch() }
+    Timer { interval: 30000; running: !root.open && root.asks && !Play.active; repeat: true; triggeredOnStart: true; onTriggered: root.watch() }
     Timer { id: placedTimer; interval: 12000; onTriggered: root.placed = null }
 
     // This machine
@@ -279,42 +363,52 @@ Scope {
     property real diskTotal: 0
     property real upSeconds: 0
     property string kernel: ""
-    FileView { id: stat; path: "/proc/stat"; printErrors: false }
-    FileView { id: meminfo; path: "/proc/meminfo"; printErrors: false }
-    FileView { id: loadavg; path: "/proc/loadavg"; printErrors: false }
-    FileView { id: uptime; path: "/proc/uptime"; printErrors: false }
-    FileView { id: release; path: "/proc/sys/kernel/osrelease"; printErrors: false }
+    // Read anew every two seconds while the sheet is up; each is taken in when it has been read
+    FileView {
+        id: stat
+        path: "/proc/stat"
+        printErrors: false
+        onLoaded: {
+            const lines = text().split("\n")
+            if (root.cores === 0) root.cores = lines.filter(l => /^cpu\d+ /.test(l)).length
+            const c = (lines[0] || "").trim().split(/\s+/).slice(1).map(Number)
+            if (c.length < 5) return
+            const idle = c[3] + c[4], total = c.reduce((a, b) => a + b, 0)
+            if (root.cpuLast && total > root.cpuLast.total) root.cpu = Math.max(0, 1 - (idle - root.cpuLast.idle) / (total - root.cpuLast.total))
+            root.cpuLast = { idle: idle, total: total }
+        }
+    }
+    FileView {
+        id: meminfo
+        path: "/proc/meminfo"
+        printErrors: false
+        onLoaded: {
+            const mem = {}
+            for (const line of text().split("\n")) {
+                const m = line.match(/^(\w+):\s+(\d+)/)
+                if (m) mem[m[1]] = Number(m[2]) * 1024
+            }
+            if (!mem.MemTotal) return
+            root.memTotal = mem.MemTotal
+            root.memUsed = mem.MemTotal - (mem.MemAvailable || 0)
+            root.memShare = root.memUsed / mem.MemTotal
+            root.swapTotal = mem.SwapTotal || 0
+            root.swapUsed = root.swapTotal - (mem.SwapFree || 0)
+        }
+    }
+    FileView { id: loadavg; path: "/proc/loadavg"; printErrors: false; onLoaded: root.loadAverage = parseFloat(text()) || 0 }
+    FileView { id: uptime; path: "/proc/uptime"; printErrors: false; onLoaded: root.upSeconds = parseFloat(text()) || 0 }
+    FileView { path: "/proc/sys/kernel/osrelease"; printErrors: false; onLoaded: root.kernel = text().trim() }
     Timer {
         interval: 2000
         running: root.open
         repeat: true
         triggeredOnStart: true
-        onTriggered: {
-            stat.reload()
-            meminfo.reload()
-            loadavg.reload()
-            uptime.reload()
-            root.cores = stat.text().split("\n").filter(l => /^cpu\d+ /.test(l)).length
-            root.loadAverage = parseFloat(loadavg.text()) || 0
-            root.upSeconds = parseFloat(uptime.text()) || 0
-            root.kernel = release.text().trim()
-            const c = (stat.text().split("\n")[0] || "").trim().split(/\s+/).slice(1).map(Number)
-            if (c.length >= 5) {
-                const idle = c[3] + c[4], total = c.reduce((a, b) => a + b, 0)
-                if (root.cpuLast && total > root.cpuLast.total) root.cpu = Math.max(0, 1 - (idle - root.cpuLast.idle) / (total - root.cpuLast.total))
-                root.cpuLast = { idle: idle, total: total }
-            }
-            const mem = {}
-            for (const line of meminfo.text().split("\n")) {
-                const m = line.match(/^(\w+):\s+(\d+)/)
-                if (m) mem[m[1]] = Number(m[2]) * 1024
-            }
-            if (mem.MemTotal) { root.memUsed = mem.MemTotal - (mem.MemAvailable || 0); root.memShare = root.memUsed / mem.MemTotal; root.memTotal = mem.MemTotal }
-            root.swapTotal = mem.SwapTotal || 0
-            root.swapUsed = root.swapTotal - (mem.SwapFree || 0)
-            if (!df.running) df.running = true
-        }
+        onTriggered: { for (const f of [stat, meminfo, loadavg, uptime]) f.reload() }
     }
+    // The disk fills slowly: a look every half minute is enough (watch() does it while the sheet
+    // is up)
+    Timer { interval: 30000; running: root.open; repeat: true; triggeredOnStart: true; onTriggered: if (!df.running) df.running = true }
     Process {
         id: df
         command: ["df", "-B1", "--output=pcent,used,size", Quickshell.env("HOME")]
@@ -338,15 +432,15 @@ Scope {
     /// in two rows is its clock and what comes next, without the rail.
     readonly property var kinds: ({
         todos: { title: "To-dos", x: 0, y: 4, w: 3, h: 4, minW: 3, minH: 2, maxW: 6, maxH: 8 },
-        today: { title: "Today", x: 9, y: 2, w: 3, h: 3, minW: 3, minH: 2, maxW: 6, maxH: 8 },
-        system: { title: "This machine", x: 6, y: 0, w: 3, h: 3, minW: 3, minH: 2, maxW: 6, maxH: 4 },
+        today: { title: "Today", x: 9, y: 1, w: 3, h: 3, minW: 3, minH: 2, maxW: 6, maxH: 8 },
+        system: { title: "This machine", x: 9, y: 4, w: 3, h: 3, minW: 3, minH: 2, maxW: 6, maxH: 4 },
         facility: { title: "The facility", x: 3, y: 0, w: 3, h: 1, minW: 3, minH: 1, maxW: 12, maxH: 8 },
         staff: { title: "The staff", x: 3, y: 6, w: 3, h: 2, minW: 3, minH: 2, maxW: 12, maxH: 6 },
         board: { title: "", w: 3, h: 3, minW: 3, minH: 2, maxW: 8, maxH: 8 }
     })
     readonly property var fixedKinds: ["todos", "today", "system", "facility", "staff"]
     /// The sheet this file was written for: an older file has places of a grid that is gone
-    readonly property int sheet: 5
+    readonly property int sheet: 6
 
     /// The tiles there are: { id, kind, title, plate, limits }
     property var specs: []
@@ -389,8 +483,7 @@ Scope {
         for (const k of root.fixedKinds)
             if (root.saved.hidden.indexOf(k) < 0) specs.push(Object.assign({ id: k, kind: k, plate: null }, root.kinds[k]))
         for (const p of root.plates)
-            specs.push(Object.assign({}, root.kinds.board, { id: "board-" + p.id, kind: "board", plate: p, title: p.title,
-                h: p.kind === "text" || p.kind === "item" ? 3 : 3 }))
+            specs.push(Object.assign({}, root.kinds.board, { id: "board-" + p.id, kind: "board", plate: p, title: p.title }))
         let layout = []
         // The places known first, then the new ones where there is room
         for (const s of specs) {

@@ -9,9 +9,12 @@ import Strix
 SettingsPage {
     id: page
 
-    property bool active: false
-    property var kinds: []
+    /// null until they were read
+    property var kinds: null
     property string error: ""
+    /// As Search calls them (settings.toml); the service names what they open
+    readonly property var titles: ({ browser: "Browser", editor: "Text editor", files: "File manager", images: "Picture viewer", video: "Video player", music: "Music player", pdf: "PDF viewer", archives: "Archive manager" })
+    readonly property var symbols: ({ browser: "globe", editor: "file-text", files: "folder", images: "image", video: "play", music: "music", pdf: "book-open", archives: "package", mail: "inbox", terminal: "square-terminal" })
 
     onActiveChanged: if (active) list.running = true
 
@@ -28,62 +31,60 @@ SettingsPage {
         onExited: list.running = true
     }
 
-    function choose(kind, app) {
-        page.error = ""
-        set.command = ["strix-defaults", "set", kind, app]
-        set.running = true
+    /// The apps of a kind, each name once: an app may bring a second entry for its web apps. The one
+    /// in use stands for its name
+    function offered(kind) {
+        const out = []
+        for (const app of kind.apps) {
+            const at = out.findIndex(a => a.name === app.name)
+            if (at < 0) out.push(app)
+            else if (app.id === kind.current) out[at] = app
+        }
+        return out
     }
 
-    // Each kind is a row with its apps side by side, the one in use marked; a kind only one app
-    // can open names it and offers nothing to choose. Two groups, so the page has two columns.
-    component Kinds: SettingGroup {
-        id: group
-        property var kinds: []
+    SettingsGroup {
+        note: "Counts for every app that opens something for you."
+        SettingsRow {
+            visible: page.error !== ""
+            iconName: "circle-alert"
+            title: "Not changed"
+            text: page.error
+            problem: true
+        }
         Repeater {
-            model: group.kinds
-            SettingRow {
+            model: (page.kinds || []).filter(k => k.apps.length > 0)
+            SettingsRow {
                 id: kind
                 required property var modelData
-                width: parent.width
-                title: modelData.title
-                text: modelData.apps.length === 1 ? "Only this app can open it" : ""
-                Segmented {
-                    visible: kind.modelData.apps.length > 1
-                    model: kind.modelData.apps.map(a => a.name)
-                    currentIndex: Math.max(0, kind.modelData.apps.findIndex(a => a.id === kind.modelData.current))
+                readonly property var apps: page.offered(modelData)
+                row: modelData.kind
+                iconName: page.symbols[modelData.kind] || "app-window"
+                title: page.titles[modelData.kind] || modelData.title
+                SettingsChoice {
+                    least: 200
+                    visible: kind.apps.length > 1
+                    model: kind.apps.map(a => a.name)
+                    currentIndex: kind.apps.findIndex(a => a.id === kind.modelData.current)
                     onActivated: index => {
-                        const app = kind.modelData.apps[index]
-                        if (app.id !== kind.modelData.current) page.choose(kind.modelData.kind, app.id)
+                        page.error = ""
+                        set.command = ["strix-defaults", "set", kind.modelData.kind, kind.apps[index].id]
+                        set.running = true
                     }
                 }
                 Label {
-                    visible: kind.modelData.apps.length === 1
-                    text: kind.modelData.apps.length === 1 ? kind.modelData.apps[0].name : ""
-                    textStyle: "label"
+                    visible: kind.apps.length === 1
+                    anchors.verticalCenter: parent.verticalCenter
                     color: Theme.textMuted
+                    text: kind.apps.length === 1 ? kind.apps[0].name : ""
                 }
             }
         }
-    }
-
-    readonly property var offered: page.kinds.filter(k => k.apps.length > 0)
-    readonly property var media: ["images", "video", "music", "pdf"]
-
-    Kinds {
-        title: "Links and files"
-        kinds: page.offered.filter(k => page.media.indexOf(k.kind) < 0)
-        Label {
-            visible: page.error !== ""
-            width: parent.width
-            wrapMode: Text.WordWrap
-            textStyle: "caption"
-            color: Theme.error
-            text: page.error
+        SettingsEmpty {
+            visible: page.kinds !== null && page.kinds.length === 0
+            iconName: "layout-grid"
+            title: "The apps could not be read"
+            text: "Close this page and open it again."
         }
-    }
-    Kinds {
-        title: "Pictures and sound"
-        visible: kinds.length > 0
-        kinds: page.offered.filter(k => page.media.indexOf(k.kind) >= 0)
     }
 }

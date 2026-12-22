@@ -190,7 +190,7 @@ Node {
 
     // The figure is loaded only when its file is there, so that where it is not installed the
     // card below stands in without a warning
-    FileView { id: there; path: man.model.replace(/^file:\/\//, ""); printErrors: false }
+    FileView { id: there; path: man.model.replace(/^file:\/\//, ""); blockLoading: true; printErrors: false }
 
     // The figure, fallen over backwards about its heels as far as `fall` says
     Node {
@@ -218,9 +218,13 @@ Node {
     Joint { target: figure.item ? figure.item.head : null; value: Qt.vector3d(0, 0, -man.head) }
 
     // Without the model: the drawn pictogram on a card turned to the camera, in the pose of its
-    // kind nearest to this one, and its shadow
-    Node {
-        visible: figure.status !== Loader3D.Ready
+    // kind nearest to this one, and its shadow. Not while the model is only on its way: that is
+    // a moment, and the card is a picture and two materials more for each of them
+    Loader3D {
+        active: man.model === "" || there.text() === "" || figure.status === Loader3D.Error
+        sourceComponent: card
+    }
+    Component { id: card; Node {
         eulerRotation.y: -(man.front ? man.toCamera : man.heading)
         Model {
             source: "#Cylinder"
@@ -258,5 +262,5 @@ Node {
                 }
             }
         }
-    }
+    } }
 }

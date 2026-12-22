@@ -28,6 +28,8 @@ in
     ../modules/desktop/search.nix
     ../modules/desktop
     ../modules/apps/prompt.nix
+    # A device that hangs must not cost the keyboard of whoever installs
+    ../modules/hardware/usb.nix
   ];
 
   ${id}.desktop = {
