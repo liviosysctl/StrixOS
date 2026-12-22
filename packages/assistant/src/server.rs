@@ -26,26 +26,117 @@ use std::{
     time::Duration,
 };
 
+/// The desktop's calls that wait for Livio's yes
+#[derive(Default)]
+struct Waiting {
+    conversation: String,
+    calls: Vec<Value>,
+    /// What they gave, once they ran and GLaDOS could not be told
+    results: Option<Value>,
+}
+
 pub struct State {
     cfg: Config,
     token: Mutex<Option<Token>>,
+    /// Held while the token is refreshed
+    refreshing: Mutex<()>,
     pending: Mutex<Option<Pending>>,
-    /// The desktop's calls that wait for Livio's yes: the conversation and the calls
-    waiting: Mutex<Option<(String, Vec<Value>)>>,
+    waiting: Mutex<Option<Waiting>>,
 }
 
 type Res = Result<Value, String>;
 
+/// One request to a server of the lab
+struct Call<'a> {
+    method: &'a str,
+    path: &'a str,
+    query: &'a [(&'a str, String)],
+    body: Option<&'a Value>,
+    limit: Duration,
+}
+
+/// What a server answered. Both speak JSON: anything else is a page of a proxy in front of them,
+/// and not to be shown as if GLaDOS had said it.
+fn read(who: &str, text: &str) -> Res {
+    if text.trim().is_empty() {
+        return Ok(Value::Null);
+    }
+    serde_json::from_str(text).map_err(|_| format!("{who} gave an answer that cannot be read"))
+}
+
+/// GLaDOS's answer after the desktop's part, with what she had said and done before it: her
+/// service gives only what is new in each round
+fn joined(before: &Value, mut after: Value) -> Value {
+    let said: Vec<&str> = [before, &after]
+        .iter()
+        .filter_map(|r| r["reply"].as_str())
+        .filter(|t| !t.trim().is_empty())
+        .collect();
+    let said = said.join("\n\n");
+    let done: Vec<Value> = [before, &after]
+        .iter()
+        .filter_map(|r| r["actions"].as_array())
+        .flatten()
+        .cloned()
+        .collect();
+    if after.is_object() {
+        after["reply"] = json!(said);
+        after["actions"] = Value::Array(done);
+    }
+    after
+}
+
+/// Why a server refused, in one short sentence: its own words where it has some, else its number
+fn refused(who: &str, code: u16, text: &str) -> String {
+    let said = serde_json::from_str::<Value>(text)
+        .ok()
+        .and_then(|v| v["error"].as_str().map(str::to_string))
+        .and_then(|e| e.lines().next().map(|l| l.trim().to_string()))
+        .filter(|e| !e.is_empty());
+    match said {
+        Some(e) if e.chars().count() > 160 => {
+            format!("{}…", e.chars().take(159).collect::<String>().trim_end())
+        }
+        Some(e) => e,
+        None if code >= 500 => format!("{who} is in trouble ({code})"),
+        None => format!("{who} refused that ({code})"),
+    }
+}
+
+/// How long a call may take. GLaDOS thinks and works before she answers; the app only looks
+/// something up, and a sheet that waits for it should soon hear that it is away.
+const THINKING: Duration = Duration::from_secs(300);
+const LOOKING_UP: Duration = Duration::from_secs(20);
+
 impl State {
+    fn signed_in(&self) -> Result<Token, String> {
+        let slot = self.token.lock().map_err(|_| "broken lock")?;
+        Ok(slot.clone().ok_or("not signed in; run `glados login`")?)
+    }
+
     fn token(&self) -> Result<String, String> {
-        let mut slot = self.token.lock().map_err(|_| "broken lock")?;
-        let t = slot.clone().ok_or("not signed in; run `glados login`")?;
-        if auth::now() + 30 < t.until {
+        let fresh = |t: &Token| auth::now() + 30 < t.until;
+        let t = self.signed_in()?;
+        if fresh(&t) {
+            return Ok(t.access);
+        }
+        // One refresh at a time: the refresh token is good for one. The token itself is not
+        // locked meanwhile, so `status` answers although the sign-in server does not.
+        let _one = self.refreshing.lock().map_err(|_| "broken lock")?;
+        let t = self.signed_in()?;
+        if fresh(&t) {
             return Ok(t.access);
         }
         match auth::refresh(&self.cfg, &t) {
             Ok(n) => {
-                auth::store(&n)?;
+                let mut slot = self.token.lock().map_err(|_| "broken lock")?;
+                if slot.is_none() {
+                    return Err("signed out; run `glados login`".into());
+                }
+                // Kept here even when it cannot be written: the old one is used up
+                if let Err(e) = auth::store(&n) {
+                    eprintln!("warning: the sign-in is not kept: {e}");
+                }
                 *slot = Some(n.clone());
                 Ok(n.access)
             }
@@ -53,47 +144,42 @@ impl State {
             // network not up yet after a start, the server down) it stays, and the next call
             // tries again: forgetting it there signed Livio out at every other start.
             Err(e) if e.rejected => {
-                *slot = None;
+                if let Ok(mut slot) = self.token.lock() {
+                    *slot = None;
+                }
                 auth::forget();
                 Err(format!("signed out ({}); run `glados login`", e.message))
             }
-            Err(e) => Err(format!(
-                "the sign-in server does not answer ({})",
-                e.message
-            )),
+            Err(e) => {
+                eprintln!("sign-in server: {}", e.message);
+                Err("the sign-in server does not answer".into())
+            }
         }
     }
 
-    /// A call to GLaDOS or to the app, with the token; once more after a refresh on 401
-    fn http(
-        &self,
-        base: Option<&String>,
-        method: &str,
-        path: &str,
-        query: &[(&str, String)],
-        body: Option<&Value>,
-    ) -> Res {
+    /// A call to GLaDOS or to the app, with the token; once more after a refresh on 401. `who` is
+    /// the one that is asked, for the sentence that says what went wrong.
+    fn http(&self, who: &str, base: Option<&String>, call: Call) -> Res {
         let base = base.ok_or("the homelab is not set up in assistant.toml")?;
         for attempt in 0..2 {
             let token = self.token()?;
-            let mut req = ureq::request(method, &format!("{base}{path}"))
+            let mut req = ureq::request(call.method, &format!("{base}{}", call.path))
                 .set("Authorization", &format!("Bearer {token}"))
-                .timeout(Duration::from_secs(300));
-            for (k, v) in query {
+                .timeout(call.limit);
+            for (k, v) in call.query {
                 req = req.query(k, v);
             }
-            let r = match body {
+            let r = match call.body {
                 Some(b) => req.send_json(b.clone()),
                 None => req.call(),
             };
             match r {
                 Ok(resp) => {
-                    let text = resp.into_string().map_err(|e| e.to_string())?;
-                    return Ok(if text.is_empty() {
-                        Value::Null
-                    } else {
-                        serde_json::from_str(&text).unwrap_or(Value::String(text))
-                    });
+                    let text = resp.into_string().map_err(|e| {
+                        eprintln!("{} {}: {e}", call.method, call.path);
+                        format!("the answer of {who} was cut off")
+                    })?;
+                    return read(who, &text);
                 }
                 Err(ureq::Error::Status(401, _)) if attempt == 0 => {
                     // The token may have run out early: refresh on the next round
@@ -104,31 +190,42 @@ impl State {
                     }
                 }
                 Err(ureq::Error::Status(code, resp)) => {
-                    let text = resp.into_string().unwrap_or_default();
-                    let msg = serde_json::from_str::<Value>(&text)
-                        .ok()
-                        .and_then(|v| v["error"].as_str().map(str::to_string))
-                        .unwrap_or(text);
-                    return Err(format!("{code}: {msg}"));
+                    return Err(refused(who, code, &resp.into_string().unwrap_or_default()));
                 }
-                Err(e) => return Err(e.to_string()),
+                Err(e) => {
+                    eprintln!("{} {}: {e}", call.method, call.path);
+                    return Err(format!("{who} does not answer"));
+                }
             }
         }
         Err("not signed in; run `glados login`".into())
     }
 
     fn glados(&self, method: &str, path: &str, body: Option<&Value>) -> Res {
-        self.http(self.cfg.glados.as_ref(), method, path, &[], body)
+        let limit = if method == "POST" {
+            THINKING
+        } else {
+            LOOKING_UP
+        };
+        let call = Call {
+            method,
+            path,
+            query: &[],
+            body,
+            limit,
+        };
+        self.http("GLaDOS", self.cfg.glados.as_ref(), call)
     }
 
     fn app(&self, method: &str, path: &str, query: &[(&str, String)], body: Option<&Value>) -> Res {
-        self.http(
-            self.cfg.app.as_ref(),
+        let call = Call {
             method,
-            &format!("/api{path}"),
+            path: &format!("/api{path}"),
             query,
             body,
-        )
+            limit: LOOKING_UP,
+        };
+        self.http("the Strix app", self.cfg.app.as_ref(), call)
     }
 
     fn status(&self) -> Value {
@@ -186,6 +283,12 @@ impl State {
         Ok(json!({ "code": p.code, "url": p.url, "url_complete": p.url_complete }))
     }
 
+    /// What waits in a conversation, taken out
+    fn take_waiting(&self, conversation: &str) -> Option<Waiting> {
+        let mut slot = self.waiting.lock().ok()?;
+        slot.take_if(|w| w.conversation == conversation)
+    }
+
     /// GLaDOS's answer, after the desktop's calls that need no yes ran; the rest waits for Livio
     fn drive(&self, mut reply: Value) -> Res {
         for _ in 0..12 {
@@ -207,23 +310,25 @@ impl State {
                     );
                 }
                 if let Ok(mut slot) = self.waiting.lock() {
-                    *slot = Some((conversation, pending));
+                    *slot = Some(Waiting {
+                        conversation,
+                        calls: pending,
+                        results: None,
+                    });
                 }
                 return Ok(reply);
             }
             let results = Self::run_desktop(&pending, true);
-            let earlier = reply["actions"].clone();
-            reply = self.glados(
+            let after = self.glados(
                 "POST",
                 &format!("/chat/{conversation}/confirm"),
                 Some(&json!({ "approve": true, "results": results, "desktop": true })),
             )?;
-            // What GLaDOS did before she looked stays in the list
-            if let (Some(before), Some(after)) = (earlier.as_array(), reply["actions"].as_array()) {
-                let all: Vec<Value> = before.iter().chain(after.iter()).cloned().collect();
-                reply["actions"] = Value::Array(all);
-            }
+            reply = joined(&reply, after);
         }
+        // She goes round in circles: what she still wants needs no yes of his, so he is not
+        // asked for one; her service drops it when he writes on
+        reply["pending"] = json!([]);
         Ok(reply)
     }
 
@@ -257,6 +362,11 @@ impl State {
             "chat" => {
                 let mut body = json!({ "text": need("text")?, "desktop": desktop::present() });
                 if let Some(c) = s("conversation") {
+                    // He writes on instead of answering: what waited there runs no more
+                    // (GLaDOS's service drops it as well), and her cursor stops asking
+                    if self.take_waiting(&c).is_some() {
+                        desktop::hide();
+                    }
                     body["conversation"] = json!(c);
                 }
                 let reply = self.glados("POST", "/chat", Some(&body))?;
@@ -265,18 +375,33 @@ impl State {
             "confirm" => {
                 let id = need("conversation")?;
                 let approve = p.get("approve").and_then(Value::as_bool).unwrap_or(false);
-                let waiting = match self.waiting.lock().ok().and_then(|mut w| w.take()) {
-                    Some((conv, calls)) if conv == id => calls,
-                    _ => vec![],
+                let waiting = self.take_waiting(&id).unwrap_or_default();
+                let results = match waiting.results {
+                    Some(ran) => ran,
+                    None => Self::run_desktop(&waiting.calls, approve),
                 };
-                let results = Self::run_desktop(&waiting, approve);
                 desktop::hide();
                 let reply = self.glados(
                     "POST",
                     &format!("/chat/{id}/confirm"),
                     Some(&json!({ "approve": approve, "results": results, "desktop": desktop::present() })),
-                )?;
-                self.drive(reply)
+                );
+                match reply {
+                    Ok(reply) => self.drive(reply),
+                    // It was delivered before: nothing is left to tell
+                    Err(e) if e.contains("nothing waits") => Err(e),
+                    Err(e) => {
+                        // The sheet asks again: then what ran is told, and does not run twice
+                        if let Ok(mut slot) = self.waiting.lock() {
+                            *slot = Some(Waiting {
+                                conversation: id,
+                                calls: waiting.calls,
+                                results: Some(results),
+                            });
+                        }
+                        Err(e)
+                    }
+                }
             }
             "conversations" => self.glados("GET", "/conversations", None),
             "transcript" => self.glados("GET", &format!("/conversations/{}", need("id")?), None),
@@ -471,6 +596,7 @@ pub fn serve() -> Result<(), String> {
     }
     let state = Arc::new(State {
         token: Mutex::new(auth::load()),
+        refreshing: Mutex::new(()),
         pending: Mutex::new(None),
         waiting: Mutex::new(None),
         cfg,
@@ -511,4 +637,169 @@ pub fn call(method: &str, params: Value) -> Res {
         return Err(e.to_string());
     }
     Ok(v.get("result").cloned().unwrap_or(Value::Null))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::TcpListener;
+
+    /// The service against a server of the test's own: nothing here reaches the lab
+    fn state(glados: Option<String>, issuer: Option<String>, until: u64) -> Arc<State> {
+        Arc::new(State {
+            cfg: Config {
+                glados,
+                issuer,
+                ..Config::default()
+            },
+            token: Mutex::new(Some(Token {
+                access: "a".into(),
+                refresh: Some("r".into()),
+                until,
+                user: "Livio".into(),
+            })),
+            refreshing: Mutex::new(()),
+            pending: Mutex::new(None),
+            waiting: Mutex::new(None),
+        })
+    }
+
+    /// Answers one request after the other with these; then it is gone
+    fn server(answers: Vec<String>) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        thread::spawn(move || {
+            for a in answers {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut reader = BufReader::new(stream.try_clone().unwrap());
+                let mut length = 0;
+                let mut line = String::new();
+                while reader.read_line(&mut line).unwrap() > 0 && line.trim() != "" {
+                    if let Some(n) = line.to_lowercase().strip_prefix("content-length:") {
+                        length = n.trim().parse().unwrap();
+                    }
+                    line.clear();
+                }
+                std::io::Read::read_exact(&mut reader, &mut vec![0; length]).unwrap();
+                stream.write_all(a.as_bytes()).unwrap();
+            }
+        });
+        url
+    }
+
+    /// An answer as a server sends it
+    fn http(status: &str, body: &str) -> String {
+        let length = body.len();
+        format!("HTTP/1.1 {status}\r\nContent-Length: {length}\r\nConnection: close\r\n\r\n{body}")
+    }
+
+    const LATER: u64 = u64::MAX / 2;
+
+    #[test]
+    fn what_goes_wrong_is_one_short_sentence() {
+        let page = "<html></html>";
+        let half = http("200 OK", &"x".repeat(900)).replace(&"x".repeat(880), "");
+        for (answer, said) in [
+            (http("502 Bad Gateway", page), "GLaDOS is in trouble (502)"),
+            (
+                http("200 OK", page),
+                "GLaDOS gave an answer that cannot be read",
+            ),
+            (half, "the answer of GLaDOS was cut off"),
+            (
+                http("500 X", r#"{"error":"The model does not hear"}"#),
+                "The model does not hear",
+            ),
+        ] {
+            let s = state(Some(server(vec![answer])), None, LATER);
+            assert_eq!(s.glados("GET", "/actions", None).unwrap_err(), said);
+        }
+        // Nobody there at all
+        let gone = TcpListener::bind("127.0.0.1:0").unwrap().local_addr();
+        let s = state(Some(format!("http://{}", gone.unwrap())), None, LATER);
+        assert_eq!(
+            s.glados("GET", "/actions", None).unwrap_err(),
+            "GLaDOS does not answer"
+        );
+        let long = refused(
+            "GLaDOS",
+            500,
+            &json!({ "error": "x".repeat(900) }).to_string(),
+        );
+        assert_eq!(long.chars().count(), 160);
+        assert_eq!(refused("GLaDOS", 403, ""), "GLaDOS refused that (403)");
+    }
+
+    #[test]
+    fn a_silent_sign_in_server_does_not_hold_up_the_rest() {
+        // It takes the call and never answers
+        let silent = TcpListener::bind("127.0.0.1:0").unwrap();
+        let issuer = format!("http://{}", silent.local_addr().unwrap());
+        let s = state(Some("http://127.0.0.1:9".into()), Some(issuer), 0);
+        let asking = Arc::clone(&s);
+        thread::spawn(move || asking.token());
+        let _held = silent.accept().unwrap();
+        let since = std::time::Instant::now();
+        assert_eq!(s.status()["signed_in"], true);
+        assert!(since.elapsed() < Duration::from_secs(1));
+    }
+
+    #[test]
+    fn what_ran_is_told_again_and_not_done_twice() {
+        let ok = http(
+            "200 OK",
+            r#"{"conversation":"c","reply":"Done.","pending":[]}"#,
+        );
+        let bad = http("503 X", "");
+        let s = state(Some(server(vec![bad, ok])), None, LATER);
+        let call = json!({ "id": "t1", "tool": "desktop_nothing", "client": true, "input": {} });
+        *s.waiting.lock().unwrap() = Some(Waiting {
+            conversation: "c".into(),
+            calls: vec![call],
+            results: None,
+        });
+        let yes = json!({ "conversation": "c", "approve": true });
+        assert!(s.dispatch("confirm", &yes).is_err());
+        let kept = s.take_waiting("c").unwrap();
+        assert_eq!(
+            kept.results.as_ref().unwrap()["t1"],
+            "error: this desktop does not know desktop_nothing"
+        );
+        // Another conversation leaves it alone
+        *s.waiting.lock().unwrap() = Some(kept);
+        assert!(s.take_waiting("d").is_none());
+        assert_eq!(s.dispatch("confirm", &yes).unwrap()["reply"], "Done.");
+        assert!(s.take_waiting("c").is_none());
+    }
+
+    #[test]
+    fn what_was_delivered_is_not_told_for_ever() {
+        let gone = http(
+            "404 Not Found",
+            r#"{"error":"nothing waits in this conversation"}"#,
+        );
+        let s = state(Some(server(vec![gone])), None, LATER);
+        *s.waiting.lock().unwrap() = Some(Waiting {
+            conversation: "c".into(),
+            calls: vec![],
+            results: Some(json!({ "t1": "done" })),
+        });
+        let yes = json!({ "conversation": "c", "approve": true });
+        assert_eq!(
+            s.dispatch("confirm", &yes).unwrap_err(),
+            "nothing waits in this conversation"
+        );
+        assert!(s.take_waiting("c").is_none());
+    }
+
+    #[test]
+    fn what_she_said_before_she_looked_stays() {
+        let before = json!({ "reply": "It is down.", "actions": ["one"], "pending": [1] });
+        let after = json!({ "reply": "", "actions": ["two"], "pending": [] });
+        assert_eq!(
+            joined(&before, after),
+            json!({ "reply": "It is down.", "actions": ["one", "two"], "pending": [] })
+        );
+        assert_eq!(joined(&before, Value::Null), Value::Null);
+    }
 }

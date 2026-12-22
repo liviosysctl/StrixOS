@@ -323,7 +323,11 @@
         import ./tests/eval.nix { inherit self pkgs; }
         // import ./tests/server-eval.nix { inherit self pkgs; }
         // import ./tests/impermanence-eval.nix { inherit self pkgs; }
-        // import ./tests/style.nix { inherit self pkgs formatter; };
+        // import ./tests/style.nix { inherit self pkgs formatter; }
+        // {
+          # What the assistant tells GLaDOS of Aperture's sheet, against the sheet
+          assistant-contract = self.packages.${system}.assistant.override { sheet = ./shell/qml; };
+        };
 
       # Tests that boot VMs, too slow for every push: nix build .#tests.theme -L
       legacyPackages.${system}.tests = {
