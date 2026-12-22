@@ -124,7 +124,13 @@ Scope {
                 id: said
                 anchors.centerIn: parent
                 spacing: Theme.space2
-                Icon { name: Pill.iconName; color: Theme.text; anchors.verticalCenter: parent.verticalCenter }
+                Item {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Pill.piece !== "" ? 28 : Theme.icon
+                    height: width
+                    Icon { visible: !drawn.there; anchors.centerIn: parent; name: Pill.iconName; color: Theme.text }
+                    Drawing { id: drawn; anchors.fill: parent; needed: Pill.piece !== ""; piece: Pill.piece }
+                }
                 Label { text: Pill.text; textStyle: "label"; color: Theme.text; anchors.verticalCenter: parent.verticalCenter }
             }
         }

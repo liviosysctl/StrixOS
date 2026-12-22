@@ -148,14 +148,20 @@ Scope {
         running: true
         stdout: StdioCollector { onStreamFinished: root.awake = text.trim() === "on" }
     }
-    function stayAwake(on) {
+    /// It was switched, here or on the phone: a line says so, once
+    function awakeIs(on) {
+        if (root.awake === on) return
         root.awake = on
+        Pill.say("coffee", on ? "Staying awake" : "Resting again", on ? "-eye" : "-eye-off")
+    }
+    function stayAwake(on) {
+        root.awakeIs(on)
         Quickshell.execDetached(["strix-idle", "awake", on ? "on" : "off"])
     }
     onDropChanged: if (drop === "power") readAwake.running = true
     Connections {
         target: PhoneLink
-        function onAwakeSet(on) { root.awake = on }
+        function onAwakeSet(on) { root.awakeIs(on) }
     }
 
     // CPU from /proc/stat, memory from /proc/meminfo, every two seconds
