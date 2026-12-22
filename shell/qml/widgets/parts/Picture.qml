@@ -1,8 +1,8 @@
 // A picture that fills its place, cut to the corners of the plate. The next one comes in softly over
 // the last, which stands until the new one is there; a picture is read no larger than it is shown.
 import QtQuick
-import QtQuick.Effects
 import QtQuick.Window
+import Quickshell.Widgets
 import Strix
 
 Item {
@@ -13,50 +13,39 @@ Item {
     readonly property bool shown: old.status === Image.Ready || fresh.status === Image.Ready
     readonly property bool failed: fresh.status === Image.Error
 
-    /// The layers stay as long as there is a picture at all: one that goes while it is drawn is missed
-    readonly property bool used: String(source) !== "" || shown
-
     onSourceChanged: change()
     Component.onCompleted: change()
     function change() {
-        if (String(source) === "") { fresh.source = ""; old.source = ""; return }
-        if (fresh.status === Image.Ready) old.source = fresh.source
+        if (String(source) === "") { arrive.stop(); fresh.opacity = 0; fresh.source = ""; old.source = ""; return }
+        if (fresh.source === source) return
+        if (fresh.status === Image.Ready) { arrive.stop(); old.source = fresh.source; fresh.opacity = 0 }
         fresh.source = source
+        fresh.come()
     }
+    // Not a Behavior: that one loses a value that comes back while its motion has just begun, as when
+    // a picture is read again for another size
+    NumberAnimation { id: arrive; target: fresh; property: "opacity"; to: 1; duration: Theme.durSlow; onFinished: old.source = "" }
 
     component Shot: Image {
         anchors.fill: parent
         asynchronous: true
         fillMode: Image.PreserveAspectCrop
         autoTransform: true
-        // Its own size once it stands: a pull on the edge does not read the file for every step
-        sourceSize: Qt.size(0, 0)
+        // Steps of 256: a pull on the edge does not read the file again for every pixel
+        sourceSize: { const s = Screen.devicePixelRatio, n = Math.ceil(Math.max(root.width, root.height) * s / 256) * 256; return Qt.size(n, n) }
     }
-    Item {
-        id: both
+    ClippingRectangle {
         anchors.fill: parent
-        visible: false
-        layer.enabled: root.used
-        layer.smooth: true
-        Shot { id: old; sourceSize: fresh.sourceSize }
+        radius: root.radius
+        color: "transparent"
+        Shot { id: old }
         Shot {
             id: fresh
-            sourceSize: { const s = Screen.devicePixelRatio, n = Math.ceil(Math.max(root.width, root.height) * s / 256) * 256; return Qt.size(n, n) }
-            opacity: status === Image.Ready ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: Theme.durSlow } }
-            onOpacityChanged: if (opacity === 1) old.source = ""
+            opacity: 0
+            retainWhileLoading: true
+            onStatusChanged: come()
+            function come() { if (status === Image.Ready && opacity < 1) arrive.restart() }
         }
-    }
-    Rectangle { id: mask; anchors.fill: parent; radius: root.radius; visible: false; layer.enabled: root.used }
-    MultiEffect {
-        anchors.fill: parent
-        visible: root.shown
-        source: both
-        autoPaddingEnabled: false
-        maskEnabled: true
-        maskSource: mask
-        maskThresholdMin: 0.5
-        maskSpreadAtMin: 1
     }
     Rectangle { anchors.fill: parent; radius: root.radius; color: "transparent"; border.width: Theme.lineHair; border.color: Theme.glassEdge }
 }
