@@ -6,7 +6,6 @@
 //! | `SEARCH_ID` | Name of the folders under the runtime, config and state homes | `strix` |
 //! | `MENU_FILE` | The system menu (`shell/menu.toml`) | none: no actions |
 //! | `SETTINGS_FILE` | The schema of the settings app | none: no settings |
-//! | `COMMANDS_DIR` | One TOML file per own command | none: no commands |
 //! | `TERMINAL` | JSON list: the terminal and its options before the command | Ghostty, kept open |
 //! | `SEARCH_SPAWN` | `direct` starts programs as children instead of through `systemd-run` | |
 
@@ -20,7 +19,6 @@ pub struct Config {
     pub id: String,
     pub menu: Option<PathBuf>,
     pub settings: Option<PathBuf>,
-    pub commands: Option<PathBuf>,
     pub terminal: Vec<String>,
     pub direct_spawn: bool,
     /// `applications/` folders, the one that wins first (`XDG_DATA_HOME`, then `XDG_DATA_DIRS`).
@@ -80,7 +78,6 @@ impl Config {
         Config {
             menu: path("MENU_FILE"),
             settings: path("SETTINGS_FILE"),
-            commands: path("COMMANDS_DIR"),
             terminal,
             direct_spawn: env::var("SEARCH_SPAWN").as_deref() == Ok("direct"),
             app_dirs,
@@ -105,7 +102,6 @@ impl Config {
             id: "strix".into(),
             menu: None,
             settings: None,
-            commands: None,
             terminal: vec!["term".into(), "-e".into()],
             direct_spawn: true,
             app_dirs: Vec::new(),

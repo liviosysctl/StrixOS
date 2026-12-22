@@ -1,4 +1,4 @@
-//! The whole search with the real menu and command files of the repository and the fixtures:
+//! The whole search with the real menu of the repository and the fixtures:
 //! the golden queries of the plan (10-search.md), sources, places, ranking, the socket.
 
 use std::io::{BufRead, BufReader, Write};
@@ -23,7 +23,6 @@ fn config() -> Config {
     let mut c = Config::empty();
     c.menu = Some(here("../../shell/menu.toml"));
     c.settings = Some(here("fixtures/settings.toml"));
-    c.commands = Some(here("fixtures/commands"));
     c.app_dirs = vec![
         here("fixtures/data-home/applications"),
         here("fixtures/data-dir/applications"),
@@ -57,7 +56,7 @@ fn place(e: &Entry) -> String {
 #[test]
 fn golden_queries() {
     let i = index();
-    let cases: [(&str, Option<Kind>, &str, Kind, &str); 7] = [
+    let cases: [(&str, Option<Kind>, &str, Kind, &str); 6] = [
         ("theme", None, "Theme", Kind::Action, "Style"),
         (
             "nl",
@@ -74,13 +73,6 @@ fn golden_queries() {
             "Clock style",
             Kind::Setting,
             "Settings \u{203a} Lock screen",
-        ),
-        (
-            "theme set jan",
-            None,
-            "strix-theme set janus",
-            Kind::Command,
-            "Commands",
         ),
         ("shut", None, "Shut down", Kind::Action, "System"),
     ];
@@ -168,8 +160,7 @@ fn the_top_level_and_menus() {
             "Settings",
             "Update",
             "System",
-            "Learn",
-            "Commands"
+            "Learn"
         ]
     );
     let theme = i.get("action:theme").unwrap();
@@ -224,49 +215,44 @@ fn setting_values_from_commands_and_their_timeout() {
     assert_eq!(i.get("setting:sound/output").unwrap().value, None);
 }
 
+/// Every command of the distro with each of its values once filled the search ("st" found 67)
 #[test]
-fn commands_with_values_and_root() {
+fn the_commands_of_the_distro_are_not_in_the_search() {
     let i = index();
-    let set = i.get("command:strix-theme set janus").unwrap();
-    assert_eq!(set.detail.as_deref(), Some("Switch to janus"));
-    assert_eq!(
-        set.run,
-        Run::Terminal(
-            ["sudo", "strix-theme", "set", "janus"]
-                .map(String::from)
-                .to_vec()
-        )
+    assert!(i.entries.iter().all(|e| e.kind != Kind::Command));
+    let q = Query {
+        text: "strix-theme".into(),
+        ..Query::default()
+    };
+    assert!(i.query(&q, &Usage::default(), 0).is_empty());
+}
+
+/// Letters that stand somewhere in a title count only while no title has a word that begins so
+#[test]
+fn scattered_letters_give_way_to_words() {
+    let i = index();
+    let titles = |text: &str| -> Vec<String> {
+        let q = Query {
+            text: text.into(),
+            limit: 100,
+            ..Query::default()
+        };
+        i.query(&q, &Usage::default(), 0)
+            .iter()
+            .filter(|h| !h.hits.is_empty())
+            .map(|h| h.entry.title.to_lowercase())
+            .collect()
+    };
+    let st = titles("st");
+    assert!(st.contains(&"style".to_string()), "{st:?}");
+    assert!(
+        st.iter().all(|t| t.split(' ').any(|w| w.starts_with("st"))),
+        "{st:?}"
     );
-    assert_eq!(
-        i.get("command:strix-theme list").unwrap().run,
-        Run::Terminal(vec!["strix-theme".into(), "list".into()])
-    );
-    assert!(i.get("command:strix-update").is_some());
-    // bare: the command alone and its sub-command; a sub-command of two words
-    let themes = i.get("command:strix-update --themes").unwrap();
-    assert_eq!(
-        themes.run,
-        Run::Terminal(vec![
-            "sudo".into(),
-            "strix-update".into(),
-            "--themes".into()
-        ])
-    );
-    let repos = i.get("command:strix-theme repos update").unwrap();
-    assert_eq!(
-        repos.run,
-        Run::Terminal(vec![
-            "sudo".into(),
-            "strix-theme".into(),
-            "repos".into(),
-            "update".into()
-        ])
-    );
-    // the description of a value finds it too
-    assert_eq!(
-        first(&i, "patina", Some(Kind::Command)).title,
-        "strix-theme set janus"
-    );
+    // No word begins with these: the first letters of two words still find it
+    assert!(titles("rs").contains(&"region screenshot".to_string()));
+    // A part of a word, long enough to be meant
+    assert!(titles("shot").contains(&"region screenshot".to_string()));
 }
 
 #[test]
@@ -349,11 +335,9 @@ fn hidden_entries_and_own_ones() {
 #[test]
 fn the_real_files_pass_the_check() {
     let mut c = config();
-    c.commands = Some(here("../../shell/commands"));
     c.settings = None;
     let i = Index::build(&c);
     assert!(i.check(false).is_empty(), "{:?}", i.check(false));
-    assert!(i.get("command:strix-rebuild switch").is_some());
     assert_eq!(
         i.get("action:check-updates").unwrap().run,
         Run::Terminal(vec!["strix-update".into()])

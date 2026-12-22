@@ -463,7 +463,7 @@ in
       '';
 
   # The search service with its unit tests (golden queries, the 5 ms budget, the socket), and the
-  # system menu and command files checked by it: unique ids, groups that exist, no emoji
+  # system menu checked by it: unique ids, groups that exist, no emoji
   search =
     let
       search = pkgs.callPackage ../packages/search { };

@@ -66,12 +66,6 @@ title = "Learn"
 symbol = "book-open"
 words = ["help", "keys"]
 
-[[group]]
-id = "commands"
-title = "Commands"
-symbol = "square-terminal"
-words = ["terminal", "shell"]
-
 # ------------------------------------------------------------------ Style
 
 [[action]]

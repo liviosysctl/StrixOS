@@ -1,11 +1,11 @@
-// Search (Search in StrixUI): one field for apps, actions, settings and commands, centred near the
-// top over the dimmed desktop. The search service answers over its socket (Backend "search").
+// Search (Search in StrixUI): one field for apps, actions and settings, centred near the top over
+// the dimmed desktop. The search service answers over its socket (Backend "search").
 // An empty field is the system menu; Enter on a group opens it, Backspace on an empty field goes
 // back up. Up and Down move, Enter starts, Esc clears, goes back up and closes last. An app with actions
 // of its own (Steam: Store, Library) starts with Enter; Tab opens its actions.
-// Nothing scrolls: the results stand in as many rows as the screen has room for below the field,
-// and in up to three columns side by side when there are more; the panel widens for them. What
-// still does not fit is counted under them, and typing narrows it.
+// Nothing scrolls: what is typed finds the ten best, in one column. A group stands in as many rows as
+// the screen has room for below the field, and in up to three columns side by side when there are
+// more; the panel widens for them. What still does not fit is counted under them.
 //
 // When nothing is found, the one row left offers the web. Taking it grows the panel into the
 // window of the browser: the field stays where the hand is and becomes the address, the tabs come
@@ -109,7 +109,7 @@ Scope {
         const params = scope ? { scope: scope } : {}
         if (text !== "") {
             params.text = text
-            params.limit = list.capacity
+            params.limit = 10
         }
         search.call(text !== "" ? "query" : "browse", params, r => {
             root.results = (r && r.results) || []

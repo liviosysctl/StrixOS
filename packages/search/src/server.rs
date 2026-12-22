@@ -388,9 +388,6 @@ fn watch_list(cfg: &Config) -> Vec<(PathBuf, Option<&'static str>)> {
             out.push((d.to_path_buf(), None));
         }
     }
-    if let Some(c) = &cfg.commands {
-        out.push((c.clone(), None));
-    }
     out.push((PathBuf::from("/run"), Some("current-system")));
     out
 }

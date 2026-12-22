@@ -15,12 +15,12 @@ let
 in
 {
   options.${branding.id}.search = {
-    enable = lib.mkEnableOption "the search for apps, actions, settings and commands";
+    enable = lib.mkEnableOption "the search for apps, actions and settings";
     package = lib.mkOption {
       type = lib.types.package;
       default = search;
       readOnly = true;
-      description = "The search service with the system menu and the command files.";
+      description = "The search service with the system menu.";
     };
   };
 

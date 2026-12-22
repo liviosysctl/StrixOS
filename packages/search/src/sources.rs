@@ -1,6 +1,7 @@
-//! Where entries come from: desktop entries, the system menu, the schema of the settings app,
-//! the command files and the person's own entries. Each source only sets `parent`; the index
-//! works out places, ancestors and which entries can be entered.
+//! Where entries come from: desktop entries, the system menu, the schema of the settings app and
+//! the person's own entries. The commands of the distro are none: they belong in the terminal, where
+//! Tab completes them. Each source only sets `parent`; the index works out places, ancestors and
+//! which entries can be entered.
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -19,7 +20,6 @@ use crate::entry::{Entry, Kind, Run};
 /// Groups the sources hang their entries under, when the menu has them.
 pub const APPS: &str = "menu:apps";
 pub const SETTINGS: &str = "menu:settings";
-pub const COMMANDS: &str = "menu:commands";
 
 pub(crate) fn read_toml<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T, String> {
     let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -409,126 +409,6 @@ fn output(argv: &[String], timeout: Duration) -> Option<String> {
     }
     let ok = child.wait().map(|s| s.success()).unwrap_or(false);
     text.filter(|_| ok)
-}
-
-// ------------------------------------------------------------------ own commands
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct CommandFile {
-    name: String,
-    description: String,
-    #[serde(default)]
-    words: Vec<String>,
-    #[serde(default)]
-    root: bool,
-    /// With sub-commands: the command alone is an entry too
-    #[serde(default)]
-    bare: bool,
-    #[serde(default)]
-    sub: Vec<SubCommand>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct SubCommand {
-    /// One or more words, e.g. "repos update" or "--themes"
-    name: String,
-    /// `{value}` stands for the argument of a sub-command with values.
-    description: String,
-    #[serde(default)]
-    words: Vec<String>,
-    #[serde(default)]
-    root: bool,
-    /// A command that prints the possible values, one per line, a tab before an optional description.
-    values: Option<Vec<String>>,
-}
-
-/// One entry per sub-command, or per sub-command and value; the command itself when it has none
-/// or when `bare` is set.
-/// `{id}` in names and value commands stands for the distro id.
-pub fn commands(dir: &Path, parent: Option<&str>, distro: &str) -> Result<Vec<Entry>, String> {
-    let mut files: Vec<PathBuf> = fs::read_dir(dir)
-        .map_err(|e| format!("{}: {e}", dir.display()))?
-        .flatten()
-        .map(|d| d.path())
-        .filter(|p| p.extension().is_some_and(|e| e == "toml"))
-        .collect();
-    files.sort();
-    let mut out = Vec::new();
-    for f in files {
-        let mut c: CommandFile = read_toml(&f)?;
-        c.name = c.name.replace("{id}", distro);
-        for s in &mut c.sub {
-            if let Some(v) = &mut s.values {
-                for w in v.iter_mut() {
-                    *w = w.replace("{id}", distro);
-                }
-            }
-        }
-        let mk = |line: Vec<String>, description: String, words: &[String], root: bool| {
-            let title = line.join(" ");
-            let mut e = Entry::new(format!("command:{title}"), Kind::Command, &title);
-            e.icon = Some("square-terminal".into());
-            e.detail = Some(description);
-            e.words = c
-                .words
-                .iter()
-                .chain(words)
-                .cloned()
-                .collect::<Vec<_>>()
-                .join(" ");
-            e.parent = parent.map(String::from);
-            let mut argv = if root {
-                vec!["sudo".to_string()]
-            } else {
-                Vec::new()
-            };
-            argv.extend(line);
-            e.run = Run::Terminal(argv);
-            e
-        };
-        if c.sub.is_empty() || c.bare {
-            out.push(mk(vec![c.name.clone()], c.description.clone(), &[], c.root));
-        }
-        for s in &c.sub {
-            let root = c.root || s.root;
-            let argv_of = |more: Option<&str>| {
-                std::iter::once(c.name.clone())
-                    .chain(s.name.split_whitespace().map(String::from))
-                    .chain(more.map(String::from))
-                    .collect::<Vec<_>>()
-            };
-            match &s.values {
-                None => out.push(mk(argv_of(None), s.description.clone(), &s.words, root)),
-                Some(argv) => {
-                    for line in output(argv, Duration::from_secs(2))
-                        .unwrap_or_default()
-                        .lines()
-                    {
-                        let (value, about) = match line.split_once('\t') {
-                            Some((v, a)) => (v.trim(), a.trim()),
-                            None => (line.trim(), ""),
-                        };
-                        if value.is_empty() {
-                            continue;
-                        }
-                        let mut words = s.words.clone();
-                        if !about.is_empty() {
-                            words.push(about.to_string());
-                        }
-                        out.push(mk(
-                            argv_of(Some(value)),
-                            s.description.replace("{value}", value),
-                            &words,
-                            root,
-                        ));
-                    }
-                }
-            }
-        }
-    }
-    Ok(out)
 }
 
 // ------------------------------------------------------------------ the person's own entries

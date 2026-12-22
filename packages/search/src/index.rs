@@ -3,7 +3,8 @@
 //! Ranking: the fuzzy score of the title (nucleo-matcher, the matcher of the Helix editor), an
 //! exact title counts extra; an entry found only by its place or extra words counts half. Then
 //! usage. Ties go to the kind order (action, app, setting, command, menu), then the shorter title.
-//! Results far below the best one are dropped.
+//! Results far below the best one are dropped, and so are titles that only have the letters somewhere
+//! ("st" in "Go to sleep by itself") once another title has a word that begins with them.
 
 use std::collections::{HashMap, HashSet};
 
@@ -45,6 +46,17 @@ const EXACT: f64 = 50.0;
 /// Results under this share of the best score are dropped.
 const KEEP: f64 = 0.5;
 
+/// Whether every word typed begins a word of the title, or stands in it as three letters or more
+fn plainly(title: &str, text: &str) -> bool {
+    let title = title.to_lowercase();
+    text.split_whitespace().all(|t| {
+        title
+            .split(|c: char| !c.is_alphanumeric())
+            .any(|w| w.starts_with(t))
+            || (t.chars().count() >= 3 && title.contains(t))
+    })
+}
+
 impl Index {
     /// Reads every source of the configuration. Never fails: a broken source is a warning.
     pub fn build(cfg: &Config) -> Index {
@@ -60,21 +72,14 @@ impl Index {
         let has = |id: &str, entries: &[Entry]| {
             entries.iter().any(|e| e.id == id).then(|| id.to_string())
         };
-        let (apps, settings, commands) = (
+        let (apps, settings) = (
             has(sources::APPS, &entries),
             has(sources::SETTINGS, &entries),
-            has(sources::COMMANDS, &entries),
         );
         entries.extend(sources::apps(cfg, apps.as_deref()));
         if let Some(s) = &cfg.settings {
             take(
                 sources::settings(s, settings.as_deref(), &cfg.id),
-                &mut entries,
-            );
-        }
-        if let Some(c) = &cfg.commands {
-            take(
-                sources::commands(c, commands.as_deref(), &cfg.id),
                 &mut entries,
             );
         }
@@ -263,6 +268,10 @@ impl Index {
             && best > 0.0
         {
             hits.retain(|h| h.score >= best * KEEP);
+        }
+        if hits.iter().any(|h| plainly(&h.entry.title, &lower)) {
+            // One without letters in its title was found by its words or its place
+            hits.retain(|h| h.hits.is_empty() || plainly(&h.entry.title, &lower));
         }
         hits.truncate(limit);
         hits

@@ -1,4 +1,4 @@
-//! One search for apps, actions, settings and commands. Installed as `<id>-search`.
+//! One search for apps, actions and settings. Installed as `<id>-search`.
 
 mod added;
 mod aperture;
@@ -39,7 +39,7 @@ Usage:
   {name} aperture add ID KEYS TITLE (--ask TEXT | --open N | --run WORD...) [--by NAME]
   {name} aperture remove ID            a key of Aperture the assistant added, and Hyprland reloads
 
-KIND is app, action, setting or command. Paths come from MENU_FILE, SETTINGS_FILE, COMMANDS_DIR
+KIND is app, action, setting or command. Paths come from MENU_FILE, SETTINGS_FILE
 and the XDG variables; TERMINAL is a JSON list of the terminal and its options.
 ";
 
