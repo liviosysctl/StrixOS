@@ -7,11 +7,13 @@
 mod automount;
 mod battery;
 mod capture;
+mod colour;
 mod defaults;
 mod history;
 mod idle;
 mod instances;
 mod monitor;
+mod picture;
 mod printers;
 mod run;
 mod session;

@@ -224,6 +224,8 @@ hl.window_rule({
     match = { class = "^com\\.gabm\\.satty$" },
     float = true,
     center = true,
+    -- A small picture keeps room around it to draw in
+    min_size = { 1000, 560 },
 })
 
 hl.window_rule({

@@ -19,7 +19,8 @@ let
   # The commands of the desktop (packages/desk)
   desk = pkgs.callPackage ../../packages/desk { };
 
-  # Screenshots, a recording, the colour picker: <id>-capture region|window|screen|record|colour
+  # Screenshots, a recording, the colour picker: <id>-capture region|window|screen|record|colour.
+  # slurp chooses only where the shell does not answer
   captureCommand = desk.command "capture" (
     with pkgs;
     [
@@ -28,8 +29,8 @@ let
       wl-clipboard
       libnotify
       wf-recorder
-      hyprpicker
-      procps
+      # The trash (gio)
+      glib
       # Drawing on a screenshot, and reading the words in one (the languages of the installer)
       satty
       (tesseract.override {
@@ -177,6 +178,38 @@ in
       [smoothing]
       noise_reduction = 77
     '';
+
+    # Drawing on a picture (<id>-capture annotate and draw). Enter, and the buttons to copy and to
+    # save, do both and close it; Escape leaves without keeping anything
+    environment.etc."xdg/${id}/satty.toml".source = (pkgs.formats.toml { }).generate "satty.toml" {
+      general = {
+        early-exit = true;
+        initial-tool = "arrow";
+        copy-command = "wl-copy";
+        save-after-copy = true;
+        actions-on-enter = [
+          "save-to-clipboard"
+          "exit"
+        ];
+        actions-on-escape = [ "exit" ];
+        corner-roundness = 8;
+        # A picture as large as the screen is shown as large as fits beside the tools
+        resize.mode = "smart";
+        # The message of <id>-capture says where the picture is
+        disable-notifications = true;
+        no-window-decoration = true;
+      };
+      font.family = "Hanken Grotesk";
+      # Seen on light and on dark pictures: red, amber, green, blue, black, white
+      color-palette.palette = [
+        "#e5484dff"
+        "#f5a524ff"
+        "#30a46cff"
+        "#3b82f6ff"
+        "#111113ff"
+        "#ffffffff"
+      ];
+    };
 
     systemd.user.services."${id}-shell" = {
       description = "The shell of ${branding.name}: wallpaper, bar, lock screen, search, notifications";

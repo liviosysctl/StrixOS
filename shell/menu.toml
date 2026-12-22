@@ -245,7 +245,7 @@ id = "text-from-screen"
 title = "Text from the screen"
 group = "capture"
 symbol = "type"
-words = ["ocr", "read", "copy", "recognise", "words"]
+words = ["ocr", "read", "copy", "recognise", "words", "qr", "code"]
 keys = "Super Shift Print"
 run = ["{id}-capture", "text"]
 
@@ -272,7 +272,7 @@ id = "colour-picker"
 title = "Colour picker"
 group = "capture"
 symbol = "pipette"
-words = ["color", "hex", "eyedropper"]
+words = ["color", "hex", "rgb", "eyedropper"]
 keys = "Super Print"
 run = ["{id}-capture", "colour"]
 

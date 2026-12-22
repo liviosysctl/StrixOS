@@ -68,11 +68,6 @@ pub fn become_it(program: &str, args: &[&str]) -> Result<ExitCode, String> {
     ))
 }
 
-/// A message on the screen
-pub fn notify(app: &str, title: &str, body: &str) {
-    ok("notify-send", &[&format!("--app-name={app}"), title, body]);
-}
-
 pub fn home() -> PathBuf {
     PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
 }
@@ -83,6 +78,14 @@ pub fn config_home() -> PathBuf {
         .filter(|dir| !dir.is_empty())
         .map(PathBuf::from)
         .unwrap_or_else(|| home().join(".config"))
+}
+
+/// `$XDG_STATE_HOME`, else ~/.local/state
+pub fn state_home() -> PathBuf {
+    std::env::var_os("XDG_STATE_HOME")
+        .filter(|dir| !dir.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home().join(".local/state"))
 }
 
 /// `$XDG_RUNTIME_DIR`, else /run/user/<uid>
