@@ -39,7 +39,8 @@ def blocks(text):
 
 
 def pictures(text):
-    """An emoji is a small rest where it stands between words, else nothing"""
+    """An emoji is a small rest where it stands between words, else nothing, and so is one that is typed"""
+    text = re.sub(r"(?<!\S)(?:[:;]-?[()DPp]|<3)(?!\w)", " , ", text)
     out = []
     for c in text:
         if c != "°" and (unicodedata.category(c) in ("So", "Sk", "Cs", "Co") and c not in "^`" or c in "\N{VARIATION SELECTOR-16}\N{ZERO WIDTH JOINER}\N{COMBINING ENCLOSING KEYCAP}"):
@@ -57,6 +58,7 @@ def rests(text):
     # 45.- is money with nothing after the point; 17:00 - 17:45 is a span; the rest are pauses
     text = re.sub(r"(?<=\d)\." + DASH + r"(?!\d)", "", text)
     text = re.sub(r"(?<=\d)\s*" + DASH + r"\s+(?=\d)|(?<=\d)\s*\N{EN DASH}\s*(?=\d)", "-", text)
+    text = re.sub(r"(?<=\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun))\s*" + DASH + r"\s*(?=(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b)", " to ", text)
     text = re.sub(r"\s*\N{EN DASH}\s*|\s+--?\s+", ", ", text)
     text = re.sub(r"\.{2,}\s*(?=[!?])", "", text)
     text = re.sub(r"\.{2,}(?=\s+[A-Z\"]|\s*$)", ".", text)

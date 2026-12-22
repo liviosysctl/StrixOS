@@ -81,7 +81,39 @@ def track(a, rate, low=60.0, high=600.0):
     return out
 
 
-def melody(a, rate, shift=0.0, widen=1.0, snap=0.0, waver=0.0, limit=8.0):
+def notes(land, voiced, hold):
+    """The semitone each frame is sung on: the row of notes that lies nearest to the pitch, where every
+    change of note costs `hold`. So a syllable is one note, held to its end, and the next begins with a
+    step: this is what the games do to the voices of their machines"""
+    low = int(np.floor(land[voiced].min())) - 1
+    rows = np.arange(low, int(np.ceil(land[voiced].max())) + 2)
+    cost, back = np.zeros(len(rows)), np.zeros((len(land), len(rows)), int)
+    for i in np.flatnonzero(voiced):
+        best = int(np.argmin(cost))
+        change = cost[best] + (hold if voiced[i - 1] else 0.0)
+        back[i] = np.where(cost <= change, np.arange(len(rows)), best)
+        cost = np.minimum(cost, change) + (land[i] - rows) ** 2
+    out, at = np.zeros(len(land)), int(np.argmin(cost))
+    for i in np.flatnonzero(voiced)[::-1]:
+        out[i] = rows[at]
+        at = back[i][at]
+    return out
+
+
+def nearest(land, voiced):
+    """The semitone next to each frame, and a new one only when the voice is well past the middle"""
+    held, note = np.zeros(len(land)), None
+    for i in range(len(land)):
+        if not voiced[i]:
+            note = None
+            continue
+        if note is None or abs(land[i] - note) > 0.62:
+            note = round(land[i])
+        held[i] = note
+    return held
+
+
+def melody(a, rate, shift=0.0, widen=1.0, snap=0.0, waver=0.0, limit=8.0, hold=0.0):
     """(sample frame, semitones to add) every 10 ms; empty when the line has no voice"""
     pitch = track(a, rate)
     hop, window = int(rate * 0.01), int(rate * 0.045)
@@ -97,17 +129,9 @@ def melody(a, rate, shift=0.0, widen=1.0, snap=0.0, waver=0.0, limit=8.0):
             tone[i] = (tone[i - 1] + tone[i + 1]) / 2
     add = np.clip((widen - 1) * tone, -limit, limit)
     if snap > 0:
-        # Where the line lands, in semitones from A 440, and the note it is held on: a new note
-        # only when the voice has moved well past the middle between two
+        # Where the line lands, in semitones from A 440, and the note it is held on
         land = 12 * np.log2(middle / 440.0) + shift + tone + add
-        held, note = np.zeros(len(pitch)), None
-        for i in range(len(pitch)):
-            if not voiced[i]:
-                note = None
-                continue
-            if note is None or abs(land[i] - note) > 0.62:
-                note = round(land[i])
-            held[i] = note
+        held = notes(land, voiced, hold) if hold else nearest(land, voiced)
         add = np.where(voiced, add + snap * (held - land), add)
     # Between two voiced stretches the shift glides from one to the next
     index = np.arange(len(pitch))

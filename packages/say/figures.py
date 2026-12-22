@@ -71,6 +71,9 @@ def clock(hour, minute):
     """A time on the clock of 24 hours; None when it is none"""
     if hour > 24 or minute > 59 or (hour == 24 and minute):
         return None
+    if hour == 0 and minute:
+        # "zero thirty" was heard as thirty
+        return "half past midnight" if minute == 30 else cardinal(minute) + (" minute" if minute == 1 else " minutes") + " past midnight"
     if minute == 0:
         return "midnight" if hour in (0, 24) else cardinal(hour) + (" hundred" if hour > 12 else " o'clock")
     return cardinal(hour) + (" oh " + ONES[minute] if minute < 10 else " " + cardinal(minute))
