@@ -87,11 +87,14 @@ in
       };
     };
 
-    # The login with the mark of the shell (Owl.qml) beside it
+    # The login with what it shares with the lock screen: the owl, the word, the brow
     environment.etc."xdg/quickshell/${id}-greeter".source = pkgs.runCommand "${id}-greeter" { } ''
       mkdir $out
       cp ${../../shell/greeter/shell.qml} $out/shell.qml
+      cp ${../../shell/qml/Brow.qml} $out/Brow.qml
+      cp ${../../shell/qml/Drawing.qml} $out/Drawing.qml
       cp ${../../shell/qml/Owl.qml} $out/Owl.qml
+      cp ${../../shell/qml/Word.qml} $out/Word.qml
     '';
 
     systemd.tmpfiles.rules = lib.mkIf (cfg.greeter == "strix") [
