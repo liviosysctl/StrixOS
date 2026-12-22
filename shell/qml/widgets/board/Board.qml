@@ -94,6 +94,16 @@ FocusScope {
         else if (arranging) done()
     }
 
+    // A press on the bare desktop ends what was typed into a widget and closes the options
+    TapHandler {
+        enabled: root.writing || root.sheetFor !== ""
+        onTapped: event => {
+            const there = root.places.on(Math.floor(event.position.x / root.step), Math.floor(event.position.y / root.step), 1, 1, "")
+            root.writing = false
+            if (!there || there.length === 0) root.sheetFor = ""
+        }
+    }
+
     // The corners of the cells, while the desktop is arranged or a widget is moved or pulled
     Item {
         id: dots
