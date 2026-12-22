@@ -105,7 +105,7 @@ id = "theme-variant"
 title = "Light or dark"
 group = "theme"
 symbol = "sun"
-words = ["light", "dark", "variant", "mode", "plate", "bright"]
+words = ["light", "dark", "variant", "mode", "plate", "bright", "appearance"]
 keys = "Super L"
 run = ["qs", "-c", "{id}", "ipc", "call", "theme", "variant"]
 
@@ -172,14 +172,6 @@ group = "theme"
 symbol = "swatch-book"
 words = ["god", "wallpaper", "claret", "wine"]
 run = ["qs", "-c", "{id}", "ipc", "call", "theme", "set", "bacchus"]
-
-[[action]]
-id = "light"
-title = "Switch to light"
-group = "style"
-symbol = "sun"
-words = ["variant", "light", "dark", "appearance"]
-run = ["qs", "-c", "{id}", "ipc", "call", "theme", "variant", "light"]
 
 [[action]]
 id = "next-wallpaper"
