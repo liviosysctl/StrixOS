@@ -82,6 +82,7 @@ SettingsPage {
             row: "resolution"
             title: "Resolution"
             SettingsChoice {
+                least: 168
                 model: page.sizes.map((s, i) => ({ text: s.replace("x", " × "), detail: i === 0 ? "Largest" : "" }))
                 currentIndex: page.screen ? page.sizes.indexOf(screens.sizeOf(page.screen)) : -1
                 placeholder: page.screen ? screens.sizeOf(page.screen).replace("x", " × ") : ""
@@ -89,10 +90,19 @@ SettingsPage {
             }
         }
         SettingsRow {
-            visible: !!page.screen && !page.screen.off && page.rates.length > 1
+            visible: !!page.screen && !page.screen.off && page.screen.rate > 0
             row: "rate"
             title: "Refresh rate"
+            Label {
+                // Nothing to choose from: what it runs at
+                visible: page.rates.length < 2
+                anchors.verticalCenter: parent.verticalCenter
+                color: Theme.textMuted
+                text: page.screen ? Math.round(page.screen.rate) + " Hz" : ""
+            }
             SettingsChoice {
+                visible: page.rates.length > 1
+                least: 168
                 model: page.rates.map(r => Math.round(r) + " Hz")
                 currentIndex: page.screen ? page.rates.findIndex(r => Math.round(r) === Math.round(page.own.rate || page.screen.rate)) : -1
                 onActivated: index => page.set({ size: screens.sizeOf(page.screen), rate: page.rates[index] }, true)
@@ -104,6 +114,7 @@ SettingsPage {
             title: "Adaptive sync"
             text: "The screen waits for each picture: no tearing in games"
             SettingsChoice {
+                least: 168
                 // Hyprland: 0 off, 2 only for a window in full screen, 1 always
                 readonly property var values: [0, 2, 1]
                 model: ["Off", "In full screen", "Always"]
@@ -117,6 +128,7 @@ SettingsPage {
             title: "Place"
             text: "Beside the other screens"
             SettingsChoice {
+                least: 168
                 readonly property var places: ["auto", "auto-left", "auto-right", "auto-up", "auto-down"]
                 model: ["Automatic", "Left", "Right", "Above", "Below"]
                 currentIndex: Math.max(0, places.indexOf(page.own.place || "auto"))
@@ -129,6 +141,7 @@ SettingsPage {
             title: "Mirror"
             text: "Show what another screen shows"
             SettingsChoice {
+                least: 168
                 model: ["Off"].concat(page.others.map(s => screens.called(s)))
                 currentIndex: page.others.findIndex(s => s.name === page.own.mirror) + 1
                 onActivated: index => page.set({ mirror: index === 0 ? "" : page.others[index - 1].name }, index > 0)

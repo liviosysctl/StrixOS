@@ -15,6 +15,8 @@ T.AbstractButton {
     property string placeholder: "Choose"
     /// The widest it gets; a longer name is cut in the button and whole in the list
     property real most: 240
+    /// The narrowest: choices under each other share their edges
+    property real least: 0
     signal activated(int index)
 
     function entry(i) {
@@ -30,7 +32,7 @@ T.AbstractButton {
 
     HoverHandler { cursorShape: Qt.PointingHandCursor }
     implicitHeight: Theme.control
-    implicitWidth: Math.min(root.most, words.implicitWidth + (mark.visible ? mark.width + Theme.space2 : 0) + arrow.width + 2 * Theme.space3 + Theme.space2)
+    implicitWidth: Math.max(root.least, Math.min(root.most, words.implicitWidth + (mark.visible ? mark.width + Theme.space2 : 0) + arrow.width + 2 * Theme.space3 + Theme.space2))
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
     opacity: enabled ? 1 : Theme.dimDisabled
@@ -38,9 +40,7 @@ T.AbstractButton {
     Accessible.name: root.now.text
     onClicked: root.show()
     Keys.onReturnPressed: root.show()
-    // As in every list that opens: the arrows change the value without opening it
-    Keys.onLeftPressed: if (root.currentIndex > 0) root.activated(root.currentIndex - 1)
-    Keys.onRightPressed: if (root.currentIndex < root.model.length - 1) root.activated(root.currentIndex + 1)
+
 
     contentItem: Item {
         Icon {

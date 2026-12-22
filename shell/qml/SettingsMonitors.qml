@@ -36,10 +36,16 @@ Item {
         return on.concat(off)
     }
     readonly property var lit: root.screens.filter(s => !s.off)
-    /// The name a person knows it by: its maker and model, without the serial number
+    /// Its maker and model, without the serial number
+    function words(screen) {
+        return (screen.title || "").replace(/\s+#?[A-Z0-9]{8,}$/i, "").replace(/^(.+?) (Inc\.|Corporation|Co\.,? Ltd\.?) /, "").trim()
+    }
+    /// The name a person knows it by
     function called(screen) {
-        const words = (screen.title || "").replace(/\s+#?[A-Z0-9]{8,}$/i, "").replace(/^(.+?) (Inc\.|Corporation|Co\.,? Ltd\.?) /, "").trim()
-        return words || screen.name
+        const words = root.words(screen)
+        // Two of the same kind are told apart by where they are plugged in
+        const same = root.screens.some(s => s.name !== screen.name && s.title !== "" && root.words(s) === words)
+        return words === "" ? screen.name : same ? words + " (" + screen.name + ")" : words
     }
 
     /// "1920x1080@60.00Hz" as its parts
@@ -71,6 +77,9 @@ Item {
     // ------------------------------------------------ changing
     /// What was there before the change on trial, null while there is none
     property var before: null
+    /// The scales from then, for the screens that never had one chosen: until Hyprland is asked
+    /// again it still tells the one on trial
+    property var scales: ({})
     property int seconds: 0
     readonly property bool trying: root.before !== null
     Timer {
@@ -88,7 +97,12 @@ Item {
 
     /// Changes what is chosen for a screen ({ scale: 1.5 }); on trial where it may go dark
     function set(name, change, risky) {
-        if (risky && !root.trying) root.before = root.chosen
+        if (risky && !root.trying) {
+            root.before = root.chosen
+            const now = {}
+            for (const s of root.lit) now[s.name] = s.scale
+            root.scales = now
+        }
         if (risky) root.seconds = 15
         const next = JSON.parse(JSON.stringify(root.chosen))
         next[name] = Object.assign(next[name] || {}, change)
@@ -110,7 +124,7 @@ Item {
                 "mode = " + JSON.stringify(c.size ? c.size + (c.rate ? "@" + c.rate : "") : "highres"),
                 "position = " + JSON.stringify(c.place || "auto"),
                 // Not chosen: the scale it has now, which may be the one Strix gives a laptop
-                "scale = " + (c.scale || (root.screens.find(m => m.name === output) || {}).scale || JSON.stringify("auto"))
+                "scale = " + (c.scale || root.scales[output] || (root.lit.find(m => m.name === output) || {}).scale || JSON.stringify("auto"))
             ]
             if (c.mirror) parts.push("mirror = " + JSON.stringify(c.mirror))
             if (c.vrr !== undefined) parts.push("vrr = " + c.vrr)
@@ -143,6 +157,8 @@ Item {
             }
             again.restart()
         }
+        // Undone in History down to nothing chosen
+        onLoadFailed: root.chosen = {}
     }
     FileView { id: lua; path: root.dir + "/monitors.lua"; printErrors: false }
 
@@ -155,5 +171,5 @@ Item {
             again.restart()
         }
     }
-    Timer { id: again; interval: 1200; onTriggered: Hyprland.refreshMonitors() }
+    Timer { id: again; interval: 1200; onTriggered: { Hyprland.refreshMonitors(); if (!root.trying) root.scales = {} } }
 }
