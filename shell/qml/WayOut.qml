@@ -53,7 +53,7 @@ Item {
     /// One step back, or out
     function back() {
         const step = Front.stepOf(root.window)
-        if (step) step.taken()
+        if (step) step.take()
         else root.leave()
     }
 

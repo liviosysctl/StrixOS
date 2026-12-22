@@ -436,7 +436,7 @@ Scope {
             onDismissed: root.open = false
         }
         StepBack { when: root.open && !root.browsing && root.trail.length > root.base; onTaken: root.up() }
-        StepBack { when: root.open && !root.browsing && input.text !== ""; onTaken: input.text = "" }
+        StepBack { field: input.field; when: root.open && !root.browsing && input.text !== "" }
         // Into an app's actions (or a group, as Enter does)
         Shortcut {
             sequence: "Tab"

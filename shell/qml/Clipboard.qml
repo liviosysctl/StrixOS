@@ -242,6 +242,6 @@ Scope {
             onAsked: root.show()
             onDismissed: root.open = false
         }
-        StepBack { when: root.open && input.text !== ""; onTaken: input.text = "" }
+        StepBack { field: input.field }
     }
 }
