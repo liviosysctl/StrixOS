@@ -151,6 +151,20 @@ pkgs.testers.runNixOSTest {
     def alice_until(command, timeout=300):
         machine.wait_until_succeeds(f"runuser -u alice -- env {env} {command}", timeout=timeout)
 
+    def into_search(words):
+        """Again when it came out as "terrrrm": a key repeats when the machine stands still between
+        pressing it and letting go"""
+        for _ in range(5):
+            machine.send_chars(words)
+            machine.sleep(5)
+            typed = as_alice("qs -c ${id} ipc call search text").strip()
+            if typed in ("", words):
+                return
+            print(f"typed as {typed}")
+            machine.send_key("ctrl-a")
+            machine.send_key("backspace")
+            machine.sleep(2)
+
     def hyprland_log():
         print(machine.execute(f"runuser -u alice -- env {env} qs -c ${id} ipc show 2>&1")[1])
         print(machine.execute(f"runuser -u alice -- env {env} qs list --all 2>&1")[1])
@@ -240,18 +254,7 @@ pkgs.testers.runNixOSTest {
             raise
         machine.sleep(3)
         machine.screenshot("search")
-        # Again when it came out as "terrrrm": a key repeats when the machine stands still between
-        # pressing it and letting go
-        for _ in range(4):
-            machine.send_chars("term")
-            machine.sleep(5)
-            typed = as_alice("qs -c ${id} ipc call search text").strip()
-            if typed in ("", "term"):
-                break
-            print(f"typed as {typed}")
-            machine.send_key("ctrl-a")
-            machine.send_key("backspace")
-            machine.sleep(2)
+        into_search("term")
         try:
             alice_until("qs -c ${id} ipc call search text | grep -qx term", timeout=120)
         except Exception:
@@ -399,10 +402,11 @@ pkgs.testers.runNixOSTest {
         shell("front", "open", "search")
         assert hears("search")
         machine.sleep(1)
-        machine.send_chars("shut down")
-        machine.sleep(3)
+        into_search("shut down")
         machine.send_key("ret")
-        assert hears("session"), "Search does not ask before it shuts down"
+        if not hears("session"):
+            who("shut-down-not-asked")
+            raise Exception(f"Search does not ask before it shuts down: {shell('front', 'current')}, {shell('search', 'text')}")
         machine.screenshot("shut-down-asks")
         machine.send_key("esc")
         machine.sleep(1)
