@@ -114,24 +114,19 @@ Scope {
     readonly property bool charging: root.hasBattery && (root.battery.state === UPowerDeviceState.Charging
         || root.battery.state === UPowerDeviceState.FullyCharged || root.battery.state === UPowerDeviceState.PendingCharge)
 
-    // A screen recording runs (strix-capture record): the bar shows a red mark that stops it
-    property bool recording: false
+    // A screen recording of this session runs: the bar shows a red mark that stops it. While it
+    // does, strix-capture keeps a file with the number of the recorder and since when it runs
+    readonly property bool recording: root.recordingSince > 0
     property real recordingSince: 0
-    property int recordingSeconds: 0
-    Timer {
-        interval: 1000
-        repeat: true
-        running: root.recording
-        onTriggered: root.recordingSeconds = Math.floor((Date.now() - root.recordingSince) / 1000)
-    }
-    Process {
-        id: recorder
-        command: ["pgrep", "-x", "wf-recorder"]
-        onExited: code => {
-            const now = code === 0
-            if (now && !root.recording) { root.recordingSince = Date.now(); root.recordingSeconds = 0 }
-            root.recording = now
-        }
+    readonly property int recordingSeconds: root.recording ? Math.max(0, Math.round((seconds.date.getTime() - root.recordingSince) / 1000)) : 0
+    SystemClock { id: seconds; enabled: root.recording; precision: SystemClock.Seconds }
+    FileView {
+        path: Quickshell.env("XDG_RUNTIME_DIR") + "/strix/recording"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: root.recordingSince = 1000 * Number(text().trim().split(" ")[1]) || 0
+        onLoadFailed: root.recordingSince = 0
     }
 
     // The apps that record from the microphone right now (the streams linked to the default source)
@@ -193,12 +188,11 @@ Scope {
     FileView { id: meminfo; path: "/proc/meminfo" }
     Timer {
         interval: 2000
-        // Also while the bar is hidden: the recording and the update are looked after here too
+        // Also while the bar is hidden: the update is looked after here too
         running: true
         repeat: true
         triggeredOnStart: true
         onTriggered: {
-            recorder.running = true
             updateFile.reload()
             stat.reload()
             meminfo.reload()
@@ -446,9 +440,11 @@ Scope {
                                 }
                             }
                         }
-                        // While a recording runs: a pulsing dot and the time; a click stops it
+                        // While a recording runs: a dot that blinks with the seconds, and the
+                        // time; a click stops it
                         NamedChip {
                             id: rec
+                            name: "Stop the recording"
                             visible: root.recording
                             onClicked: { Popups.close(); Quickshell.execDetached(["strix-capture", "stop"]) }
                             Rectangle {
@@ -457,15 +453,16 @@ Scope {
                                 radius: width / 2
                                 color: Theme.error
                                 anchors.verticalCenter: parent.verticalCenter
-                                SequentialAnimation on opacity {
-                                    running: root.recording
-                                    loops: Animation.Infinite
-                                    NumberAnimation { to: 0.35; duration: 700; easing.type: Easing.InOutSine }
-                                    NumberAnimation { to: 1; duration: 700; easing.type: Easing.InOutSine }
-                                }
+                                // One picture a second: a soft pulse would draw the bar, and all
+                                // that is recorded with it, at the full rate of the screen
+                                opacity: Theme.reducedMotion || root.recordingSeconds % 2 === 0 ? 1 : 0.35
                             }
                             Label {
+                                id: since
                                 textStyle: "value"
+                                // One width for the time and for Stop, so the bar beside it stands still
+                                TextMetrics { id: widest; font: since.font; text: "00:00" }
+                                width: Math.max(Math.ceil(widest.advanceWidth), implicitWidth)
                                 color: rec.hovered ? Theme.text : Theme.error
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: rec.hovered ? "Stop"
