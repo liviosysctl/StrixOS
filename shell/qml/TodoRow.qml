@@ -1,4 +1,4 @@
-// One to-do of a list (TodoList): the tick, what it is, when it is due, who of the staff filed it,
+// One to-do of a list (StrixAppTodo): the tick, what it is, when it is due, who of the staff filed it,
 // and where it may be deleted, the bin.
 //   TodoRow { width: 400; todo: modelData; removable: true; onTicked: on => …; onRemoved: … }
 import QtQuick

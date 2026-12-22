@@ -11,7 +11,9 @@ Item {
 
     required property Flickable flick
     readonly property bool below: flick.contentY + flick.height < flick.originY + flick.contentHeight - 1
-    readonly property bool above: flick.contentY > flick.originY + 1
+    /// Where it stands of itself, if that is not its beginning: what begins there is not faded
+    property real rest: flick.originY
+    readonly property bool above: flick.contentY > flick.originY + 1 && Math.abs(flick.contentY - rest) > 1
     readonly property bool needed: below || above
 
     // What the list is seen through, drawn only while there is something to hide

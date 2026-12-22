@@ -133,7 +133,7 @@ in
     environment.etc."xdg/quickshell/${id}".source = ../../shell/qml;
 
     # The search service behind Search and the cheat sheet, and the assistant behind glados and
-    # the sidebar
+    # the field of Super A
     ${id} = {
       search.enable = true;
       assistant.enable = true;

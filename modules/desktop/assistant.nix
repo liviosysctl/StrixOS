@@ -16,7 +16,7 @@ let
 in
 {
   options.${branding.id}.assistant = {
-    enable = lib.mkEnableOption "the assistant: GLaDOS in the terminal and the sidebar, and the messages of the staff";
+    enable = lib.mkEnableOption "the assistant: GLaDOS in the terminal and under Super A, and the messages of the staff";
     package = lib.mkOption {
       type = lib.types.package;
       default = assistant;

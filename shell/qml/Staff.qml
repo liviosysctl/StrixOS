@@ -1,16 +1,13 @@
 // The staff as Strix sees them: GLaDOS, the seven cores, the turrets, Atlas and P-body live in
 // the box (Aperture) and work all over the system. Outside Aperture they are seen where one of
-// them has acted, in Strix's own surfaces: who sent a message (Notifications), who filed a to-do
-// (Assistant, StrixApp), who waits for Livio's answer and whether GLaDOS is at work on what he
-// asked (StaffSign in the bar). Their faces are portraits rendered from their figures on this
+// them has acted, in Strix's own surfaces: who sent a message (Notifications, StrixApp), who filed
+// a to-do (StrixApp), and GLaDOS where she is asked (Assistant). Their faces are portraits rendered from their figures on this
 // machine (portraits.sh and import.sh icons of ApertureAssets, in ~/.local/share/strix/icons);
 // without them each is the mark the design system gives a program (StaffMark).
 pragma Singleton
 import QtQuick
 import Quickshell
-import Quickshell.Services.Notifications
 import Qt.labs.folderlistmodel
-import Strix.Shell
 
 Singleton {
     id: root
@@ -57,35 +54,4 @@ Singleton {
     function writer(createdBy) {
         return createdBy === "glados" || createdBy === "glados-bot" ? "glados" : ""
     }
-
-    // ---------------------------------------------------------------- what they are at
-    /// GLaDOS works on what Livio asked her in the sidebar (Assistant)
-    property bool working: false
-    /// The sidebar is open: he sees her at work there, the bar need not say it
-    property bool watched: false
-    /// Their messages Livio has not acknowledged yet, newest first: { id, channel, text, … }
-    property var waiting: []
-    function acknowledged(id) { root.waiting = root.waiting.filter(m => m.id !== id) }
-    function load() {
-        if (assistant.connected) assistant.call("messages", { limit: 20 }, r => root.waiting = (r || []).filter(m => !m.acked_at))
-    }
-    Backend {
-        id: assistant
-        service: "assistant"
-        // Not signed in or not running: nobody is waiting, and nothing is said about it
-        onFailed: () => {}
-        onConnectedChanged: if (connected) root.load()
-    }
-    // A new message of theirs comes as a notification; one acknowledged elsewhere (Aperture, the
-    // phone) is gone at the next look
-    Connections {
-        target: Notifs
-        function onListChanged() {
-            const last = Notifs.list[Notifs.list.length - 1]
-            if (last && root.sender(last) !== "") later.restart()
-        }
-    }
-    // A first look once the line to strix-assistant stands, then every two minutes
-    Timer { id: later; interval: 1500; running: true; onTriggered: root.load() }
-    Timer { interval: 120000; running: true; repeat: true; onTriggered: root.load() }
 }

@@ -515,8 +515,6 @@ Scope {
                                 }
                             }
                         }
-                        // Who of the staff is at work or waits for an answer, while one is
-                        StaffSign {}
                         NamedChip {
                             name: "Notifications"
                             iconName: "bell"

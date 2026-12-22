@@ -114,7 +114,7 @@ Item {
     function loadIncidents() { root.call("items", { kind: "incident", limit: 200 }, r => root.incidents = r || []) }
     function loadProjects() { root.call("items", { kind: "project", limit: 100 }, r => root.projects = r || []) }
     function loadMachines() { root.call("homelab", {}, r => { root.machines = (r || []).filter(m => m.status !== "retired"); root.counted = true }) }
-    function loadMessages() { root.call("messages", { limit: 80 }, r => { root.messages = r || []; Staff.waiting = root.messages.filter(m => !m.acked_at) }) }
+    function loadMessages() { root.call("messages", { limit: 80 }, r => root.messages = r || []) }
     function loadRepos() { root.call("git", {}, r => root.repos = r || []) }
     function loadDocs() { root.call("docs", {}, r => root.docs = r || []) }
     function loadEvents() { root.call("calendar", { from: root.from.toISOString(), to: root.to.toISOString() }, r => root.events = r || []) }
@@ -142,7 +142,6 @@ Item {
 
     function ack(id) {
         root.messages = root.messages.map(m => m.id === id ? Object.assign({}, m, { acked_at: new Date().toISOString() }) : m)
-        Staff.acknowledged(id)
         root.call("ack", { id: id })
     }
 

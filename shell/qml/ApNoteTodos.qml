@@ -24,7 +24,7 @@ ApTodosBase {
         id: head
         note: todo
         lead: !todo.signedIn ? "Signed out." : todo.open === 0 ? "Nothing" : todo.open + (todo.open === 1 ? " to-do" : " to-dos")
-        said: !todo.signedIn ? "Super A opens the sidebar for that." : "between you and the way out."
+        said: !todo.signedIn ? "Super A is the place for that." : "between you and the way out."
     }
     Column {
         id: list

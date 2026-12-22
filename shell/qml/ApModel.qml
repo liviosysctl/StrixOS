@@ -121,7 +121,7 @@ Scope {
         return h >= 5 && h < 12 ? "Good morning." : h >= 12 && h < 18 ? "Good afternoon." : "Good evening."
     }
     readonly property string summary: {
-        if (!root.signedIn) return "Not signed in. Super A opens the sidebar for that."
+        if (!root.signedIn) return "Not signed in. Super A is the place for that."
         const parts = []
         if (root.incidents.length > 0) parts.push(root.incidents.length + (root.incidents.length === 1 ? " incident is open" : " incidents are open"))
         parts.push(root.todos.length === 0 ? "No to-do is open" : root.todos.length + (root.todos.length === 1 ? " to-do is open" : " to-dos are open"))
@@ -281,7 +281,7 @@ Scope {
         assistant.call("ack", { id: message.id }, () => {})
     }
     function say(text) {
-        if (!root.signedIn) { root.reply = "Sign in first: Super A opens the sidebar, and it shows the code."; return }
+        if (!root.signedIn) { root.reply = "Sign in first: Super A offers it, and shows the code."; return }
         root.thinking = true
         const params = { text: text }
         if (root.conversation !== "") params.conversation = root.conversation

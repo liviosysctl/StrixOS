@@ -1,6 +1,6 @@
 // GLaDOS in the Strix app: the conversations at the left, the one that is open beside them. What
 // she wants to do and may not do on her own waits as an Approval under her answer. The same
-// conversations as in the sidebar (Assistant) and on the phone.
+// conversations as in the field of Super A (Assistant), which hands its talk over, and on the phone.
 import QtQuick
 import Strix
 
@@ -21,7 +21,17 @@ Item {
 
     /// It is seen and knows where to ask
     readonly property bool live: shown && store !== null
-    onLiveChanged: if (live) { load(); if (!app.walking) field.field.forceActiveFocus() }
+    onLiveChanged: if (live) { load(); takeUp(); if (!app.walking) field.field.forceActiveFocus() }
+    /// The talk that was begun elsewhere and goes on here
+    readonly property string wanted: app ? app.talk : ""
+    onWantedChanged: Qt.callLater(root.takeUp)
+    function takeUp() {
+        if (!root.live || root.wanted === "") return
+        const id = root.wanted
+        root.app.talk = ""
+        root.replyTo = null
+        root.open(id)
+    }
     function load() { root.store.call("conversations", {}, r => root.talks = r || []) }
     function open(id) {
         root.talk = id
@@ -67,7 +77,6 @@ Item {
         root.turns = root.turns.slice(0, -1).concat([Object.assign({}, last, { decided: approve ? "approved" : "denied" })])
         root.store.call("confirm", { conversation: root.talk, approve: approve }, r => root.answered(r))
     }
-    Binding { target: Staff; property: "working"; value: root.thinking; when: root.thinking }
 
     Surface {
         id: list

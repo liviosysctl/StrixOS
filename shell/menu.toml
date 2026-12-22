@@ -509,7 +509,7 @@ run = ["qs", "-c", "{id}", "ipc", "call", "aperture", "toggle"]
 id = "assistant"
 title = "GLaDOS"
 group = "Apps"
-target = "The sidebar: chat, to-dos, notes"
+target = "Ask her something; the answer comes under the field"
 keys = "Super A"
 run = ["qs", "-c", "{id}", "ipc", "call", "assistant", "toggle"]
 

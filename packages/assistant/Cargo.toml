@@ -2,7 +2,7 @@
 name = "assistant"
 version = "0.1.0"
 edition = "2024"
-description = "The assistant on the PC: signs the desktop in to the homelab (device flow of Authelia), talks to GLaDOS and the Strix app for the sidebar, the terminal and the apps, and shows the messages of the staff as notifications"
+description = "The assistant on the PC: signs the desktop in to the homelab (device flow of Authelia), talks to GLaDOS and the Strix app for the field of Super A, the terminal and the apps, and shows the messages of the staff as notifications"
 license = "MIT"
 publish = false
 

@@ -27,7 +27,7 @@ ApTodosBase {
         leadSize: 38
         size: 23
         lead: !slide.signedIn ? "Signed out." : slide.open === 0 ? "Nothing" : slide.open + (slide.open === 1 ? " to-do" : " to-dos")
-        said: !slide.signedIn ? "Super A opens the sidebar for that."
+        said: !slide.signedIn ? "Super A is the place for that."
             : (slide.open <= 1 ? "stands" : "stand") + " between you and the way out." + slide.dueWords
     }
     ApScroll {

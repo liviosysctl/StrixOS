@@ -101,6 +101,13 @@ Scope {
         } else if (page && !forge) root.read(page.repo, page.path, page.anchor)
         else if (/^(https?|mailto):/.test(link)) Quickshell.execDetached(["xdg-open", link])
     }
+    /// The talk with GLaDOS that goes on here, until her part has taken it up
+    property string talk: ""
+    /// A talk begun in the field of Super A (Assistant)
+    function resume(id) {
+        root.talk = id
+        root.start("glados")
+    }
     signal searchWanted()
     /// A message of the staff is answered: GLaDOS's part takes it along
     signal answered(var message)

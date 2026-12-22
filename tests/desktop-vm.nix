@@ -255,7 +255,7 @@ pkgs.testers.runNixOSTest {
         # The terminal's settings are the person's own, no link into /etc
         machine.succeed("runuser -u alice -- test -w /home/alice/.config/ghostty/config")
 
-    with subtest("the sidebar of GLaDOS and the Strix window open"):
+    with subtest("the field that asks GLaDOS and the Strix window open"):
         press("assistant")
         alice_until("qs -c ${id} ipc call assistant isOpen | grep -qx true", timeout=60)
         machine.sleep(3)
