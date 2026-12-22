@@ -3,7 +3,8 @@
 # the color of the theme, `strix-theme set janus` changes it while Hyprland runs, the lock screen
 # locks and takes the password, Search and the cheat sheet open, the session's theme moves on by
 # itself and stays when kept, the theme picker opens and sets the machine's theme through polkit,
-# Settings opens at a page and a row.
+# Settings opens at a page and a row and stores a default app. At the end no service of the
+# session may have failed or been started again, and the shell's QML may have logged no mistake.
 # Screenshots of each step; those with a reference in shots/desktop are compared with it at the
 # end (dev shots, see shots/README.md).
 # Keys come from shell/menu.toml, colors from the theme shown, and the shell itself says (ipc) what
@@ -202,6 +203,8 @@ pkgs.testers.runNixOSTest {
         binds = as_alice("hyprctl -j binds")
         assert binds.count('"description"') >= 50, binds[:500]
         print(as_alice("hyprctl -j getoption general:col.active_border"))
+        errors = as_alice("hyprctl configerrors").strip()
+        assert not errors, errors
 
     with subtest("the shell runs: wallpaper, bar, its IPC targets"):
         machine.wait_for_unit("${id}-shell.service", "alice")
@@ -220,7 +223,17 @@ pkgs.testers.runNixOSTest {
         image = Image.open(machine.out_dir / "desktop.png").convert("RGB")
         colors = len(image.getcolors(1 << 24) or [])
         assert colors > 200, f"the screen has {colors} colors, the wallpaper is missing"
+        # What the desktop starts with: a plate of the first album, the theme is that plate's
+        first = session("state")
+        assert first["album"] and first["plate"], first
         memory("with the shell")
+
+    with subtest("the session came up whole"):
+        # The look for a newer version needs /etc/nixos, which the VM does not have
+        failed = as_alice("systemctl --user --failed --plain --no-legend").splitlines()
+        assert not [unit for unit in failed if not unit.startswith("${id}-update-check")], failed
+        # The terminal's settings are the person's own, no link into /etc
+        machine.succeed("runuser -u alice -- test -w /home/alice/.config/ghostty/config")
 
     with subtest("the sidebar of GLaDOS and the Strix window open"):
         press("assistant")
@@ -304,6 +317,9 @@ pkgs.testers.runNixOSTest {
         alice_until("hyprctl -j clients | grep -q com.mitchellh.ghostty")
         machine.sleep(10)
         expect_border("terminal")
+        # A shell runs in it and takes the keys
+        machine.send_chars("touch typed\n")
+        machine.wait_for_file("/home/alice/typed", timeout=60)
         memory("with a terminal")
 
     with subtest("a theme switch reaches the running desktop"):
@@ -337,6 +353,15 @@ pkgs.testers.runNixOSTest {
         state = session("keep", '{"keep": true}')
         assert state["keep"], state
         machine.succeed("grep -q true /home/alice/.local/state/${id}/theme-session.json")
+
+    with subtest("the album the desktop started with turns its plates"):
+        state = session("plate", json.dumps({key: first[key] for key in ("album", "plate")}))
+        assert [state[key] for key in ("album", "plate", "theme")] == [first[key] for key in ("album", "plate", "theme")], state
+        expect_border("plate")
+        state = session("next")
+        assert state["album"] == first["album"] and state["plate"] != first["plate"], state
+        expect_border("next-plate")
+        memory("after the themes")
 
     with subtest("the theme picker opens and sets the machine's theme"):
         press("theme-picker")
@@ -373,6 +398,9 @@ pkgs.testers.runNixOSTest {
         machine.screenshot("settings-themes")
         assert as_alice("qs -c ${id} ipc call settings row").strip() == "repositories"
         memory("with Settings")
+        # A default app chosen in Settings is stored, and History notes it
+        as_alice("${id}-defaults set images org.gnome.Loupe.desktop")
+        alice_until("${id}-history list | grep -q Loupe", timeout=60)
         # Escape closes the window where there is no page to go back to
         machine.send_key("esc")
         alice_until("qs -c ${id} ipc call settings isOpen | grep -qx false", timeout=300)
@@ -393,6 +421,16 @@ pkgs.testers.runNixOSTest {
         machine.send_chars("${password}\n")
         alice_until("qs -c ${id} ipc call lock locked | grep -qx false", timeout=300)
         memory("after the lock screen")
+
+    with subtest("nothing fell over on the way"):
+        for unit in ["shell", "search", "theme-session"]:
+            restarts = as_alice(f"systemctl --user show ${id}-{unit}.service -p NRestarts --value").strip()
+            assert restarts == "0", f"${id}-{unit} was started again {restarts} times"
+        machine.fail("coredumpctl --no-pager list")
+        # The shell goes on after a mistake in its QML and only says so
+        said = machine.succeed("journalctl -b --no-pager -o cat _UID=$(id -u alice)").splitlines()
+        mistakes = [line for line in said if any(word in line for word in ["TypeError", "ReferenceError", "Unable to assign", "Cannot assign"])]
+        assert not mistakes, "\n".join(mistakes)
 
     with subtest("the screens look as they did"):
         import subprocess
