@@ -32,6 +32,8 @@ Item {
     /// The sheet has come all the way down (Aperture sets it while it travels)
     property bool arrived: true
     signal closeRequested()
+    /// The panel of a machine (ApPanel): its `name` opens it
+    property alias control: control
 
     /// The line to ask her takes the keyboard; what lies over it goes away
     function ask() {
@@ -44,6 +46,7 @@ Item {
     function ride() { scene.rideNow() }
     /// Escape: one step back; false when there is nothing left but to leave
     function back() {
+        if (control.back()) return true
         if (sheet.ap.expanded !== "") { sheet.ap.expanded = ""; return true }
         if (sheet.ap.editing) { sheet.ap.editing = false; return true }
         return false
@@ -240,7 +243,7 @@ Item {
     // ------------------------------------------------------------------ The slide
     ApGround { anchors.fill: parent }
     // A press on the slide takes the keyboard from a field; nothing goes through it
-    MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onPressed: sheet.forceActiveFocus(); onWheel: wheel => wheel.accepted = true }
+    MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onPressed: { control.name = ""; sheet.forceActiveFocus() } onWheel: wheel => wheel.accepted = true }
     HoverHandler { id: pointer }
 
     /// The slide itself: what a detail covers. It is not drawn while one lies over it
@@ -283,6 +286,9 @@ Item {
             ap: sheet.ap
             machine: sheet.machine
             told: hanger.machine
+            chosen: control.name
+            onOpened: name => { sheet.ap.editing = false; control.name = name }
+            onMissed: { control.name = ""; sheet.forceActiveFocus() }
             // While a note is carried over it, the building does not answer the pointer
             quiet: sheet.ap.held !== ""
             grid: sheet.grid
@@ -409,6 +415,28 @@ Item {
         target: sheet.ap
         function onReplyChanged() { if (sheet.ap.reply !== "") glados.nod() }
     }
+
+    // The panel of a machine, beside its box: what can be done to a container of Incus
+    ApPanel {
+        id: control
+        z: 30
+        readonly property var seat: name !== "" ? scene.seatOf(name) : null
+        box: {
+            if (!seat) return Qt.rect(0, 0, 0, 0)
+            const top = scene.at(seat.u + 0.5, seat.v + 0.5, 1), l = scene.at(seat.u, seat.v + 1, 0), r = scene.at(seat.u + 1, seat.v, 0), foot = scene.at(seat.u + 1, seat.v + 1, 0)
+            return Qt.rect(scene.x + l.x, scene.y + top.y, r.x - l.x, foot.y - top.y)
+        }
+        room: Qt.rect(sheet.grid.left, sheet.grid.top, sheet.grid.width, sheet.grid.height)
+        onClosed: { name = ""; sheet.forceActiveFocus() }
+    }
+    Connections {
+        target: sheet.ap
+        function onOpenChanged() { if (!sheet.ap.open) control.name = "" }
+        function onExpandedChanged() { if (sheet.ap.expanded !== "") control.name = "" }
+        function onEditingChanged() { if (sheet.ap.editing) control.name = "" }
+    }
+    // What was done shows in the building as soon as the hub knows it
+    Connections { target: ApInstances; function onDone(what, name, error) { if (error === "") sheet.ap.load() } }
 
     // What is spoken, written while it is spoken: across the foot of the slide, over everything
     ApCaption {

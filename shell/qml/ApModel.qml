@@ -168,7 +168,7 @@ Scope {
         if (root.diskFull) out.push({ id: "disk", who: "space", machine: "", lead: "The disk is filling", facts: percent + " percent of this machine is full.",
             text: ApCast.says("space", "disk", { percent: percent }, percent, "The disk of this machine is " + percent + " percent full.") })
         for (const i of root.incidents) {
-            const all = String(i.title || "").replace(/^\[[^\]]*\]\s*/, "").replace(/[\s.!\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]+$/u, "")
+            const all = String(i.title || "").replace(/^\[[^\]]*\]\s*/, "").replace(/[\s.!]*[^\x00-ɏ]*[\s.!]*$/, "")
             // The machine it names, wherever in the title ("Connection to DEG-APP-01 is down"); of
             // one that is down no more is to be said than that
             const machine = (all.match(/\b[A-Z]+-[A-Z]+-\d{2}\b/) || [""])[0]

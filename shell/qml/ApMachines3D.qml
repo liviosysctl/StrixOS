@@ -25,7 +25,8 @@ Node {
     readonly property string key: JSON.stringify(scene.boxes.map(b => {
         const a = b.asset
         return { name: b.short, u: b.u + 0.5, v: b.v + 0.5, state: b.state,
-            again: ["restarting", "starting", "updating", "rebooting"].includes(a.status || a.state || "") || a === wanted }
+            again: ["restarting", "starting", "updating", "rebooting"].includes(a.status || a.state || "") || a === wanted
+                || ApInstances.busy !== null && ApInstances.busy.what === "restart" && ApInstances.busy.name === b.name }
     }))
     /// The machine the stage restarts
     readonly property var wanted: ApStage.load && ApStage.load.kind === "restart" ? (scene.find(ApStage.load.machine || "") || {}).asset || null : null
