@@ -7,14 +7,39 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 
 Singleton {
     id: root
 
+    // An entry of the layout:
+    //   { "id": "system", "type": "system", "screen": "DP-1", "col": 0, "row": 0, "w": 4, "h": 2, "props": { "first": "memory" } }
     property bool arranging: false
+    /// The screen whose board shows the shelf while the desktop is arranged: the one it was asked for on
+    property string shelfOn: ""
     property var layout: []
     /// What the file held when it was last read or written: its own echo changes nothing
     property string written: ""
+
+    /// The file as it was when it could not be read as a layout: set aside before anything is written
+    property string spoiled: ""
+
+    /// Entries as the grid needs them: each with an id of its own, also where one wrote them by hand
+    function named(list) {
+        const taken = {}
+        return list.filter(e => e && typeof e === "object" && e.type).map(e => {
+            const wish = String(e.id || e.type)
+            let id = wish
+            for (let n = 2; taken[id]; n++) id = wish + "-" + n
+            taken[id] = true
+            return id === e.id ? e : Object.assign({}, e, { id: id })
+        })
+    }
+
+    /// What the widgets of each screen cover, by its name: rectangles on the desktop. What the plate
+    /// itself carries (DesktopClock) steps aside for them
+    property var ground: ({})
+    function covers(name, rects) { root.ground = Object.assign({}, root.ground, { [name]: rects }) }
 
     /// The names of the connected screens
     readonly property var screens: Quickshell.screens.map(s => s.name)
@@ -25,9 +50,12 @@ Singleton {
         return first && (!entry.screen || root.screens.indexOf(entry.screen) < 0)
     }
     /// The part of the layout on the screen `name`, as its grid knows the entries: without their
-    /// screen, so what the grid told comes back to it unchanged and it builds nothing anew
+    /// screen, so what the grid told comes back to it unchanged and it builds nothing anew. Its own
+    /// come first: a guest from a screen that is away takes what room they leave
     function on(name, first) {
-        return root.layout.filter(e => root.shows(e, name, first)).map(e => {
+        const guest = e => !!e.screen && e.screen !== name
+        const all = root.layout.filter(e => root.shows(e, name, first))
+        return all.filter(e => !guest(e)).concat(all.filter(guest)).map(e => {
             const plain = Object.assign({}, e)
             delete plain.screen
             return plain
@@ -51,26 +79,54 @@ Singleton {
             return Object.assign({}, e, { id: id, screen: name })
         })
         root.layout = rest.concat(mine)
+        if (root.spoiled !== "") aside.setText(root.spoiled)
+        root.spoiled = ""
         root.written = JSON.stringify(root.layout, null, 2) + "\n"
         store.setText(root.written)
     }
 
-    // The timer
+    /// Starts or ends the arranging, from the screen `name`
+    function arrange(name) {
+        if (!root.arranging) root.shelfOn = name || (Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : "")
+        root.arranging = !root.arranging
+    }
+
+    // The timer. It has one countdown; who runs it (`timerFor`: nobody in particular, or the rounds
+    // of Focus) names it
+    signal timerOver(string who)
+    property string timerFor: ""
+    property string timerTitle: "Timer"
+    /// What was set by hand, for the reset
+    property int timerSet: 25 * 60
     property int timerTotal: 25 * 60
     property int timerLeft: timerTotal
     property bool timerRunning: false
     /// A running job for the lens of the desktop: its share from 0 to 1 (below 0: none), who, what
     readonly property real job: timerRunning || timerLeft < timerTotal ? 1 - timerLeft / timerTotal : -1
-    readonly property string jobTitle: "Timer"
+    readonly property string jobTitle: root.timerTitle
     readonly property string jobText: root.clock(timerLeft) + (timerRunning ? " left" : " left, paused")
     function clock(seconds) { return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0") }
     /// Sets the timer to `seconds` while it stands, a minute at least
     function setTimer(seconds) {
         if (root.timerRunning) return
-        root.timerTotal = Math.max(60, Math.round(seconds / 60) * 60)
-        root.timerLeft = root.timerTotal
+        root.timerSet = Math.max(60, Math.round(seconds / 60) * 60)
+        root.resetTimer()
     }
-    function resetTimer() { root.timerRunning = false; root.timerLeft = root.timerTotal }
+    /// Starts it for somebody, under a name of its own
+    function startFor(who, title, seconds) {
+        root.timerFor = who
+        root.timerTitle = title
+        root.timerTotal = seconds
+        root.timerLeft = seconds
+        root.timerRunning = true
+    }
+    function resetTimer() {
+        root.timerRunning = false
+        root.timerFor = ""
+        root.timerTitle = "Timer"
+        root.timerTotal = root.timerSet
+        root.timerLeft = root.timerSet
+    }
     Timer {
         interval: 1000
         repeat: true
@@ -78,15 +134,16 @@ Singleton {
         onTriggered: {
             root.timerLeft -= 1
             if (root.timerLeft > 0) return
-            root.timerRunning = false
-            root.timerLeft = root.timerTotal
-            Quickshell.execDetached(["notify-send", "--app-name=Timer", "The timer is over", root.clock(root.timerTotal) + " have passed"])
+            const who = root.timerFor, passed = root.timerTotal
+            root.resetTimer()
+            root.timerOver(who)
+            if (who === "") Quickshell.execDetached(["notify-send", "--app-name=Timer", "The timer is over", root.clock(passed) + " have passed"])
         }
     }
 
     IpcHandler {
         target: "widgets"
-        function arrange(): void { root.arranging = !root.arranging }
+        function arrange(): void { root.arrange("") }
         function isArranging(): bool { return root.arranging }
         function count(): int { return root.layout.length }
         /// start, pause or reset the timer
@@ -103,13 +160,28 @@ Singleton {
         printErrors: false
         watchChanges: true
         onFileChanged: reload()
-        onLoadFailed: root.layout = [{ id: "system", type: "system", col: 0, row: 0, w: 4, h: 2 }, { id: "playing", type: "playing", col: 0, row: 2, w: 4, h: 2 }]
+        onLoadFailed: root.layout = root.usual
         onLoaded: {
             if (text() === root.written) return
-            root.written = text()
-            let read = []
+            let read = null
             try { read = JSON.parse(text()) } catch (e) {}
-            root.layout = Array.isArray(read) ? read : []
+            // A slip of the hand, or an editor that is half done: what stands stays
+            if (!Array.isArray(read)) {
+                root.spoiled = text()
+                if (root.layout.length === 0) root.layout = root.usual
+                return
+            }
+            root.spoiled = ""
+            root.written = text()
+            root.layout = root.named(read)
         }
+    }
+    /// The layout of a desktop nobody has arranged yet
+    readonly property var usual: [{ id: "system", type: "system", col: 0, row: 0, w: 4, h: 2 }, { id: "playing", type: "playing", col: 0, row: 2, w: 4, h: 2 }]
+    FileView { id: aside; path: store.path + ".broken"; preload: false; printErrors: false }
+    Timer {
+        interval: 3000
+        running: root.spoiled !== ""
+        onTriggered: Quickshell.execDetached(["notify-send", "--app-name=Widgets", "The layout of the widgets cannot be read", "widgets.json has a mistake in it. The desktop stays as it is; before the next change is kept, the file is set aside as widgets.json.broken."])
     }
 }
