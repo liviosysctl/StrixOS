@@ -7,6 +7,7 @@
 // desktop's theme comes back from ThemeFile.
 // Locked by `loginctl lock-session` (Super Escape, hypridle) through ipc: lock lock.
 // What plays can be paused or skipped from the corner without unlocking.
+// Restart and shut down ask once more (PowerRow); Escape takes the question back, then what is typed.
 // The password goes to PAM, service strix-lock.
 import QtQuick
 import Quickshell
@@ -66,6 +67,8 @@ Scope {
         root.tries = 0
         root.password = ""
         root.leaving = false
+        ways.no()
+        caps.forget()
         // The sound first: what folds back as the lock comes up then says nothing over it (Sounds)
         Sounds.play("lock")
         sessionLock.locked = true
@@ -133,6 +136,9 @@ Scope {
         }
     }
 
+    PowerAsk { id: ways }
+    CapsLock { id: caps }
+
     SystemClock { id: clock; precision: SystemClock.Minutes }
 
     /// What plays, or played last: it can be paused or skipped without unlocking
@@ -161,6 +167,12 @@ Scope {
         WlSessionLockSurface {
             id: surface
             color: Theme.background
+
+            Shortcut {
+                sequence: "Escape"
+                enabled: ways.asking === "" && root.typed !== ""
+                onActivated: root.typed = ""
+            }
 
             // Unlocking: everything grows a little and fades, then the session comes back. The
             // stage of the lock: a press runs across its buttons
@@ -312,6 +324,10 @@ Scope {
                                             target: field.field
                                             function onActiveFocusChanged() { root.focused += field.field.activeFocus ? 1 : -1 }
                                         }
+                                        Connections {
+                                            target: field.field.Keys
+                                            function onPressed(event) { caps.hear(event) }
+                                        }
                                         Component.onDestruction: if (field.field.activeFocus) root.focused -= 1
                                         onAccepted: {
                                             root.tryUnlock(root.typed)
@@ -322,13 +338,7 @@ Scope {
                                             function onErrorChanged() { if (root.error !== "") field.shake() }
                                         }
                                     }
-                                    Row {
-                                        anchors.right: parent.right
-                                        spacing: Theme.space1
-                                        IconButton { iconName: "moon"; onClicked: Quickshell.execDetached(["systemctl", "suspend"]) }
-                                        IconButton { iconName: "rotate-cw"; onClicked: Quickshell.execDetached(["systemctl", "reboot"]) }
-                                        IconButton { iconName: "power"; danger: true; onClicked: Quickshell.execDetached(["systemctl", "poweroff"]) }
-                                    }
+                                    PowerRow { width: parent.width; ask: ways; typed: root.typed !== ""; capsLock: caps.on }
                                 }
                             }
                         }
