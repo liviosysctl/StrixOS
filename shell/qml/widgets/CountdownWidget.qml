@@ -29,6 +29,7 @@ DeskWidget {
     readonly property string other: {
         if (away < 14) return gap === 0 ? "" : Math.floor(away / 7) === 1 ? (away === 7 ? "One week" : "One week and " + (away - 7) + (away === 8 ? " day" : " days")) : ""
         if (away < 70) return Math.floor(away / 7) + " weeks" + (away % 7 ? " and " + away % 7 + (away % 7 === 1 ? " day" : " days") : "")
+        if (away > 700) return "About " + (Math.round(away / 36.525) / 10).toFixed(1).replace(".0", "") + " years"
         return "About " + Math.round(away / 30.44) + " months"
     }
 
@@ -54,19 +55,19 @@ DeskWidget {
         y: Math.round((widget.tall ? 60 : 88) - middle)
         width: parent.width
         textStyle: "clock"
-        pixelSize: widget.gap === 0 ? 56 : widget.large ? 132 : String(widget.away).length > 2 ? 64 : leafSize
+        pixelSize: widget.gap === 0 ? (widget.large ? 120 : 52) : widget.large ? 132 : String(widget.away).length > 3 ? 52 : String(widget.away).length > 2 ? 64 : leafSize
         value: widget.gap === 0 ? "Today" : String(widget.away)
         unit: widget.unit
     }
 
-    // A stroke for every day that is left, a week to a line; for every week when they are too many,
-    // a quarter to a line. Small and wide have room for one line or two
-    readonly property bool byDay: away <= (high ? 56 : 28)
-    readonly property int strokes: Math.min(182, byDay ? away : Math.round(away / 7))
-    readonly property int line: high ? (byDay ? 7 : 13) : strokes > 28 ? Math.ceil(strokes / 2) : Math.max(1, strokes)
+    // A stroke for every day, for every week when they are too many, for every month when those are:
+    // a week, a quarter or a year to a line where there is room, one line or two in small and wide
+    readonly property string each: away <= 28 ? "day" : away <= 364 ? "week" : "month"
+    readonly property int strokes: each === "day" ? away : each === "week" ? Math.round(away / 7) : Math.min(120, Math.round(away / 30.44))
+    readonly property int line: high ? (each === "day" ? 7 : each === "week" ? 13 : 12) : strokes > 28 ? Math.ceil(strokes / 2) : Math.max(1, strokes)
     Item {
         id: tally
-        visible: widget.gap > 0
+        visible: widget.gap !== 0
         readonly property int lines: Math.ceil(widget.strokes / widget.line)
         readonly property real gap: widget.high ? 6 : Theme.space1
         /// A stroke stands no further from the next than this, so few of them stay together
@@ -90,7 +91,7 @@ DeskWidget {
         }
     }
     Label { visible: widget.wide; anchors.right: parent.right; width: widget.half; elide: Text.ElideRight; text: widget.other; textStyle: "caption"; color: Theme.textMuted }
-    Label { visible: widget.wide && widget.gap > 0; anchors { right: parent.right; bottom: parent.bottom } width: widget.half; elide: Text.ElideRight; text: widget.byDay ? "Each stroke a day" : "Each stroke a week"; textStyle: "caption"; color: Theme.textMuted }
+    Label { visible: widget.wide && widget.gap !== 0; anchors { right: parent.right; bottom: parent.bottom } width: widget.half; elide: Text.ElideRight; text: "Each stroke a " + widget.each; textStyle: "caption"; color: Theme.textMuted }
     Column {
         id: foot
         visible: widget.high
