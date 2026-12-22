@@ -53,14 +53,17 @@ QtObject {
             else stand(c)
         }
         for (const e of outside) {
-            const c = cell(e), w = Math.min(c.w, columns), h = Math.min(c.h, rows), place = gap(taken, w, h)
+            const c = cell(e), w = Math.min(c.w, columns), h = Math.min(c.h, rows), i = indexOf(e.id)
+            // One that found a place already stays there, whatever became free beside it
+            const now = i >= 0 ? cells.get(i) : null
+            const stays = now && now.w === w && now.h === h && now.col + w <= columns && now.row + h <= rows && !taken.some(t => meet(t, now.col, now.row, w, h))
+            const place = stays ? [now.col, now.row] : gap(taken, w, h)
             if (place) {
                 ex[e.id].home = { col: c.col, row: c.row, w: c.w, h: c.h }
                 stand({ wid: c.wid, type: c.type, col: place[0], row: place[1], w: w, h: h })
             } else {
                 late.push(e)
-                const at = indexOf(e.id)
-                if (at >= 0) cells.remove(at)
+                if (i >= 0) cells.remove(i)
             }
         }
         waiting = late
