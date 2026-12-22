@@ -41,7 +41,10 @@ Singleton {
     /// A surface opened: what was in front leaves
     function entered(way) {
         const before = root.top
-        if (!before) root.behind = Hyprland.activeToplevel
+        if (!before) {
+            root.behind = Hyprland.activeToplevel
+            root.there = Hyprland.toplevels.values.slice()
+        }
         root.top = way
         if (before && before !== way) before.giveWay()
         Qt.callLater(root.breathe)
@@ -72,14 +75,16 @@ Singleton {
     }
 
     /// The window that had the keys before something came in front of it. When a focus grab ends,
-    /// Hyprland gives them to the window under the pointer, which need not be the same
+    /// Hyprland gives them to the window under the pointer, which need not be the same. One that
+    /// opened in the meantime (Settings, from Search) comes before it
     property var behind: null
+    property var there: []
     function handBack() { hand.restart() }
     Timer {
         id: hand
         interval: 60
         onTriggered: {
-            const window = root.behind
+            const window = Hyprland.toplevels.values.filter(w => root.there.indexOf(w) < 0 && w.workspace === Hyprland.focusedWorkspace).pop() || root.behind
             if (root.top || !window || window === Hyprland.activeToplevel) return
             if (Hyprland.toplevels.values.indexOf(window) < 0 || window.workspace !== Hyprland.focusedWorkspace) return
             Hyprland.dispatch("hl.dsp.focus({ window = \"address:0x" + window.address + "\" })")
