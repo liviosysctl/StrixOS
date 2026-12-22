@@ -1,0 +1,153 @@
+// The window of Settings: the list of the pages with its search at the left, the page beside it, and
+// what counts for both: the keys, the question before something that cannot be taken back.
+// Escape goes one step back at a time: what is open over the page and the field being typed into
+// (they take it themselves), the search, the page, at last the window. Typing starts the search.
+import QtQuick
+import QtQuick.Window
+import Strix
+
+Stage {
+    id: root
+
+    /// The scope of Settings (Settings.qml)
+    required property var settings
+    /// Too narrow for the list with its names: it shows its symbols only
+    readonly property bool narrow: width < 760
+
+    /// Asks before something that cannot be taken back: { title, text, accept }
+    function confirm(question, done) {
+        dialogs.question = question
+        dialogs.done = done
+        dialogs.active = true
+        dialogs.item.open()
+    }
+
+    Component.onCompleted: { root.settings.window = root; rest.forceActiveFocus() }
+    Component.onDestruction: if (root.settings) root.settings.window = null
+
+    Connections {
+        target: root.settings
+        function onAskedChanged() { side.leave(); rest.forceActiveFocus() }
+        function onOpenChanged() { if (root.settings.open) { side.leave(); rest.forceActiveFocus() } }
+    }
+
+    FocusScope {
+        id: keys
+        anchors.fill: parent
+        focus: true
+
+        // Holds the focus while nothing in the window has it: the keys then walk along the list
+        Item { id: rest; focus: true }
+
+        /// The control before or after the one with the focus, inside `within`
+        function step(within, forward) {
+            const from = Window.activeFocusItem
+            if (!from || !keys.inside(from, within)) { keys.first(); return }
+            const item = from.nextItemInFocusChain(forward)
+            // The first and the last control of the page are the ends
+            if (item && keys.inside(item, within)) item.forceActiveFocus(forward ? Qt.TabFocusReason : Qt.BacktabFocusReason)
+        }
+        function first() {
+            const item = pane.column.nextItemInFocusChain(true)
+            if (item && keys.inside(item, pane)) item.forceActiveFocus(Qt.TabFocusReason)
+        }
+        function inside(item, within) {
+            for (let p = item; p; p = p.parent) if (p === within) return true
+            return false
+        }
+
+        Keys.onPressed: event => {
+            const plain = !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
+            const at = Window.activeFocusItem
+            const inPage = !!at && keys.inside(at, pane)
+            event.accepted = true
+            if (event.key === Qt.Key_Escape) {
+                if (side.searching) side.leave()
+                // Out of a field that did not take it itself
+                else if (inPage && at.cursorPosition !== undefined) rest.forceActiveFocus()
+                else if (!root.settings.back()) root.settings.open = false
+            } else if (event.key === Qt.Key_F && event.modifiers === Qt.ControlModifier) {
+                side.search("")
+            } else if (event.key === Qt.Key_W && event.modifiers === Qt.ControlModifier) {
+                root.settings.open = false
+            } else if (event.key === Qt.Key_Back || event.key === Qt.Key_Left && event.modifiers === Qt.AltModifier) {
+                root.settings.back()
+            } else if (event.key === Qt.Key_Down && plain) {
+                if (inPage) keys.step(pane, true)
+                else side.step(1)
+            } else if (event.key === Qt.Key_Up && plain) {
+                if (inPage) keys.step(pane, false)
+                else side.step(-1)
+            } else if (event.key === Qt.Key_Right && plain && !inPage) {
+                keys.first()
+            } else if (event.key === Qt.Key_Left && plain && inPage) {
+                rest.forceActiveFocus()
+            } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && inPage && typeof at.click === "function") {
+                // Buttons take only Space by themselves
+                at.click()
+            } else if (event.key === Qt.Key_PageDown || event.key === Qt.Key_PageUp) {
+                pane.turn(event.key === Qt.Key_PageDown ? 1 : -1)
+            } else if (plain && event.text.length === 1 && event.text >= "!") {
+                side.search(event.text)
+            } else {
+                event.accepted = false
+            }
+        }
+
+        SettingsPane {
+            id: pane
+            x: side.x + side.rest + Theme.space3
+            width: parent.width - x
+            height: parent.height
+            settings: root.settings
+        }
+
+        // Nothing blurs the page under it: there it stands on a ground of its own
+        Rectangle {
+            visible: root.narrow && side.searching
+            anchors.fill: side
+            radius: side.radius
+            color: Theme.background
+        }
+        // Over the page: narrow, it opens its names over it while it is searched
+        SettingsSide {
+            id: side
+            x: Theme.space3
+            y: Theme.space3
+            height: parent.height - 2 * Theme.space3
+            settings: root.settings
+            narrow: root.narrow
+            onReleased: rest.forceActiveFocus()
+        }
+    }
+
+    // The ring of a button is drawn inside its background, which cuts it off (StrixUI): it stands
+    // around the button here
+    FocusRing {
+        readonly property Item at: Window.activeFocusItem
+        parent: at && at.background && at.background.clip ? at : root
+        target: parent === root ? null : parent
+    }
+
+    // The buttons of a mouse that go back, as in a browser
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.BackButton
+        onClicked: root.settings.back()
+    }
+
+    Loader {
+        id: dialogs
+        property var question: ({})
+        property var done: null
+        active: false
+        sourceComponent: SettingsQuestion {
+            title: dialogs.question.title || ""
+            text: dialogs.question.text || ""
+            acceptText: dialogs.question.accept || ""
+            danger: true
+            onAccepted: if (dialogs.done) dialogs.done()
+            onClosed: rest.forceActiveFocus()
+        }
+    }
+}

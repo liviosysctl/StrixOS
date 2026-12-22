@@ -1,6 +1,6 @@
 // Settings › Account: the login of this person. The password changes in a terminal with passwd,
-// which asks for the old one first and changes the keyring with it. The name and email of Git
-// are the global ones (git config --global). SSH keys are on the page Keys (SettingsKeys.qml).
+// which asks for the old one first and changes the keyring with it. The name and email of Git are the
+// global ones (git config --global). SSH keys are on the page Keys.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -9,25 +9,20 @@ import Strix
 SettingsPage {
     id: page
 
-    property bool active: false
+    readonly property string user: Quickshell.env("USER") || ""
     property bool admin: false
     property string gitName: ""
     property string gitEmail: ""
-    property string saved: ""
+    readonly property bool changed: name.text.trim() !== page.gitName || email.text.trim() !== page.gitEmail
 
-    /// A command for the terminal of Settings
-    signal run(string script)
-    /// The page Keys, where the SSH keys are
-    signal keys()
+    status: page.user + (page.admin ? ", administrator" : "")
 
-    readonly property string user: Quickshell.env("USER") || ""
-
-    function refresh() {
+    onActiveChanged: {
+        if (!active) return
         groups.running = true
         readName.running = true
         readEmail.running = true
     }
-    onActiveChanged: if (active) refresh()
 
     Process {
         id: groups
@@ -45,80 +40,74 @@ SettingsPage {
         stdout: StdioCollector { onStreamFinished: { page.gitEmail = text.trim(); email.text = page.gitEmail } }
     }
 
-    SettingGroup {
-        title: "Sign-in"
-        SettingRow {
-            width: parent.width
-            title: page.user
-            text: page.admin ? "Administrator: may change the machine with your password" : "May not change the machine"
-        }
-        SettingRow {
-            width: parent.width
+    function save() {
+        if (!page.changed) return
+        const put = (key, value) => { if (value !== "") Quickshell.execDetached(["git", "config", "--global", key, value]) }
+        put("user.name", name.text.trim())
+        put("user.email", email.text.trim())
+        page.gitName = name.text.trim()
+        page.gitEmail = email.text.trim()
+        saved.restart()
+    }
+
+    SettingsGroup {
+        SettingsRow {
+            row: "password"
             title: "Password"
-            text: "The password of the login, the lock screen and the keyring; the old one is asked first"
-            Button { text: "Change"; onClicked: page.run("passwd") }
+            text: "For the login, the lock screen and your keyring. The old one is asked first."
+            Button { text: "Change"; enabled: !!page.settings && !page.settings.busy; onClicked: page.asRoot("passwd", "Changing the password") }
+        }
+        SettingsRow {
+            title: "Rights"
+            text: page.admin ? "May change this machine, with the password" : "May not change this machine"
         }
     }
 
-    SettingGroup {
+    SettingsGroup {
         title: "Git"
-        Label {
-            width: parent.width
-            wrapMode: Text.WordWrap
-            textStyle: "caption"
-            color: Theme.textMuted
-            text: "The name and the email every commit of yours carries."
-        }
-        SettingRow {
-            width: parent.width
+        note: "Every commit of yours carries them."
+        SettingsRow {
+            row: "git"
             title: "Name"
             TextField {
                 id: name
-                width: 240
+                width: 280
                 placeholderText: "Your full name"
-                onAccepted: save.clicked()
+                onAccepted: page.save()
+                Keys.onEscapePressed: event => { text = page.gitName; event.accepted = false }
             }
         }
-        SettingRow {
-            width: parent.width
+        SettingsRow {
             title: "Email"
             TextField {
                 id: email
-                width: 240
+                width: 280
                 placeholderText: "you@example.org"
-                onAccepted: save.clicked()
+                onAccepted: page.save()
+                Keys.onEscapePressed: event => { text = page.gitEmail; event.accepted = false }
             }
         }
-        Item {
-            width: parent.width
-            height: save.height
+        // Only while there is something to keep
+        SettingsRow {
+            visible: page.changed || saved.running
+            title: page.changed ? "Not saved yet" : "Saved"
             Button {
-                id: save
-                anchors.right: parent.right
-                text: page.saved !== "" ? page.saved : "Save"
+                visible: page.changed
+                text: "Save"
                 variant: "primary"
-                enabled: name.text.trim() !== page.gitName || email.text.trim() !== page.gitEmail
-                onClicked: {
-                    if (name.text.trim() !== "") Quickshell.execDetached(["git", "config", "--global", "user.name", name.text.trim()])
-                    if (email.text.trim() !== "") Quickshell.execDetached(["git", "config", "--global", "user.email", email.text.trim()])
-                    page.gitName = name.text.trim()
-                    page.gitEmail = email.text.trim()
-                    page.saved = "Saved"
-                    savedTimer.restart()
-                }
+                onClicked: page.save()
             }
-            Timer { id: savedTimer; interval: 1600; onTriggered: page.saved = "" }
+            Timer { id: saved; interval: 1600 }
         }
     }
 
-    SettingGroup {
-        title: "SSH keys"
-        SettingRow {
-            width: parent.width
-            last: true
-            title: "SSH keys"
-            text: "Made and kept on the page Keys, with their passphrases in the keyring"
-            Button { text: "Open Keys"; onClicked: page.keys() }
+    SettingsGroup {
+        SettingsRow {
+            iconName: "lock"
+            title: "SSH keys and tokens"
+            text: "On the page Keys"
+            link: true
+            onPressed: page.settings.go("keys", "ssh-key")
         }
     }
 }

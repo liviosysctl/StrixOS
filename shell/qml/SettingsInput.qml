@@ -1,28 +1,44 @@
-// Settings › Input: the layouts of the keyboard, the mouse and the touchpad. The choices are
-// written to ~/.config/strix/input.lua (read by the Hyprland configuration of Strix) and Hyprland
-// reloads; input.json beside it keeps them for this page. What is not chosen here stays as the
-// machine has it (machine.nix for the layout).
+// Settings › Input: the layouts of the keyboard, the mouse and the touchpad. The choices are written
+// to ~/.config/strix/input.lua (read by the Hyprland configuration of Strix) and Hyprland reloads;
+// input.json beside it keeps them for this page. What is not chosen here stays as the machine has it
+// (machine.nix for the layout).
 import QtQuick
 import Quickshell
 import Quickshell.Io
 import Strix
+import "SettingsLayouts.js" as Layouts
 
 SettingsPage {
     id: page
 
     readonly property string dir: Quickshell.env("HOME") + "/.config/strix"
-    readonly property var speeds: [-0.6, -0.3, 0, 0.3, 0.6]
     /// layouts ("ch,us"), speed, flat, mouseNatural, tap, touchpadNatural, whileTyping
     property var chosen: ({})
     function value(key, fallback) { return page.chosen[key] === undefined ? fallback : page.chosen[key] }
+    /// The layouts the machine starts with, while none is chosen here
+    property string machine: ""
+    readonly property var layouts: String(page.value("layouts", "") || page.machine).split(",").filter(l => l !== "")
+
+    status: page.layouts.length > 0 ? page.layouts.map(l => Layouts.name(l)).join(", ") : ""
+
+    onActiveChanged: if (active) readMachine.running = true
 
     FileView {
         id: stored
         path: page.dir + "/input.json"
         printErrors: false
+        // An undo in History writes it too
+        watchChanges: true
+        onFileChanged: reload()
         onLoaded: { try { page.chosen = JSON.parse(text()) } catch (e) { page.chosen = {} } }
+        onLoadFailed: page.chosen = {}
     }
     FileView { id: lua; path: page.dir + "/input.lua"; printErrors: false }
+    Process {
+        id: readMachine
+        command: ["hyprctl", "getoption", "input:kb_layout", "-j"]
+        stdout: StdioCollector { onStreamFinished: { try { page.machine = JSON.parse(text).str || "" } catch (e) {} } }
+    }
 
     function set(key, value) {
         const next = Object.assign({}, page.chosen)
@@ -47,66 +63,130 @@ SettingsPage {
         Quickshell.execDetached(["mkdir", "-p", page.dir])
         stored.setText(JSON.stringify(next, null, 2) + "\n")
         lua.setText(lines.join("\n") + "\n")
-        reload.restart()
+        apply.restart()
     }
+    function setLayouts(list) { page.set("layouts", list.join(",")) }
 
     // After the files are written
-    Timer { id: reload; interval: 300; onTriggered: Quickshell.execDetached(["hyprctl", "reload"]) }
+    Timer { id: apply; interval: 300; onTriggered: Quickshell.execDetached(["hyprctl", "reload"]) }
 
-    SettingGroup {
+    SettingsGroup {
         title: "Keyboard"
-        SettingRow {
-            width: parent.width
-            title: "Layouts"
-            text: "As xkb names with commas, the first is the one at the start: ch, us, de. Alt Shift switches."
-            TextField {
-                id: layouts
-                width: 180
-                placeholderText: "as installed"
-                text: page.value("layouts", "")
-                onAccepted: page.set("layouts", text.replace(/\s+/g, "").toLowerCase())
+        note: page.layouts.length > 1 ? "Alt Shift goes from one layout to the next." : ""
+        Repeater {
+            model: page.layouts
+            SettingsRow {
+                required property string modelData
+                required property int index
+                row: index === 0 ? "layouts" : ""
+                iconName: "keyboard"
+                title: Layouts.name(modelData)
+                text: modelData + (index === 0 && page.layouts.length > 1 ? " · first after the login" : "")
+                IconButton {
+                    id: up
+                    visible: index > 0
+                    iconName: "arrow-up"
+                    Accessible.name: "Move " + title + " up"
+                    onClicked: {
+                        const list = page.layouts.slice()
+                        list.splice(index - 1, 0, list.splice(index, 1)[0])
+                        page.setLayouts(list)
+                    }
+                    ToolTip { text: "Move up"; visible: up.hovered }
+                }
+                IconButton {
+                    id: drop
+                    // One has to stay
+                    visible: page.layouts.length > 1
+                    iconName: "x"
+                    Accessible.name: "Remove " + title
+                    onClicked: page.setLayouts(page.layouts.filter(l => l !== modelData))
+                    ToolTip { text: "Remove"; visible: drop.hovered }
+                }
             }
+        }
+        SettingsRow {
+            row: "add-layout"
+            title: "Add a layout"
+            text: "By language or country"
+            SettingsFinder {
+                id: finder
+                width: 280
+                placeholderText: "Swedish"
+                results: Layouts.find(text.trim(), page.layouts)
+                none: "No layout by that name."
+                onTaken: entry => { page.setLayouts(page.layouts.concat([entry.value])); clear() }
+            }
+        }
+        SettingsRow {
+            title: "Try it"
+            text: "Types with the layout that is in use"
+            TextField { width: 280; placeholderText: "Type here" }
         }
     }
 
-    SettingGroup {
-        title: "Mouse and touchpad"
-        SettingRow {
-            width: parent.width
+    SettingsGroup {
+        title: "Mouse"
+        SettingsRow {
+            row: "speed"
             title: "Pointer speed"
-            Segmented {
-                model: ["Slowest", "Slow", "Normal", "Fast", "Fastest"]
-                currentIndex: Math.max(0, page.speeds.indexOf(page.value("speed", 0)))
-                onActivated: index => page.set("speed", page.speeds[index])
+            Slider {
+                width: 240
+                readonly property var words: ["Slowest", "Slow", "Normal", "Fast", "Fastest"]
+                from: -0.6
+                to: 0.6
+                stepSize: 0.1
+                snapMode: Slider.SnapAlways
+                value: page.value("speed", 0)
+                valueText: words[Math.round((value + 0.6) / 0.3)] || ""
+                rightPadding: Theme.space8
+                Accessible.name: "Pointer speed"
+                // Written once the hand lets go: every write reloads Hyprland
+                onPressedChanged: if (!pressed) keep()
+                onMoved: if (!pressed) keep()
+                function keep() {
+                    const v = Math.round(value * 10) / 10
+                    if (v !== page.value("speed", 0)) page.set("speed", v)
+                }
             }
         }
-        SettingRow {
-            width: parent.width
+        SettingsSwitch {
+            row: "acceleration"
             title: "Acceleration"
-            text: "Off moves the pointer exactly as far as the hand, at any speed"
-            Switch { checked: !page.value("flat", false); onToggled: { Sounds.switched(checked); page.set("flat", !checked) } }
+            text: "A fast movement carries the pointer further"
+            checked: !page.value("flat", false)
+            onToggled: on => page.set("flat", !on)
         }
-        SettingRow {
-            width: parent.width
-            title: "Natural scrolling with the mouse"
-            text: "The page follows the wheel"
-            Switch { checked: page.value("mouseNatural", false); onToggled: { Sounds.switched(checked); page.set("mouseNatural", checked) } }
+        SettingsSwitch {
+            row: "mouse-scroll"
+            title: "Natural scrolling"
+            text: "The page follows the wheel, as on a phone"
+            checked: page.value("mouseNatural", false)
+            onToggled: on => page.set("mouseNatural", on)
         }
-        SettingRow {
-            width: parent.width
+    }
+
+    SettingsGroup {
+        title: "Touchpad"
+        SettingsSwitch {
+            row: "tap"
             title: "Tap to click"
-            Switch { checked: page.value("tap", true); onToggled: { Sounds.switched(checked); page.set("tap", checked) } }
+            checked: page.value("tap", true)
+            onToggled: on => page.set("tap", on)
         }
-        SettingRow {
-            width: parent.width
-            title: "Natural scrolling on the touchpad"
+        SettingsSwitch {
+            row: "touchpad-scroll"
+            title: "Natural scrolling"
             text: "The page follows the fingers"
-            Switch { checked: page.value("touchpadNatural", true); onToggled: { Sounds.switched(checked); page.set("touchpadNatural", checked) } }
+            checked: page.value("touchpadNatural", true)
+            onToggled: on => page.set("touchpadNatural", on)
         }
-        SettingRow {
-            width: parent.width
-            title: "Touchpad off while typing"
-            Switch { checked: page.value("whileTyping", true); onToggled: { Sounds.switched(checked); page.set("whileTyping", checked) } }
+        SettingsSwitch {
+            row: "typing"
+            title: "Off while typing"
+            text: "A palm on the touchpad does nothing"
+            checked: page.value("whileTyping", true)
+            onToggled: on => page.set("whileTyping", on)
         }
     }
 }
