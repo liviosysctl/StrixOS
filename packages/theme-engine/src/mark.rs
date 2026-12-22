@@ -9,7 +9,8 @@
 //!
 //! Drawn are only the light and the accent, what is dark is a hole. Under the mark and the moon
 //! lies the night, a disc in the background of the theme: almost solid, so the mark keeps its
-//! night over a bright print and still belongs to the glass it stands on.
+//! night over a bright print and still belongs to the glass it stands on. What has no night under
+//! it stands on the ground of the theme and takes its text colour, `currentColor` in the drawings.
 
 use crate::theme::Variant;
 
@@ -94,7 +95,7 @@ impl Mark {
 
     /// The drawing in the colours of `variant`, an `<svg>` with these attributes beside its view box
     pub fn svg(&self, variant: &Variant, attributes: &str) -> String {
-        // Light and night stay what they are in a theme that writes dark on light, too
+        // Over its night the mark stays light in a theme that writes dark on light, too
         let (text, background) = (variant.color("text"), variant.color("background"));
         let (light, night) = if text.luminance() < background.luminance() {
             (background, text)
@@ -107,7 +108,8 @@ impl Mark {
             .map_or("", |(_, forms)| forms)
             .trim_end()
             .replace(ACCENT, &variant.color("accent").hex())
-            .replace(LIGHT, &light.hex());
+            .replace(LIGHT, &light.hex())
+            .replace("currentColor", &text.hex());
         let night = self.night.map_or_else(String::new, |[cx, cy, r]| {
             let night = night.hex();
             format!(
@@ -140,6 +142,9 @@ mod tests {
             // Another colour would stay as it is in every theme
             let rest = drawing.replace(LIGHT, "").replace(ACCENT, "");
             assert!(!rest.contains("=\"#"), "{name}");
+            // The light of the mark needs the night under it, or a light theme swallows it
+            let mark = Mark::named(name).unwrap();
+            assert_eq!(drawing.contains(LIGHT), mark.night.is_some(), "{name}");
         }
         assert!(Mark::named("mark-tired").is_none());
     }
@@ -185,5 +190,12 @@ mod tests {
         let light = Mark::named("mark").unwrap().svg(&variant, "");
         assert!(light.contains(r##"fill="#141414" fill-opacity="0.85""##));
         assert!(light.contains(r##"<path fill="#f4f1ea""##));
+
+        // The word stands on that ground without a night and is as dark as any text there
+        let word = Mark::named("word").unwrap().svg(&variant, "");
+        assert!(word.contains(r##"<path fill="#141414""##) && !word.contains("#f4f1ea"));
+        let side = Mark::named("side").unwrap().svg(&variant, "");
+        assert_eq!(side.matches(r##"fill="#f4f1ea""##).count(), 1);
+        assert_eq!(side.matches(r##"fill="#141414""##).count(), 5);
     }
 }
