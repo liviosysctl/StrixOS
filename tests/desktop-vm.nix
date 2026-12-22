@@ -297,6 +297,24 @@ pkgs.testers.runNixOSTest {
                 machine.sleep(1)
             return False
 
+        def who(picture):
+            """Who has the keys, and a picture beside the log, which a failed build keeps"""
+            import shutil
+            print(as_alice("hyprctl activewindow"), as_alice("hyprctl clients"), as_alice("hyprctl layers"))
+            machine.screenshot(picture)
+            shutil.copy(machine.out_dir / f"{picture}.png", f"{picture}.png")
+
+        def keys_back(after):
+            """What is typed reaches the terminal, the window from before"""
+            machine.sleep(2)
+            machine.send_chars(f"touch /tmp/after-{after}\n")
+            try:
+                machine.wait_for_file(f"/tmp/after-{after}", timeout=30)
+            except Exception:
+                who(f"no-keys-after-{after}")
+                raise
+
+        keys_back("nothing")
         # The shell names them itself (Front), so a new one is tried without being written here
         surfaces = shell("front", "surfaces").splitlines()
         print("what opens:", surfaces)
@@ -317,9 +335,7 @@ pkgs.testers.runNixOSTest {
                 machine.sleep(1)
             if not is_open(name, False, 5) or not front("", 5):
                 stuck.append(f"{name} stayed after {steps + 1} times Escape")
-                # Who had the keys instead
-                print(as_alice("hyprctl activewindow"), as_alice("hyprctl clients"), as_alice("hyprctl layers"))
-                machine.screenshot("stuck-" + name.replace(" ", "-"))
+                who("stuck-" + name.replace(" ", "-"))
                 shell("planner" if name == "planner" else "front", "close")
         assert not stuck, stuck
 
@@ -364,6 +380,8 @@ pkgs.testers.runNixOSTest {
         machine.send_key("esc")
         assert front("")
 
+        keys_back("panels")
+
         # The password for more rights, asked for by a program of the session
         asks = "hl.dsp.exec_cmd(\"sh -c 'pkexec true; echo $? > /tmp/asked'\")"
         as_alice("hyprctl dispatch " + shlex.quote(asks))
@@ -373,11 +391,7 @@ pkgs.testers.runNixOSTest {
         machine.send_key("esc")
         machine.wait_for_file("/tmp/asked", timeout=60)
         assert machine.succeed("cat /tmp/asked").strip() != "0"
-
-        # And the keys are back in the window from before
-        machine.sleep(2)
-        machine.send_chars("touch /tmp/back\n")
-        machine.wait_for_file("/tmp/back", timeout=60)
+        keys_back("password")
 
     with subtest("a theme switch reaches the running desktop"):
         print(machine.succeed("${id}-theme set janus"))
