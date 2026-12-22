@@ -1,0 +1,107 @@
+
+/* ---------------------------------------------------------------------------------------------
+   The other windows of Zen: its settings, and the small one a link of another program opens in.
+   --------------------------------------------------------------------------------------------- */
+
+/* ---- The settings: one sheet of glass as the settings of the shell, parted by a hair line ---- */
+#zen-settings-window {
+  --zen-settings-background: var(--strix-background) !important;
+  --zen-settings-sidebar-background: transparent !important;
+  --zen-settings-sidebar-tint-shadow: none !important;
+  --zen-settings-sidebar-border-color: var(--strix-line-soft) !important;
+  --zen-settings-sticky-background: var(--strix-surface) !important;
+  --zen-settings-card-background: var(--strix-well) !important;
+  --zen-settings-hover-background: var(--strix-well-hover) !important;
+  --zen-settings-button-background: var(--strix-well-hover) !important;
+  --zen-settings-button-background-hover: var(--strix-well-selected) !important;
+  --zen-settings-primary-background-hover: var(--strix-accent-hover) !important;
+  --zen-settings-separator-color: var(--strix-line-soft) !important;
+  --zen-settings-text-color: var(--strix-text) !important;
+  --zen-settings-muted-color: var(--strix-muted) !important;
+  --zen-settings-subtitle-color: var(--strix-muted) !important;
+  --zen-settings-success-color: var(--strix-success) !important;
+  --zen-settings-warning-color: var(--strix-warning) !important;
+  accent-color: var(--strix-accent) !important;
+}
+#zen-settings-root {
+  background: var(--strix-glass) !important;
+}
+#zen-settings-main {
+  background: transparent !important;
+}
+#zen-settings-title,
+#zen-settings-window .zen-settings-pane h2 {
+  font-family: var(--strix-font-serif) !important;
+  font-style: italic !important;
+  font-weight: 500 !important;
+}
+#zen-settings-title {
+  font-size: 26px !important;
+}
+#zen-settings-window .zen-settings-pane h2 {
+  font-size: 20px !important;
+}
+#zen-settings-window .zen-settings-card {
+  border: 1px solid var(--strix-line) !important;
+  border-radius: var(--strix-radius-plate) !important;
+}
+#zen-settings-window .zen-settings-category {
+  color: var(--strix-muted) !important;
+}
+#zen-settings-window .zen-settings-category:is(:hover, [aria-selected="true"]) {
+  color: var(--strix-text) !important;
+}
+#zen-settings-window .zen-settings-category[aria-selected="true"] {
+  background: var(--strix-tick) 0 50% / var(--strix-tick-size) no-repeat, var(--strix-well-selected) !important;
+}
+#zen-settings-window #zen-settings-filter-box {
+  background: var(--strix-field) !important;
+  box-shadow: inset 0 0 0 1px var(--strix-line-strong) !important;
+}
+#zen-settings-window #zen-settings-filter-box:focus-within {
+  background: var(--strix-field-focus) !important;
+  box-shadow: inset 0 0 0 1px var(--strix-focus) !important;
+  outline: none !important;
+}
+#zen-settings-window .zen-settings-button {
+  background: transparent !important;
+  box-shadow: inset 0 0 0 1px var(--strix-line-strong) !important;
+}
+#zen-settings-window .zen-settings-button:hover {
+  background: var(--strix-well-hover) !important;
+  box-shadow: inset 0 0 0 1px var(--strix-muted) !important;
+}
+#zen-settings-window .zen-settings-button-primary,
+#zen-settings-window .zen-settings-button-primary:hover {
+  background: var(--strix-accent) !important;
+  box-shadow: none !important;
+  color: var(--strix-on-accent) !important;
+}
+#zen-settings-window .zen-settings-layout-option[aria-checked="true"] > img {
+  outline-color: var(--strix-accent) !important;
+}
+
+/* ---- The small window ---- */
+:root {
+  --zen-little-window-container-background: var(--strix-well-selected) !important;
+  --zen-little-window-open-background: var(--strix-accent) !important;
+  --zen-little-window-open-shortcut-background: transparent !important;
+  --zen-little-window-open-color: var(--strix-on-accent) !important;
+  --zen-little-window-open-muted-color: var(--strix-on-accent) !important;
+  --zen-little-window-open-shortcut-color: var(--strix-on-accent) !important;
+  --zen-little-window-open-space-color: var(--strix-on-accent) !important;
+}
+#zen-little-window-open-in-space toolbarbutton {
+  color: var(--strix-on-accent) !important;
+}
+#zen-little-window-intro {
+  background: var(--strix-sheen), var(--strix-card) !important;
+  border: 1px solid var(--strix-line) !important;
+  border-radius: var(--strix-radius-menu) !important;
+  box-shadow: 0 8px 22px rgb(0 0 0 / 50%) !important;
+  color: var(--strix-text) !important;
+}
+#zen-little-window-intro-description {
+  color: var(--strix-muted) !important;
+  opacity: 1 !important;
+}

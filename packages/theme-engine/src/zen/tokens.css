@@ -1,0 +1,172 @@
+
+/* ---------------------------------------------------------------------------------------------
+   Zen in the look of the shell (packages/theme-engine/src/zen). The names --strix-* above hold
+   the colours of the theme and the measures of browser.toml; everything below uses them and is
+   the same for every theme. This part is shared by the window and by the pages of the browser:
+   the materials of the shell, then the answers to the names Firefox draws all its parts from.
+   A name reaches into places a selector cannot, and outlives the next version of Zen.
+   --------------------------------------------------------------------------------------------- */
+
+:root {
+  /* What lies on glass is the ink of the text, thinned: it reads on the dark and on the lit part
+     of what shows through, where a fixed colour would not. So does a selected row: the raised
+     ground of the shell's own lists is lost on a glass that is just as bright. */
+  --strix-well: color-mix(in srgb, var(--strix-text) 4%, transparent);
+  --strix-well-hover: color-mix(in srgb, var(--strix-text) 7%, transparent);
+  --strix-well-selected: color-mix(in srgb, var(--strix-text) 11%, transparent);
+  /* Hair lines: between things, around a plate, around what can be typed in or pressed */
+  --strix-line-soft: color-mix(in srgb, var(--strix-text) 10%, transparent);
+  --strix-line: color-mix(in srgb, var(--strix-text) 17%, transparent);
+  --strix-line-strong: color-mix(in srgb, var(--strix-text) 28%, transparent);
+  /* A field is sunk into the plate, deeper while it is written in */
+  --strix-field: color-mix(in srgb, var(--strix-sunken) 50%, transparent);
+  --strix-field-focus: color-mix(in srgb, var(--strix-sunken) 70%, transparent);
+  /* A card that has to cover what is under it, a step above the plate */
+  --strix-card: color-mix(in srgb, var(--strix-surface), var(--strix-text) 7%);
+  /* What answers the pointer does so in 140ms, arriving */
+  --strix-fast: 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --strix-base: 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Zen asks light-dark() for many colours of its own: this says which side the theme is on */
+  color-scheme: var(--strix-scheme) !important;
+
+  /* Text and symbols */
+  --text-color: var(--strix-text) !important;
+  --text-color-deemphasized: var(--strix-muted) !important;
+  --text-color-error: var(--strix-error) !important;
+  --icon-color: var(--strix-muted) !important;
+  --icon-color-information: var(--strix-info) !important;
+  --icon-color-success: var(--strix-success) !important;
+  --icon-color-warning: var(--strix-warning) !important;
+  --icon-color-critical: var(--strix-error) !important;
+  --link-color: var(--strix-accent-text) !important;
+  --link-color-hover: var(--strix-text) !important;
+  --link-color-active: var(--strix-text) !important;
+  --link-color-visited: var(--strix-accent-text) !important;
+
+  /* Grounds and lines */
+  --background-color-box: var(--strix-surface) !important;
+  --background-color-box-info: var(--strix-surface) !important;
+  --background-color-information: var(--strix-surface) !important;
+  --background-color-success: var(--strix-surface) !important;
+  --background-color-warning: var(--strix-surface) !important;
+  --background-color-critical: var(--strix-surface) !important;
+  --background-color-list-item-hover: var(--strix-well-hover) !important;
+  --border-color: var(--strix-line-soft) !important;
+  --border-color-deemphasized: var(--strix-line-soft) !important;
+  --border-color-interactive: var(--strix-line-strong) !important;
+  --border-color-interactive-hover: var(--strix-muted) !important;
+  --border-color-interactive-active: var(--strix-muted) !important;
+  --border-color-selected: var(--strix-accent) !important;
+  --card-background-color: var(--strix-well) !important;
+  --card-border-color: var(--strix-line) !important;
+  --card-box-shadow: none !important;
+  --box-shadow-level-1: none !important;
+  --box-shadow-level-2: none !important;
+  --box-shadow-level-3: 0 3px 10px rgb(0 0 0 / 50%) !important;
+  --box-shadow-level-4: 0 8px 22px rgb(0 0 0 / 50%) !important;
+
+  /* What Firefox praises itself with stands in a card like everything else */
+  --promo-background-color: var(--strix-well) !important;
+  --promo-background-color-vibrant: var(--strix-well) !important;
+  --promo-border-color: var(--strix-line-soft) !important;
+  --promo-border-color-vibrant: var(--strix-line-soft) !important;
+  --promo-heading-text-color: var(--strix-text) !important;
+  --promo-heading-text-color-vibrant: var(--strix-text) !important;
+  --promo-message-text-color: var(--strix-muted) !important;
+  --promo-message-text-color-vibrant: var(--strix-muted) !important;
+
+  /* The one accent */
+  --color-accent-primary: var(--strix-accent) !important;
+  --color-accent-primary-hover: var(--strix-accent-hover) !important;
+  --color-accent-primary-active: var(--strix-accent-pressed) !important;
+  --color-accent-primary-selected: var(--strix-accent) !important;
+
+  /* What takes the keyboard: a ring of the focus colour, two pixels off */
+  --focus-outline-color: var(--strix-focus) !important;
+  --focus-outline-width: 2px !important;
+  --focus-outline-offset: 2px !important;
+
+  /* Buttons: a hair line on the plate; the one that goes on is filled with the accent; a quiet
+     one is only its words. What cannot be undone is written in the colour of errors. */
+  --button-background-color: transparent !important;
+  --button-background-color-hover: var(--strix-well-hover) !important;
+  --button-background-color-active: var(--strix-well-selected) !important;
+  --button-background-color-selected: var(--strix-well-selected) !important;
+  --button-text-color: var(--strix-text) !important;
+  --button-text-color-hover: var(--strix-text) !important;
+  --button-text-color-active: var(--strix-text) !important;
+  --button-border-color: var(--strix-line-strong) !important;
+  --button-border-color-hover: var(--strix-muted) !important;
+  --button-border-color-active: var(--strix-muted) !important;
+  --button-background-color-primary: var(--strix-accent) !important;
+  --button-background-color-primary-hover: var(--strix-accent-hover) !important;
+  --button-background-color-primary-active: var(--strix-accent-pressed) !important;
+  --button-text-color-primary: var(--strix-on-accent) !important;
+  --button-text-color-primary-hover: var(--strix-on-accent) !important;
+  --button-text-color-primary-active: var(--strix-on-accent) !important;
+  --button-border-color-primary: transparent !important;
+  --button-background-color-ghost: transparent !important;
+  --button-background-color-ghost-hover: var(--strix-well-hover) !important;
+  --button-background-color-ghost-active: var(--strix-well-selected) !important;
+  --button-border-color-ghost: transparent !important;
+  --button-border-color-ghost-hover: transparent !important;
+  --button-border-color-ghost-active: transparent !important;
+  --button-background-color-destructive: transparent !important;
+  --button-background-color-destructive-hover: var(--strix-accent-soft) !important;
+  --button-background-color-destructive-active: var(--strix-accent-soft) !important;
+  --button-text-color-destructive: var(--strix-error) !important;
+  --button-text-color-destructive-hover: var(--strix-error) !important;
+  --button-text-color-destructive-active: var(--strix-error) !important;
+  --button-border-color-destructive: var(--strix-line-strong) !important;
+  --button-font-weight: 500 !important;
+
+  /* Fields */
+  --input-background-color: var(--strix-field) !important;
+  --input-text-color: var(--strix-text) !important;
+  --input-border-color: var(--strix-line-strong) !important;
+
+  /* Corners: marks, what is pressed, plates */
+  --border-radius-xsmall: var(--strix-radius-mark) !important;
+  --border-radius-small: var(--strix-radius-control) !important;
+  --border-radius-medium: var(--strix-radius-control) !important;
+  --border-radius-large: var(--strix-radius-plate) !important;
+  --button-border-radius: var(--strix-radius-control) !important;
+  --input-border-radius: var(--strix-radius-control) !important;
+  --card-border-radius: var(--strix-radius-plate) !important;
+
+  /* Zen's own family of the same names */
+  --zen-squircle-value: 1 !important;
+  --zen-primary-color: var(--strix-accent) !important;
+  --zen-colors-primary: var(--strix-accent) !important;
+  --zen-colors-secondary: var(--strix-raised) !important;
+  --zen-colors-tertiary: var(--strix-surface) !important;
+  --zen-colors-hover-bg: var(--strix-raised) !important;
+  --zen-colors-primary-foreground: var(--strix-text) !important;
+  --zen-colors-border: var(--strix-line) !important;
+  --zen-colors-border-contrast: var(--strix-line-strong) !important;
+  --zen-colors-input-bg: var(--strix-field) !important;
+  --zen-input-border-color: var(--strix-line-strong) !important;
+  --zen-branding-bg: var(--strix-background) !important;
+  --zen-branding-bg-reverse: var(--strix-text) !important;
+  --zen-accent-button-background: var(--strix-accent) !important;
+  --zen-accent-button-color: var(--strix-text) !important;
+  --zen-dialog-background: var(--strix-surface) !important;
+  --zen-dialog-border-color: var(--strix-line) !important;
+  --zen-dialog-box-shadow: 0 14px 36px rgb(0 0 0 / 60%) !important;
+  --zen-preferences-button-background: transparent !important;
+}
+/* A switch names its colours on itself, over what it inherits */
+moz-toggle {
+  --toggle-background-color: transparent !important;
+  --toggle-background-color-hover: var(--strix-well-hover) !important;
+  --toggle-background-color-active: var(--strix-well-selected) !important;
+  --toggle-background-color-pressed: var(--strix-accent) !important;
+  --toggle-background-color-pressed-hover: var(--strix-accent-hover) !important;
+  --toggle-background-color-pressed-active: var(--strix-accent-pressed) !important;
+  --toggle-border-color: var(--strix-border-strong) !important;
+  --toggle-border-color-hover: var(--strix-muted) !important;
+  --toggle-dot-background-color: var(--strix-muted) !important;
+  --toggle-dot-background-color-hover: var(--strix-text) !important;
+  --toggle-dot-background-color-on-pressed: var(--strix-on-accent) !important;
+}

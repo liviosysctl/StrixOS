@@ -1,0 +1,114 @@
+
+/* ---------------------------------------------------------------------------------------------
+   The pages of the browser itself: new tab, settings, extensions, what went wrong. They are
+   drawn from the names answered above; here is what those do not reach.
+   --------------------------------------------------------------------------------------------- */
+
+:root {
+  --background-color-canvas: var(--strix-background) !important;
+  --in-content-primary-button-background: var(--strix-accent) !important;
+  --in-content-primary-button-background-hover: var(--strix-accent-hover) !important;
+  --in-content-primary-button-background-active: var(--strix-accent-pressed) !important;
+  --in-content-primary-button-text-color: var(--strix-on-accent) !important;
+  --in-content-button-background: transparent !important;
+  --table-background-color: var(--strix-surface) !important;
+  --table-row-background-color: var(--strix-background) !important;
+  --table-row-background-color-alternate: var(--strix-surface) !important;
+  --table-border-color: var(--strix-line-soft) !important;
+  --newtab-background-color: var(--strix-background) !important;
+  --newtab-background-color-secondary: var(--strix-surface) !important;
+  --newtab-text-primary-color: var(--strix-text) !important;
+
+  font-family: var(--strix-font) !important;
+  scrollbar-width: thin;
+  scrollbar-color: var(--strix-border-strong) transparent;
+}
+body {
+  font-family: var(--strix-font) !important;
+}
+::selection {
+  background: var(--strix-accent-soft);
+  color: var(--strix-text);
+}
+/* The title of a page is a name */
+h1,
+h2#heading {
+  font-family: var(--strix-font-serif) !important;
+  font-style: italic !important;
+  font-weight: 500 !important;
+}
+p.label {
+  font-family: var(--strix-font) !important;
+  font-weight: 500 !important;
+}
+/* The drawing on a page that says what went wrong: a print, like every picture of the shell */
+.img-container > img {
+  filter: grayscale(1) !important;
+}
+
+/* ---- The list of pages at the side: rows as in the sidebar ---- */
+moz-page-nav-button {
+  --page-nav-button-border-radius: var(--strix-radius-control) !important;
+  --page-nav-button-text-color: var(--strix-muted) !important;
+  --page-nav-button-text-color-hover: var(--strix-text) !important;
+  --page-nav-button-text-color-selected: var(--strix-text) !important;
+  --page-nav-button-background-color-hover: var(--strix-well-hover) !important;
+  --page-nav-button-background-color-selected: var(--strix-well-selected) !important;
+  --page-nav-button-indicator-background-color: var(--strix-accent) !important;
+}
+.navigation {
+  background: transparent !important;
+}
+
+/* ---- Settings: what Zen shapes by hand ---- */
+groupbox button,
+groupbox menulist {
+  background-color: transparent !important;
+  border: 1px solid var(--strix-line-strong) !important;
+  border-radius: var(--strix-radius-control) !important;
+  color: var(--strix-text) !important;
+}
+groupbox :is(button, menulist):hover {
+  background-color: var(--strix-well-hover) !important;
+  border-color: var(--strix-muted) !important;
+}
+
+/* ---- The new tab: a field, no sign of the maker over it, and the pencil as a quiet button ---- */
+.logo-and-wordmark-wrapper {
+  display: none !important;
+}
+content-search-handoff-ui {
+  --content-search-handoff-ui-background-color: var(--strix-surface) !important;
+  --content-search-handoff-ui-color: var(--strix-muted) !important;
+  --content-search-handoff-ui-fill: var(--strix-muted) !important;
+  --content-search-handoff-ui-border-radius: var(--strix-radius-control) !important;
+  --content-search-handoff-ui-unfocused-border-color: var(--strix-line-strong) !important;
+  --content-search-handoff-ui-fakefocus-border-color: var(--strix-focus) !important;
+  --content-search-handoff-ui-fakefocus-box-shadow-inner: transparent !important;
+}
+.search-handoff-button,
+.search-handoff-button * {
+  font-family: var(--strix-font) !important;
+  font-weight: 400 !important;
+}
+.fake-textbox {
+  opacity: 1 !important;
+}
+.open-customization-button {
+  --button-background-color-primary: transparent !important;
+  --button-background-color-primary-hover: var(--strix-well-hover) !important;
+  --button-background-color-primary-active: var(--strix-well-selected) !important;
+  --button-border-color-primary: var(--strix-line-strong) !important;
+  --button-text-color-primary: var(--strix-muted) !important;
+  --button-text-color-primary-hover: var(--strix-text) !important;
+}
+.personalize-button {
+  background-color: transparent !important;
+  box-shadow: inset 0 0 0 1px var(--strix-line-strong) !important;
+  border-radius: var(--strix-radius-control) !important;
+  color: var(--strix-muted) !important;
+}
+.personalize-button:hover {
+  background-color: var(--strix-well-hover) !important;
+  color: var(--strix-text) !important;
+}

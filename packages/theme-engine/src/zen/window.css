@@ -1,0 +1,219 @@
+
+/* ---------------------------------------------------------------------------------------------
+   The window: one sheet of smoked glass with the page laid into it. The compositor blurs what
+   lies behind; with glass = 100 in browser.toml it is the solid ground of the theme.
+   --------------------------------------------------------------------------------------------- */
+
+:root {
+  --strix-glass: color-mix(in srgb, var(--strix-background) var(--strix-glass-cover), transparent);
+  /* A plate over a page covers more: a page can be white, the desktop never is */
+  --strix-plate: color-mix(in srgb, var(--strix-surface) var(--strix-glass-cover-raised), transparent);
+  /* What such a plate does to the page behind it, as the compositor does to the desktop: blurred
+     and dimmed, so that it reads over a white page too */
+  --strix-frost: blur(24px) brightness(0.45);
+  /* The grain of the shell's plates: a fine noise, just strong enough to be missed without it */
+  --strix-grain: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 .12 0 0 -.04'/></filter><rect width='160' height='160' filter='url(%23g)'/></svg>");
+  /* On a plate a little light lies on the upper edge too, as on glass that stands upright */
+  --strix-sheen: var(--strix-grain), linear-gradient(color-mix(in srgb, var(--strix-text) 5%, transparent), transparent 48px);
+  /* The mark of what is selected: a short line at the middle of its left edge */
+  --strix-tick-size: 2px 16px;
+
+  --zen-border-radius: var(--strix-radius) !important;
+  --zen-webview-border-radius: var(--strix-radius) !important;
+  --zen-native-inner-radius: var(--strix-radius) !important;
+  /* Zen numbers its corners by pixels: marks, what is pressed, plates */
+  --zen-border-radius-4: var(--strix-radius-mark) !important;
+  --zen-border-radius-5: var(--strix-radius-mark) !important;
+  --zen-border-radius-6: var(--strix-radius-mark) !important;
+  --zen-border-radius-8: var(--strix-radius-control) !important;
+  --zen-border-radius-10: var(--strix-radius-control) !important;
+  --zen-border-radius-12: var(--strix-radius-control) !important;
+  --zen-border-radius-14: var(--strix-radius-menu) !important;
+  --zen-border-radius-15: var(--strix-radius-plate) !important;
+  --zen-border-radius-16: var(--strix-radius-plate) !important;
+  --zen-border-radius-22: var(--strix-radius-plate) !important;
+  --tab-border-radius: var(--strix-radius-control) !important;
+  --toolbarbutton-border-radius: var(--strix-radius-control) !important;
+
+  /* The page is framed by a hair line, not lifted by a shadow */
+  --zen-big-shadow: 0 0 0 1px var(--strix-line) !important;
+  --zen-browser-content-background: var(--strix-background) !important;
+
+  /* The toolbars are part of the one sheet, not plates of their own on it */
+  --toolbar-background-color: transparent !important;
+  --toolbar-text-color: var(--strix-text) !important;
+  --toolbox-textcolor: var(--strix-text) !important;
+  --toolbar-color: var(--strix-text) !important;
+  --lwt-accent-color: var(--strix-background) !important;
+  --lwt-text-color: var(--strix-text) !important;
+  --toolbarbutton-icon-fill: currentColor !important;
+  --toolbarbutton-background-color-hover: var(--strix-well-hover) !important;
+  --toolbarbutton-background-color-active: var(--strix-well-selected) !important;
+  --zen-toolbar-element-bg: var(--strix-well) !important;
+  --zen-toolbar-element-bg-hover: var(--strix-well-hover) !important;
+
+  /* What Zen mixes from black and white by itself */
+  --zen-color-contrast-10: var(--strix-well-selected) !important;
+  --zen-color-contrast-30: var(--strix-line-strong) !important;
+  --zen-color-contrast-40: var(--strix-faint) !important;
+  --zen-color-contrast-50: var(--strix-muted) !important;
+  --zen-color-contrast-70: var(--strix-muted) !important;
+  --zen-color-contrast-80: var(--strix-text) !important;
+  --zen-tabs-dimmed-text-color: var(--strix-muted) !important;
+  --zen-sidebar-themed-icon-fill: var(--strix-text) !important;
+
+  font-family: var(--strix-font) !important;
+  font-size: var(--strix-font-size) !important;
+}
+/* Zen writes these on single elements, for the space that is shown and the one it comes from */
+:root,
+zen-workspace,
+.zen-browser-generic-background {
+  --zen-primary-color: var(--strix-accent) !important;
+  --toolbox-textcolor: var(--strix-text) !important;
+  --toolbar-color: var(--strix-text) !important;
+  --zen-main-browser-background: var(--strix-glass) !important;
+  --zen-main-browser-background-toolbar: var(--strix-glass) !important;
+  --zen-main-browser-background-old: var(--strix-glass) !important;
+  --zen-main-browser-background-toolbar-old: var(--strix-glass) !important;
+}
+/* Its ground is blended as "screen", which only ever lightens it */
+.zen-browser-generic-background {
+  background-blend-mode: normal !important;
+}
+/* Zen keeps a layer for a grain over the window and leaves it out; here it is part of the glass */
+.zen-browser-grain {
+  --zen-grain-texture: var(--strix-grain) !important;
+  --zen-grain-tile: 160px !important;
+  --zen-grain-alpha: 1 !important;
+  --zen-grainy-background-opacity: 1 !important;
+  display: block !important;
+}
+.zen-browser-grain::before {
+  display: none !important;
+}
+/* A private window is the same glass, deeper */
+:root[zen-private-window="true"] {
+  --strix-glass: color-mix(in srgb, var(--strix-sunken) var(--strix-glass-cover-raised), transparent);
+}
+/* Zen says dark or light again on every part of the window */
+#main-window,
+#main-window :is(panel, menupopup, .zen-browser-generic-background, #urlbar, #zen-toast-container, #browser) {
+  color-scheme: var(--strix-scheme) !important;
+}
+
+/* What takes the keyboard shows it, never as a blue ring */
+:focus-visible {
+  outline-color: var(--strix-focus) !important;
+}
+#tabbrowser-tabs {
+  --focus-outline-color: var(--strix-focus) !important;
+}
+::selection {
+  background: var(--strix-accent-soft) !important;
+  color: var(--strix-text) !important;
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--strix-border-strong) transparent;
+}
+
+/* ---- Buttons of the toolbars: symbols in the muted ink, a well under the pointer ---- */
+toolbarbutton,
+.toolbarbutton-1 {
+  color: var(--strix-muted) !important;
+  fill: currentColor !important;
+  transition: color var(--strix-fast) !important;
+}
+:is(toolbarbutton, .toolbarbutton-1):is(:hover, [open], [checked]) {
+  color: var(--strix-text) !important;
+}
+:is(toolbarbutton, .toolbarbutton-1)[disabled] {
+  color: var(--strix-faint) !important;
+}
+toolbarbutton > :is(.toolbarbutton-icon, .toolbarbutton-badge-stack) {
+  border-radius: var(--strix-radius-control) !important;
+  transition: background-color var(--strix-fast) !important;
+}
+
+/* ---- The page ---- */
+/* A tab without a page is a well in the glass, not a sheet of grey */
+#tabbrowser-tabbox #tabbrowser-tabpanels .browserSidebarContainer {
+  --zen-transparent-browser-background: var(--strix-well) !important;
+}
+/* The bar over a page that is split or looked into takes the colour of the page, and Zen says on it
+   whether that is light or dark: its buttons follow the text of the bar, not the theme */
+.zen-browser-toolbar {
+  --toolbarbutton-background-color-hover: color-mix(in srgb, currentColor 9%, transparent) !important;
+  --toolbarbutton-background-color-active: color-mix(in srgb, currentColor 14%, transparent) !important;
+}
+.zen-browser-toolbar :is(toolbarbutton, .toolbarbutton-1) {
+  color: inherit !important;
+}
+.zen-browser-toolbar toolbarbutton[disabled] {
+  opacity: 0.4 !important;
+}
+/* Find in page: a strip of the window's own glass under the page */
+findbar {
+  background: transparent !important;
+  color: var(--strix-muted) !important;
+  border-top: 1px solid var(--strix-line-soft) !important;
+}
+.findbar-textbox {
+  background: var(--strix-field) !important;
+  color: var(--strix-text) !important;
+  border: 1px solid var(--strix-line-strong) !important;
+  border-radius: var(--strix-radius-control) !important;
+  box-shadow: none !important;
+  outline: none !important;
+  min-height: 28px !important;
+  padding-inline: 8px !important;
+}
+.findbar-textbox:focus {
+  background: var(--strix-field-focus) !important;
+  border-color: var(--strix-focus) !important;
+}
+.findbar-textbox[status="notfound"] {
+  border-color: var(--strix-error) !important;
+}
+/* Pages side by side: the one in use carries the accent like the window in use */
+#tabbrowser-tabpanels[zen-split-view="true"] > [zen-split="true"] {
+  --zen-active-split-outline-color: var(--strix-accent) !important;
+  --zen-split-active-shadow: 0 0 0 0 transparent !important;
+}
+#tabbrowser-tabpanels[zen-split-view="true"] .browserSidebarContainer.deck-selected::after {
+  border-width: 1px !important;
+}
+/* Glance: the buttons beside the page are small plates */
+.zen-glance-sidebar-container toolbarbutton {
+  background: var(--strix-card) !important;
+  color: var(--strix-muted) !important;
+  border: 1px solid var(--strix-line) !important;
+  border-radius: var(--strix-radius-control) !important;
+  box-shadow: 0 3px 10px rgb(0 0 0 / 50%) !important;
+}
+.zen-glance-sidebar-container toolbarbutton:hover {
+  color: var(--strix-text) !important;
+  border-color: var(--strix-muted) !important;
+}
+.zen-glance-sidebar-container .zen-glance-sidebar-close[waitconfirmation] {
+  background: var(--strix-accent) !important;
+  color: var(--strix-on-accent) !important;
+}
+/* Compact mode: the sidebar comes in over the page as a plate */
+:root {
+  --zen-compact-mode-toolbar-background: var(--strix-card) !important;
+  --zen-compact-mode-toolbar-acrylic-background: var(--strix-plate) !important;
+  --zen-compact-mode-toolbar-outline-color: var(--strix-line) !important;
+}
+:is(#navigator-toolbox, .zen-library-space) .zen-toolbar-background {
+  backdrop-filter: var(--strix-frost) !important;
+}
+/* The address of a link under the pointer */
+:root {
+  --zen-statuspanel-border-color: var(--strix-line) !important;
+}
+#statuspanel-label {
+  background: var(--strix-card) !important;
+  color: var(--strix-muted) !important;
+}
