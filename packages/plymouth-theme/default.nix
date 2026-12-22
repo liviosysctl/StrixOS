@@ -1,11 +1,12 @@
 # A Plymouth theme for one theme variant: the owl, the distro name as
 # wordmark, the colors from the theme engine. The engine writes the pieces
-# (draw plymouth), rsvg-convert draws the wordmark in Inter ExtraBold.
+# (draw plymouth), rsvg-convert draws the wordmark in the serif italic of the
+# boot menu and the shell.
 {
   lib,
   runCommand,
+  cormorant,
   imagemagick,
-  inter,
   librsvg,
   makeFontsConf,
 }:
@@ -31,7 +32,7 @@ runCommand name
       imagemagick
       librsvg
     ];
-    FONTCONFIG_FILE = makeFontsConf { fontDirectories = [ inter ]; };
+    FONTCONFIG_FILE = makeFontsConf { fontDirectories = [ cormorant ]; };
   }
   ''
     dir=$out/share/plymouth/themes/${name}

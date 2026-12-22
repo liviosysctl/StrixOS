@@ -14,23 +14,26 @@ unit = screen_h / 100;
 left = Math.Int(screen_w * 0.12);
 
 text_size = Math.Int(Math.Max(14, unit * 2.2));
-font = "Inter " + text_size;
+# The initrd holds this one font (modules/boot/splash.nix), any name would get it
+font = "Hanken Grotesk " + text_size;
 
 # Wordmark
 wordmark_image = Image("wordmark.png");
-wordmark_h = Math.Int(unit * 9);
+wordmark_h = Math.Int(unit * 10);
 wordmark_w = Math.Int(wordmark_image.GetWidth() * wordmark_h / wordmark_image.GetHeight());
 wordmark_sprite = Sprite(wordmark_image.Scale(wordmark_w, wordmark_h));
 wordmark_y = Math.Int(screen_h * 0.42 - wordmark_h);
 wordmark_sprite.SetPosition(left, wordmark_y, 10);
 
-# The owl above the wordmark, with the two frames of its blink
+# The owl above the wordmark, with the two frames of its blink. Its picture is square with clear
+# sides, so it moves left by that much to stand on the edge of the text.
 owl_size = Math.Int(unit * 16);
+owl_x = Math.Int(left - owl_size * 0.257);
 owl_open = Image("owl.png").Scale(owl_size, owl_size);
 owl_half = Image("owl-half.png").Scale(owl_size, owl_size);
 owl_closed = Image("owl-closed.png").Scale(owl_size, owl_size);
 owl_sprite = Sprite(owl_open);
-owl_sprite.SetPosition(left, wordmark_y - owl_size - Math.Int(unit * 3), 10);
+owl_sprite.SetPosition(owl_x, wordmark_y - owl_size - Math.Int(unit * 3), 10);
 owl_sprite.SetOpacity(0);
 owl_frame = 0;
 
@@ -107,8 +110,26 @@ prompt_y = line_y + Math.Int(unit * 6);
 label_sprite = Sprite();
 label_sprite.SetPosition(left, prompt_y, 10);
 
-bullets_sprite = Sprite();
-bullets_sprite.SetPosition(left, prompt_y + Math.Int(text_size * 2), 10);
+# A dot per typed character. A picture: the bullet of the font is square and small.
+dot_size = Math.Int(text_size * 0.4);
+dot_step = Math.Int(text_size * 0.7);
+dot_y = prompt_y + Math.Int(text_size * 2.65 - dot_size / 2);
+dot_image = Image("dot.png").Scale(dot_size, dot_size);
+dots[0] = Sprite();
+dot_count = 0;
+
+fun show_dots(count) {
+  for (i = global.dot_count; i < count; i++) {
+    global.dots[i] = Sprite(dot_image);
+    global.dots[i].SetPosition(left + i * dot_step, dot_y, 10);
+  }
+  if (count > global.dot_count) {
+    global.dot_count = count;
+  }
+  for (i = 0; i < global.dot_count; i++) {
+    global.dots[i].SetOpacity(i < count);
+  }
+}
 
 field_sprite = Sprite(accent.Scale(line_w, Math.Max(1, Math.Int(line_h / 2))));
 field_sprite.SetPosition(left, prompt_y + Math.Int(text_size * 4), 10);
@@ -116,7 +137,7 @@ field_sprite.SetOpacity(0);
 
 # Shown when the same prompt comes back: systemd-cryptsetup asks again
 # after a wrong passphrase, it does not send a message of its own.
-error_sprite = Sprite(Image.Text("Wrong passphrase. Try again.", @ACC_R@, @ACC_G@, @ACC_B@, 1, font));
+error_sprite = Sprite(Image.Text("Wrong passphrase. Try again.", @ERR_R@, @ERR_G@, @ERR_B@, 1, font));
 error_sprite.SetPosition(left, prompt_y + Math.Int(text_size * 5), 10);
 error_sprite.SetOpacity(0);
 
@@ -136,17 +157,7 @@ fun password_callback(prompt, bullets) {
   label_sprite.SetImage(Image.Text("Passphrase", @FG_R@, @FG_G@, @FG_B@, 0.7, font));
   label_sprite.SetOpacity(1);
 
-  # A space without bullets, so Image.Text returns an image
-  dots = "";
-  for (i = 0; i < bullets; i++) {
-    dots = dots + "•";
-  }
-  if (bullets == 0) {
-    dots = " ";
-  }
-  bullets_sprite.SetImage(Image.Text(dots, @FG_R@, @FG_G@, @FG_B@, 1, font));
-  bullets_sprite.SetOpacity(1);
-
+  show_dots(bullets);
   field_sprite.SetOpacity(1);
 }
 Plymouth.SetDisplayPasswordFunction(password_callback);
@@ -160,7 +171,7 @@ fun normal_callback() {
 
   error_sprite.SetOpacity(0);
   label_sprite.SetOpacity(0);
-  bullets_sprite.SetOpacity(0);
+  show_dots(0);
   field_sprite.SetOpacity(0);
 }
 Plymouth.SetDisplayNormalFunction(normal_callback);
