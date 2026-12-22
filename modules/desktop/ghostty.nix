@@ -40,17 +40,32 @@ let
     # there when its last window is closed: a new window is there at once
     quit-after-last-window-closed = false
   '';
+
+  # `ghostty` asks the one that runs for a window and leaves without waiting for the answer, so
+  # about every second time it is gone before the request is sent, and no window opens.
+  # `ghostty +new-window` waits. Its entry in the menu of apps starts it that way, as does its key.
+  ghosttyEntry = lib.hiPrio (
+    pkgs.runCommand "ghostty-entry" { } ''
+      entry=share/applications/com.mitchellh.ghostty.desktop
+      mkdir -p "$out/share/applications"
+      substitute "${pkgs.ghostty}/$entry" "$out/$entry" \
+        --replace-fail "ghostty --gtk-single-instance=true" "ghostty +new-window"
+    ''
+  );
 in
 {
   config = lib.mkIf cfg.enable {
     environment.etc."xdg/${id}/ghostty/defaults".source = ghosttyDefaults;
     environment.etc."xdg/${id}/ghostty/user".text = ghosttyUser;
 
-    environment.systemPackages = [ pkgs.ghostty ];
+    environment.systemPackages = [
+      pkgs.ghostty
+      ghosttyEntry
+    ];
 
     # Starting the terminal takes about a second: its toolkit, the fonts, the graphics card.
-    # Ghostty brings a service that pays that once, at the login, with no window; every
-    # `ghostty` after it only asks the one that runs for a new window.
+    # Ghostty brings a service that pays that once, at the login, with no window; after it a
+    # start only asks the one that runs for a new window.
     systemd.packages = [ pkgs.ghostty ];
     systemd.user.services."app-com.mitchellh.ghostty" = {
       wantedBy = [ "graphical-session.target" ];
