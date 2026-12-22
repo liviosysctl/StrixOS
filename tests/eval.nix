@@ -429,6 +429,11 @@ in
           qs -c ${branding.id} ipc call $call >> calls.txt 2>&1 || true
           sleep 0.5
         done
+        # The key of Aperture opens it in game mode too: only what comes by itself stays away
+        for call in "play toggle" "aperture toggle"; do
+          qs -c ${branding.id} ipc call $call >> calls.txt 2>&1 || true
+        done
+        opened=$(qs -c ${branding.id} ipc call aperture isOpen 2> /dev/null | tail -n 1 || true)
         wait $shell || true
         unset WAYLAND_DISPLAY XDG_CONFIG_DIRS QT_QPA_PLATFORM
         # the login, as greetd would start it (without greetd here)
@@ -436,6 +441,10 @@ in
           QML_IMPORT_PATH=${ui}/share/${branding.id}-ui/qml GREETER_STATE=$TMPDIR \
           timeout 15 qs -c ${branding.id}-greeter > greeter.txt 2>&1 || true
         kill %1 || true
+        if [ "$opened" != true ]; then
+          echo "Aperture does not open in game mode: $opened"
+          exit 1
+        fi
         for log in log.txt greeter.txt; do
           cat $log
           grep -q "Configuration Loaded" $log

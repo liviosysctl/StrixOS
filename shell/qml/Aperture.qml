@@ -58,7 +58,7 @@ Scope {
         // without them the announcement simply ends and the two are quiet
         function onSound(name) { if (!/^(chime-off|atlas-|pbody-|bot-|portal-|press$|land$)/.test(name) || Sounds.gameTakes[name]) Sounds.play(name) }
         function onMotor(name, level) { Sounds.play(name, level) }
-        function onSheetWanted() { Desks.apertureOpen = true }
+        function onSheetWanted() { Desks.openAperture() }
     }
     // While the sheet is not up, who speaks comes down at the top left of the desktop
     ApAnnouncer {

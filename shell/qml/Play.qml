@@ -9,7 +9,8 @@
 //                said afterwards in one short line of GLaDOS
 //   ApStage      plays no cues on the desktop, so no figure comes down and nothing is read aloud
 //   ApVoice      starts no voice and does not warm the model on the graphics card
-//   Desks        Aperture's sheet does not open
+//   Desks        Aperture does not come down by itself; the key and the mark in the bar open it
+//                as always
 //   GladosCursor her pointer stays away
 //   Notifs       only critical messages pop up (an outage: anger, turrets), small, silent, and
 //                they go away by themselves; the rest waits in the panel
