@@ -279,7 +279,7 @@ Scope {
         visible: presence.present
         WlrLayershell.namespace: "strix-assistant"
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+        WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         exclusionMode: ExclusionMode.Ignore
         anchors { top: true; bottom: true; left: true; right: true }
         color: Theme.alpha(Theme.scrim, Theme.scrim.a * presence.shown * 0.6)

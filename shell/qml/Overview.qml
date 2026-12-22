@@ -72,7 +72,7 @@ Scope {
             screen: Quickshell.screens.find(s => root.monitor && s.name === root.monitor.name) || Quickshell.screens[0]
             WlrLayershell.namespace: "strix-overview"
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+            WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
             exclusionMode: ExclusionMode.Ignore
             anchors { top: true; bottom: true; left: true; right: true }
             color: Theme.alpha(Theme.scrim, Theme.scrim.a * presence.shown)

@@ -181,7 +181,7 @@ Scope {
             WlrLayershell.namespace: "strix-theme-picker"
             WlrLayershell.layer: WlrLayer.Overlay
             // Hyprland gives a layer the keyboard through a focus grab; a click outside ends it
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+            WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
             exclusionMode: ExclusionMode.Ignore
             anchors { top: true; bottom: true; left: true; right: true }
             color: "transparent"
