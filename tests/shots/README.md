@@ -9,8 +9,13 @@ Make shots of a run the references, once they look as they should:
 
 ```sh
 nix build .#tests.desktop -L
-dev shots accept result tests/shots/desktop search cheatsheet settings-hotkeys settings-themes
+dev shots accept result tests/shots/desktop NAME...
 ```
+
+None has one now. `search`, `cheatsheet` and `settings-hotkeys` change with every new key or word in
+`shell/menu.toml`. For `settings-themes` one was tried and taken out again: a new row broke it, and
+the words of one row came out a little different from one opening of the page to the next. What is
+open and which row is in sight, the test asks the shell itself.
 
 `desktop/masks.txt` lists the parts left out because they change from run to run, like the
 clock in the bar. The lock screen shows another god at every lock, and the desktop its clock:
