@@ -258,6 +258,12 @@ in
 
   # The grid of Aperture's slide: where things may stand and how they make room for each other
   # (shell/qml/ApGrid.js), run as the plain JavaScript it is
+  # The Strix app: how it reads Markdown, follows links and makes a tree of the docs
+  strix-app = pkgs.runCommand "check-strix-app" { nativeBuildInputs = [ pkgs.nodejs ]; } ''
+    node ${./strix-app.js} ${../shell/qml/StrixAppMarkdown.js}
+    touch $out
+  '';
+
   aperture-grid = pkgs.runCommand "check-aperture-grid" { nativeBuildInputs = [ pkgs.nodejs ]; } ''
     node ${./aperture-grid.js} ${../shell/qml/ApGrid.js}
     touch $out
@@ -425,7 +431,7 @@ in
           qs -c ${branding.id} ipc call settings open "$page" "" >> calls.txt 2>&1 || true
           sleep 0.5
         done
-        for call in "welcome open" "news show" "frames toggle" "aperture show" "aperture hide"; do
+        for call in "welcome open" "news show" "frames toggle" "aperture show" "aperture hide" "app open today" "app close"; do
           qs -c ${branding.id} ipc call $call >> calls.txt 2>&1 || true
           sleep 0.5
         done
