@@ -151,6 +151,6 @@ SettingsPage {
 
     SettingsGroup {
         title: "Night"
-        SettingsNight { active: page.active }
+        SettingsNight { active: page.active; whole: true }
     }
 }

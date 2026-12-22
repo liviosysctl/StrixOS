@@ -195,7 +195,7 @@ id = "night-light"
 page = "display"
 title = "Night light"
 type = "switch"
-words = ["warm", "evening", "blue light", "sunset", "eyes"]
+words = ["warm", "warmth", "temperature", "kelvin", "hours", "evening", "blue light", "sunset", "eyes"]
 
 [[page]]
 id = "sound"

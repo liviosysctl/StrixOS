@@ -46,15 +46,6 @@ Scope {
         function isOpen(): bool { return root.open }
     }
 
-    // ---------------------------------------------------------------- the night light
-    // strix-nightlight, read whenever a dock rises: it also changes elsewhere
-    property bool night: false
-    Process {
-        id: readNight
-        command: ["strix-nightlight", "state"]
-        stdout: StdioCollector { onStreamFinished: root.night = text.trim() === "on" }
-    }
-
     // ---------------------------------------------------------------- what is playing
     // The player that plays, else the last one that did, else the first
     property var lastPlayer: null
@@ -98,7 +89,7 @@ Scope {
                 if (wanted) { sink.stop(); out = true }
                 else sink.restart()
             }
-            onOutChanged: if (out) { readNight.running = true; Hotkeys.load() }
+            onOutChanged: if (out) { NightLight.refresh(); Hotkeys.load() }
             Timer { id: sink; interval: 350; onTriggered: win.out = false }
 
             WlrLayershell.namespace: "strix-dock"
@@ -175,15 +166,19 @@ Scope {
                     Separator {}
                     // Switches
                     DockTool {
+                        id: moon
                         iconName: "moon"
                         name: "Night light"
                         hotkey: "night-light"
-                        on: root.night
+                        on: NightLight.on
+                        panel: "night"
+                        more: "warmth and hours"
+                        wheel: NightLight.on ? "warmer or cooler, " + NightLight.warmth + " K" : ""
                         onClicked: {
-                            root.night = !root.night
-                            Sounds.switched(root.night)
-                            Quickshell.execDetached(["strix-nightlight", root.night ? "on" : "off"])
+                            Sounds.switched(!NightLight.on)
+                            NightLight.turn(!NightLight.on)
                         }
+                        onTurned: by => NightLight.step(by)
                     }
 
                     Separator { visible: !!root.player }
@@ -230,6 +225,7 @@ Scope {
             }
 
             // ------------------------------------------------------------ the panels of the tools
+            DockPanel { name: "night"; from: moon; NightPanel {} }
             DockPanel {
                 name: "media"
                 from: mediaButton

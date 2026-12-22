@@ -22,6 +22,7 @@ const KEPT: usize = 200;
 enum Reload {
     Hyprland,
     Idle,
+    NightLight,
     Nothing,
 }
 
@@ -33,12 +34,18 @@ struct Group {
     reload: Reload,
 }
 
-const GROUPS: [Group; 7] = [
+const GROUPS: [Group; 8] = [
     Group {
         id: "display",
         page: "Display",
         files: &["<id>/monitors.json", "<id>/monitors.lua"],
         reload: Reload::Hyprland,
+    },
+    Group {
+        id: "nightlight",
+        page: "Display",
+        files: &["<id>/nightlight.json"],
+        reload: Reload::NightLight,
     },
     Group {
         id: "input",
@@ -315,6 +322,9 @@ fn undo(store: &Store, id: u64) -> Result<(), String> {
                 ok("systemctl", &["--user", "restart", "hypridle.service"]);
             }
         }
+        Reload::NightLight => {
+            ok(&format!("{}-nightlight", store.id), &["apply"]);
+        }
         Reload::Nothing => {}
     }
     Ok(())
@@ -370,6 +380,7 @@ fn shown(value: Option<&Value>, group: &str) -> String {
                 format!("{} h", s / 3600)
             }
         }
+        Some(Value::Number(n)) if group == "nightlight" => format!("{n} K"),
         Some(Value::Number(n)) => n.to_string(),
         Some(Value::String(s)) if s.is_empty() => "none".into(),
         Some(Value::String(s)) => s.clone(),
@@ -413,6 +424,12 @@ fn label(group: &str, path: &str) -> String {
                 }
             )
         }
+        "nightlight" => match path {
+            "warmth" => "Warmth of the night light".into(),
+            "from" => "Night light from".into(),
+            "to" => "Night light to".into(),
+            other => words(other),
+        },
         "desktop" => match path {
             "clock" => "Clock on the desktop".into(),
             "sounds" => "Sounds of the desktop".into(),
@@ -547,6 +564,13 @@ mod tests {
         assert_eq!(
             describe("desktop", r#"{"clock":true}"#, r#"{"clock":false}"#),
             ["Clock on the desktop: on → off"]
+        );
+        assert_eq!(
+            describe("nightlight", "", r#"{"warmth":3800,"from":"21:00"}"#),
+            [
+                "Night light from: not set → 21:00",
+                "Warmth of the night light: not set → 3800 K"
+            ]
         );
         let browser = r#"{"id":"added-1","title":"Browser","keys":"","entry":"app:zen.desktop"}"#;
         let processes = r#"{"id":"added-2","title":"Processes","keys":"Super B","run":"btop"}"#;

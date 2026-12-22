@@ -1,6 +1,6 @@
 // What drops out of the bar or grows out of the dock: the calendar, the quick panels, the tray,
-// the messages and the panels of the dock's tools. Only one of them is open at a time, and this is the one
-// place that knows which, so all of them fold back the same way: the way of everything that stands
+// the messages and the panels of the dock's tools. Only one of them is open at a time, and this is
+// the one place that knows which, so all of them fold back the same way: the way of everything that stands
 // in front (Front, WayOut), the key of the hotkeys (Super), and whatever Hyprland does to the
 // windows meanwhile (another workspace, a new window, another one in front).
 pragma Singleton

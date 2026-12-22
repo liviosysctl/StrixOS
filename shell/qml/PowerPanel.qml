@@ -42,19 +42,12 @@ QuickPanel {
             }
         }
     }
-    // The night light comes on by itself in the evening; here it is switched by hand
-    property bool night: false
-    Process {
-        id: readNight
-        command: ["strix-nightlight", "state"]
-        stdout: StdioCollector { onStreamFinished: root.night = text.trim() === "on" }
-    }
     // Stay awake: nothing dims, locks or sleeps by itself, until the logout. The bar keeps the
     // state, for its cup
     property bool awake: false
     signal stayAwake(bool on)
-    onActiveChanged: if (active) { readLight.running = true; readNight.running = true }
-    Component.onCompleted: { readLight.running = true; readNight.running = true }
+    onActiveChanged: if (active) { readLight.running = true; NightLight.refresh() }
+    Component.onCompleted: { readLight.running = true; NightLight.refresh() }
 
     /// A row like the others of the quick panels, its symbol and words on their lines, with a switch
     /// at its end: a click anywhere on it switches
@@ -125,11 +118,8 @@ QuickPanel {
     Toggle {
         iconName: "moon"
         text: "Night light"
-        on: root.night
-        onSwitched: to => {
-            root.night = to
-            Quickshell.execDetached(["strix-nightlight", to ? "on" : "off"])
-        }
+        on: NightLight.on
+        onSwitched: to => NightLight.turn(to)
     }
     Toggle {
         iconName: "coffee"
