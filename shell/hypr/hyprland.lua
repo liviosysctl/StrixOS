@@ -46,7 +46,8 @@ hl.config({
         col = { active_border = "rgb(712829)", inactive_border = "rgb(2f2c28)" },
     },
     decoration = {
-        rounding = 6,
+        -- radius-md of the design system, like the controls and the cards
+        rounding = 8,
         -- No window is seen through for being out of focus: the border tells which one has it
         inactive_opacity = 1.0,
         shadow = { enabled = true, range = 22, render_power = 3, color = 0x80000000 },
