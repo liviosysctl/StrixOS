@@ -42,13 +42,17 @@ SettingsRow {
         anchors.verticalCenter: parent.verticalCenter
         keys: root.entry.keys || ""
     }
-    IconButton {
-        id: tail
-        visible: !!(root.entry.added || root.entry.changed)
+    // Most hotkeys are as they came: the button is made only for the others
+    Loader {
+        active: !!(root.entry.added || root.entry.changed)
+        visible: active
         anchors.verticalCenter: parent.verticalCenter
-        iconName: root.entry.added ? "trash-2" : "undo-2"
-        Accessible.name: root.entry.added ? "Remove" : "Back to the original keys"
-        onClicked: root.entry.added ? root.remove() : root.reset()
-        ToolTip { text: root.entry.added ? "Remove" : "Back to the original keys"; visible: tail.hovered }
+        sourceComponent: IconButton {
+            id: tail
+            iconName: root.entry.added ? "trash-2" : "undo-2"
+            Accessible.name: root.entry.added ? "Remove" : "Back to the original keys"
+            onClicked: root.entry.added ? root.remove() : root.reset()
+            ToolTip { text: tail.Accessible.name; visible: tail.hovered }
+        }
     }
 }

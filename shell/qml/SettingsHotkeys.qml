@@ -7,6 +7,7 @@
 // taken is refused with what has it.
 import QtQuick
 import Quickshell
+import Quickshell.Wayland
 import Strix
 import Strix.Shell
 import "SettingsKeystroke.js" as Keystroke
@@ -20,6 +21,9 @@ SettingsPage {
     property string recording: ""
     property string error: ""
     property bool adding: false
+    /// The row the keyboard goes back to once its keys are pressed; none after a click
+    property string back: ""
+    signal returned(string id)
     /// What it was asked for was the form (strix-settings hotkeys add)
     readonly property bool asked: page.active && !!page.settings && page.settings.row === "add"
     onAskedChanged: if (asked) page.add()
@@ -51,9 +55,10 @@ SettingsPage {
         page.adding = true
         form.start()
     }
-    function record(id) {
+    function record(id, back) {
         page.error = ""
         page.adding = false
+        page.back = back ? id : ""
         page.recording = id
         catcher.forceActiveFocus()
     }
@@ -75,6 +80,9 @@ SettingsPage {
         onConnectedChanged: if (connected && page.active) page.refresh()
     }
 
+    // Keys that do something already arrive here too, instead of doing it
+    ShortcutInhibitor { window: page.QsWindow.window; enabled: page.recording !== "" }
+
     // Takes the key presses while a hotkey waits for new keys
     Item {
         id: catcher
@@ -83,7 +91,7 @@ SettingsPage {
         onActiveFocusChanged: if (!activeFocus) page.recording = ""
         Keys.onPressed: event => {
             event.accepted = true
-            if (event.key === Qt.Key_Escape) { page.recording = ""; return }
+            if (event.key === Qt.Key_Escape) { page.recording = ""; page.returned(page.back); return }
             if (event.key === Qt.Key_Backspace) { page.setKeys(""); return }
             const keys = Keystroke.read(event)
             if (keys === null) page.error = "Hyprland cannot tell this key from others. Take another one, or this one without Shift."
@@ -101,7 +109,7 @@ SettingsPage {
             page.adding = false
             finder.text = ""
             page.refresh()
-            page.record(added.id)
+            page.record(added.id, true)
         })
     }
 
@@ -132,7 +140,10 @@ SettingsPage {
                 recording: page.recording === modelData.id
                 text: recording && page.error !== "" ? page.error : recording ? "Escape stops, Backspace takes the keys away" : described
                 problem: recording && page.error !== ""
-                onPressed: page.record(modelData.id)
+                onPressed: page.record(modelData.id, hotkey.reached)
+                // Changed, the list is made anew: its row takes the keyboard back
+                Component.onCompleted: if (page.back === modelData.id && page.recording === "" && page.active) take()
+                Connections { target: page; function onReturned(id) { if (id === hotkey.modelData.id) hotkey.take() } }
                 onReset: search.call("reset_key", { id: modelData.id }, page.done)
                 onRemove: search.call("remove_key", { id: modelData.id }, page.done)
 
