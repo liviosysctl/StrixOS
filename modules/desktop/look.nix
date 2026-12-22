@@ -1,5 +1,6 @@
 # What every app looks like before the theme colors it: the pointer, the symbols, the fonts, dark
-# GTK and Qt. GTK and Qt apps then take the colors of the session's theme from its files.
+# GTK and Qt, and the icon of the system. GTK and Qt apps then take the colors of the session's
+# theme from its files.
 {
   config,
   lib,
@@ -14,9 +15,20 @@ let
 
   # The pointer: Bibata; the ISO keeps the one GTK brings, for its size
   cursorTheme = if cfg.live then "Adwaita" else "Bibata-Modern-Classic";
+
+  # The mark in the default theme, under the name os-release gives (LOGO=)
+  inherit (config.${id}.theme) logos defaultLook;
+  icon = pkgs.runCommand "${id}-icon" { } ''
+    dir=$out/share/icons/hicolor/512x512/apps
+    mkdir -p $dir
+    ln -s ${logos}/${defaultLook.theme or ""}-${defaultLook.variant or ""}.png $dir/${id}.png
+  '';
 in
 {
   config = lib.mkIf cfg.enable {
+    # For programs that show the icon of the system; without it they get the snowflake of NixOS
+    system.nixos.extraOSReleaseArgs.LOGO = id;
+
     environment.sessionVariables = {
       XCURSOR_THEME = cursorTheme;
       XCURSOR_SIZE = "24";
@@ -72,6 +84,7 @@ in
       [
         adwaita-icon-theme
         adw-gtk3
+        icon
       ]
       ++ lib.optionals (!cfg.live) [ bibata-cursors ];
 
