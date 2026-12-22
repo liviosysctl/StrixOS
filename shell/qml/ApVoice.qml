@@ -14,6 +14,8 @@ Singleton {
     readonly property string program: Quickshell.env("STRIX_SAY") || ""
     /// Settings › Sound switches it off (Desktop.voice, bound in Aperture.qml)
     property bool enabled: true
+    /// In game mode nothing is said, unless he has opened Aperture himself
+    readonly property bool hushed: Play.active && !Desks.apertureOpen
     /// The line is being heard
     readonly property bool speaking: proc.running && voice.began
     /// The line begins, and takes so many seconds; it is over; it could not be said
@@ -28,7 +30,7 @@ Singleton {
     /// Reads `text` aloud in the voice of `who` (glados, wheatley, turrets ...), not before `wait`
     /// seconds are over; false when there is no voice
     function speak(text, wait, who) {
-        if (!voice.enabled || Play.active || voice.program === "" || String(text).trim() === "") return false
+        if (!voice.enabled || voice.hushed || voice.program === "" || String(text).trim() === "") return false
         // A name of the staff is a word; anything else is read by GLaDOS
         const name = /^[a-z0-9-]+$/.test(String(who || "")) ? String(who) : "glados"
         voice.next = [voice.program, "--voice", name, "--wait", String(Math.max(0, Number(wait) || 0)), "--", String(text)]
@@ -43,14 +45,14 @@ Singleton {
     /// so the line does not have to wait for it (packages/say, model.py). It ends by itself 90
     /// seconds after the last line and holds nothing until the next
     function warm(who) {
-        if (voice.enabled && !Play.active && voice.program !== "" && voice.light.indexOf(String(who || "")) < 0)
+        if (voice.enabled && !voice.hushed && voice.program !== "" && voice.light.indexOf(String(who || "")) < 0)
             Quickshell.execDetached([voice.program, "--warm"])
     }
     // A game starts: the card is given back, a moment after the stage has stopped the line
     Timer { id: cooler; interval: 400; onTriggered: Quickshell.execDetached([voice.program, "--cool"]) }
     Connections {
         target: Play
-        function onActiveChanged() { if (Play.active && voice.program !== "") cooler.restart() }
+        function onActiveChanged() { if (voice.hushed && voice.program !== "") cooler.restart() }
     }
     function launch() {
         voice.began = false
