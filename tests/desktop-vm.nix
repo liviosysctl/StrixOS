@@ -320,6 +320,12 @@ pkgs.testers.runNixOSTest {
         # A shell runs in it and takes the keys
         machine.send_chars("touch typed\n")
         machine.wait_for_file("/home/alice/typed", timeout=60)
+        # Every press opens a window, not every second one
+        for _ in range(5):
+            press("terminal")
+            alice_until("hyprctl clients | grep -c 'class: com.mitchellh.ghostty' | grep -qx 2", timeout=30)
+            press("close-window")
+            alice_until("hyprctl clients | grep -c 'class: com.mitchellh.ghostty' | grep -qx 1", timeout=30)
         memory("with a terminal")
 
     with subtest("a theme switch reaches the running desktop"):
