@@ -42,7 +42,8 @@ Chip {
     }
     WheelHandler {
         enabled: root.wheel !== ""
-        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        // A finger on a touchpad would run through a whole album
+        acceptedDevices: PointerDevice.Mouse
         property real gone: 0
         onWheel: event => {
             gone += event.angleDelta.y

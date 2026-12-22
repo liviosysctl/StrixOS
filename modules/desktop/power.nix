@@ -13,29 +13,13 @@ let
   inherit (branding) id;
   cfg = config.${id}.desktop;
 
-  # The night light: warmer colors in the evening (hyprsunset, from 20:00 to 7:00), and by hand
-  # until the next of those hours: <id>-nightlight on|off|toggle|state
-  nightTemperature = 4500;
-  nightlightCommand = pkgs.writeShellApplication {
-    name = "${id}-nightlight";
-    runtimeInputs = [
-      config.programs.hyprland.package
-      pkgs.coreutils
-    ];
-    text = ''
-      state() {
-        now=$(hyprctl hyprsunset temperature 2>/dev/null | tr -dc '0-9' || true)
-        if [ -n "$now" ] && [ "$now" -lt 6000 ]; then echo on; else echo off; fi
-      }
-      case "''${1:-state}" in
-        state) state ;;
-        on) hyprctl hyprsunset temperature ${toString nightTemperature} >/dev/null ;;
-        off) hyprctl hyprsunset identity >/dev/null ;;
-        toggle) if [ "$(state)" = on ]; then "$0" off; else "$0" on; fi ;;
-        *) echo "Usage: $(basename "$0") on|off|toggle|state" >&2; exit 64 ;;
-      esac
-    '';
-  };
+  # The night light: warmer colors in the evening, with the warmth and the hours of
+  # ~/.config/<id>/nightlight.json (Settings › Display), and by hand until the next of those hours:
+  # <id>-nightlight, which runs hyprsunset
+  nightlightCommand = (pkgs.callPackage ../../packages/desk { }).command "nightlight" [
+    pkgs.hyprsunset
+    config.programs.hyprland.package
+  ];
 
   # The charge limit of the battery, through UPower: <id>-battery limit [on|off]
   batteryCommand = (pkgs.callPackage ../../packages/desk { }).command "battery" [ ];
@@ -117,33 +101,14 @@ in
       batteryCommand
     ];
 
-    # The night light: hyprsunset with the hours of /etc/xdg/hypr/hyprsunset.conf, or the user's
-    # own ~/.config/hypr/hyprsunset.conf
-    environment.etc."xdg/hypr/hyprsunset.conf" = lib.mkIf (!cfg.live) {
-      text = ''
-        profile {
-            time = 7:00
-            identity = true
-        }
-
-        profile {
-            time = 20:00
-            temperature = ${toString nightTemperature}
-        }
-      '';
-    };
+    # The user's own ~/.config/hypr/hyprsunset.conf comes before the hours of Settings
     systemd.user.services."${id}-nightlight" = lib.mkIf (!cfg.live) {
       description = "Warmer colors in the evening";
       partOf = [ "graphical-session.target" ];
       after = [ "graphical-session.target" ];
       wantedBy = [ "graphical-session.target" ];
-      script = ''
-        if [ ! -e "''${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprsunset.conf" ]; then
-          export XDG_CONFIG_HOME=/etc/xdg
-        fi
-        exec ${lib.getExe pkgs.hyprsunset}
-      '';
       serviceConfig = {
+        ExecStart = "${lib.getExe nightlightCommand} run";
         Restart = "on-failure";
         RestartSec = 2;
       };

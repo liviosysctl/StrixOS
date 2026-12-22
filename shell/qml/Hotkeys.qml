@@ -12,7 +12,11 @@ Singleton {
 
     /// The keys by the id of the action
     property var keys: ({})
-    function of(action) { return root.keys[action] || "" }
+    function of(action) {
+        const keys = root.keys[action] || ""
+        // The keys of a keyboard for music are called what they do: "Pause, Play" would be a riddle
+        return ["Play", "Next", "Previous"].indexOf(keys) >= 0 ? keys + " key" : keys
+    }
 
     /// They may have been changed since: whoever is about to show them asks
     function load() {
