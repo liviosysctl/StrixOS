@@ -160,6 +160,14 @@ hl.window_rule({
 })
 
 hl.window_rule({
+    -- Settings floats in the middle at the size it asks for (Settings.qml)
+    name = "settings",
+    match = { class = "^org\\.quickshell$", title = "^Settings$" },
+    float = true,
+    center = true,
+})
+
+hl.window_rule({
     -- What an app opens to ask something floats in the middle instead of taking a tile
     name = "dialogs",
     match = { modal = true },
