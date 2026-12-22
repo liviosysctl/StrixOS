@@ -144,7 +144,7 @@ impl Browser {
 
     /// What the glass of a plate over a page covers (the address bar, a menu): more than the
     /// window, since a page behind it can be white where the desktop never is. With 16 points
-    /// more, muted text keeps 4.5:1 over white in every theme
+    /// more, and the page dimmed behind it, muted text keeps 4.5:1 over white in every theme
     pub fn raised(&self) -> u32 {
         (self.glass + 16).min(100)
     }
