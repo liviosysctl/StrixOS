@@ -87,7 +87,7 @@ in
       };
     };
 
-    # The login with the owl of the shell (Owl.qml) beside it
+    # The login with the mark of the shell (Owl.qml) beside it
     environment.etc."xdg/quickshell/${id}-greeter".source = pkgs.runCommand "${id}-greeter" { } ''
       mkdir $out
       cp ${../../shell/greeter/shell.qml} $out/shell.qml

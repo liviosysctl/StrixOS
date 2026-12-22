@@ -142,13 +142,13 @@ ShellRoot {
             spacing: Theme.space3
             width: 320
 
-            // The owl of the machine's god, as on the lock screen; it blinks now and then and at a
-            // wrong password
+            // The mark in the colours of the machine's god, as wide as the hour under it; as on the
+            // lock screen its waking eye blinks now and then and at a wrong password
             Owl {
                 id: owl
                 dir: Quickshell.env("STRIX_LOGOS") || ""
-                width: 128
-                height: 128
+                width: 104
+                height: 104
                 Timer {
                     interval: 6000 + Math.random() * 6000
                     running: !idle.isIdle
