@@ -114,24 +114,19 @@ Scope {
     readonly property bool charging: root.hasBattery && (root.battery.state === UPowerDeviceState.Charging
         || root.battery.state === UPowerDeviceState.FullyCharged || root.battery.state === UPowerDeviceState.PendingCharge)
 
-    // A screen recording runs (strix-capture record): the bar shows a red mark that stops it
-    property bool recording: false
+    // A screen recording of this session runs: the bar shows a red mark that stops it. While it
+    // does, strix-capture keeps a file with the number of the recorder and since when it runs
+    readonly property bool recording: root.recordingSince > 0
     property real recordingSince: 0
-    property int recordingSeconds: 0
-    Timer {
-        interval: 1000
-        repeat: true
-        running: root.recording
-        onTriggered: root.recordingSeconds = Math.floor((Date.now() - root.recordingSince) / 1000)
-    }
-    Process {
-        id: recorder
-        command: ["pgrep", "-x", "wf-recorder"]
-        onExited: code => {
-            const now = code === 0
-            if (now && !root.recording) { root.recordingSince = Date.now(); root.recordingSeconds = 0 }
-            root.recording = now
-        }
+    readonly property int recordingSeconds: root.recording ? Math.max(0, Math.round((seconds.date.getTime() - root.recordingSince) / 1000)) : 0
+    SystemClock { id: seconds; enabled: root.recording; precision: SystemClock.Seconds }
+    FileView {
+        path: Quickshell.env("XDG_RUNTIME_DIR") + "/strix/recording"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: root.recordingSince = 1000 * Number(text().trim().split(" ")[1]) || 0
+        onLoadFailed: root.recordingSince = 0
     }
 
     // The apps that record from the microphone right now (the streams linked to the default source)
@@ -199,12 +194,11 @@ Scope {
     FileView { id: meminfo; path: "/proc/meminfo" }
     Timer {
         interval: 2000
-        // Also while the bar is hidden: the recording and the update are looked after here too
+        // Also while the bar is hidden: the update is looked after here too
         running: true
         repeat: true
         triggeredOnStart: true
         onTriggered: {
-            recorder.running = true
             updateFile.reload()
             stat.reload()
             meminfo.reload()
@@ -452,9 +446,11 @@ Scope {
                                 }
                             }
                         }
-                        // While a recording runs: a pulsing dot and the time; a click stops it
+                        // While a recording runs: a dot that blinks with the seconds, and the
+                        // time; a click stops it
                         NamedChip {
                             id: rec
+                            name: "Stop the recording"
                             visible: root.recording
                             onClicked: { Popups.close(); Quickshell.execDetached(["strix-capture", "stop"]) }
                             Rectangle {
@@ -463,15 +459,16 @@ Scope {
                                 radius: width / 2
                                 color: Theme.error
                                 anchors.verticalCenter: parent.verticalCenter
-                                SequentialAnimation on opacity {
-                                    running: root.recording
-                                    loops: Animation.Infinite
-                                    NumberAnimation { to: 0.35; duration: 700; easing.type: Easing.InOutSine }
-                                    NumberAnimation { to: 1; duration: 700; easing.type: Easing.InOutSine }
-                                }
+                                // One picture a second: a soft pulse would draw the bar, and all
+                                // that is recorded with it, at the full rate of the screen
+                                opacity: Theme.reducedMotion || root.recordingSeconds % 2 === 0 ? 1 : 0.35
                             }
                             Label {
+                                id: since
                                 textStyle: "value"
+                                // One width for the time and for Stop, so the bar beside it stands still
+                                TextMetrics { id: widest; font: since.font; text: "00:00" }
+                                width: Math.max(Math.ceil(widest.advanceWidth), implicitWidth)
                                 color: rec.hovered ? Theme.text : Theme.error
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: rec.hovered ? "Stop"
@@ -554,11 +551,20 @@ Scope {
                 visible: root.shown && calendarPresence.present
                 // Under the clock of the bar, or beside the time of the rail
                 anchor.window: bar.rail || bar
-                // The month hangs from the plate of the clock: flush under it, its left edge the plate's
-                anchor.rect.x: bar.rail ? Look.rail : leftRow.x + leftGroup.x
-                anchor.rect.y: bar.rail ? bar.rail.spot("calendar") - Theme.space2 : bar.height
-                implicitWidth: Math.max(month.width + 2 * Theme.space3, bar.rail ? 0 : leftGroup.width)
-                implicitHeight: month.height + 2 * Theme.space3 + Theme.space2
+                // The month hangs from the plate of the clock: flush under it, its left edge the plate's.
+                // The window is larger than it, as that of the quick panels below. The rail is asked
+                // where its time stands as the month opens: it does not say when its pieces move
+                anchor.adjustment: PopupAdjustment.None
+                readonly property real plateX: bar.rail ? Look.rail : leftRow.x + leftGroup.x
+                readonly property real plateY: !bar.rail ? bar.height : !calendarPresence.present ? 0
+                    : Math.max(Theme.space2, Math.min(bar.rail.height - monthPlate.height - Theme.space2, bar.rail.spot("calendar")))
+                readonly property real left: bar.rail ? 0 : Math.min(Theme.space7, plateX)
+                readonly property real top: bar.rail ? Math.min(Theme.space5, plateY) : 0
+                anchor.rect.x: plateX - left
+                anchor.rect.y: plateY - top
+                implicitWidth: left + monthPlate.width + Theme.space7
+                implicitHeight: top + monthPlate.height + Theme.space7
+                mask: Region { x: calendarWindow.left; y: calendarWindow.top; width: monthPlate.width; height: monthPlate.height }
                 color: "transparent"
 
                 Presence { id: calendarPresence; open: bar.calendarHere }
@@ -572,10 +578,11 @@ Scope {
 
                 Surface {
                     id: monthPlate
-                    y: bar.rail ? Theme.space2 : 0
+                    x: calendarWindow.left
+                    y: calendarWindow.top
                     stage: true
-                    width: parent.width
-                    height: parent.height - Theme.space2
+                    width: Math.max(month.width + 2 * Theme.space3, bar.rail ? 0 : leftGroup.width)
+                    height: month.height + 2 * Theme.space3
                     squareTopLeft: !bar.rail
                     squareTopRight: !bar.rail && width <= leftGroup.width
                     elevation: "panel"
@@ -648,22 +655,36 @@ Scope {
                 // least, so the plate goes on downwards; with the rail beside its button there, no
                 // lower than the screen has room
                 anchor.window: bar.rail || bar
-                anchor.rect.x: bar.rail ? Look.rail : Math.max(Theme.space2, rightRow.x + group.x + group.width - width)
-                anchor.rect.y: bar.rail
-                    ? Math.max(0, Math.min(bar.rail.height - height - Theme.space2, bar.rail.spot(bar.dropShowing) - Theme.space2))
+                readonly property real plateWidth: bar.rail ? body.implicitWidth : Math.max(body.implicitWidth, group.width)
+                readonly property real plateX: bar.rail ? Look.rail : Math.max(Theme.space2, rightRow.x + group.x + group.width - plateWidth)
+                readonly property real plateY: bar.rail
+                    ? Math.max(Theme.space2, Math.min(bar.rail.height - body.height - Theme.space2, bar.rail.spot(bar.dropShowing)))
                     : bar.height
-                implicitWidth: bar.rail ? body.implicitWidth : Math.max(body.implicitWidth, group.width)
-                implicitHeight: body.height + Theme.space2
+                /// The room around it for its shadow, as far as the screen goes. Only the panel takes
+                /// the pointer, so a click beside it reaches what is there and folds it back. It
+                /// stands where it is told: a window close to the edge would be pushed away from it
+                anchor.adjustment: PopupAdjustment.None
+                readonly property real left: bar.rail ? 0 : Math.min(Theme.space7, plateX)
+                readonly property real right: Math.min(Theme.space7, bar.modelData.width - plateX - plateWidth)
+                readonly property real top: bar.rail ? Math.min(Theme.space5, plateY) : 0
+                readonly property real below: Math.max(0, Math.min(Theme.space7, bar.modelData.height - plateY - body.height))
+                anchor.rect.x: plateX - left
+                anchor.rect.y: plateY - top
+                implicitWidth: left + plateWidth + right
+                implicitHeight: top + body.height + below
+                mask: Region { x: dropWindow.left; y: dropWindow.top; width: dropWindow.plateWidth; height: dropWindow.body.height }
                 color: "transparent"
-                /// Where the panels stand in the window, and which corners join the plate
-                readonly property real top: bar.rail ? Theme.space2 : 0
-                readonly property string joins: bar.rail ? "none" : width <= group.width ? "both" : "right"
+                /// Which corners join the plate of the bar
+                readonly property string joins: bar.rail ? "none" : plateWidth <= group.width ? "both" : "right"
 
                 Presence { id: dropPresence; open: bar.dropHere !== "" }
 
                 Stage {
                     id: dropStage
-                    anchors.fill: parent
+                    x: dropWindow.left
+                    y: dropWindow.top
+                    width: dropWindow.plateWidth
+                    height: dropWindow.body.height
                     opacity: dropPresence.shown
                     focus: true
                     Keys.onPressed: event => Popups.key(event)
@@ -692,8 +713,7 @@ Scope {
 
                     UpdatePanel {
                         id: updateDrop
-                        y: dropWindow.top
-                        width: dropWindow.width
+                        width: dropStage.width
                         joins: dropWindow.joins
                         visible: bar.dropShowing === "update"
                         update: root.update
@@ -701,8 +721,7 @@ Scope {
                     }
                     WifiPanel {
                         id: wifiDrop
-                        y: dropWindow.top
-                        width: dropWindow.width
+                        width: dropStage.width
                         joins: dropWindow.joins
                         visible: bar.dropShowing === "wifi"
                         active: bar.dropHere === "wifi"
@@ -710,8 +729,7 @@ Scope {
                     }
                     BluetoothPanel {
                         id: btDrop
-                        y: dropWindow.top
-                        width: dropWindow.width
+                        width: dropStage.width
                         joins: dropWindow.joins
                         visible: bar.dropShowing === "bluetooth"
                         active: bar.dropHere === "bluetooth"
@@ -719,24 +737,21 @@ Scope {
                     }
                     PhonePanel {
                         id: phoneDrop
-                        y: dropWindow.top
-                        width: dropWindow.width
+                        width: dropStage.width
                         joins: dropWindow.joins
                         visible: bar.dropShowing === "phone"
                         onSettings: page => root.settings(page)
                     }
                     SoundPanel {
                         id: soundDrop
-                        y: dropWindow.top
-                        width: dropWindow.width
+                        width: dropStage.width
                         joins: dropWindow.joins
                         visible: bar.dropShowing === "sound"
                         onSettings: page => root.settings(page)
                     }
                     PowerPanel {
                         id: powerDrop
-                        y: dropWindow.top
-                        width: dropWindow.width
+                        width: dropStage.width
                         joins: dropWindow.joins
                         visible: bar.dropShowing === "power"
                         active: bar.dropHere === "power"
@@ -746,8 +761,7 @@ Scope {
                     }
                     SessionPanel {
                         id: sessionDrop
-                        y: dropWindow.top
-                        width: dropWindow.width
+                        width: dropStage.width
                         joins: dropWindow.joins
                         visible: bar.dropShowing === "session"
                         onDone: Popups.close()

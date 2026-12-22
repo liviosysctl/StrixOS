@@ -1,0 +1,36 @@
+// Shows that a list goes on: its rows fade towards the edge that hides more of them, below or above,
+// and stand clear at its beginning and its end.
+//   ListView { id: rows; clip: true }
+//   FadeEdge { flick: rows }
+import QtQuick
+import QtQuick.Effects
+import Strix
+
+Item {
+    id: root
+
+    required property Flickable flick
+    readonly property bool below: flick.contentY + flick.height < flick.originY + flick.contentHeight - 1
+    readonly property bool above: flick.contentY > flick.originY + 1
+    readonly property bool needed: below || above
+
+    // What the list is seen through, drawn only while there is something to hide
+    visible: false
+    width: flick.width
+    height: flick.height
+    layer.enabled: needed
+    readonly property real share: Math.min(0.5, Theme.space6 / Math.max(1, height))
+    Rectangle {
+        anchors.fill: parent
+        gradient: Gradient {
+            GradientStop { position: 0; color: root.above ? "transparent" : "white" }
+            GradientStop { position: root.share; color: "white" }
+            GradientStop { position: 1 - root.share; color: "white" }
+            GradientStop { position: 1; color: root.below ? "transparent" : "white" }
+        }
+    }
+
+    Component { id: mask; MultiEffect { maskEnabled: true; maskSource: root; maskThresholdMin: 0.5; maskSpreadAtMin: 1 } }
+    Binding { target: root.flick.layer; property: "effect"; value: mask }
+    Binding { target: root.flick.layer; property: "enabled"; value: root.needed }
+}

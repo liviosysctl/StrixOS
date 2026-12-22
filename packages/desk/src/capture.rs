@@ -6,7 +6,9 @@
 //!
 //! Screenshots go to ~/Pictures/Screenshots and to the clipboard, recordings to
 //! ~/Videos/Recordings; a notification says where. Either recording key a second time, or the red
-//! mark the bar shows while it runs, stops the recording (stop).
+//! mark the bar shows while it runs, stops the recording (stop). While it runs, the file
+//! `recording` in the runtime directory of the distribution says so to the bar: the number of the
+//! recorder and since when. So each session sees and stops only its own.
 //!
 //! Choosing a region takes the keyboard, and what the shell has open over the desktop (the
 //! search, the theme picker, a panel of the bar) closes when it loses it. So the screen is frozen
@@ -17,11 +19,11 @@ use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitCode, Stdio};
 use std::thread::sleep;
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::Value;
 
-use crate::run::{become_it, feed, home, notify, ok, quiet, read};
+use crate::run::{feed, home, notify, ok, read, runtime_dir};
 use crate::{Call, usage};
 
 const USAGE: &str = "region|window|screen|annotate|text|record|record-screen|stop|colour";
@@ -98,7 +100,10 @@ pub fn run(call: &Call, args: &[String]) -> Result<ExitCode, String> {
         }
         "record" | "record-screen" | "stop" => {
             let videos = pictures_or("XDG_VIDEOS_DIR", "Videos").join("Recordings");
-            if quiet("pkill", &["-INT", "-x", "wf-recorder"]) {
+            let mark = runtime_dir().join(&call.id).join("recording");
+            if let Some(recorder) = recorder(&mark) {
+                // SAFETY: kill only sends a signal
+                unsafe { libc::kill(recorder, libc::SIGINT) };
                 notify(
                     APP,
                     "Recording stopped",
@@ -128,8 +133,8 @@ pub fn run(call: &Call, args: &[String]) -> Result<ExitCode, String> {
                 "The same key again, or the red mark in the bar, stops it",
             );
             let file = videos.join(format!("{}.mp4", stamp()));
-            return become_it(
-                "wf-recorder",
+            return record(
+                &mark,
                 &[&place[0], &place[1], "-f", &file.to_string_lossy()],
             );
         }
@@ -143,6 +148,65 @@ pub fn run(call: &Call, args: &[String]) -> Result<ExitCode, String> {
         _ => return Ok(usage(call, USAGE)),
     }
     Ok(ExitCode::SUCCESS)
+}
+
+/// Records until the recorder is told to stop, and keeps the mark for the bar as long as it runs
+fn record(mark: &Path, args: &[&str]) -> Result<ExitCode, String> {
+    let mut recorder = Command::new("wf-recorder")
+        .args(args)
+        .spawn()
+        .map_err(|e| format!("wf-recorder: {e}"))?;
+    // Ctrl C in a terminal and the end of the session stop the recorder. This only waits for it,
+    // so the mark goes with it.
+    // SAFETY: ignoring a signal runs no code
+    unsafe {
+        for signal in [libc::SIGINT, libc::SIGTERM, libc::SIGHUP] {
+            libc::signal(signal, libc::SIG_IGN);
+        }
+    }
+    let since = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |time| time.as_secs());
+    let marked = fs::create_dir_all(mark.parent().unwrap_or(mark))
+        .and_then(|()| fs::write(mark, format!("{} {since}\n", recorder.id())));
+    if marked.is_err() {
+        // Without the mark nobody would see that it runs, and no key would stop it
+        let _ = recorder.kill();
+    }
+    let ended = recorder.wait();
+    let _ = fs::remove_file(mark);
+    marked.map_err(|e| format!("{}: {e}", mark.display()))?;
+    if ended.is_ok_and(|status| status.success()) {
+        Ok(ExitCode::SUCCESS)
+    } else {
+        Err("wf-recorder failed".into())
+    }
+}
+
+/// The number of the recorder that runs in this session. A mark that was left behind goes, for its
+/// number may be that of another program by now.
+fn recorder(mark: &Path) -> Option<i32> {
+    let text = fs::read_to_string(mark).ok()?;
+    let number = text
+        .split_whitespace()
+        .next()
+        .and_then(|number| number.parse::<i32>().ok())
+        .filter(|number| {
+            fs::read(format!("/proc/{number}/cmdline"))
+                .is_ok_and(|line| started_as(&line, "wf-recorder"))
+        });
+    if number.is_none() {
+        let _ = fs::remove_file(mark);
+    }
+    number
+}
+
+/// Whether a command line of /proc, its parts ended by zeros, is that of `program`
+fn started_as(line: &[u8], program: &str) -> bool {
+    let first = line.split(|byte| *byte == 0).next().unwrap_or_default();
+    Path::new(&*String::from_utf8_lossy(first))
+        .file_name()
+        .is_some_and(|name| name == program)
 }
 
 /// A still picture of every screen over everything, until it is thawed
@@ -312,6 +376,24 @@ mod tests {
         let json = r#"[{"name": "DP-1", "focused": false}, {"name": "eDP-1", "focused": true}]"#;
         assert_eq!(focused_screen(json).as_deref(), Some("eDP-1"));
         assert_eq!(focused_screen("[]"), None);
+    }
+
+    #[test]
+    fn a_program_is_known_by_the_name_it_was_started_by() {
+        assert!(started_as(b"wf-recorder\0-o\0DP-1\0", "wf-recorder"));
+        assert!(started_as(b"/nix/store/x/bin/wf-recorder\0", "wf-recorder"));
+        assert!(!started_as(b"grep\0wf-recorder\0", "wf-recorder"));
+        assert!(!started_as(b"", "wf-recorder"));
+    }
+
+    #[test]
+    fn a_mark_that_was_left_behind_goes() {
+        let mark = std::env::temp_dir().join(format!("recording-{}", std::process::id()));
+        assert_eq!(recorder(&mark), None);
+        // Another program has the number by now: this one
+        fs::write(&mark, format!("{} 1798000000\n", std::process::id())).unwrap();
+        assert_eq!(recorder(&mark), None);
+        assert!(!mark.exists());
     }
 
     #[test]

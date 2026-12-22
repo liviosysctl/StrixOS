@@ -313,7 +313,6 @@ Scope {
                         id: title
                         anchors.verticalCenter: parent.verticalCenter
                         textStyle: "title"
-                        color: Theme.accentText
                         text: "GLaDOS"
                     }
                     Button {
@@ -327,7 +326,6 @@ Scope {
                 }
                 Segmented {
                     id: tabs
-                    width: parent.width
                     visible: root.signedIn
                     model: ["Chat", "To-dos", "Notes", "Staff"]
                     onActivated: index => root.view = index
@@ -384,7 +382,7 @@ Scope {
                 Flickable {
                     id: chatList
                     anchors { top: parent.top; bottom: replyBar.top; left: parent.left; right: parent.right; bottomMargin: Theme.space3 }
-                    contentHeight: turnsColumn.implicitHeight
+                    contentHeight: Math.max(height, turnsColumn.implicitHeight)
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
                     /// The newest turn is in sight. Who reads further up is not pulled down by what comes
@@ -396,6 +394,8 @@ Scope {
 
                     Column {
                         id: turnsColumn
+                        // A short talk stands at the field it is written in, not a screen above it
+                        y: chatList.contentHeight - implicitHeight
                         width: chatList.width
                         spacing: Theme.space3
 
@@ -454,11 +454,13 @@ Scope {
                                     model: turn.modelData.actions || []
                                     Label {
                                         required property string modelData
-                                        width: turn.width
+                                        // Under the words of the answer
+                                        x: Theme.space3
+                                        width: turn.width - x
                                         wrapMode: Text.WordWrap
                                         textStyle: "caption"
                                         color: Theme.textFaint
-                                        text: "· " + modelData
+                                        text: modelData
                                     }
                                 }
                                 Approval {
@@ -609,10 +611,10 @@ Scope {
                                     color: Theme.textMuted
                                     text: note.modelData.body
                                 }
-                                Label {
-                                    textStyle: "caption"
-                                    color: Theme.textFaint
-                                    text: note.modelData.key + " · " + root.when(note.modelData.updated_at)
+                                Row {
+                                    spacing: Theme.space3
+                                    Label { textStyle: "caption"; color: Theme.textFaint; text: root.when(note.modelData.updated_at) }
+                                    Label { textStyle: "caption"; color: Theme.textFaint; text: note.modelData.key }
                                 }
                             }
                         }
@@ -661,10 +663,14 @@ Scope {
                                 x: face.width + Theme.space3
                                 width: parent.width - x
                                 spacing: Theme.space1
-                                Label {
-                                    textStyle: "caption"
-                                    color: message.modelData.channel === "anger" || message.modelData.channel === "turrets" ? Theme.error : Theme.accentText
-                                    text: (root.names[message.modelData.channel] || message.modelData.channel) + " · " + root.when(message.modelData.created_at)
+                                Row {
+                                    spacing: Theme.space3
+                                    Label {
+                                        textStyle: "caption"
+                                        color: message.modelData.channel === "anger" || message.modelData.channel === "turrets" ? Theme.error : Theme.textMuted
+                                        text: root.names[message.modelData.channel] || message.modelData.channel
+                                    }
+                                    Label { textStyle: "caption"; color: Theme.textFaint; text: root.when(message.modelData.created_at) }
                                 }
                                 Label {
                                     width: parent.width

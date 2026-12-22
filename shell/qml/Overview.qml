@@ -83,7 +83,8 @@ Scope {
             readonly property real screenW: root.monitor ? root.monitor.width / root.monitor.scale : width
             readonly property real screenH: root.monitor ? root.monitor.height / root.monitor.scale : height
             readonly property int columns: Math.min(root.count, 5)
-            readonly property real cardW: Math.min(width * 0.2, (width - 2 * Theme.space7 - (columns - 1) * Theme.space4) / columns)
+            // The fewer there are, the larger: with two of them the text in a window can be read
+            readonly property real cardW: Math.min(width * (columns <= 2 ? 0.36 : columns === 3 ? 0.28 : 0.2), (width - 2 * Theme.space7 - (columns - 1) * Theme.space4) / columns)
             readonly property real cardH: cardW * screenH / screenW
 
             MouseArea { anchors.fill: parent; onClicked: root.open = false }

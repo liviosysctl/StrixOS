@@ -117,6 +117,18 @@ Scope {
 
             MouseArea { anchors.fill: parent }
 
+            // More follows below: a click goes there, as Page Down does
+            Icon {
+                anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Theme.space1 }
+                name: "chevron-down"
+                hovered: down.hovered
+                opacity: more.below ? 1 : 0
+                visible: opacity > 0
+                Behavior on opacity { NumberAnimation { duration: Theme.durFast } }
+                HoverHandler { id: down; margin: Theme.space1; cursorShape: Qt.PointingHandCursor }
+                TapHandler { margin: Theme.space1; onTapped: scroll.turn(scroll.height) }
+            }
+
             Column {
                 id: body
                 x: Theme.space5
@@ -128,7 +140,7 @@ Scope {
                     id: head
                     width: parent.width
                     spacing: Theme.space3
-                    Label { textStyle: "title"; color: Theme.accentText; text: "Keys"; anchors.verticalCenter: parent.verticalCenter }
+                    Label { textStyle: "title"; text: "Keys"; anchors.verticalCenter: parent.verticalCenter }
                     SearchField {
                         id: field
                         width: 280
@@ -144,6 +156,7 @@ Scope {
                     text: root.filter !== "" ? "No key does “" + root.filter + "”." : "One moment."
                 }
 
+                FadeEdge { id: more; flick: scroll }
                 // The groups scroll when they are taller than the screen (a small or scaled one)
                 Flickable {
                     id: scroll
@@ -153,6 +166,7 @@ Scope {
                     contentHeight: flow.implicitHeight
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
+                    function turn(by) { contentY = Math.max(0, Math.min(contentHeight - height, contentY + by)) }
 
                     // Columns that fill from the top in the order of the sheet: a long group
                     // beside a short one leaves no hole under the short one
@@ -176,10 +190,10 @@ Scope {
                                         required property var modelData
                                         width: column.width
                                         spacing: Theme.space1
-                                        Label { textStyle: "aside"; color: Theme.accentText; text: group.modelData.name }
+                                        Label { textStyle: "aside"; text: group.modelData.name }
                                         Repeater {
                                             model: group.modelData.rows
-                                            HotkeyRow {
+                                            KeyLine {
                                                 required property var modelData
                                                 width: group.width
                                                 action: modelData.title
@@ -200,10 +214,10 @@ Scope {
         }
 
         // Up, Down and the page keys scroll; typing still goes to the filter
-        Shortcut { sequence: "Down"; enabled: root.open; onActivated: scroll.contentY = Math.min(scroll.contentY + 72, Math.max(0, scroll.contentHeight - scroll.height)) }
-        Shortcut { sequence: "Up"; enabled: root.open; onActivated: scroll.contentY = Math.max(0, scroll.contentY - 72) }
-        Shortcut { sequence: "PgDown"; enabled: root.open; onActivated: scroll.contentY = Math.min(scroll.contentY + scroll.height, Math.max(0, scroll.contentHeight - scroll.height)) }
-        Shortcut { sequence: "PgUp"; enabled: root.open; onActivated: scroll.contentY = Math.max(0, scroll.contentY - scroll.height) }
+        Shortcut { sequence: "Down"; enabled: root.open; onActivated: scroll.turn(72) }
+        Shortcut { sequence: "Up"; enabled: root.open; onActivated: scroll.turn(-72) }
+        Shortcut { sequence: "PgDown"; enabled: root.open; onActivated: scroll.turn(scroll.height) }
+        Shortcut { sequence: "PgUp"; enabled: root.open; onActivated: scroll.turn(-scroll.height) }
 
         WayOut {
             name: "cheatsheet"

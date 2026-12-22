@@ -56,6 +56,28 @@ QuickPanel {
     onActiveChanged: if (active) { readLight.running = true; readNight.running = true }
     Component.onCompleted: { readLight.running = true; readNight.running = true }
 
+    /// A row like the others of the quick panels, its symbol and words on their lines, with a switch
+    /// at its end: a click anywhere on it switches
+    component Toggle: ListRow {
+        id: toggle
+        property bool on: false
+        signal switched(bool to)
+        width: parent.width
+        rightPadding: Theme.space2 + knob.width + Theme.space2
+        onClicked: { Sounds.switched(!toggle.on); toggle.switched(!toggle.on) }
+        Switch {
+            id: knob
+            anchors { right: parent.right; rightMargin: Theme.space2; verticalCenter: parent.verticalCenter }
+            // The row is the stop for Tab and the arrows
+            focusPolicy: Qt.NoFocus
+            checked: toggle.on
+            onToggled: {
+                toggle.clicked()
+                checked = Qt.binding(() => toggle.on)
+            }
+        }
+    }
+
     // With a battery: how full it is and how long that lasts; without one, the power profile
     reading: root.hasBattery ? String(Math.round(root.charge * 100)) : root.names[PowerProfiles.profile] || "Power"
     unit: root.hasBattery ? "%" : ""
@@ -88,42 +110,32 @@ QuickPanel {
         }
     }
 
+    // The profiles stand apart from the switches under them
     Item {
         width: parent.width
-        height: Theme.control
+        height: Theme.control + Theme.space3 + (root.hasBacklight ? Theme.space2 : 0)
         Segmented {
             x: Theme.space2
-            anchors.verticalCenter: parent.verticalCenter
+            anchors { bottom: parent.bottom; bottomMargin: Theme.space3 }
             model: root.profiles.map(p => root.names[p])
             currentIndex: Math.max(0, root.profiles.indexOf(PowerProfiles.profile))
             onActivated: index => PowerProfiles.profile = root.profiles[index]
         }
     }
-    Item {
-        width: parent.width
-        height: Theme.control
-        Switch {
-            x: Theme.space2
-            anchors.verticalCenter: parent.verticalCenter
-            text: "Night light"
-            checked: root.night
-            onToggled: {
-                Sounds.switched(checked)
-                root.night = checked
-                Quickshell.execDetached(["strix-nightlight", checked ? "on" : "off"])
-            }
+    Toggle {
+        iconName: "moon"
+        text: "Night light"
+        on: root.night
+        onSwitched: to => {
+            root.night = to
+            Quickshell.execDetached(["strix-nightlight", to ? "on" : "off"])
         }
     }
-    Item {
-        width: parent.width
-        height: Theme.control
-        Switch {
-            x: Theme.space2
-            anchors.verticalCenter: parent.verticalCenter
-            text: "Stay awake"
-            checked: root.awake
-            onToggled: { Sounds.switched(checked); root.stayAwake(checked) }
-        }
+    Toggle {
+        iconName: "coffee"
+        text: "Stay awake"
+        on: root.awake
+        onSwitched: to => root.stayAwake(to)
     }
     ListRow { width: parent.width; iconName: "settings"; text: "Power settings"; onClicked: root.settings("power") }
 }

@@ -98,6 +98,8 @@ Scope {
         root.trail = scope ? [{ id: scope, title: "" }] : []
         root.base = root.trail.length
         root.direction = 0
+        // What stood there from the last time comes in anew
+        root.results = []
         root.open = true
         root.refresh("")
     }
@@ -368,6 +370,13 @@ Scope {
                     readonly property int cols: Math.min(3, Math.max(1, Math.ceil(shown.length / fit)))
                     readonly property int rows: Math.min(fit, Math.ceil(shown.length / cols))
                     readonly property real colWidth: width / cols
+                    /// The results by their id, and the row of the chosen one
+                    readonly property var byId: {
+                        const all = {}
+                        for (const hit of shown) all[hit.id] = hit
+                        return all
+                    }
+                    property Item chosen: null
                     visible: root.grown < 1
                     opacity: 1 - root.grown
                     width: parent.width
@@ -376,37 +385,33 @@ Scope {
 
                     // The selection glides from hit to hit
                     Glide {
-                        // count: the hits are made after this binding is first read
-                        target: hits.count > 0 ? hits.itemAt(root.selected) : null
+                        target: list.chosen
                         visible: root.selected >= 0 && !!target
                     }
                     Repeater {
-                        id: hits
-                        model: list.shown
-                        delegate: SearchHit {
-                            id: hit
+                        // A result that is found again by the next letter keeps its row, so the list
+                        // does not blink while one types
+                        model: ScriptModel { values: list.shown; objectProp: "id" }
+                        delegate: SearchRow {
+                            id: row
                             required property var modelData
                             required property int index
                             x: Math.floor(index / list.rows) * list.colWidth
                             y: (index % list.rows) * list.rowHeight
                             width: list.colWidth - Theme.space1
                             height: list.rowHeight
-                            text: modelData.title
-                            hits: modelData.hits || []
-                            path: modelData.path || []
-                            kind: modelData.kind
-                            iconName: modelData.icon || "circle"
-                            keys: modelData.keys || modelData.value || ""
-                            // An app with actions: Enter starts it, Tab goes in
-                            enterText: !modelData.enter ? "" : modelData.kind === "app" ? "Tab ›" : "›"
+                            // The letters it was found by change while it stays
+                            hit: list.byId[modelData.id] || modelData
                             selected: index === root.selected
                             glide: true
-                            onClicked: root.activate(modelData)
-                            // New results come in one after the other
+                            onSelectedChanged: if (selected) list.chosen = row
+                            Component.onCompleted: if (selected) list.chosen = row
+                            onClicked: root.activate(hit)
+                            // A group comes in row after row, what is found by typing at once
                             opacity: 0
                             SequentialAnimation on opacity {
-                                PauseAnimation { duration: Math.min(hit.index, 8) * Theme.stagger + 1 }
-                                NumberAnimation { to: 1; duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+                                PauseAnimation { duration: input.text === "" ? Math.min(row.index, 8) * Theme.stagger + 1 : 1 }
+                                NumberAnimation { to: 1; duration: input.text === "" ? Theme.durBase : Theme.durFast; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
                             }
                         }
                     }

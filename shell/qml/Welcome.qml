@@ -341,7 +341,7 @@ Scope {
                                 { action: "Every workspace and its windows", keys: "Super O" },
                                 { action: "Lock the screen", keys: "Super Escape" }
                             ]
-                            HotkeyRow {
+                            KeyLine {
                                 required property var modelData
                                 width: keys.width
                                 action: modelData.action
