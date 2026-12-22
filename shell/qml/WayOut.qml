@@ -31,6 +31,8 @@ Item {
     /// A click beside it leaves it standing, and what opens over it only puts it aside for a while
     /// (the welcome, which is lost once it is closed)
     property bool stays: false
+    /// It comes and goes without a sound: what one opens again and again without looking
+    property bool quiet: false
     /// Up and Down walk through what can be chosen, as Tab does
     property bool arrows: false
     /// Only what is on the screen with the focus is asked to open (one window per screen)

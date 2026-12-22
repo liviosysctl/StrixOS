@@ -4,7 +4,8 @@
 //   A click beside it closes it. The key that opened it closes it.
 //   Opening puts the focus where one types or chooses; closing gives it back to the window.
 //   One thing at a time stands in front: what opens takes the place of what was there.
-//   Opening and closing sound like a breath, one taking the place of another says nothing.
+//   Opening and closing sound like a breath, one taking the place of another says nothing, and
+//   neither does what is `quiet` (Alt Tab).
 // Every surface has a WayOut in its window, which follows that rule; a step inside it is a
 // StepBack. This keeps who is in front and which steps are open. A new surface needs those two
 // and nothing else, and is then tried by the test of the desktop too (tests/desktop-vm.nix), which
@@ -52,7 +53,7 @@ Singleton {
     /// together, so one surface after another is one change and not two
     property bool heard: false
     function breathe() {
-        const open = root.top !== null
+        const open = root.top !== null && !root.top.quiet
         if (open === root.heard) return
         root.heard = open
         Sounds.play(open ? "open" : "close")
