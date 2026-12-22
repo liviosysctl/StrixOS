@@ -11,6 +11,8 @@ SettingsPage {
     id: page
 
     property var list: []
+    /// The older versions show too
+    property bool all: false
     property var update: null
     readonly property var current: page.list.find(v => v.current) || null
     readonly property int waiting: page.update && page.update.available ? (page.update.changes || []).length : 0
@@ -24,7 +26,7 @@ SettingsPage {
         return isNaN(date.getTime()) ? text : Qt.formatDateTime(date, "d MMM yyyy, HH:mm")
     }
 
-    onActiveChanged: if (active) { read.running = true; check.reload() }
+    onActiveChanged: if (active) { page.all = false; read.running = true; check.reload() }
     Connections {
         target: page.settings
         function onRanAsRoot() { read.running = true }
@@ -99,8 +101,8 @@ SettingsPage {
         title: "Installed"
         note: "The boot menu starts each of them too, should the newest not start."
         Repeater {
-            // Those a person may go back to; the older ones are still in the boot menu
-            model: page.list.slice(0, 12)
+            // Going back is mostly one or two steps; the older ones open on demand
+            model: page.list.slice(0, page.all ? page.list.length : 5)
             SettingsRow {
                 id: version
                 required property var modelData
@@ -122,6 +124,12 @@ SettingsPage {
                 }
                 below: SettingsDiff { visible: version.open; width: parent ? parent.width : 0; entries: version.open ? page.changes : [] }
             }
+        }
+        SettingsRow {
+            visible: page.list.length > 5 && !page.all
+            title: (page.list.length - 5) + " older versions"
+            link: true
+            onPressed: page.all = true
         }
         SettingsRow {
             row: "tidy"

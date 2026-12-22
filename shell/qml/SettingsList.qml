@@ -13,7 +13,11 @@ Item {
     /// Where the row of the open page stands
     signal spot(real y, real height)
 
-    readonly property real rowHeight: Theme.control
+    /// The height there is for the list: a low window gets lower rows, so that the last pages show
+    property real room: 0
+    readonly property real gaps: (SettingsIndex.groups.length - 1) * Theme.space3
+    readonly property real rowHeight: Math.max(Theme.control - Theme.space1,
+        Math.min(Theme.control, Math.floor((root.room - root.gaps) / Math.max(1, root.rows.length))))
     readonly property var rows: {
         const out = []
         SettingsIndex.groups.forEach((group, g) => group.forEach(p => out.push({ page: p, gaps: g })))
@@ -21,7 +25,7 @@ Item {
     }
     readonly property int now: root.rows.findIndex(r => r.page.id === root.page)
 
-    implicitHeight: root.rows.length * root.rowHeight + (SettingsIndex.groups.length - 1) * Theme.space3
+    implicitHeight: root.rows.length * root.rowHeight + root.gaps
     onNowChanged: if (now >= 0) root.spot(yOf(now), rowHeight)
     function yOf(i) { return i * root.rowHeight + root.rows[i].gaps * Theme.space3 }
 

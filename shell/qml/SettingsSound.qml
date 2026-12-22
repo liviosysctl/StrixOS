@@ -78,13 +78,13 @@ SettingsPage {
                 required property var modelData
                 iconName: "music"
                 title: modelData.properties && modelData.properties["application.name"] || page.called(modelData)
-                SettingsVolume { width: 260; node: modelData }
+                SettingsVolume { width: 240; node: modelData }
             }
         }
     }
 
     SettingsGroup {
-        title: "The desktop itself"
+        title: "Desktop"
         SettingsSwitch {
             row: "desktop"
             title: "Sounds of the desktop"

@@ -135,6 +135,7 @@ Surface {
             visible: finder.text === ""
             width: parent.width
             named: root.named
+            room: list.height
             page: root.settings.page
             onChosen: id => { root.settings.go(id, ""); root.leave() }
             // The page that is open stays in sight, also when the keyboard walks to it

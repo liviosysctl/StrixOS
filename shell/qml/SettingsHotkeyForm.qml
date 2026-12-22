@@ -7,7 +7,8 @@ SettingsGroup {
     id: root
 
     readonly property string row: "add"
-    function flash() {}
+    /// Come here from outside: the typing starts at once
+    function flash() { finder.field.forceActiveFocus() }
 
     /// The search service (Backend)
     required property var search
@@ -58,7 +59,7 @@ SettingsGroup {
 
     SettingsRow {
         title: "It opens"
-        Segmented {
+        SettingsSegments {
             model: root.kinds
             currentIndex: root.kind
             onActivated: index => {
@@ -66,6 +67,9 @@ SettingsGroup {
                 root.chosen = null
                 root.found = []
                 finder.text = ""
+                // The keyboard may be on its way to the next option
+                const at = root.Window.activeFocusItem
+                if (at && at.visualFocus) return
                 if (index < 2) finder.field.forceActiveFocus()
                 else line.field.forceActiveFocus()
             }
@@ -83,6 +87,7 @@ SettingsGroup {
             none: root.chosen ? "" : root.kind === 0 ? "No app by that name." : "No action by that name."
             onTyped: text => root.find(text)
             onTaken: entry => { root.chosen = entry.entry; text = entry.text; root.found = [] }
+            onPassed: root.make()
         }
     }
     SettingsRow {

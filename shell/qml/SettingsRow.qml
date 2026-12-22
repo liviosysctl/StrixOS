@@ -13,6 +13,8 @@ Item {
     property string title
     property string text
     property string iconName
+    /// Shown at the left instead of the symbol
+    property Component mark: null
     /// The line under the name tells of something wrong
     property bool problem: false
     /// Leads to another page or window: an arrow at the right, and the keyboard reaches the row
@@ -29,28 +31,42 @@ Item {
 
     /// The room at both sides
     readonly property int edge: Theme.space4
-    readonly property real lead: root.iconName !== "" ? Theme.icon + Theme.space3 : 0
+    readonly property real lead: root.iconName !== "" || root.mark ? Theme.icon + Theme.space3 : 0
     readonly property bool stacked: slot.width > 0 && root.width - 2 * root.edge - root.lead - slot.width < 170
 
+    /// A list hangs open under the control: the words stay beside its first line
+    readonly property bool tall: !root.stacked && slot.height > 2 * Theme.control
+
+    /// The keyboard is on the row itself
+    readonly property alias reached: press.visualFocus
+    /// Gives it the keyboard
+    function take() { press.forceActiveFocus(Qt.TabFocusReason) }
+
     /// Lights up for a moment: it is what was searched for
-    function flash() { light.restart() }
+    function flash() { light.active = true; light.item.restart() }
 
     width: parent ? parent.width : implicitWidth
     implicitWidth: 480
     implicitHeight: main.height + (under.height > 0 ? under.height + Theme.space3 : 0)
 
-    Rectangle {
-        id: glow
+    Loader {
+        id: light
+        active: false
         anchors.fill: parent
         anchors.margins: Theme.space1
-        radius: Theme.radiusMd
-        color: Theme.accentSoft
-        opacity: 0
-        SequentialAnimation {
-            id: light
-            NumberAnimation { target: glow; property: "opacity"; to: 1; duration: Theme.durBase }
-            PauseAnimation { duration: 1200 }
-            NumberAnimation { target: glow; property: "opacity"; to: 0; duration: Theme.durReveal }
+        sourceComponent: Rectangle {
+            id: glow
+            function restart() { shine.restart() }
+            radius: Theme.radiusMd
+            color: Theme.accentSoft
+            opacity: 0
+            SequentialAnimation {
+                id: shine
+                NumberAnimation { target: glow; property: "opacity"; to: 1; duration: Theme.durBase }
+                PauseAnimation { duration: 1200 }
+                NumberAnimation { target: glow; property: "opacity"; to: 0; duration: Theme.durReveal }
+                ScriptAction { script: light.active = false }
+            }
         }
     }
 
@@ -86,19 +102,20 @@ Item {
             ? words.height + Theme.space2 + slot.height + 2 * Theme.space3
             : Math.max(words.height, slot.height, Theme.control) + 2 * Theme.space3 - Theme.space1) / 4) * 4
 
-        Icon {
-            visible: root.iconName !== ""
-            name: root.iconName
+        // A symbol carries its whole motion with it (StrixUI): made only where one shows
+        Loader {
+            active: root.iconName !== "" || root.mark !== null
             x: root.edge
             y: words.y + (words.height - height) / 2
-            color: Theme.textMuted
+            sourceComponent: root.mark || symbol
+            Component { id: symbol; Icon { name: root.iconName; color: Theme.textMuted } }
         }
         Column {
             id: words
             x: root.edge + root.lead
-            y: root.stacked ? Theme.space3 : Math.round((main.height - height) / 2)
+            y: root.stacked ? Theme.space3 : root.tall ? slot.y + Math.round((Theme.control - height) / 2) : Math.round((main.height - height) / 2)
             width: parent.width - x - root.edge - (root.stacked ? 0 : slot.width + (slot.width > 0 ? Theme.space4 : 0) + arrow.room)
-            Label { width: parent.width; text: root.title; textStyle: "label"; elide: Text.ElideRight }
+            Label { visible: root.title !== ""; width: parent.width; text: root.title; textStyle: "label"; elide: Text.ElideRight }
             Label {
                 width: parent.width
                 visible: root.text !== ""
@@ -114,14 +131,13 @@ Item {
             y: root.stacked ? words.y + words.height + Theme.space2 : Math.round((main.height - height) / 2)
             spacing: Theme.space2
         }
-        Icon {
+        Loader {
             id: arrow
-            readonly property real room: visible ? width + Theme.space2 : 0
-            visible: root.link
-            name: "chevron-right"
+            readonly property real room: root.link ? Theme.icon + Theme.space2 : 0
+            active: root.link
             x: parent.width - width - root.edge
             anchors.verticalCenter: parent.verticalCenter
-            color: Theme.textFaint
+            sourceComponent: Icon { name: "chevron-right"; color: Theme.textFaint }
         }
     }
 

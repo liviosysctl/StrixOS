@@ -20,6 +20,8 @@ Column {
     property int at: 0
     signal typed(string text)
     signal taken(var entry)
+    /// Enter with nothing left to choose
+    signal passed()
 
     function clear() { field.text = "" }
 
@@ -29,7 +31,7 @@ Column {
         id: field
         width: parent.width
         onTextChanged: { root.at = 0; root.typed(text.trim()) }
-        onAccepted: if (root.results[root.at]) root.taken(root.results[root.at])
+        onAccepted: if (root.results[root.at]) root.taken(root.results[root.at]); else root.passed()
         Keys.onDownPressed: event => { if (root.results.length > 0) root.at = Math.min(root.at + 1, root.results.length - 1); else event.accepted = false }
         Keys.onUpPressed: event => { if (root.at > 0) root.at -= 1; else event.accepted = false }
         Keys.onEscapePressed: event => { event.accepted = text !== ""; text = "" }
@@ -49,7 +51,7 @@ Column {
         }
     }
     Label {
-        visible: field.text.trim() !== "" && root.results.length === 0
+        visible: root.none !== "" && field.text.trim() !== "" && root.results.length === 0
         x: Theme.space2
         width: parent.width - 2 * x
         textStyle: "caption"

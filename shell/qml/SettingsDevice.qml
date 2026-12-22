@@ -12,17 +12,17 @@ SettingsRow {
     property bool microphone: false
     property bool active: false
 
-    iconName: root.microphone ? "mic" : "volume-2"
     title: root.node.description || root.node.nickname || root.node.name
-    text: root.chosen ? "In use" : ""
     pressable: !root.chosen
 
-    // Leaves what is not in use to a press on the row, and shows which one is
-    Icon {
-        visible: root.chosen
-        anchors.verticalCenter: parent.verticalCenter
-        name: "check"
-        color: Theme.text
+    mark: RadioButton {
+        checked: root.chosen
+        Accessible.name: root.title
+        // What is in use is PipeWire's to say
+        onClicked: {
+            checked = Qt.binding(() => root.chosen)
+            if (!root.chosen) root.pressed()
+        }
     }
     SettingsVolume { width: 240; node: root.node; microphone: root.microphone }
 
