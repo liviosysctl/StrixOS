@@ -3,9 +3,11 @@
 # the color of the theme, `strix-theme set janus` changes it while Hyprland runs, the lock screen
 # locks and takes the password, Search and the cheat sheet open, the session's theme moves on by
 # itself and stays when kept, the theme picker opens and sets the machine's theme through polkit,
-# Settings opens at a page.
-# Screenshots of each; at the end they are compared with the references in shots/desktop
-# (dev shots, see shots/README.md).
+# Settings opens at a page and a row.
+# Screenshots of each step; those with a reference in shots/desktop are compared with it at the
+# end (dev shots, see shots/README.md).
+# Keys come from shell/menu.toml, colors from the theme shown, and the shell itself says (ipc) what
+# is open, so new words, symbols or keys do not break the test.
 #
 #   nix build .#tests.desktop -L
 #
@@ -18,6 +20,16 @@ let
   password = "strix-test";
   dev = pkgs.callPackage ../packages/dev { };
   references = ./shots/desktop;
+
+  # "1843 MB free; quickshell 593, Hyprland 437": memory of the programs in MB, shared parts split
+  # between those who share them (PSS)
+  memory = pkgs.writeShellScript "memory" ''
+    awk '/^MemAvailable/ { printf "%d MB free;", $2 / 1024 }' /proc/meminfo
+    for process in /proc/[0-9]*; do
+      awk -v name="$(tr '\0' '\n' <$process/cmdline | sed -n '1{s|.*/||;p;q}')" '/^(Pss|SwapPss):/ { kb += $2 } END { if (kb) print int(kb / 1024), name }' \
+        $process/smaps_rollup
+    done 2>/dev/null | sort -rn | head -n 5 | awk '{ printf "%s %s %d", (NR > 1 ? "," : ""), $2, $1 }'
+  '';
 in
 pkgs.testers.runNixOSTest {
   name = "${id}-desktop";
@@ -39,6 +51,8 @@ pkgs.testers.runNixOSTest {
         ../modules/desktop/search.nix
         ../modules/desktop
         ../modules/apps/prompt.nix
+        # Compressed swap and what the shell gives back, as on a real machine
+        ../modules/hardware/memory.nix
       ];
 
       users.users.alice = {
@@ -49,7 +63,7 @@ pkgs.testers.runNixOSTest {
       # A plain virtio GPU; Mesa renders in software
       virtualisation.qemu.options = [
         "-vga none"
-        "-device virtio-gpu-pci,xres=1280,yres=800"
+        "-device virtio-gpu-pci,xres=1920,yres=1080"
       ];
       virtualisation.memorySize = 3072;
       virtualisation.cores = 2;
@@ -70,33 +84,35 @@ pkgs.testers.runNixOSTest {
         desktop.themeCycle = "86400s";
         # Nothing in front of what the test opens
         desktop.welcome = false;
+        # hyprland.lua takes the largest size a screen offers. QEMU's offers 5120x2160 whatever
+        # xres says, and without a graphics card every picture of that size (44 MB, several for each
+        # window and each program) lies in the memory of the VM and is drawn by its processor
+        desktop.extraConfig = ''
+          hl.monitor({ output = "Virtual-1", mode = "1920x1080", position = "auto", scale = 1 })
+        '';
       };
     };
 
   extraPythonPackages = p: [ p.pillow ];
 
   testScript = ''
+    import json
+    import tomllib
+
     from PIL import Image
 
-    def border_colors(name):
-        """Colors along the row through the middle of the screen, left edge first."""
-        machine.screenshot(name)
-        image = Image.open(machine.out_dir / f"{name}.png").convert("RGB")
-        width, height = image.size
-        return ["#%02x%02x%02x" % image.getpixel((x, height // 2)) for x in range(0, 60)]
+    with open("${../shell/menu.toml}", "rb") as file:
+        menu = tomllib.load(file)
+    keys = {entry["id"]: entry["keys"] for entry in menu["action"] + menu["binding"] if entry.get("keys")}
 
-    def near(a, b):
-        """Hyprland blends the one-pixel border a little with its shadow"""
-        pa = [int(a[i:i + 2], 16) for i in (1, 3, 5)]
-        pb = [int(b[i:i + 2], 16) for i in (1, 3, 5)]
-        return all(abs(x - y) <= 12 for x, y in zip(pa, pb))
+    def press(entry):
+        """The key the cheat sheet gives an entry of shell/menu.toml: a key may move, its id stays"""
+        names = {"Super": "meta_l", "Return": "ret", "Space": "spc", "PageUp": "pgup"}
+        machine.send_key("-".join(names.get(key, key.lower()) for key in keys[entry].split()))
 
-    def expect_border(name, color):
-        for _ in range(90):
-            if any(near(c, color) for c in border_colors(name)):
-                return
-            machine.sleep(2)
-        raise Exception(f"{name}: no {color} near the left edge: {border_colors(name)}")
+    def memory(when):
+        """What is left of the VM's memory and who holds the most: when it runs out, the log says why"""
+        print(f"memory {when}: {machine.succeed('${memory}')}")
 
     machine.start()
     machine.wait_for_unit("greetd.service")
@@ -132,12 +148,32 @@ pkgs.testers.runNixOSTest {
     env = f"-u DISPLAY XDG_RUNTIME_DIR={run} WAYLAND_DISPLAY=wayland-1 HYPRLAND_INSTANCE_SIGNATURE=$(ls {run}/hypr | head -n1) SESSION_SOCKET={run}/${id}/theme.sock"
 
     def session(method, params="{}"):
-        import json
         return json.loads(as_alice(f"${id}-theme session call {method} '{params}'"))
 
-    def border_of(god):
-        import json
-        return json.loads(machine.succeed(f"${id}-theme show {god}"))["colors"]["border-active"]
+    def shown():
+        """The theme the session shows, as theme:variant"""
+        state = session("state")
+        return f"{state['theme']}:{state['variant']}"
+
+    def border_of(theme):
+        return json.loads(machine.succeed(f"${id}-theme show {theme}"))["colors"]["border-active"]
+
+    def expect_border(name):
+        """The window in front is framed in the active border of the theme the session shows.
+        Hyprland reads that color as sRGB and writes it with a plain gamma of 2.2, which moves dark
+        values by up to 9 of 255: #c8102e of Saturnus is #c71732 on the screen."""
+        for _ in range(90):
+            color = border_of(shown())
+            window = json.loads(as_alice("hyprctl -j activewindow"))
+            machine.screenshot(name)
+            # The border is the one pixel around the window
+            where = (window["at"][0] - 1, window["at"][1] + window["size"][1] // 2)
+            found = "#%02x%02x%02x" % Image.open(machine.out_dir / f"{name}.png").convert("RGB").getpixel(where)
+            if all(abs(int(color[i:i + 2], 16) - int(found[i:i + 2], 16)) <= 10 for i in (1, 3, 5)):
+                print(f"{name}: the border of {window['class']} is {found}, the theme says {color}")
+                return
+            machine.sleep(2)
+        raise Exception(f"{name}: the border of {window['class']} at {where} is {found}, the theme {shown()} says {color}")
 
     def as_alice(command):
         """Again until it works: Hyprland's socket may not answer in time while it renders in software"""
@@ -184,9 +220,10 @@ pkgs.testers.runNixOSTest {
         image = Image.open(machine.out_dir / "desktop.png").convert("RGB")
         colors = len(image.getcolors(1 << 24) or [])
         assert colors > 200, f"the screen has {colors} colors, the wallpaper is missing"
+        memory("with the shell")
 
     with subtest("the sidebar of GLaDOS and the Strix window open"):
-        machine.send_key("meta_l-a")
+        press("assistant")
         alice_until("qs -c ${id} ipc call assistant isOpen | grep -qx true", timeout=60)
         machine.sleep(3)
         machine.screenshot("assistant")
@@ -196,11 +233,11 @@ pkgs.testers.runNixOSTest {
         alice_until("qs -c ${id} ipc call app isOpen | grep -qx true", timeout=60)
         machine.sleep(3)
         machine.screenshot("app")
-        machine.send_key("meta_l-w")
-        machine.sleep(2)
+        press("close-window")
+        alice_until("qs -c ${id} ipc call app isOpen | grep -qx false", timeout=60)
 
     with subtest("Aperture comes down from the top and goes up again"):
-        machine.send_key("meta_l-pgup")
+        press("aperture")
         alice_until("qs -c ${id} ipc call aperture isOpen | grep -qx true", timeout=60)
         machine.sleep(2)
         machine.screenshot("aperture")
@@ -221,9 +258,10 @@ pkgs.testers.runNixOSTest {
         machine.sleep(1)
         machine.send_key("esc")
         alice_until("qs -c ${id} ipc call aperture isOpen | grep -qx false", timeout=60)
+        memory("after Aperture")
 
     with subtest("Search and the cheat sheet open"):
-        machine.send_key("meta_l-spc")
+        press("search")
         try:
             alice_until("qs -c ${id} ipc call search ready | grep -qx true", timeout=300)
         except Exception:
@@ -253,24 +291,27 @@ pkgs.testers.runNixOSTest {
         machine.send_key("esc")
         machine.send_key("esc")
         alice_until("qs -c ${id} ipc call search isOpen | grep -qx false", timeout=300)
-        machine.send_key("meta_l-k")
+        press("all-hotkeys")
         alice_until("qs -c ${id} ipc call cheatsheet isOpen | grep -qx true", timeout=300)
         alice_until("qs -c ${id} ipc call cheatsheet count | grep -qvx 0", timeout=300)
         machine.sleep(5)
         machine.screenshot("cheatsheet")
         machine.send_key("esc")
+        alice_until("qs -c ${id} ipc call cheatsheet isOpen | grep -qx false", timeout=60)
 
-    with subtest("Super Return opens Ghostty, framed in Saturnus"):
-        machine.send_key("meta_l-ret")
+    with subtest("Super Return opens Ghostty, framed in the color of the theme"):
+        press("terminal")
         alice_until("hyprctl -j clients | grep -q com.mitchellh.ghostty")
         machine.sleep(10)
-        expect_border("saturnus", "#712829")
+        expect_border("terminal")
+        memory("with a terminal")
 
     with subtest("a theme switch reaches the running desktop"):
         print(machine.succeed("${id}-theme set janus"))
+        color = border_of("janus").lstrip("#")
         try:
             machine.wait_until_succeeds(
-                f"runuser -u alice -- env {env} hyprctl -j getoption general:col.active_border | grep -qi 3f5149",
+                f"runuser -u alice -- env {env} hyprctl -j getoption general:col.active_border | grep -qi {color}",
                 timeout=600,
             )
         except Exception:
@@ -279,7 +320,8 @@ pkgs.testers.runNixOSTest {
             print(machine.execute("journalctl -b --no-pager _UID=$(id -u alice) -t strix-theme -t ${id}-theme-reload | tail -n 30")[1])
             print(machine.execute("journalctl -b --no-pager --user-unit ${id}-theme-session | tail -n 30")[1])
             raise
-        expect_border("janus", "#3f5149")
+        assert shown() == "janus:dark", shown()
+        expect_border("janus")
 
     with subtest("the session's theme moves on and stays when kept"):
         machine.wait_for_unit("${id}-theme-session.service", "alice")
@@ -290,14 +332,14 @@ pkgs.testers.runNixOSTest {
         god = state["theme"]
         assert god != "janus", state
         print(f"the session moved on to {god}")
-        expect_border(f"next-{god}", border_of(god))
+        expect_border("next")
         machine.succeed("${id}-theme current | grep -x janus:dark")
         state = session("keep", '{"keep": true}')
         assert state["keep"], state
         machine.succeed("grep -q true /home/alice/.local/state/${id}/theme-session.json")
 
     with subtest("the theme picker opens and sets the machine's theme"):
-        machine.send_key("meta_l-ctrl-spc")
+        press("theme-picker")
         alice_until("qs -c ${id} ipc call theme ready | grep -qx true", timeout=300)
         machine.sleep(3)
         machine.screenshot("picker")
@@ -312,7 +354,8 @@ pkgs.testers.runNixOSTest {
         state = session("set", '{"theme": "mars"}')
         assert state["theme"] == "mars", state
         machine.succeed("${id}-theme current | grep -x mars:dark")
-        expect_border("mars", border_of("mars"))
+        expect_border("mars")
+        memory("after the picker")
         # Any other pkexec still asks
         machine.fail("runuser -u alice -- pkexec --disable-internal-agent true")
 
@@ -323,11 +366,13 @@ pkgs.testers.runNixOSTest {
         machine.screenshot("settings-hotkeys")
         as_alice("${id}-settings themes repositories")
         alice_until("qs -c ${id} ipc call settings page | grep -qx themes", timeout=300)
+        assert as_alice("qs -c ${id} ipc call settings repositories").strip() == "0"
+        # The row that was asked for, the last of its page, is in sight and stays there
+        alice_until("qs -c ${id} ipc call settings row | grep -qx repositories", timeout=300)
         machine.sleep(5)
         machine.screenshot("settings-themes")
-        assert as_alice("qs -c ${id} ipc call settings repositories").strip() == "0"
-        # The row that was asked for is found on the page
-        alice_until("qs -c ${id} ipc call settings row | grep -qx repositories", timeout=300)
+        assert as_alice("qs -c ${id} ipc call settings row").strip() == "repositories"
+        memory("with Settings")
         # Escape closes the window where there is no page to go back to
         machine.send_key("esc")
         alice_until("qs -c ${id} ipc call settings isOpen | grep -qx false", timeout=300)
@@ -347,6 +392,7 @@ pkgs.testers.runNixOSTest {
         alice_until("qs -c ${id} ipc call lock ready | grep -qx true", timeout=120)
         machine.send_chars("${password}\n")
         alice_until("qs -c ${id} ipc call lock locked | grep -qx false", timeout=300)
+        memory("after the lock screen")
 
     with subtest("the screens look as they did"):
         import subprocess
