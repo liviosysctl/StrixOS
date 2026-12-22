@@ -3,6 +3,7 @@
 pragma Singleton
 import QtQuick
 import qs
+import "../../ApDue.js" as Due
 
 Reader {
     id: root
@@ -26,7 +27,7 @@ Reader {
             const now = new Date()
             const list = r.map(t => {
                 const due = t.due ? new Date(t.due) : null
-                return { key: t.key, title: t.title, due: due, list: t.list || "", late: !!due && due < now }
+                return { key: t.key, title: t.title, due: due, list: t.list || "", late: Due.overdue(t.due, now) }
             })
             // A stable order: by day, those without one last, as the app gave them within a day
             list.forEach((t, i) => t.at = i)

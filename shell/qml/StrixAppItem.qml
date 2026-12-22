@@ -5,6 +5,7 @@
 import QtQuick
 import Quickshell
 import Strix
+import "ApDue.js" as Due
 import "StrixAppMarkdown.js" as Markdown
 
 Surface {
@@ -173,10 +174,9 @@ Surface {
                 onAccepted: {
                     const d = root.store.parseDay(text.trim())
                     if (!d) { error = "Not a day I know."; shake(); return }
-                    d.setHours(9)
                     error = ""
                     text = ""
-                    root.set({ due: d.toISOString() })
+                    root.set({ due: Due.endOf(d).toISOString() })
                 }
             }
 

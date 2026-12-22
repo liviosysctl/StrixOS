@@ -7,6 +7,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Strix.Shell
+import "ApDue.js" as Due
 
 Item {
     id: root
@@ -201,7 +202,7 @@ Item {
     function parseTodo(text) {
         const item = { kind: "todo" }
         let t = " " + text.trim()
-        t = t.replace(/\s!(\S+)/, (all, w) => { const d = root.parseDay(w); if (!d) return all; d.setHours(9); item.due = d.toISOString(); return "" })
+        t = t.replace(/\s!(\S+)/, (all, w) => { const d = root.parseDay(w); if (!d) return all; item.due = Due.endOf(d).toISOString(); return "" })
         t = t.replace(/\s#([\w-]+)/, (all, w) => { item.list = w; return "" })
         item.title = t.trim()
         return item
