@@ -43,7 +43,10 @@ Item {
     readonly property Item focused: Window.activeFocusItem
     onFocusedChanged: {
         const at = root.focused
-        if (at && root.inPage(at) && (at.visualFocus || at.cursorPosition !== undefined)) root.reveal(at)
+        if (at && root.inPage(at) && (at.visualFocus || at.cursorPosition !== undefined)) {
+            stay.stop()
+            root.reveal(at)
+        }
     }
 
     /// The row of that address on the page, among what shows
@@ -57,6 +60,13 @@ Item {
         return null
     }
 
+    /// Whether that row stands in sight, at least where it begins
+    function shows(row) {
+        const item = root.page && row !== "" ? root.find(root.page, row) : null
+        const top = item ? item.mapToItem(flick, 0, 0).y : -1
+        return top >= 0 && top + Math.min(item.height, Theme.space7) <= flick.height
+    }
+
     // ------------------------------------------------ going to a page and a row
     property string last: ""
     property var places: ({})
@@ -68,6 +78,7 @@ Item {
     function arrive() {
         const now = root.settings.page
         glide.stop()
+        stay.stop()
         if (now !== root.last) {
             root.places[root.last] = flick.contentY
             root.last = now
@@ -92,13 +103,32 @@ Item {
             const row = root.page && root.settings.row !== "" ? root.find(root.page, root.settings.row) : null
             if (row && row.height > 0 && tries > 2) {
                 stop()
-                root.slide(row.mapToItem(column, 0, 0).y - Math.max(Theme.space7, (flick.height - row.height) / 3))
+                stay.restart()
+                stay.row = row
+                stay.approach()
                 row.flash()
                 root.settings.lit = root.settings.row
             } else if (tries > 50) {
                 stop()
             }
         }
+    }
+    // Rows above it may come later, or the page is not laid out yet on a machine that is busy: it
+    // stays with the row while the page still grows, unless somebody scrolls
+    Timer {
+        id: stay
+        property Item row: null
+        interval: 2000
+        function approach() {
+            if (!running || !row) return
+            root.slide(row.mapToItem(column, 0, 0).y - Math.max(Theme.space7, (flick.height - row.height) / 3))
+        }
+        onRunningChanged: if (!running) row = null
+    }
+    Connections {
+        target: flick
+        function onContentHeightChanged() { Qt.callLater(stay.approach) }
+        function onMovementStarted() { stay.stop() }
     }
     ParallelAnimation {
         id: enter

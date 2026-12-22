@@ -11,8 +11,8 @@ let
   inherit (branding) id;
   cfg = config.${id}.desktop;
 
-  # Copied once into a new user's ~/.config/ghostty/config, then theirs to change
-  ghosttyUser = pkgs.writeText "ghostty-config" ''
+  # Written once into a new user's ~/.config/ghostty/config, then theirs to change
+  ghosttyUser = ''
     # Made by ${branding.name} for you; change it as you like.
     # The look of ${branding.name} first, then the colors of the current theme, which follow every
     # switch (strix-theme is a link to the session's colors). Remove a line to keep your own.
@@ -40,17 +40,32 @@ let
     # there when its last window is closed: a new window is there at once
     quit-after-last-window-closed = false
   '';
+
+  # `ghostty` asks the one that runs for a window and leaves without waiting for the answer, so
+  # about every second time it is gone before the request is sent, and no window opens.
+  # `ghostty +new-window` waits. Its entry in the menu of apps starts it that way, as does its key.
+  ghosttyEntry = lib.hiPrio (
+    pkgs.runCommand "ghostty-entry" { } ''
+      entry=share/applications/com.mitchellh.ghostty.desktop
+      mkdir -p "$out/share/applications"
+      substitute "${pkgs.ghostty}/$entry" "$out/$entry" \
+        --replace-fail "ghostty --gtk-single-instance=true" "ghostty +new-window"
+    ''
+  );
 in
 {
   config = lib.mkIf cfg.enable {
     environment.etc."xdg/${id}/ghostty/defaults".source = ghosttyDefaults;
-    environment.etc."xdg/${id}/ghostty/user".source = ghosttyUser;
+    environment.etc."xdg/${id}/ghostty/user".text = ghosttyUser;
 
-    environment.systemPackages = [ pkgs.ghostty ];
+    environment.systemPackages = [
+      pkgs.ghostty
+      ghosttyEntry
+    ];
 
     # Starting the terminal takes about a second: its toolkit, the fonts, the graphics card.
-    # Ghostty brings a service that pays that once, at the login, with no window; every
-    # `ghostty` after it only asks the one that runs for a new window.
+    # Ghostty brings a service that pays that once, at the login, with no window; after it a
+    # start only asks the one that runs for a new window.
     systemd.packages = [ pkgs.ghostty ];
     systemd.user.services."app-com.mitchellh.ghostty" = {
       wantedBy = [ "graphical-session.target" ];
@@ -66,10 +81,14 @@ in
       );
     };
 
-    # A new user gets the Ghostty config that follows the theme, copied once and then theirs to
-    # change. The link to the session's colors is made again at every login.
+    # A new user gets the Ghostty config that follows the theme, written once and then theirs to
+    # change. Not copied (C): a file in /etc is a link and would be copied as one, and the copy
+    # fails for a user who may not give it the owner of the original. The link to the session's
+    # colors is made again at every login.
     systemd.user.tmpfiles.rules = [
-      "C %h/.config/ghostty/config 0644 - - - /etc/xdg/${id}/ghostty/user"
+      "f %h/.config/ghostty/config 0644 - - - ${
+        lib.replaceStrings [ "\\" "%" "\n" ] [ "\\\\" "%%" "\\n" ] ghosttyUser
+      }"
       "L+ %h/.config/ghostty/${id}-theme - - - - %t/${id}/theme/ghostty"
     ];
   };

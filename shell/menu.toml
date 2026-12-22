@@ -525,7 +525,8 @@ title = "Terminal"
 group = "Apps"
 target = "Ghostty"
 keys = "Super Return"
-run = ["ghostty"]
+# Not `ghostty` alone: see modules/desktop/ghostty.nix
+run = ["ghostty", "+new-window"]
 
 [[binding]]
 id = "browser"
