@@ -13,12 +13,25 @@ const names = {
     mt: "Maltese", me: "Montenegrin", mn: "Mongolian", np: "Nepali", no: "Norwegian", pk: "Urdu",
     pl: "Polish", pt: "Portuguese", ro: "Romanian", ru: "Russian", rs: "Serbian", sk: "Slovak",
     si: "Slovenian", es: "Spanish", se: "Swedish", th: "Thai", tr: "Turkish", ua: "Ukrainian",
-    uz: "Uzbek", vn: "Vietnamese", za: "English (South Africa)"
+    uz: "Uzbek", vn: "Vietnamese", za: "English (South Africa)",
+    // A layout with its variant, as xkb writes them
+    "ch(fr)": "French (Switzerland)", "us(intl)": "English (US, international)", "de(nodeadkeys)": "German (no dead keys)"
 }
 
-function name(code) { return names[code] || code }
+function name(code) {
+    const m = /^(.+)\((.+)\)$/.exec(code)
+    return names[code] || (m ? (names[m[1]] || m[1]) + ", " + m[2] : code)
+}
+/// "ch,us" and "fr," of Hyprland as ["ch(fr)", "us"], and back
+function join(layouts, variants) {
+    const v = variants.split(",")
+    return layouts.split(",").filter(l => l !== "").map((l, i) => (v[i] || "") !== "" ? l + "(" + v[i] + ")" : l)
+}
+function layoutsOf(codes) { return codes.map(c => c.replace(/\(.*$/, "")).join(",") }
+function variantsOf(codes) { return codes.map(c => (/\((.*)\)$/.exec(c) || ["", ""])[1]).join(",") }
 
-/// The layouts a search finds, without those in `taken`; a name of xkb that is not listed is offered as it is
+/// The layouts a search finds, without those in `taken`. Only where none is known by it, the text is
+/// offered as a name of xkb: half a word taken for one would leave a keyboard that types nothing
 function find(text, taken) {
     const t = text.toLowerCase()
     if (t === "") return []
@@ -26,6 +39,6 @@ function find(text, taken) {
     const hits = all.filter(c => c === t || names[c].toLowerCase().indexOf(t) >= 0)
         .sort((a, b) => (b === t) - (a === t) || names[a].toLowerCase().indexOf(t) - names[b].toLowerCase().indexOf(t) || names[a].localeCompare(names[b]))
         .slice(0, 6).map(c => ({ text: names[c], detail: c, value: c }))
-    if (/^[a-z]{2,8}$/.test(t) && !names[t] && taken.indexOf(t) < 0) hits.push({ text: "The xkb layout “" + t + "”", detail: t, value: t })
+    if (hits.length === 0 && /^[a-z]{2,8}(\([a-z0-9_-]+\))?$/.test(t) && !names[t] && taken.indexOf(t) < 0) hits.push({ text: "The xkb layout “" + t + "”", detail: t, value: t })
     return hits
 }

@@ -12,12 +12,12 @@ SettingsPage {
     id: page
 
     readonly property string dir: Quickshell.env("HOME") + "/.config/strix"
-    /// layouts ("ch,us"), speed, flat, mouseNatural, tap, touchpadNatural, whileTyping
+    /// layouts ("ch(fr),us"), speed, flat, mouseNatural, tap, touchpadNatural, whileTyping
     property var chosen: ({})
     function value(key, fallback) { return page.chosen[key] === undefined ? fallback : page.chosen[key] }
     /// The layouts the machine starts with, while none is chosen here
-    property string machine: ""
-    readonly property var layouts: String(page.value("layouts", "") || page.machine).split(",").filter(l => l !== "")
+    property var machine: []
+    readonly property var layouts: page.value("layouts", "") ? page.chosen.layouts.split(",") : page.machine
 
     status: page.layouts.length > 0 ? page.layouts.map(l => Layouts.name(l)).join(", ") : ""
 
@@ -29,16 +29,23 @@ SettingsPage {
         printErrors: false
         // An undo in History writes it too
         watchChanges: true
-        onFileChanged: reload()
+        onFileChanged: { reload(); again.restart() }
         onLoaded: { try { page.chosen = JSON.parse(text()) } catch (e) { page.chosen = {} } }
         onLoadFailed: page.chosen = {}
     }
     FileView { id: lua; path: page.dir + "/input.lua"; printErrors: false }
     Process {
         id: readMachine
-        command: ["hyprctl", "getoption", "input:kb_layout", "-j"]
-        stdout: StdioCollector { onStreamFinished: { try { page.machine = JSON.parse(text).str || "" } catch (e) {} } }
+        command: ["sh", "-c", "hyprctl getoption input:kb_layout -j; hyprctl getoption input:kb_variant -j"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const said = (text.match(/"str":\s*"[^"]*"/g) || []).map(s => s.replace(/^"str":\s*"|"$/g, "").replace("[[EMPTY]]", ""))
+                if (said.length === 2) page.machine = Layouts.join(said[0], said[1])
+            }
+        }
     }
+    // Once Hyprland has read what was written
+    Timer { id: again; interval: 1200; onTriggered: readMachine.running = page.active }
 
     function set(key, value) {
         const next = Object.assign({}, page.chosen)
@@ -48,8 +55,9 @@ SettingsPage {
         const lines = ["-- Written by Settings › Input; change it there."]
         const put = body => lines.push("pcall(hl.config, { input = { " + body + " } })")
         if (next.layouts) {
-            put("kb_layout = " + JSON.stringify(next.layouts) + ", kb_variant = \"\"")
-            if (next.layouts.indexOf(",") > 0) put("kb_options = \"grp:alt_shift_toggle\"")
+            const codes = next.layouts.split(",")
+            put("kb_layout = " + JSON.stringify(Layouts.layoutsOf(codes)) + ", kb_variant = " + JSON.stringify(Layouts.variantsOf(codes)))
+            if (codes.length > 1) put("kb_options = \"grp:alt_shift_toggle\"")
         }
         if (next.speed !== undefined) put("sensitivity = " + next.speed)
         if (next.flat !== undefined) put("accel_profile = " + JSON.stringify(next.flat ? "flat" : "adaptive"))
@@ -64,8 +72,11 @@ SettingsPage {
         stored.setText(JSON.stringify(next, null, 2) + "\n")
         lua.setText(lines.join("\n") + "\n")
         apply.restart()
+        again.restart()
     }
     function setLayouts(list) { page.set("layouts", list.join(",")) }
+    /// The layout that was moved with the keyboard: its row is made anew and takes it back
+    property string kept: ""
 
     // After the files are written
     Timer { id: apply; interval: 300; onTriggered: Quickshell.execDetached(["hyprctl", "reload"]) }
@@ -82,12 +93,19 @@ SettingsPage {
                 iconName: "keyboard"
                 title: Layouts.name(modelData)
                 text: modelData + (index === 0 && page.layouts.length > 1 ? " · first after the login" : "")
+                Component.onCompleted: {
+                    if (page.kept !== modelData) return
+                    page.kept = ""
+                    Qt.callLater(() => (up.visible ? up : drop).forceActiveFocus(Qt.TabFocusReason))
+                }
                 IconButton {
                     id: up
                     visible: index > 0
                     iconName: "arrow-up"
                     Accessible.name: "Move " + title + " up"
                     onClicked: {
+                        page.kept = up.visualFocus ? modelData : ""
+                        page.release()
                         const list = page.layouts.slice()
                         list.splice(index - 1, 0, list.splice(index, 1)[0])
                         page.setLayouts(list)
@@ -100,7 +118,12 @@ SettingsPage {
                     visible: page.layouts.length > 1
                     iconName: "x"
                     Accessible.name: "Remove " + title
-                    onClicked: page.setLayouts(page.layouts.filter(l => l !== modelData))
+                    onClicked: {
+                        const rest = page.layouts.filter(l => l !== modelData)
+                        if (drop.visualFocus) finder.field.forceActiveFocus(Qt.TabFocusReason)
+                        else page.release()
+                        page.setLayouts(rest)
+                    }
                     ToolTip { text: "Remove"; visible: drop.hovered }
                 }
             }
@@ -112,11 +135,17 @@ SettingsPage {
             SettingsFinder {
                 id: finder
                 width: 280
-                placeholderText: "Swedish"
+                placeholderText: "Find a language"
                 results: Layouts.find(text.trim(), page.layouts)
                 none: "No layout by that name."
                 onTaken: entry => { page.setLayouts(page.layouts.concat([entry.value])); clear() }
             }
+        }
+        SettingsRow {
+            visible: !!page.value("layouts", "")
+            title: "As installed"
+            text: "Back to the layout this machine was set up with"
+            Button { text: "Reset"; onClicked: page.set("layouts", undefined) }
         }
         SettingsRow {
             title: "Try it"
