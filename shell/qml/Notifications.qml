@@ -28,12 +28,15 @@ PanelWindow {
     // Hyprland hands them to whatever lies under the pointer
     WlrLayershell.keyboardFocus: Notifs.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     exclusionMode: ExclusionMode.Ignore
-    anchors { top: true; right: true }
-    // Up to the edge of the screen, so a message that slides in or out is not cut off before it
+    // As tall as the screen: cut to the messages it would change its size with each of them, and the
+    // ones that stay were outside it, and gone from the screen, until they had moved up
+    anchors { top: true; right: true; bottom: true }
     // Under the bar, or at the top of the screen when the bar stands at the left (Look)
-    margins.top: Math.round(Look.top) + Theme.space2
-    implicitWidth: 320 + Theme.space2
-    implicitHeight: Math.max(1, column.implicitHeight)
+    margins.top: Math.round(Look.top)
+    // Up to the edge of the screen, so a message that slides in or out is not cut off before it, and
+    // with room for the shadows at the left. Only the messages take the pointer: beside them it
+    // reaches the window behind
+    implicitWidth: column.x + column.width + Theme.space2
     color: "transparent"
     visible: shown.length > 0 || Notifs.open
     mask: Region { item: column }
@@ -57,6 +60,8 @@ PanelWindow {
 
         Column {
             id: column
+            x: Theme.space7
+            y: Theme.space2
             width: 320
             spacing: Theme.space2
             // The keys reach the panel while it is open (the focus grab of its WayOut)
@@ -85,6 +90,8 @@ PanelWindow {
                     required property var modelData
                     required property int index
                     width: column.width
+                    // Its shadow falls beside it, which the message itself would cut off
+                    clip: false
 
                     /// Which of the staff sent it, or "": then its face stands where the symbol is
                     readonly property string staff: Staff.sender(modelData)
