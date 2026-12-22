@@ -137,7 +137,7 @@ Scope {
                         width: parent.width
                         Label {
                             textStyle: "title"
-                            color: Theme.accentText
+                            color: Theme.text
                             text: root.summary !== "" ? "Strix " + root.news.version : "New in Strix"
                         }
                         Label {

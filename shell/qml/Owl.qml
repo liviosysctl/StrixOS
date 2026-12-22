@@ -2,9 +2,10 @@
 // owl that sleeps in the light and wakes in the night. What the owl does is its `mood`:
 //   watch    one eye asleep, one open: the mark as it stands
 //   asleep   both lids down, when nobody has been there for a while
-//   awake    both eyes open, when somebody signed in
-// It goes to sleep and wakes over a half-closed frame; both eyes open at once. blink() closes the
-// waking eye for a moment, and with `blinks` it does so by itself now and then.
+//   awake    both eyes open, when somebody signed in or something needs an answer
+// It goes to sleep and wakes over a half-closed frame; both eyes open at once, or over that frame
+// when it slept. blink() closes the waking eye for a moment, and with `blinks` it does so by itself
+// now and then.
 // Nobody has to wait for it: a frame that is not there yet, or missing, is not shown and the one
 // before it stays. With reduced motion the mark stands still in every mood.
 // Up to 40 pixels it is the small form, which has only its open and its closed frame.
@@ -43,10 +44,17 @@ Item {
     onMoodChanged: {
         closing.stop()
         turning.stop()
-        if (root.mood === "awake") root.face = "-awake"
+        if (root.mood === "awake" && root.face === "-closed") root.turn("-awake", 160)
+        else if (root.mood === "awake") root.face = "-awake"
         else if (root.mood === "asleep") root.turn("-closed", 160)
         else if (root.face === "-awake") root.face = ""
         else root.turn("", 200)
+    }
+
+    // As it comes it stands in its mood, without the way there
+    Component.onCompleted: {
+        turning.stop()
+        root.face = root.mood === "asleep" ? "-closed" : root.mood === "awake" ? "-awake" : ""
     }
 
     Repeater {
