@@ -226,6 +226,7 @@ Scope {
 
         WayOut {
             name: "news"
+            names: root.groups.length > 0 ? ["news"] : []
             open: root.open
             windows: [overlay]
             first: got

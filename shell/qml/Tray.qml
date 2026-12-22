@@ -88,12 +88,13 @@ Chip {
 
             WayOut {
                 name: "tray"
+                names: root.visible ? ["tray"] : []
                 open: root.open
                 windows: [root.window, panel]
                 first: trayPlate
                 arrows: true
                 here: root.screenName === Popups.here()
-                onAsked: if (root.visible) Popups.show("tray", root.screenName)
+                onAsked: Popups.show("tray", root.screenName)
                 onDismissed: Popups.leave(["tray"], root.screenName)
             }
             // Out of a submenu, out of the menu of an app, and only then away
