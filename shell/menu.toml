@@ -362,7 +362,7 @@ title = "What changed"
 group = "update"
 symbol = "file"
 words = ["release", "notes", "changelog", "new", "news"]
-run = ["qs", "-c", "{id}", "ipc", "call", "news", "show"]
+run = ["qs", "-c", "{id}", "ipc", "call", "news", "open"]
 
 [[action]]
 id = "back-up"
