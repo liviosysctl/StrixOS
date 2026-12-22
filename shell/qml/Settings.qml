@@ -127,13 +127,16 @@ Scope {
     Timer {
         interval: 90000
         running: root.used && !root.open
-        onTriggered: root.used = false
+        onTriggered: { root.used = false; sweep.restart() }
     }
+    // What the window left behind in the engine goes with it, once it is gone
+    Timer { id: sweep; interval: 500; onTriggered: gc() }
 
     LazyLoader {
         active: root.used
 
         FloatingWindow {
+            id: frame
             visible: root.open
             title: "Settings"
             // One size on every page, on the screen it opens on; hyprland.lua lets it float
@@ -141,12 +144,33 @@ Scope {
                 const focused = Hyprland.focusedMonitor
                 return Quickshell.screens.find(s => focused && s.name === focused.name) || Quickshell.screens[0] || null
             }
-            implicitWidth: Math.round(Math.min(1120, (on ? on.width : 1600) * 0.92))
-            implicitHeight: Math.round(Math.min(800, (on ? on.height : 1000) * 0.88))
+            readonly property size fit: Qt.size(Math.round(Math.min(1120, (on ? on.width : 1600) * 0.92)),
+                Math.round(Math.min(800, (on ? on.height : 1000) * 0.88)))
+            implicitWidth: fit.width
+            implicitHeight: fit.height
+            // Another scale or resolution (Settings › Display): Hyprland leaves the window where it
+            // was, which may be beside the smaller screen, and with it the question whether to keep it
+            readonly property string area: on ? on.width + "x" + on.height : ""
+            onAreaChanged: if (visible) refit.restart()
+            property size placed
+            function sized(as) { return Math.abs(width - as.width) < 4 && Math.abs(height - as.height) < 4 }
+            Timer {
+                id: refit
+                interval: 300
+                onTriggered: {
+                    // A tile, or a size of the user's own that still fits, stays as it is
+                    const own = !frame.sized(frame.placed) && !frame.sized(frame.fit)
+                    frame.placed = frame.fit
+                    if (own && frame.width <= frame.on.width && frame.height <= frame.on.height) return
+                    const which = "window = \"title:^(Settings)$\""
+                    Hyprland.dispatch("hl.dsp.window.resize({ x = " + frame.fit.width + ", y = " + frame.fit.height + ", exact = true, " + which + " })")
+                    Hyprland.dispatch("hl.dsp.window.center({ " + which + " })")
+                }
+            }
             minimumSize: Qt.size(420, 360)
             // Smoked glass: the compositor blurs what lies behind the window
             color: Theme.smoke(Theme.background)
-            onVisibleChanged: if (!visible) root.open = false
+            onVisibleChanged: { if (visible) placed = fit; else root.open = false }
 
             SettingsWindow {
                 anchors.fill: parent
