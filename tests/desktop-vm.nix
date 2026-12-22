@@ -340,9 +340,13 @@ pkgs.testers.runNixOSTest {
         # A shell runs in it and takes the keys
         machine.send_chars("touch typed\n")
         machine.wait_for_file("/home/alice/typed", timeout=60)
-        # Every press opens a window, not every second one
-        for _ in range(5):
-            press("terminal")
+        # Every start opens a window, not every second one: by its key, and by its entry among the
+        # apps, which Search and the dock start
+        for way in ["key", "entry"] * 3:
+            if way == "key":
+                press("terminal")
+            else:
+                as_alice("hyprctl dispatch 'hl.dsp.exec_cmd(\"uwsm app -- com.mitchellh.ghostty.desktop\")'")
             alice_until("hyprctl clients | grep -c 'class: com.mitchellh.ghostty' | grep -qx 2", timeout=30)
             press("close-window")
             alice_until("hyprctl clients | grep -c 'class: com.mitchellh.ghostty' | grep -qx 1", timeout=30)
