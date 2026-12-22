@@ -15,6 +15,8 @@ SettingsRow {
         if (root.network !== "") Qt.callLater(() => field.field.forceActiveFocus())
     }
 
+    // Hidden it would keep the keyboard
+    enabled: visible
     iconName: "lock"
     title: root.network
     text: root.error !== "" ? root.error : "Password, at least 8 characters"

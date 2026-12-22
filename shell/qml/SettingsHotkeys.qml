@@ -15,7 +15,9 @@ import "SettingsKeystroke.js" as Keystroke
 SettingsPage {
     id: page
 
-    property var rows: []
+    /// null until the search service told them
+    property var told: null
+    readonly property var rows: page.told || []
     property string filter: ""
     /// The hotkey that waits for its new keys, and why the last try was refused
     property string recording: ""
@@ -24,9 +26,9 @@ SettingsPage {
     /// The row the keyboard goes back to once its keys are pressed; none after a click
     property string back: ""
     signal returned(string id)
-    /// What it was asked for was the form (strix-settings hotkeys add)
-    readonly property bool asked: page.active && !!page.settings && page.settings.row === "add"
-    onAskedChanged: if (asked) page.add()
+    // What it was asked for may be the form (strix-settings hotkeys add), as often as it is asked
+    function look() { if (page.active && page.settings && page.settings.row === "add") page.add() }
+    Connections { target: page.settings; function onAskedChanged() { page.look() } }
 
     readonly property var shown: page.rows.filter(h => (h.title + " " + h.target + " " + h.keys + " " + h.group).toLowerCase().indexOf(page.filter) >= 0)
     readonly property var groups: {
@@ -41,13 +43,15 @@ SettingsPage {
     function refresh() {
         search.call("hotkeys", {}, r => {
             const all = (r || []).filter(h => !h.scope && !h.submap)
-            page.rows = all.filter(h => h.added).concat(all.filter(h => !h.added))
+            page.told = all.filter(h => h.added).concat(all.filter(h => !h.added))
         })
     }
     onActiveChanged: {
-        if (active) refresh()
-        else { page.adding = false; page.recording = "" }
+        if (active) { refresh(); look() }
+        else { page.adding = false; page.back = ""; stop() }
     }
+    // The service may not run: said only after it had its time
+    Timer { interval: 2000; running: page.active && page.told === null; onTriggered: page.told = [] }
 
     function add() {
         page.recording = ""
@@ -62,9 +66,18 @@ SettingsPage {
         page.recording = id
         catcher.forceActiveFocus()
     }
-    function done() {
+    /// No longer waits for keys; the keyboard goes back to the row it came from, or to the window
+    function stop() {
+        // First the keyboard: taken from an item that is turned off, it lands anywhere on the page
+        if (page.recording !== "") {
+            if (page.back !== "") page.returned(page.back)
+            else page.release()
+        }
         page.recording = ""
         page.error = ""
+    }
+    function done() {
+        page.stop()
         Quickshell.execDetached(["hyprctl", "reload"])
         page.refresh()
     }
@@ -88,10 +101,11 @@ SettingsPage {
         id: catcher
         width: 1
         height: 0
-        onActiveFocusChanged: if (!activeFocus) page.recording = ""
+        enabled: page.recording !== ""
+        onActiveFocusChanged: if (!activeFocus && page.recording !== "") { page.recording = ""; page.error = "" }
         Keys.onPressed: event => {
             event.accepted = true
-            if (event.key === Qt.Key_Escape) { page.recording = ""; page.returned(page.back); return }
+            if (event.key === Qt.Key_Escape) { page.stop(); return }
             if (event.key === Qt.Key_Backspace) { page.setKeys(""); return }
             const keys = Keystroke.read(event)
             if (keys === null) page.error = "Hyprland cannot tell this key from others. Take another one, or this one without Shift."
@@ -104,7 +118,7 @@ SettingsPage {
         visible: page.adding
         width: parent.width
         search: search
-        onCancelled: page.adding = false
+        onCancelled: { page.release(); page.adding = false }
         onMade: key => search.call("add_key", key, added => {
             page.adding = false
             finder.text = ""
@@ -127,6 +141,12 @@ SettingsPage {
         }
     }
 
+    // Why its own keys could not come back, or why it could not be removed
+    SettingsGroup {
+        visible: page.error !== "" && page.recording === ""
+        SettingsRow { iconName: "circle-alert"; title: "Not changed"; text: page.error; problem: true }
+    }
+
     component Hotkeys: SettingsGroup {
         id: group
         property var entries: []
@@ -144,8 +164,8 @@ SettingsPage {
                 // Changed, the list is made anew: its row takes the keyboard back
                 Component.onCompleted: if (page.back === modelData.id && page.recording === "" && page.active) take()
                 Connections { target: page; function onReturned(id) { if (id === hotkey.modelData.id) hotkey.take() } }
-                onReset: search.call("reset_key", { id: modelData.id }, page.done)
-                onRemove: search.call("remove_key", { id: modelData.id }, page.done)
+                onReset: { page.error = ""; page.back = hotkey.reached ? modelData.id : ""; search.call("reset_key", { id: modelData.id }, page.done) }
+                onRemove: { page.error = ""; page.back = ""; search.call("remove_key", { id: modelData.id }, page.done) }
 
                 // Moving and sizing with the mouse take a mouse button: held modifiers and a click
                 MouseArea {
@@ -171,7 +191,7 @@ SettingsPage {
         entries: page.filter !== "" ? page.shown : []
     }
     SettingsGroup {
-        visible: page.shown.length === 0
+        visible: page.told !== null && page.shown.length === 0
         SettingsEmpty {
             iconName: "keyboard"
             title: page.rows.length === 0 ? "The keys could not be read" : "Nothing found"

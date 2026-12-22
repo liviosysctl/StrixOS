@@ -54,6 +54,8 @@ SettingsGroup {
         root.made(key)
     }
 
+    // Hidden it would keep the keyboard
+    enabled: visible
     title: "New hotkey"
     Keys.onEscapePressed: root.cancelled()
 

@@ -14,6 +14,9 @@ Stage {
     /// Too narrow for the list with its names: it shows its symbols only
     readonly property bool narrow: width < 760
 
+    /// Nothing has the focus any more: what had it is gone from the page
+    function release() { rest.forceActiveFocus() }
+
     /// Asks before something that cannot be taken back: { title, text, accept }
     function confirm(question, done) {
         dialogs.question = question
@@ -73,10 +76,10 @@ Stage {
             } else if (event.key === Qt.Key_Back || event.key === Qt.Key_Left && event.modifiers === Qt.AltModifier) {
                 root.settings.back()
             } else if (event.key === Qt.Key_Down && plain) {
-                if (inPage) keys.step(pane, true)
+                if (inPage) keys.step(pane.column, true)
                 else side.step(1)
             } else if (event.key === Qt.Key_Up && plain) {
-                if (inPage) keys.step(pane, false)
+                if (inPage) keys.step(pane.column, false)
                 else side.step(-1)
             } else if (event.key === Qt.Key_Right && plain && !inPage) {
                 keys.first()

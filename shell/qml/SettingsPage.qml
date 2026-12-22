@@ -25,6 +25,10 @@ Column {
         if (root.settings && root.settings.window) root.settings.window.confirm(question, done)
         else done()
     }
-    /// A command that needs root, in the terminal of Settings
+    /// A form or a field that had the keyboard is gone: the window takes it back
+    function release() { if (root.settings && root.settings.window) root.settings.window.release() }
+    /// A command that needs root, in the terminal of Settings: one at a time, so whatever starts one
+    /// waits while it is `busy`
+    readonly property bool busy: !!root.settings && root.settings.busy
     function asRoot(script, what) { if (root.settings) root.settings.asRoot(script, what) }
 }

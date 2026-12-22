@@ -72,7 +72,7 @@ SettingsPage {
         SettingsRow {
             row: "wired"
             title: "Cable"
-            text: !page.wired ? "This machine has no network port that is ready" : page.wired.connected ? "Connected" : "Nothing plugged in"
+            text: !page.wired ? "No network port found" : page.wired.connected ? "Connected" : "Nothing plugged in"
             Icon { visible: !!page.wired && page.wired.connected; name: "check"; color: Theme.text; anchors.verticalCenter: parent.verticalCenter }
         }
     }
@@ -84,13 +84,14 @@ SettingsPage {
             visible: page.asking !== ""
             network: page.asking
             error: page.error
-            onCancelled: { page.asking = ""; page.error = "" }
+            onCancelled: { page.release(); page.asking = ""; page.error = "" }
             onGiven: secret => {
                 const net = page.named(page.asking)
                 if (!net) { page.error = page.asking + " is out of reach just now"; return }
                 page.error = ""
                 page.tried = net
                 net.connectWithPsk(secret)
+                page.release()
                 page.asking = ""
             }
         }
@@ -107,11 +108,15 @@ SettingsPage {
                 required property var modelData
                 net: modelData
                 onJoin: page.join(modelData)
-                onForget: page.confirm({
-                    title: "Forget " + modelData.name + "?",
-                    text: "This machine will not join it by itself any more. To use it again you need its password.",
-                    accept: "Forget"
-                }, () => modelData.forget())
+                onForget: {
+                    // Kept by itself: the row may be gone from the list before the answer
+                    const net = modelData
+                    page.confirm({
+                        title: "Forget " + net.name + "?",
+                        text: "This machine will not join it by itself any more. To use it again you need its password.",
+                        accept: "Forget"
+                    }, () => net.forget())
+                }
             }
         }
         SettingsRow {

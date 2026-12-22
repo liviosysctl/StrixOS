@@ -38,9 +38,13 @@ Item {
         for (let p = item; p; p = p.parent) if (p === column) return true
         return false
     }
-    // The keyboard walks on: the page follows it
+    // The keyboard walks on: the page follows it. Not where the focus only fell to, because what had
+    // it is gone from the page
     readonly property Item focused: Window.activeFocusItem
-    onFocusedChanged: if (root.focused && root.inPage(root.focused)) root.reveal(root.focused)
+    onFocusedChanged: {
+        const at = root.focused
+        if (at && root.inPage(at) && (at.visualFocus || at.cursorPosition !== undefined)) root.reveal(at)
+    }
 
     /// The row of that address on the page, among what shows
     function find(item, row) {
@@ -70,6 +74,9 @@ Item {
             // Back at a page, it stands where it was left
             flick.contentY = root.settings.returning ? root.places[now] || 0 : 0
             enter.restart()
+        } else if (root.settings.row === "") {
+            // Asked for again from outside: from the top
+            flick.contentY = 0
         }
         if (root.settings.row !== "") { seek.tries = 0; seek.restart() }
         else seek.stop()
