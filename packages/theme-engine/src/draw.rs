@@ -365,7 +365,20 @@ fn floats(color: Rgb) -> [String; 3] {
     [color.r, color.g, color.b].map(|c| format!("{:.4}", f64::from(c) / 255.0))
 }
 
-/// wordmark.svg (the distro's name, rsvg-convert and a trim make wordmark.png), accent.png,
+/// A round dot in `color`, `size` pixels wide
+fn dot(color: Rgb, size: u32) -> Vec<u8> {
+    let mut pixels = Vec::with_capacity((size * size * 4) as usize);
+    for y in 0..size {
+        for x in 0..size {
+            let alpha = coverage(x, y, f64::from(size), f64::from(size) / 2.0);
+            pixels.extend_from_slice(&[color.r, color.g, color.b, channel(alpha * 255.0)]);
+        }
+    }
+    png(size, size, &pixels)
+}
+
+/// wordmark.svg (the distro's name in the serif italic of GRUB and the shell, rsvg-convert and a
+/// trim make wordmark.png), accent.png, dot.png (a typed character of the passphrase),
 /// `<id>.script` from the script with the colours filled in and `<id>.plymouth`, whose image
 /// folder is `dir` itself
 pub fn plymouth(
@@ -376,23 +389,25 @@ pub fn plymouth(
     script: &str,
 ) -> Result<(), String> {
     fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    let (bg, fg, acc) = (
+    let (bg, fg, acc, err) = (
         variant.color("background"),
         variant.color("text"),
         variant.color("accent"),
+        variant.color("error"),
     );
     // Large, Plymouth scales it to the screen
     let svg = format!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="700"><text x="100" y="500" font-family="Inter" font-weight="800" font-size="400" fill="{}">{}</text></svg>
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="700"><text x="100" y="500" font-family="Cormorant Garamond" font-style="italic" font-weight="500" font-size="400" fill="{}">{}</text></svg>
 "#,
         fg.hex(),
         escape(name)
     );
     write(dir, "wordmark.svg", svg.as_bytes())?;
     write(dir, "accent.png", &solid(acc, 255, 1))?;
+    write(dir, "dot.png", &dot(fg, 24))?;
 
     let mut text = script.to_string();
-    for (key, color) in [("BG", bg), ("FG", fg), ("ACC", acc)] {
+    for (key, color) in [("BG", bg), ("FG", fg), ("ACC", acc), ("ERR", err)] {
         let [r, g, b] = floats(color);
         text = text
             .replace(&format!("@{key}_R@"), &r)
@@ -474,11 +489,16 @@ mod tests {
             &theme.variants["dark"],
             "strix-test-dark",
             "Strix",
-            "c = @ACC_R@, @ACC_G@, @ACC_B@;",
+            "c = @ACC_R@, @ACC_G@, @ACC_B@; e = @ERR_R@, @ERR_G@, @ERR_B@;",
         )
         .unwrap();
         let script = fs::read_to_string(dir.join("strix-test-dark.script")).unwrap();
-        assert_eq!(script, "c = 0.7843, 0.0627, 0.1804;");
+        let [r, g, b] = floats(theme.variants["dark"].color("error"));
+        assert_eq!(
+            script,
+            format!("c = 0.7843, 0.0627, 0.1804; e = {r}, {g}, {b};")
+        );
+        assert!(dir.join("dot.png").is_file());
         let conf = fs::read_to_string(dir.join("strix-test-dark.plymouth")).unwrap();
         assert!(conf.contains(&format!(
             "ScriptFile={}/strix-test-dark.script",

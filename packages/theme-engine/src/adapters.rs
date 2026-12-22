@@ -109,16 +109,17 @@ pub fn ghostty(theme: &Theme, variant: &Variant) -> String {
 }
 
 /// mpv.conf: the video player in the colors of the theme. The window behind the picture, the
-/// text over it and the controls (the bar of mpv, its `osc` script).
+/// text over it and the controls (the bar of mpv, its `osc` script). Every value stands in quotes:
+/// a bare # starts a comment in mpv.conf, so the colors would arrive empty.
 pub fn mpv(theme: &Theme, variant: &Variant) -> String {
     let background = variant.color("background");
     let text = variant.color("text");
     let muted = variant.color("text-muted");
     let accent = variant.color("accent");
-    let raised = extra_or(variant, "surface-raised", "surface");
     let mut out = format!(
         "# The colors of {} ({}:{}), written by the theme engine.\n\
-         background-color={}\nosd-color={}\nosd-border-color={}\nosd-bar-border-size=0\n",
+         background-color=\"{}\"\nosd-color=\"{}\"\nosd-border-color=\"{}\"\n\
+         osd-bar-border-size=0\nosd-font=\"Hanken Grotesk\"\n",
         theme.name,
         theme.id,
         variant.id,
@@ -137,17 +138,19 @@ pub fn mpv(theme: &Theme, variant: &Variant) -> String {
         ("small_buttonsR_color", muted),
         ("top_buttons_color", muted),
         ("held_element_color", accent),
-        ("seekbarfg_color", accent),
-        ("seekbarbg_color", raised),
     ];
     for (name, color) in controls {
-        out.push_str(&format!("script-opts-append=osc-{name}={}\n", color.hex()));
+        out.push_str(&format!(
+            "script-opts-append=\"osc-{name}={}\"\n",
+            color.hex()
+        ));
     }
     out
 }
 
 /// lazygit.yml: the colors of lazygit, read after its settings. The frame of the active pane and
-/// the search stand in the accent, the chosen line on the raised surface.
+/// the search stand in the accent, the other frames in the stronger of the two line colors (the
+/// weaker one is lost on the ground of the terminal), the chosen line on the raised surface.
 pub fn lazygit(theme: &Theme, variant: &Variant) -> String {
     let accent_text = extra_or(variant, "accent-text", "accent").hex();
     let row = |name: &str, color: Rgb, bold: bool| {
@@ -164,7 +167,11 @@ pub fn lazygit(theme: &Theme, variant: &Variant) -> String {
     out.push_str(&format!(
         "    searchingActiveBorderColor: [\"{accent_text}\", bold]\n"
     ));
-    out.push_str(&row("inactiveBorderColor", variant.color("border"), false));
+    out.push_str(&row(
+        "inactiveBorderColor",
+        extra_or(variant, "border-strong", "border"),
+        false,
+    ));
     out.push_str(&row("optionsTextColor", variant.color("text-muted"), false));
     out.push_str(&row(
         "selectedLineBgColor",
@@ -454,7 +461,8 @@ fn gtk_colors(variant: &Variant) -> Vec<(&'static str, Rgb)> {
         }
     };
     vec![
-        ("accent_color", accent),
+        // Text and icons in the accent (links, the chosen row): the shade that can be read
+        ("accent_color", extra_or(variant, "accent-text", "accent")),
         ("accent_bg_color", accent),
         ("accent_fg_color", on_accent),
         ("destructive_color", error),
@@ -763,6 +771,9 @@ mod tests {
         let four = gtk4(&theme, variant);
         let accent = variant.color("accent").hex();
         assert!(three.contains(&format!("@define-color accent_bg_color {accent};")));
+        // The accent as text is the shade that can be read, not the fill
+        let accent_text = extra_or(variant, "accent-text", "accent").hex();
+        assert!(three.contains(&format!("@define-color accent_color {accent_text};")));
         assert!(!three.contains(":root"));
         assert!(four.contains(&format!("--accent-bg-color: {accent};")));
         assert!(four.starts_with(&three));
@@ -801,15 +812,24 @@ mod tests {
         let variant = &theme.variants["dark"];
         let mpv = mpv(&theme, variant);
         assert!(
-            mpv.contains("script-opts-append=osc-seekbarfg_color=#c8102e\n"),
+            mpv.contains("script-opts-append=\"osc-held_element_color=#c8102e\"\n"),
             "{mpv}"
         );
-        assert!(mpv.contains("\nbackground-color=#"));
+        assert!(mpv.contains("\nbackground-color=\"#"), "{mpv}");
+        // mpv takes a bare # for a comment: none may stand outside of quotes
+        for line in mpv.lines().skip(1).filter(|line| line.contains('#')) {
+            assert!(
+                line.find('"') < line.find('#') && line.ends_with('"'),
+                "{line}"
+            );
+        }
         let lazygit = lazygit(&theme, variant);
         assert!(
             lazygit.contains("gui:\n  theme:\n    activeBorderColor: [\"#"),
             "{lazygit}"
         );
+        let frame = extra_or(variant, "border-strong", "border").hex();
+        assert!(lazygit.contains(&format!("    inactiveBorderColor: [\"{frame}\"]\n")));
         assert!(lazygit.contains("    cherryPickedCommitBgColor: [\"#c8102e\"]\n"));
     }
 
