@@ -44,18 +44,18 @@ Item {
     /// `asks` is the question before it, as what is said under "Restart DEG-GIT-01?"
     readonly property var entries: {
         const out = [], stops = "What runs in it is gone until it is back."
-        if (runs) out.push({ id: "shell", text: "Shell", hint: "A terminal inside it, as root" })
-        out.push({ id: "log", text: "Log", hint: "The last lines of its journal", off: !runs })
+        // One that stands still is most likely opened to get it going again
+        if (status === "Stopped") out.push({ id: "start", text: "Start", hint: "It starts up as after a boot" }, { line: true })
+        if (frozen) out.push({ id: "resume", text: "Resume", hint: "It goes on where it stood" }, { line: true })
+        if (runs) out.push({ id: "shell", text: "Shell", hint: "A terminal inside it, as root" }, { id: "log", text: "Log", hint: "The last lines of its journal" })
         out.push({ id: "snapshots", text: "Snapshots", hint: "Take one, go back to one, delete one" })
         out.push({ id: "web", text: "Web interface", hint: "Its page in the interface of its server" })
-        out.push({ line: true })
-        if (frozen) out.push({ id: "resume", text: "Resume", hint: "It goes on where it stood" })
+        if (runs || frozen) out.push({ line: true })
         if (runs) {
             out.push({ id: "restart", text: "Restart", asks: stops + " That takes a few seconds." })
             out.push({ id: "freeze", text: "Freeze", asks: "It stops where it is, keeps its memory and answers nobody until it is resumed." })
             out.push({ id: "stop", text: "Shut down", asks: "It shuts down in order and stays off until it is started again. " + stops })
         }
-        if (status === "Stopped") out.push({ id: "start", text: "Start", hint: "It starts up as after a boot" })
         if (runs || frozen) out.push({ id: "kill", text: "Force off", asks: "The plug is pulled. What it has not written yet is lost. Only for a machine that no longer shuts down." })
         return out
     }
@@ -217,7 +217,7 @@ Item {
             width: parent.width
             spacing: ApStyle.px(12)
             ApMeter { width: parent.width; text: "Processor"; value: !panel.it || !panel.runs ? "" : panel.it.share === null ? "…" : Math.round(panel.it.share) + " % of a core"; share: panel.it && panel.it.share ? panel.it.share / 100 : 0 }
-            ApMeter { width: parent.width; text: "Memory"; value: panel.it && panel.it.memory ? panel.size(panel.it.memory) + (panel.it.memoryLimit ? " of " + panel.size(panel.it.memoryLimit) : "") : ""; share: panel.it && panel.it.memoryLimit ? panel.it.memory / panel.it.memoryLimit : 0 }
+            ApMeter { width: parent.width; text: "Memory"; value: panel.it && panel.it.memory && panel.status !== "Stopped" ? panel.size(panel.it.memory) + (panel.it.memoryLimit ? " of " + panel.size(panel.it.memoryLimit) : "") : ""; share: panel.it && panel.it.memoryLimit && panel.status !== "Stopped" ? panel.it.memory / panel.it.memoryLimit : 0 }
             Fact { text: "Disk"; value: panel.it ? panel.size(panel.it.disk) : "" }
             Fact { text: "Processes"; value: panel.it && panel.runs ? String(panel.it.processes) : "" }
             Fact { text: "Last snapshot"; value: { const s = panel.it ? panel.it.snapshots || [] : []; return s.length > 0 ? panel.when(s[s.length - 1].at) : panel.it ? "none" : "" } }
