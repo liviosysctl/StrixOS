@@ -4,8 +4,8 @@
 // of the shell. The middle button on an app is its second action. The panel is one of Popups,
 // which folds it back.
 import QtQuick
+import QtQml.Models
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Services.SystemTray
 import Quickshell.Widgets
 import Strix
@@ -29,6 +29,11 @@ Chip {
         root.path = []
     }
     function close() { if (root.open) Popups.close() }
+    /// One menu up, to the apps in the end
+    function up() {
+        if (root.path.length > 0) root.path = root.path.slice(0, -1)
+        else root.item = null
+    }
     function name(trayItem) {
         return trayItem.tooltipTitle || trayItem.title || trayItem.id
     }
@@ -37,12 +42,6 @@ Chip {
     visible: SystemTray.items.values.length > 0
     onVisibleChanged: if (!visible) root.close()
     onClicked: Popups.toggle("tray", root.screenName)
-
-    HyprlandFocusGrab {
-        windows: [root.window, panel]
-        active: root.open
-        onCleared: root.close()
-    }
 
     PopupWindow {
         id: panel
@@ -59,6 +58,15 @@ Chip {
 
         Presence { id: presence; open: root.open }
         QsMenuOpener { id: opener; menu: root.shownMenu }
+        // The menus above it stay open as well: a menu that closes takes its submenus along, and the
+        // one shown would be empty
+        Instantiator {
+            model: root.item && root.item.hasMenu ? [root.item.menu].concat(root.path) : []
+            QsMenuOpener {
+                required property var modelData
+                menu: modelData
+            }
+        }
 
         Surface {
             id: trayPlate
@@ -77,6 +85,20 @@ Chip {
             transform: Translate { y: -Theme.space2 * (1 - presence.shown) }
             focus: true
             Keys.onPressed: event => Popups.key(event)
+
+            WayOut {
+                name: "tray"
+                names: root.visible ? ["tray"] : []
+                open: root.open
+                windows: [root.window, panel]
+                first: trayPlate
+                arrows: true
+                here: root.screenName === Popups.here()
+                onAsked: Popups.show("tray", root.screenName)
+                onDismissed: Popups.leave(["tray"], root.screenName)
+            }
+            // Out of a submenu, out of the menu of an app, and only then away
+            StepBack { when: root.item !== null; onTaken: root.up() }
 
             Column {
                 id: rows
@@ -117,10 +139,7 @@ Chip {
                     width: parent.width
                     iconName: "chevron-left"
                     text: root.path.length > 0 ? "Back" : (root.item ? root.name(root.item) : "")
-                    onClicked: {
-                        if (root.path.length > 0) root.path = root.path.slice(0, -1)
-                        else root.item = null
-                    }
+                    onClicked: root.up()
                 }
                 ListRow {
                     visible: root.item !== null && root.path.length === 0 && !root.item.onlyMenu

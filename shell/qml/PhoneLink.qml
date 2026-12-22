@@ -34,13 +34,16 @@ Singleton {
 
     function call(method, params, done) { backend.call(method, params, done) }
     function refresh() { backend.call("status", {}, result => root.status = result) }
-    function ring() { backend.call("ring", {}) }
-    function sendClipboard() { backend.call("send.clipboard", {}) }
+    function ring() { backend.call("ring", {}, () => Pill.say("smartphone", "The phone rings")) }
+    function sendClipboard() { backend.call("send.clipboard", {}, () => Pill.say("clipboard", "Sent to the phone")) }
     function startPairing() { root.paired = ""; backend.call("pair.start", {}, () => root.refresh()) }
     function stopPairing() { backend.call("pair.stop", {}) }
     function forget(fingerprint) { backend.call("forget", { fingerprint: fingerprint }) }
     /// An item of the inbox: a link or a file opens, a note is copied
-    function inboxUse(item) { backend.call(item.kind === "text" ? "inbox.copy" : "inbox.open", { id: item.id }) }
+    function inboxUse(item) {
+        if (item.kind !== "text") backend.call("inbox.open", { id: item.id })
+        else backend.call("inbox.copy", { id: item.id }, () => { Sounds.play("copy"); Pill.say("clipboard", "Copied") })
+    }
     function inboxRemove(id) { backend.call("inbox.remove", { id: id }) }
     function inboxClear() { backend.call("inbox.clear", {}) }
     function inboxSeen() { if (root.inbox.unread > 0) backend.call("inbox.seen", {}) }

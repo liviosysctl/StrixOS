@@ -9,11 +9,10 @@
 //
 // Super G opens it (ipc: theme picker). Left and Right leaf through the albums, Up and Down
 // through the plates, Enter applies, K keeps, L turns dark to light and back, Esc closes.
-// It holds its pictures only while it is open.
+// It is built when it opens and gone once it has faded out.
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Quickshell.Hyprland
 import Quickshell.Wayland
 import Strix
 import Strix.Shell
@@ -28,6 +27,8 @@ Scope {
     property int remaining: 0
     /// Open, or still fading out: the wallpaper behind changes without its fade meanwhile
     readonly property bool present: presence.present
+    /// The albums to leaf through (AlbumPicker), while there is a window for them
+    property Item picker: null
     /// A plate is being applied: the service has not answered yet
     property bool applying: false
 
@@ -56,7 +57,8 @@ Scope {
     function show() {
         root.error = ""
         root.applying = false
-        picker.look(Math.max(0, Theme.albumOrder.indexOf(Theme.album)))
+        // Built anew it starts at the plate shown; still fading out, it goes back there
+        if (root.picker) root.picker.look(Math.max(0, Theme.albumOrder.indexOf(Theme.album)))
         root.open = true
         root.refresh()
     }
@@ -69,6 +71,7 @@ Scope {
         const x = Theme.plateOf(album, plate)
         root.applying = true
         const after = s => {
+            Sounds.play("theme")
             root.take(s)
             root.applying = false
             root.open = false
@@ -97,13 +100,13 @@ Scope {
             if (album) root.apply(album, id, from)
             else {
                 root.applying = false
-                service.call("set", { theme: id }, s => root.take(s))
+                service.call("set", { theme: id }, s => { Sounds.play("theme"); root.take(s) })
             }
         }
     }
 
     function variant(kind) {
-        service.call("variant", { variant: kind }, s => root.take(s))
+        service.call("variant", { variant: kind }, s => { Sounds.play("theme"); root.take(s) })
     }
 
     function keep(on) {
@@ -116,6 +119,7 @@ Scope {
         onEvent: (name, data) => { if (name === "changed") root.take(data) }
         onFailed: (method, message) => {
             root.error = message
+            if (root.applying) Sounds.play("error")
             root.applying = false
             console.warn("Strix theme: " + method + ": " + message)
         }
@@ -137,123 +141,124 @@ Scope {
     IpcHandler {
         target: "theme"
         function picker(): void { if (root.open) root.open = false; else root.show() }
-        function keep(): void { root.keep(!(root.state && root.state.keep)) }
+        function keep(): void {
+            const on = !(root.state && root.state.keep)
+            root.keep(on)
+            Sounds.switched(on)
+            Pill.say("pin", on ? "This plate stays" : "The plates change again")
+        }
         function variant(): void { root.variant(root.state && root.state.variant === "light" ? "dark" : "light") }
         function set(id: string): void { root.choose(id, null) }
-        function next(): void { service.call("next", {}, s => root.take(s)) }
+        function next(): void { service.call("next", {}, s => { Sounds.play("theme"); root.take(s) }) }
         function isOpen(): bool { return root.open }
         function current(): string { return root.state ? root.state.theme : "" }
         function kept(): bool { return !!(root.state && root.state.keep) }
         /// Leafs to an album and, with a name, to one of its plates; nothing is applied
         function look(album: string, plate: string): void {
-            if (!Theme.albums[album]) return
-            picker.look(Theme.albumOrder.indexOf(album))
-            if (plate) picker.plate = Theme.plateOf(album, plate).id
+            if (!Theme.albums[album] || !root.picker) return
+            root.picker.look(Theme.albumOrder.indexOf(album))
+            if (plate) root.picker.plate = Theme.plateOf(album, plate).id
         }
         /// What the picker looks at: album/plate
-        function shown(): string { return picker.album + "/" + picker.plate }
-        function ready(): bool { return root.open && picker.activeFocus && root.state !== null }
+        function shown(): string { return root.picker ? root.picker.album + "/" + root.picker.plate : "" }
+        function ready(): bool { return root.open && root.picker !== null && root.picker.activeFocus && root.state !== null }
     }
 
-    HyprlandFocusGrab {
-        windows: [overlay]
-        active: root.open
-        onCleared: root.open = false
+    // Opens with a fade; after a plate is applied it fades over the desktop, which already
+    // shows the new plate
+    Presence {
+        id: presence
+        open: root.open
+        leaveDuration: Theme.durBase
     }
+    Component.onCompleted: Front.offer("theme picker", () => root.show())
 
-    PanelWindow {
-        id: overlay
-        visible: presence.present
-        WlrLayershell.namespace: "strix-theme-picker"
-        WlrLayershell.layer: WlrLayer.Overlay
-        // Hyprland gives a layer the keyboard through a focus grab; a click outside ends it
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
-        exclusionMode: ExclusionMode.Ignore
-        anchors { top: true; bottom: true; left: true; right: true }
-        color: "transparent"
+    LazyLoader {
+        active: presence.present
 
-        // Opens with a fade; after a plate is applied it fades over the desktop, which already
-        // shows the new plate
-        Presence {
-            id: presence
-            open: root.open
-            leaveDuration: Theme.durBase
-        }
+        PanelWindow {
+            id: overlay
+            WlrLayershell.namespace: "strix-theme-picker"
+            WlrLayershell.layer: WlrLayer.Overlay
+            // Hyprland gives a layer the keyboard through a focus grab; a click outside ends it
+            WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+            exclusionMode: ExclusionMode.Ignore
+            anchors { top: true; bottom: true; left: true; right: true }
+            color: "transparent"
 
-        Item {
-            id: scene
-            anchors.fill: parent
-            opacity: presence.shown
-
-            // The picker is opaque, so the compositor draws nothing behind it. Behind the cards
-            // the plate that is looked at, dimmed and decoded small: two layers that fade into
-            // each other as the choice changes
-            Rectangle { anchors.fill: parent; color: Theme.background }
             Item {
-                id: backdrop
+                id: scene
                 anchors.fill: parent
-                readonly property url wanted: presence.present ? Theme.plateFile(picker.album, picker.plate) : ""
-                property bool upper: false
-                onWantedChanged: rest.restart()
-                // Leafing fast does not load every plate on the way
-                Timer {
-                    id: rest
-                    interval: Theme.durBase
-                    onTriggered: {
-                        if (backdrop.wanted.toString() === "") {
-                            lower.source = ""
-                            over.source = ""
-                            return
+                opacity: presence.shown
+
+                // The picker is opaque, so the compositor draws nothing behind it. Behind the cards
+                // the plate that is looked at, dimmed and decoded small: two layers that fade into
+                // each other as the choice changes
+                Rectangle { anchors.fill: parent; color: Theme.background }
+                Item {
+                    id: backdrop
+                    anchors.fill: parent
+                    readonly property url wanted: Theme.plateFile(picker.album, picker.plate)
+                    property bool upper: false
+                    onWantedChanged: rest.restart()
+                    // Leafing fast does not load every plate on the way
+                    Timer {
+                        id: rest
+                        interval: Theme.durBase
+                        onTriggered: {
+                            if (backdrop.upper) lower.source = backdrop.wanted
+                            else over.source = backdrop.wanted
+                            backdrop.upper = !backdrop.upper
                         }
-                        if (backdrop.upper) lower.source = backdrop.wanted
-                        else over.source = backdrop.wanted
-                        backdrop.upper = !backdrop.upper
+                    }
+                    Wallpaper { id: lower; anchors.fill: parent; dim: true; sourceSize: Qt.size(0, 720) }
+                    Wallpaper {
+                        id: over
+                        anchors.fill: parent
+                        dim: true
+                        sourceSize: Qt.size(0, 720)
+                        opacity: backdrop.upper ? 1 : 0
+                        Behavior on opacity { NumberAnimation { duration: Theme.durSlow; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut } }
                     }
                 }
-                Wallpaper { id: lower; anchors.fill: parent; dim: true; sourceSize: Qt.size(0, 720) }
-                Wallpaper {
-                    id: over
+
+                AlbumPicker {
+                    id: picker
+                    Component.onCompleted: root.picker = picker
+                    Component.onDestruction: root.picker = null
                     anchors.fill: parent
-                    dim: true
-                    sourceSize: Qt.size(0, 720)
-                    opacity: backdrop.upper ? 1 : 0
-                    Behavior on opacity { NumberAnimation { duration: Theme.durSlow; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut } }
+                    enabled: !root.applying
+                    transform: Translate { y: Theme.space3 * (1 - presence.shown) }
+                    kept: !!(root.state && root.state.keep)
+                    nextIn: root.remaining
+                    onApplied: (album, plate, from) => root.apply(album, plate, from)
+                    onKeptToggled: kept => { Sounds.switched(kept); root.keep(kept) }
+                    onVariantChosen: kind => root.variant(kind)
+                    onClosed: root.open = false
                 }
-            }
-
-            AlbumPicker {
-                id: picker
-                anchors.fill: parent
-                enabled: !root.applying
-                transform: Translate { y: Theme.space3 * (1 - presence.shown) }
-                kept: !!(root.state && root.state.keep)
-                nextIn: root.remaining
-                onApplied: (album, plate, from) => root.apply(album, plate, from)
-                onKeptToggled: kept => root.keep(kept)
-                onVariantChosen: kind => root.variant(kind)
-                onClosed: root.open = false
-                // Takes the keyboard while the picker is open
-                Timer {
-                    interval: 150
-                    repeat: true
-                    running: root.open && !picker.activeFocus
-                    onTriggered: picker.forceActiveFocus()
+                WayOut {
+                    name: "theme picker"
+                    open: root.open
+                    windows: [overlay]
+                    first: picker
+                    onAsked: root.show()
+                    onDismissed: root.open = false
                 }
-            }
 
-            // What the service could not do
-            Label {
-                visible: root.error !== ""
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: Theme.space4
-                textStyle: "caption"
-                color: Theme.error
-                text: root.error
-            }
+                // What the service could not do
+                Label {
+                    visible: root.error !== ""
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: Theme.space4
+                    textStyle: "caption"
+                    color: Theme.error
+                    text: root.error
+                }
 
-            // Nothing to click while the plate is applied
-            MouseArea { anchors.fill: parent; enabled: root.applying }
+                // Nothing to click while the plate is applied
+                MouseArea { anchors.fill: parent; enabled: root.applying }
+            }
         }
     }
 }

@@ -1,8 +1,8 @@
 // What drops out of the bar or grows out of the dock: the calendar, the quick panels, the tray,
 // the messages and the media player. Only one of them is open at a time, and this is the one
-// place that knows which, so all of them fold back the same way: a click on the picture, in a
-// window or on another part of the shell, Escape, the key of the hotkeys (Super), and whatever
-// Hyprland does to the windows meanwhile (another workspace, a new window, another one in front).
+// place that knows which, so all of them fold back the same way: the way of everything that stands
+// in front (Front, WayOut), the key of the hotkeys (Super), and whatever Hyprland does to the
+// windows meanwhile (another workspace, a new window, another one in front).
 pragma Singleton
 import QtQuick
 import Quickshell
@@ -16,10 +16,14 @@ Singleton {
     property string current: ""
     /// The screen it is on
     property string screen: ""
-    /// One of them is open. Opening and folding back sound like a breath (Sounds); one that takes
-    /// the place of another says nothing
     readonly property bool open: root.current !== ""
-    onOpenChanged: Sounds.play(root.open ? "open" : "close")
+
+    /// What the session panel asks when it opens: "log-out", "restart" or "shut-down" (SessionPanel)
+    property string question: ""
+    function ask(what) {
+        root.question = what
+        root.show("session", root.here())
+    }
 
     function show(name, screen) {
         root.screen = screen
@@ -27,8 +31,18 @@ Singleton {
     }
     function close() { root.current = "" }
     function toggle(name, screen) {
+        const again = root.folded === name + "@" + screen && Date.now() - root.foldedAt < 1500
+        root.folded = ""
         if (root.shows(name, screen)) root.close()
-        else root.show(name, screen)
+        else if (!again) root.show(name, screen)
+    }
+    /// What Super folded back last, and when: the hotkey that follows is the one that opened it, and
+    /// it means closing, not opening it again
+    property string folded: ""
+    property double foldedAt: 0
+    /// One of these is asked to go, unless another has taken its place meanwhile
+    function leave(names, screen) {
+        if (root.screen === screen && names.indexOf(root.current) >= 0) root.close()
     }
     function shows(name, screen) { return root.current === name && root.screen === screen }
 
@@ -38,14 +52,22 @@ Singleton {
             : Quickshell.screens.length > 0 ? Quickshell.screens[0].name : ""
     }
 
-    /// A key pressed while one is open. Escape ends here. Super is the start of a hotkey: the
-    /// popup is gone and its focus grab with it before Hyprland runs the hotkey, which then
-    /// reaches the windows as if nothing had been open.
+    /// A key pressed while one is open, in it or in the bar it hangs from. Escape goes the way of
+    /// everything (Front). Super is the start of a hotkey: the popup is gone and its focus grab
+    /// with it before Hyprland runs the hotkey, which then reaches the windows as if nothing had
+    /// been open.
     function key(event) {
-        const hotkey = event.key === Qt.Key_Meta || event.key === Qt.Key_Super_L || event.key === Qt.Key_Super_R
-        if (event.key !== Qt.Key_Escape && !hotkey) return
-        root.close()
-        event.accepted = !hotkey
+        if (event.key === Qt.Key_Escape) {
+            if (root.open) Front.back()
+            event.accepted = true
+        } else if (event.key === Qt.Key_Meta || event.key === Qt.Key_Super_L || event.key === Qt.Key_Super_R) {
+            if (!root.open) return
+            root.folded = root.current + "@" + root.screen
+            root.foldedAt = Date.now()
+            root.close()
+            // The hotkey means the window from before, not the one under the pointer
+            Front.handBack()
+        }
     }
 
     // What a hotkey without Super, a gesture or an app does: another workspace, a new window,

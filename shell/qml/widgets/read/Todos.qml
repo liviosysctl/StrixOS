@@ -2,6 +2,7 @@
 // slip can be taken back.
 pragma Singleton
 import QtQuick
+import qs
 
 Reader {
     id: root
@@ -44,6 +45,7 @@ Reader {
     function tick(key) {
         const on = !root.ticked[key]
         root.mark(key, on)
+        if (on) Sounds.play("done")
         Lab.call("item_update", { key: key, status: on ? "done" : "open" }, r => {
             if (r !== null) return
             root.mark(key, !on)
@@ -55,7 +57,7 @@ Reader {
     function add(title, done) {
         if (title.trim() === "") return
         Lab.call("item_create", { kind: "todo", title: title.trim() }, r => {
-            if (r === null) root.fail("Not saved, try again"); else root.load()
+            if (r === null) root.fail("Not saved, try again"); else { Sounds.play("add"); root.load() }
             done(r !== null)
         })
     }

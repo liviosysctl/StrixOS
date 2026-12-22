@@ -1,12 +1,11 @@
 // What an update brought (strix-update writes /var/lib/strix/news.json): a sheet over the dimmed
 // desktop the first time the shell sees a new one, in the groups of the changelog, with the summary
 // of the release when the version is new (/etc/strix/changelog.md). Search "What changed" (ipc news
-// show) brings it back. Esc, a click beside it or "Got it" closes it. What was seen is kept in
+// open) brings it back. Esc, a click beside it or "Got it" closes it. What was seen is kept in
 // ~/.local/state/strix/news-seen.
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Quickshell.Hyprland
 import Quickshell.Wayland
 import Strix
 
@@ -28,7 +27,10 @@ Scope {
         { title: "Fixed", lines: root.news.fixed || [] }
     ].filter(g => g.lines.length > 0) : []
 
-    function show() { if (root.groups.length > 0) root.open = true }
+    function show() {
+        if (root.groups.length > 0) root.open = true
+        else Pill.say("file", "Nothing to tell about the last update")
+    }
     function close() {
         root.open = false
         if (root.news && root.seen !== root.news.to) {
@@ -42,11 +44,13 @@ Scope {
         if (root.seenRead && root.news && root.news.to !== root.seen && root.groups.length > 0) arrive.restart()
     }
 
-    Timer { id: arrive; interval: 2500; onTriggered: root.show() }
+    // By itself it comes once an update is through, and sounds like something that is done
+    Timer { id: arrive; interval: 2500; onTriggered: { Sounds.play("done"); root.show() } }
 
     IpcHandler {
         target: "news"
-        function show(): void { root.show() }
+        // Not "show": qs takes that word of a call for a command of its own and prints its help
+        function open(): void { root.show() }
         function isOpen(): bool { return root.open }
     }
 
@@ -88,18 +92,12 @@ Scope {
 
     Presence { id: presence; open: root.open }
 
-    HyprlandFocusGrab {
-        windows: [overlay]
-        active: root.open
-        onCleared: root.close()
-    }
-
     PanelWindow {
         id: overlay
         visible: presence.present
         WlrLayershell.namespace: "strix-news"
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+        WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         exclusionMode: ExclusionMode.Ignore
         anchors { top: true; bottom: true; left: true; right: true }
         color: Theme.alpha(Theme.scrim, Theme.scrim.a * presence.shown)
@@ -220,13 +218,20 @@ Scope {
                                 Quickshell.execDetached(["xdg-open", "https://github.com/liviosysctl/StrixOS/blob/main/CHANGELOG.md"])
                             }
                         }
-                        Button { variant: "primary"; text: "Got it"; onClicked: root.close() }
+                        Button { id: got; variant: "primary"; text: "Got it"; onClicked: root.close() }
                     }
                 }
             }
         }
 
-        Shortcut { sequence: "Escape"; enabled: root.open; onActivated: root.close() }
-        Shortcut { sequence: "Return"; enabled: root.open; onActivated: root.close() }
+        WayOut {
+            name: "news"
+            names: root.groups.length > 0 ? ["news"] : []
+            open: root.open
+            windows: [overlay]
+            first: got
+            onAsked: root.show()
+            onDismissed: root.close()
+        }
     }
 }

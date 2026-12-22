@@ -97,7 +97,7 @@ SettingsPage {
             iconName: "scroll-text"
             title: "What the last update brought"
             link: true
-            onPressed: Quickshell.execDetached(["qs", "-c", "strix", "ipc", "call", "news", "show"])
+            onPressed: Quickshell.execDetached(["qs", "-c", "strix", "ipc", "call", "news", "open"])
         }
     }
 

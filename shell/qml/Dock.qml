@@ -11,7 +11,6 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Quickshell.Hyprland
 import Quickshell.Services.Mpris
 import Quickshell.Wayland
 import Strix
@@ -116,12 +115,6 @@ Scope {
                 }
             }
 
-            HyprlandFocusGrab {
-                windows: [win]
-                active: win.open
-                onCleared: if (win.open) Popups.close()
-            }
-
             Presence { id: presence; open: win.open; duration: Theme.durSlow }
 
             // The strip the pointer has to reach: the tab at rest, the whole dock and the gap up to
@@ -143,26 +136,29 @@ Scope {
                     out: win.out
 
                     // Capture
-                    Tool { iconName: "crop"; onClicked: root.run(["strix-capture", "region"]) }
-                    Tool { iconName: "pencil"; onClicked: root.run(["strix-capture", "annotate"]) }
-                    Tool { iconName: "type"; onClicked: root.run(["strix-capture", "text"]) }
+                    Tool { iconName: "crop"; name: "Region screenshot"; onClicked: root.run(["strix-capture", "region"]) }
+                    Tool { iconName: "pencil"; name: "Annotated screenshot"; onClicked: root.run(["strix-capture", "annotate"]) }
+                    Tool { iconName: "type"; name: "Text from the screen"; onClicked: root.run(["strix-capture", "text"]) }
                     Tool {
                         iconName: "video"
+                        name: root.bar.recording ? "Stop the recording" : "Record a region"
                         on: root.bar.recording
                         onClicked: root.run(["strix-capture", root.bar.recording ? "stop" : "record"])
                     }
-                    Tool { iconName: "pipette"; onClicked: root.run(["strix-capture", "colour"]) }
+                    Tool { iconName: "pipette"; name: "Colour picker"; onClicked: root.run(["strix-capture", "colour"]) }
                     Separator {}
                     // The surfaces of the shell that have only a key
-                    Tool { iconName: "clipboard"; onClicked: root.run(["qs", "-c", "strix", "ipc", "call", "clipboard", "toggle"]) }
-                    Tool { iconName: "palette"; onClicked: root.run(["qs", "-c", "strix", "ipc", "call", "theme", "picker"]) }
+                    Tool { iconName: "clipboard"; name: "Clipboard history"; onClicked: root.run(["qs", "-c", "strix", "ipc", "call", "clipboard", "toggle"]) }
+                    Tool { iconName: "palette"; name: "Theme picker"; onClicked: root.run(["qs", "-c", "strix", "ipc", "call", "theme", "picker"]) }
                     Separator {}
                     // Switches
                     Tool {
                         iconName: "moon"
+                        name: "Night light"
                         on: root.night
                         onClicked: {
                             root.night = !root.night
+                            Sounds.switched(root.night)
                             Quickshell.execDetached(["strix-nightlight", root.night ? "on" : "off"])
                         }
                     }
@@ -171,6 +167,7 @@ Scope {
                     Tool {
                         visible: !!root.player
                         iconName: root.player && root.player.isPlaying ? "pause" : "play"
+                        name: root.player && root.player.isPlaying ? "Pause" : "Play"
                         enabled: !!root.player && root.player.canTogglePlaying
                         onClicked: root.player.togglePlaying()
                     }
@@ -203,7 +200,10 @@ Scope {
             }
 
             component Tool: Chip {
+                id: tool
+                property string name
                 plate: false
+                Hint { of: tool; text: tool.name; side: Edges.Top }
             }
 
             component Separator: Item {
@@ -244,6 +244,30 @@ Scope {
                 // The keys go to Popups from the dock and from the player, whichever was clicked
                 focus: true
                 Keys.onPressed: event => Popups.key(event)
+                /// The button that plays and pauses: Space and Enter are for it when the player opens,
+                /// not for the tools of the dock beside it. The player of StrixUI does not name it
+                property Item play: null
+                Component.onCompleted: play = find(mediaPanel)
+                function find(item) {
+                    if (item.iconName === "play" || item.iconName === "pause") return item
+                    for (const child of item.children) {
+                        const found = find(child)
+                        if (found) return found
+                    }
+                    return null
+                }
+
+                WayOut {
+                    name: "media"
+                    names: root.player ? ["media"] : []
+                    open: win.open
+                    windows: [win]
+                    first: panelBox.play || panelBox
+                    arrows: true
+                    here: win.modelData.name === Popups.here()
+                    onAsked: Popups.show("media", win.modelData.name)
+                    onDismissed: Popups.leave(["media"], win.modelData.name)
+                }
 
                 // The sound as bars, standing on the player like hatching on a plate
                 Visualizer {

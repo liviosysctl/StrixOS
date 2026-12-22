@@ -26,7 +26,7 @@ PanelWindow {
 
     WlrLayershell.namespace: "strix-rail"
     // A panel that hangs from the rail takes typing, as one from the bar does (Bar.qml)
-    WlrLayershell.keyboardFocus: rail.dropHere !== "" ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: Popups.open && Popups.screen === rail.screenName ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     anchors { top: true; bottom: true; left: true }
     implicitWidth: Look.rail
     exclusiveZone: Math.round(Look.left)
@@ -40,6 +40,9 @@ PanelWindow {
         const item = ({ calendar: time, update: update, wifi: wifi, bluetooth: bluetooth, phone: phone, sound: sound, power: power, session: session })[name] || session
         return item.mapToItem(null, 0, 0).y
     }
+
+    // Between the pieces is the desktop, as on the bar: a click there folds back what is open
+    MouseArea { anchors.fill: parent; onPressed: Popups.close() }
 
     Component.onCompleted: hub.railCame(screenName, rail)
     Component.onDestruction: hub.railLeft(screenName)
@@ -68,6 +71,8 @@ PanelWindow {
         id: key
         property string iconName
         property string figure
+        /// What it is called, beside it when the pointer rests on it
+        property string name
         /// What it stands for is on, and there is nothing to report
         property bool on: false
         property bool faint: false
@@ -77,6 +82,7 @@ PanelWindow {
         lit: Theme.surfaceRaised
         openFill: Theme.accentSoft
         rule: Theme.border
+        Hint { of: key; text: key.name; side: Edges.Right }
 
         Column {
             spacing: 1
@@ -119,6 +125,7 @@ PanelWindow {
                 }
                 Key {
                     iconName: "search"
+                    name: "Search"
                     onClicked: { Popups.close(); Quickshell.execDetached(["qs", "-c", "strix", "ipc", "call", "search", "toggle"]) }
                 }
             }
@@ -206,6 +213,7 @@ PanelWindow {
                 Key {
                     visible: hub.recording
                     iconName: "video"
+                    name: "Stop the recording"
                     on: true
                     figure: Math.floor(hub.recordingSeconds / 60) + ":" + ("0" + hub.recordingSeconds % 60).slice(-2)
                     onClicked: { Popups.close(); Quickshell.execDetached(["strix-capture", "stop"]) }
@@ -214,6 +222,7 @@ PanelWindow {
                     id: update
                     visible: hub.updateReady
                     iconName: "download"
+                    name: "A newer version is ready"
                     on: true
                     open: rail.dropHere === "update"
                     onClicked: Popups.toggle("update", rail.screenName)
@@ -224,7 +233,8 @@ PanelWindow {
                 turn: 2
                 Key {
                     id: wifi
-                    iconName: "wifi"
+                    iconName: hub.networkIcon
+                    name: "Network"
                     faint: hub.network === "Offline"
                     open: rail.dropHere === "wifi"
                     onClicked: Popups.toggle("wifi", rail.screenName)
@@ -233,6 +243,7 @@ PanelWindow {
                     id: bluetooth
                     visible: hub.adapter !== null
                     iconName: "bluetooth"
+                    name: "Bluetooth"
                     figure: hub.btConnected > 0 ? String(hub.btConnected) : ""
                     faint: !(hub.adapter && hub.adapter.enabled)
                     open: rail.dropHere === "bluetooth"
@@ -242,6 +253,7 @@ PanelWindow {
                     id: phone
                     visible: PhoneLink.devices.length > 0
                     iconName: "smartphone"
+                    name: "Phone"
                     figure: PhoneLink.phone && PhoneLink.phone.battery !== null && PhoneLink.phone.battery !== undefined
                         ? String(PhoneLink.phone.battery) : ""
                     faint: PhoneLink.phone === null
@@ -250,7 +262,8 @@ PanelWindow {
                 }
                 Key {
                     id: sound
-                    iconName: hub.muted ? "volume-x" : "volume-2"
+                    iconName: hub.volumeIcon
+                    name: "Sound"
                     faint: hub.muted
                     open: rail.dropHere === "sound"
                     onClicked: Popups.toggle("sound", rail.screenName)
@@ -265,6 +278,7 @@ PanelWindow {
                     id: power
                     visible: hub.hasBattery
                     iconName: hub.charging ? "battery-charging" : "battery-medium"
+                    name: "Power"
                     figure: String(Math.round(hub.charge * 100))
                     open: rail.dropHere === "power"
                     onClicked: Popups.toggle("power", rail.screenName)
@@ -278,6 +292,7 @@ PanelWindow {
                     turn: 1
                     Key {
                         iconName: "bell"
+                        name: "Notifications"
                         figure: Notifs.count > 0 ? String(Notifs.count) : ""
                         open: Popups.shows("notifications", rail.screenName)
                         onClicked: Popups.toggle("notifications", rail.screenName)
@@ -288,6 +303,7 @@ PanelWindow {
                     Key {
                         id: session
                         iconName: "power"
+                        name: "Log out or shut down"
                         open: rail.dropHere === "session"
                         onClicked: Popups.toggle("session", rail.screenName)
                     }

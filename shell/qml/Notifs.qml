@@ -22,11 +22,16 @@ Singleton {
     property var history: []
     readonly property var earlier: history.filter(h => !list.some(n => n.id === h.id))
 
-    /// The sound of a message (Sounds): a capture and the timer of the desktop (DeskBoard) have
-    /// their own; what is critical sounds twice, a battery almost empty (BatteryWatch) and a
-    /// version that did not start (SystemWatch) among them
+    /// The sound of a message (Sounds): what Capture did (packages/desk, capture.rs says it in
+    /// these words) and the timer of the desktop (DeskBoard) have their own; what is critical
+    /// sounds twice, a battery almost empty (BatteryWatch) and a version that did not start
+    /// (SystemWatch) among them
     function sound(n) {
-        if (n.appName === "Capture") return "capture"
+        if (n.appName === "Capture") {
+            if (n.summary === "Recording") return "record"
+            if (n.summary === "Recording stopped") return "recorded"
+            return n.summary === "Screenshot" ? "capture" : n.summary === "No text found" ? "error" : "copy"
+        }
         if (n.appName === "Timer") return "timer"
         return n.urgency === NotificationUrgency.Critical ? "urgent" : "notify"
     }
@@ -51,10 +56,19 @@ Singleton {
     IpcHandler {
         target: "notifications"
         function toggle(): void { Popups.toggle("notifications", Popups.here()) }
-        function quiet(): void { root.quiet = !root.quiet }
-        function clear(): void {
-            for (const n of root.list.slice()) n.dismiss()
-            root.history = []
+        function quiet(): void {
+            root.quiet = !root.quiet
+            Sounds.switched(root.quiet)
+            Pill.say("bell", root.quiet ? "Do not disturb is on" : "Do not disturb is off")
         }
+        function clear(): void { root.clear() }
+    }
+    /// Sends all of them away and forgets the earlier ones. Gives back what brings the list back:
+    /// they stand under "Earlier" then, without their buttons
+    function clear() {
+        const before = root.history
+        for (const n of root.list.slice()) n.dismiss()
+        root.history = []
+        return () => root.history = root.history.concat(before).slice(0, 40)
     }
 }

@@ -1,6 +1,7 @@
 // Which widget stands on which cells of a board, as plain data: it takes the layout over, finds free
 // room, moves, swaps, adds and takes off, and tells every change with changed(layout).
 import QtQuick
+import qs
 import qs.widgets
 
 QtObject {
@@ -132,6 +133,7 @@ QtObject {
         while (indexOf(id) >= 0 || waiting.some(e => e.id === id)) id = type + "-" + n++
         cells.append({ wid: id, type: type, col: spot[0], row: spot[1], w: w, h: h })
         tell()
+        Sounds.play("add")
         return id
     }
     function drop(id) {

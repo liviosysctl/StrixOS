@@ -35,6 +35,9 @@ QuickPanel {
         onToggled: { Sounds.switched(checked); root.adapter.enabled = checked }
     }
 
+    // The search ends before the panel folds back
+    StepBack { when: root.active && root.searching; onTaken: root.adapter.discovering = false }
+
     QuickHint {
         visible: !root.on || (root.devices.length === 0 && !root.searching)
         text: root.adapter === null ? "No Bluetooth on this machine"

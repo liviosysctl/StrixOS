@@ -4,7 +4,6 @@
 // ipc: switcher next, switcher previous.
 import QtQuick
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Widgets
@@ -61,12 +60,6 @@ Scope {
 
     Presence { id: presence; open: root.open; duration: Theme.durFast }
 
-    HyprlandFocusGrab {
-        windows: [win]
-        active: root.open
-        onCleared: root.open = false
-    }
-
     PanelWindow {
         id: win
 
@@ -106,9 +99,18 @@ Scope {
                 if (event.key === Qt.Key_Tab || event.key === Qt.Key_Down || event.key === Qt.Key_Right) root.step(1)
                 else if (event.key === Qt.Key_Backtab || event.key === Qt.Key_Up || event.key === Qt.Key_Left) root.step(-1)
                 else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) root.go()
-                else if (event.key === Qt.Key_Escape) root.open = false
                 else return
                 event.accepted = true
+            }
+
+            WayOut {
+                name: "switcher"
+                quiet: true
+                open: root.open
+                windows: [win]
+                first: cards
+                onAsked: root.step(1)
+                onDismissed: root.open = false
             }
 
             Column {
