@@ -48,7 +48,7 @@ Column {
         const does = key.kind === "keys" ? "Presses " + key.value
             : key.kind === "run" ? "Starts " + program
             : "Acts on the window or the desk"
-        return where + " · " + does
+        return where + ": " + does.charAt(0).toLowerCase() + does.slice(1)
     }
 
     Connections {

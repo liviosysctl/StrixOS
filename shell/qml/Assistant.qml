@@ -454,11 +454,13 @@ Scope {
                                     model: turn.modelData.actions || []
                                     Label {
                                         required property string modelData
-                                        width: turn.width
+                                        // Under the words of the answer
+                                        x: Theme.space3
+                                        width: turn.width - x
                                         wrapMode: Text.WordWrap
                                         textStyle: "caption"
                                         color: Theme.textFaint
-                                        text: "· " + modelData
+                                        text: modelData
                                     }
                                 }
                                 Approval {
@@ -609,10 +611,10 @@ Scope {
                                     color: Theme.textMuted
                                     text: note.modelData.body
                                 }
-                                Label {
-                                    textStyle: "caption"
-                                    color: Theme.textFaint
-                                    text: note.modelData.key + " · " + root.when(note.modelData.updated_at)
+                                Row {
+                                    spacing: Theme.space3
+                                    Label { textStyle: "caption"; color: Theme.textFaint; text: root.when(note.modelData.updated_at) }
+                                    Label { textStyle: "caption"; color: Theme.textFaint; text: note.modelData.key }
                                 }
                             }
                         }
@@ -661,10 +663,14 @@ Scope {
                                 x: face.width + Theme.space3
                                 width: parent.width - x
                                 spacing: Theme.space1
-                                Label {
-                                    textStyle: "caption"
-                                    color: message.modelData.channel === "anger" || message.modelData.channel === "turrets" ? Theme.error : Theme.textMuted
-                                    text: (root.names[message.modelData.channel] || message.modelData.channel) + " · " + root.when(message.modelData.created_at)
+                                Row {
+                                    spacing: Theme.space3
+                                    Label {
+                                        textStyle: "caption"
+                                        color: message.modelData.channel === "anger" || message.modelData.channel === "turrets" ? Theme.error : Theme.textMuted
+                                        text: root.names[message.modelData.channel] || message.modelData.channel
+                                    }
+                                    Label { textStyle: "caption"; color: Theme.textFaint; text: root.when(message.modelData.created_at) }
                                 }
                                 Label {
                                     width: parent.width
