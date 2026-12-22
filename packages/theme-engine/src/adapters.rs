@@ -149,7 +149,8 @@ pub fn mpv(theme: &Theme, variant: &Variant) -> String {
 }
 
 /// lazygit.yml: the colors of lazygit, read after its settings. The frame of the active pane and
-/// the search stand in the accent, the chosen line on the raised surface.
+/// the search stand in the accent, the other frames in the stronger of the two line colors (the
+/// weaker one is lost on the ground of the terminal), the chosen line on the raised surface.
 pub fn lazygit(theme: &Theme, variant: &Variant) -> String {
     let accent_text = extra_or(variant, "accent-text", "accent").hex();
     let row = |name: &str, color: Rgb, bold: bool| {
@@ -166,7 +167,11 @@ pub fn lazygit(theme: &Theme, variant: &Variant) -> String {
     out.push_str(&format!(
         "    searchingActiveBorderColor: [\"{accent_text}\", bold]\n"
     ));
-    out.push_str(&row("inactiveBorderColor", variant.color("border"), false));
+    out.push_str(&row(
+        "inactiveBorderColor",
+        extra_or(variant, "border-strong", "border"),
+        false,
+    ));
     out.push_str(&row("optionsTextColor", variant.color("text-muted"), false));
     out.push_str(&row(
         "selectedLineBgColor",
@@ -884,6 +889,8 @@ mod tests {
             lazygit.contains("gui:\n  theme:\n    activeBorderColor: [\"#"),
             "{lazygit}"
         );
+        let frame = extra_or(variant, "border-strong", "border").hex();
+        assert!(lazygit.contains(&format!("    inactiveBorderColor: [\"{frame}\"]\n")));
         assert!(lazygit.contains("    cherryPickedCommitBgColor: [\"#c8102e\"]\n"));
     }
 
