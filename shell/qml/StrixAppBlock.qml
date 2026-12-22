@@ -15,6 +15,8 @@ Item {
     property string path
     /// The first block has nothing over it
     property bool first: false
+    /// How large its words are
+    property int size: 14
     signal followed(string link)
 
     readonly property real gap: first ? 0 : block.type === "heading" ? [0, Theme.space6, Theme.space6, Theme.space5, Theme.space4, Theme.space4, Theme.space4][block.level]
@@ -35,7 +37,7 @@ Item {
         color: Theme.text
         selectionColor: Theme.accentSoft
         selectedTextColor: Theme.text
-        font { family: Theme.sans; pixelSize: 14 }
+        font { family: Theme.sans; pixelSize: root.size }
         onLinkActivated: link => root.followed(link)
         HoverHandler { cursorShape: words.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.IBeamCursor }
     }

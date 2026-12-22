@@ -12,6 +12,8 @@ Item {
 
     property var app
     property bool shown: false
+    /// What Page Up and Page Down turn
+    readonly property Item scroller: sheet
     readonly property var store: app ? app.store : null
     /// It is seen and knows where to ask
     readonly property bool live: shown && store !== null
@@ -93,6 +95,8 @@ Item {
         inset: Theme.space2
         SearchField { id: finder; x: tree.inset; y: tree.inset; width: parent.width - 2 * x; placeholderText: "Find a page"; onAccepted: { const hit = root.rows.find(r => r.path !== ""); if (hit) { root.app.read(hit.repo, hit.path, ""); text = "" } } }
         ListView {
+            // The arrows go from row to row by the window (StrixAppWindow)
+            keyNavigationEnabled: false
             anchors { left: parent.left; right: parent.right; top: finder.bottom; bottom: parent.bottom; margins: tree.inset }
             clip: true
             boundsBehavior: Flickable.StopAtBounds
@@ -106,7 +110,9 @@ Item {
                 height: modelData.top ? Theme.control + Theme.space1 : 27
                 Rectangle { anchors.fill: parent; radius: Theme.radiusSm; color: row.here ? Theme.surfaceRaised : over.hovered ? Theme.alpha(Theme.surfaceRaised, 0.6) : "transparent" }
                 HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: { if (row.modelData.path !== "") root.app.read(row.modelData.repo, row.modelData.path, ""); if (row.modelData.folder !== "" && !(row.modelData.path !== "" && row.modelData.open && !row.here)) root.toggle(row.modelData.folder) } }
+                TapHandler { onTapped: { row.pick(); sheet.forceActiveFocus() } }
+                StrixAppFocus { name: row.modelData.name; radius: Theme.radiusSm; onPressed: row.pick() }
+                function pick() { if (row.modelData.path !== "") root.app.read(row.modelData.repo, row.modelData.path, ""); if (row.modelData.folder !== "" && !(row.modelData.path !== "" && row.modelData.open && !row.here)) root.toggle(row.modelData.folder) }
                 Icon {
                     id: fold
                     visible: row.modelData.folder !== ""
@@ -170,8 +176,17 @@ Item {
         }
         ListView {
             id: sheet
-            /// Lines stay short enough to read; a table may take what is there
-            readonly property real measure: 780
+            /// Lines stay short enough to read, about 80 letters; code has more room, a table takes
+            /// what is there. All of it begins at the same edge
+            readonly property real measure: 560
+            readonly property real edge: Math.max(0, Math.round((room - 860) / 2))
+            // The arrows move the page while it has the focus
+            activeFocusOnTab: true
+            keyNavigationEnabled: false
+            function move(by) { contentY = Math.max(originY, Math.min(Math.max(originY, originY + contentHeight - height), contentY + by)) }
+            Keys.onDownPressed: move(64)
+            Keys.onUpPressed: move(-64)
+            Keys.onSpacePressed: move(height * 0.9)
             readonly property bool guided: root.roomy && root.outline.length > 2
             readonly property real room: paper.width - 2 * Theme.space5 - (guided ? guide.width + Theme.space5 : 0)
             visible: root.page !== null
@@ -187,8 +202,9 @@ Item {
             delegate: StrixAppBlock {
                 required property var modelData
                 required property int index
-                x: Math.max(0, (sheet.room - Math.max(sheet.measure, width)) / 2)
-                width: Math.min(sheet.room, modelData.type === "table" ? 1080 : sheet.measure)
+                x: sheet.edge
+                width: Math.min(sheet.room - sheet.edge, ({ table: 1080, code: 860, image: 860 })[modelData.type] || sheet.measure)
+                size: 15
                 height: implicitHeight
                 block: modelData
                 first: index === 0
@@ -200,6 +216,8 @@ Item {
             readonly property int at: { contentY; const i = indexAt(10, contentY + 80); return i < 0 ? 0 : i }
         }
         ListView {
+            // The arrows go from row to row by the window (StrixAppWindow)
+            keyNavigationEnabled: false
             id: guide
             visible: sheet.guided && root.page !== null
             anchors { right: parent.right; rightMargin: Theme.space4; top: bar.bottom; bottom: parent.bottom; topMargin: Theme.space5; bottomMargin: Theme.space5 }
@@ -217,6 +235,7 @@ Item {
                 height: words.implicitHeight + 8
                 HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: sheet.positionViewAtIndex(mark.modelData.index, ListView.Beginning) }
+                StrixAppFocus { name: words.text; radius: Theme.radiusSm; onPressed: sheet.positionViewAtIndex(mark.modelData.index, ListView.Beginning) }
                 Rectangle { width: Theme.lineBold; height: parent.height; color: guide.current === mark.index ? Theme.accent : Theme.border; Behavior on color { ColorAnimation { duration: Theme.durFast } } }
                 Label {
                     id: words

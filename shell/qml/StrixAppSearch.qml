@@ -99,6 +99,8 @@ Item {
             onAccepted: root.open(root.hits[root.at])
             Keys.onUpPressed: root.step(-1)
             Keys.onDownPressed: root.step(1)
+            Keys.onTabPressed: root.step(1)
+            Keys.onBacktabPressed: root.step(-1)
             Keys.onEscapePressed: root.hide()
         }
         ListView {

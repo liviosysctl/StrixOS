@@ -8,8 +8,13 @@ Item {
 
     property var app
     property bool shown: false
+    /// What Page Up and Page Down turn
+    readonly property Item scroller: flick
     readonly property var store: app ? app.store : null
     readonly property bool wide: width >= 860
+    /// Three columns: the staff has its own
+    readonly property bool wider: width >= 1140
+    readonly property real part: (flick.width - 2 * Theme.space3) / 3
 
     readonly property var due: !store ? [] : store.todos.filter(t => t.due && store.away(t.due) <= 0).sort((a, b) => new Date(a.due) - new Date(b.due))
     readonly property var next: !store ? [] : store.todos.filter(t => t.due && store.away(t.due) > 0 && store.away(t.due) <= 7).sort((a, b) => new Date(a.due) - new Date(b.due))
@@ -61,13 +66,13 @@ Item {
     Flickable {
         id: flick
         anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: parent.bottom; topMargin: Theme.space4 }
-        contentHeight: Math.max(first.height, root.wide ? second.height : first.height + second.height + Theme.space3)
+        contentHeight: Math.max(first.height, third.height, root.wide ? second.height : first.height + second.height + Theme.space3)
         clip: true
         boundsBehavior: Flickable.StopAtBounds
 
         Column {
             id: first
-            width: root.wide ? (flick.width - Theme.space3) * 0.52 : flick.width
+            width: root.wider ? root.part : root.wide ? (flick.width - Theme.space3) * 0.52 : flick.width
             spacing: Theme.space3
             Block {
                 title: "Appointments"
@@ -75,6 +80,7 @@ Item {
                 Label { visible: root.days.length > 0 && root.days[0].events.length === 0; color: Theme.textMuted; text: "Nothing is planned today." }
             }
             Block {
+                parent: root.wider ? third : first
                 title: "Staff"
                 note: root.store && root.store.unread.length > 0 ? root.store.unread.length + " not read" : ""
                 Label { visible: !!root.store && root.store.unread.length === 0; color: Theme.textMuted; text: "Nothing new from the staff." }
@@ -88,7 +94,7 @@ Item {
             id: second
             x: root.wide ? first.width + Theme.space3 : 0
             y: root.wide ? 0 : first.height + Theme.space3
-            width: root.wide ? flick.width - x : flick.width
+            width: root.wider ? root.part : root.wide ? flick.width - x : flick.width
             spacing: Theme.space3
             Block {
                 title: "To do"
@@ -117,6 +123,8 @@ Item {
                 }
             }
         }
+        // Last, so that the keys come to it last too
+        Column { id: third; x: 2 * (root.part + Theme.space3); width: root.part; spacing: Theme.space3 }
     }
     function title(path) { return path.split("/").slice(-2).join(" / ").replace(/\.md$/, "").replace(/-/g, " ") }
 }
