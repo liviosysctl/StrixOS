@@ -331,8 +331,30 @@ fn set(places: &Places, name: &str, app: &str) -> Result<(), String> {
         return Err(format!("no app {app} is installed"));
     }
     let file = config_home().join("mimeapps.list");
+    as_file(&file)?;
     let text = fs::read_to_string(&file).unwrap_or_default();
     write(&file, &with_default(&text, mimes, app))
+}
+
+/// Up to Strix 0.12 the watcher of the history made an empty folder where this file belongs. Nothing
+/// could be chosen then, and what `xdg-mime` wanted to save landed inside as mimeapps.list.new. The
+/// folder becomes the file it should have been; one that holds anything else is put aside.
+pub fn as_file(file: &Path) -> Result<(), String> {
+    if !file.is_dir() {
+        return Ok(());
+    }
+    let failed = |e| format!("cannot repair {}: {e}", file.display());
+    let inside = file.join("mimeapps.list.new");
+    let text = fs::read_to_string(&inside).unwrap_or_default();
+    let aside = file.with_extension("list.folder");
+    fs::rename(file, &aside).map_err(failed)?;
+    if !text.is_empty() {
+        write(file, &text)?;
+    }
+    let _ = fs::remove_file(aside.join("mimeapps.list.new"));
+    // Only an empty folder goes
+    let _ = fs::remove_dir(&aside);
+    Ok(())
 }
 
 fn write(file: &Path, text: &str) -> Result<(), String> {
@@ -396,6 +418,41 @@ mod tests {
     fn the_defaults_of_a_list() {
         let text = "[Added Associations]\ntext/plain=a.desktop;\n[Default Applications]\ntext/plain=b.desktop;c.desktop;\n";
         assert_eq!(defaults_in(text)["text/plain"], ["b.desktop", "c.desktop"]);
+    }
+
+    #[test]
+    fn a_folder_in_the_place_of_the_list_becomes_the_list() {
+        let dir = std::env::temp_dir().join(format!("desk-defaults-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let file = dir.join("mimeapps.list");
+        let aside = dir.join("mimeapps.list.folder");
+        // Empty: it goes, and nothing stands in its place
+        fs::create_dir_all(&file).unwrap();
+        as_file(&file).unwrap();
+        assert!(!file.exists() && !aside.exists());
+        // With what xdg-mime left inside
+        fs::create_dir_all(&file).unwrap();
+        fs::write(
+            file.join("mimeapps.list.new"),
+            "[Default Applications]\nx/y=z.desktop\n",
+        )
+        .unwrap();
+        as_file(&file).unwrap();
+        assert_eq!(
+            defaults_in(&fs::read_to_string(&file).unwrap())["x/y"],
+            ["z.desktop"]
+        );
+        assert!(!aside.exists());
+        // A list stays as it is
+        as_file(&file).unwrap();
+        assert!(file.is_file());
+        // Something of the person's inside is kept
+        fs::remove_file(&file).unwrap();
+        fs::create_dir_all(&file).unwrap();
+        fs::write(file.join("own"), "x").unwrap();
+        as_file(&file).unwrap();
+        assert!(!file.exists() && aside.join("own").is_file());
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

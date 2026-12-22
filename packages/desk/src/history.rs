@@ -180,6 +180,9 @@ fn record(store: &Store, at: u64) -> Result<(), String> {
     if at > 0 {
         std::thread::sleep(Duration::from_millis(400));
     }
+    if let Err(e) = crate::defaults::as_file(&store.path("mimeapps.list")) {
+        eprintln!("{e}");
+    }
     let first_time = !store.dir.join("current").exists();
     let mut log = store.log();
     let undoing = fs::read_to_string(store.dir.join("undoing"))
