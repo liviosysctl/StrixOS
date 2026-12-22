@@ -146,9 +146,12 @@ FocusScope {
         if (!item) return
         for (const k in first) if (!(k in props)) { item[k] = first[k]; delete first[k] }
         for (const k in props) {
-            if (!(k in item)) continue
+            // One of the shell's own takes its options and nothing else; the file is written by hand too
+            if (!(k in item) || !extra.source && !Kinds.takes(slot.type, k)) continue
             if (!(k in first)) first[k] = item[k]
-            if (JSON.stringify(item[k]) !== JSON.stringify(props[k])) item[k] = props[k]
+            if (JSON.stringify(item[k]) === JSON.stringify(props[k])) continue
+            // One that does not fit leaves the others alone
+            try { item[k] = props[k] } catch (e) { console.info("widgets.json:", slot.type, "takes no", k); delete first[k] }
         }
     }
     onExtraChanged: apply()

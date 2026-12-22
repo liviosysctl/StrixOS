@@ -71,7 +71,7 @@ Singleton {
         { id: "todos", name: "To-dos", group: "day", icon: "list-todo", file: "TodosWidget.qml", sizes: ["tall", "small", "wide", "large"],
             text: "The to-dos of the Strix app, to tick off here.", words: "tasks list planner" },
         { id: "note", name: "Note", group: "day", icon: "sticky-note", file: "NoteWidget.qml", sizes: ["small", "wide", "tall", "large"],
-            text: "A few lines you want to keep in sight.", words: "text memo sticky write" },
+            text: "A few lines you want to keep in sight.", words: "text memo sticky write", keeps: ["text"] },
         // ------------------------------------------------------------ music and sound
         { id: "playing", name: "Now playing", group: "music", icon: "disc-3", file: "PlayingWidget.qml", sizes: ["wide", "small", "tall", "large"], max: [5, 6],
             text: "The cover and the track, with its buttons.", words: "music player media song album spotify" },
@@ -123,6 +123,8 @@ Singleton {
     function url(kind) { return Qt.resolvedUrl(kind.file) }
     function least(kind) { return kind && kind.min ? kind.min : [2, 2] }
     function most(kind) { return kind && kind.max ? kind.max : [6, 6] }
+    /// It has this option, or keeps this by itself
+    function takes(type, key) { const k = byId[type]; return !!k && ((k.options || []).some(o => o.key === key) || (k.keeps || []).includes(key)) }
     function has(type) { const k = byId[type]; return !!k && !!k.options && k.options.length > 0 }
 
     /// The kinds of a group ("" for all) that the words find
