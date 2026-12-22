@@ -15,6 +15,8 @@ Item {
     property string text
     /// The key that does the same, as the cheat sheet writes it
     property string keys
+    /// Under it, fainter: what else it does ("Right click: warmth and hours")
+    property string more
     /// The side of the button it stands on: Edges.Bottom, Top, Left or Right
     property int side: Edges.Bottom
 
@@ -48,8 +50,8 @@ Item {
             Rectangle {
                 id: plate
                 anchors.centerIn: parent
-                width: row.implicitWidth + 2 * Theme.space2
-                height: Math.max(Theme.space5, row.implicitHeight + Theme.space1)
+                width: column.implicitWidth + 2 * Theme.space2
+                height: Math.max(Theme.space5, column.implicitHeight + Theme.space1 + (root.more !== "" ? Theme.space1 : 0))
                 radius: Theme.radiusMd
                 color: Theme.surfaceRaised
                 border { width: Theme.lineHair; color: Theme.borderStrong }
@@ -58,12 +60,16 @@ Item {
                 Component.onCompleted: opacity = 1
                 Behavior on opacity { NumberAnimation { duration: Theme.durFast; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 
-                Row {
-                    id: row
+                Column {
+                    id: column
                     anchors.centerIn: parent
-                    spacing: Theme.space2
-                    Label { anchors.verticalCenter: parent.verticalCenter; textStyle: "caption"; color: Theme.text; text: root.text }
-                    Label { visible: text !== ""; anchors.verticalCenter: parent.verticalCenter; textStyle: "caption"; color: Theme.textFaint; text: root.keys }
+                    Row {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        spacing: Theme.space2
+                        Label { anchors.verticalCenter: parent.verticalCenter; textStyle: "caption"; color: Theme.text; text: root.text }
+                        Label { visible: text !== ""; anchors.verticalCenter: parent.verticalCenter; textStyle: "caption"; color: Theme.textFaint; text: root.keys }
+                    }
+                    Label { visible: text !== ""; anchors.horizontalCenter: parent.horizontalCenter; horizontalAlignment: Text.AlignHCenter; textStyle: "caption"; color: Theme.textFaint; text: root.more }
                 }
             }
         }

@@ -1,13 +1,14 @@
 // The dock (EdgeDock in StrixUI): part of the bottom edge, for what the bar does not have. At rest
 // a thin tab with a short line in the accent; when the pointer reaches it, it rises, and sinks
 // back a moment after the pointer left.
-// Tools, one click instead of a key: a screenshot of a region, one to draw on, the text of a
-// region, a recording of a region (red while one runs, a click stops it), the colour picker; the clipboard history and the theme picker;
-// the night light, in the accent while it is on.
+// Its tools (DockTool) do their thing at a click, instead of a key: a screenshot of a region, one to
+// draw on, the text of a region, a recording of a region (in the accent while one runs, a click stops
+// it), the colour picker; the clipboard history and the theme picker; the night light, in the accent
+// while it is on. A right click opens the panel of a tool (DockPanel) or does its second thing.
 // Then what is playing, the only place for it: play or pause, and the title, which opens the
-// media player above it, with the sound as bars on top (Spectrum). The player is one of Popups, which folds it back, and while it is
-// open the dock stays out.
-// ipc: dock open media, dock close.
+// media player above it, with the sound as bars on top (Spectrum).
+// The panels are among the Popups, one at a time, and while one is open the dock stays out.
+// ipc: dock open NAME, dock close, dock isOpen.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -21,8 +22,9 @@ Scope {
     /// The top bar: it knows whether a recording runs
     required property var bar
 
-    /// The media player is open
-    readonly property bool open: Popups.current === "media"
+    /// The panels its tools have (DockPanel), on every screen, and whether one of them is open
+    property var panels: []
+    readonly property bool open: root.panels.some(p => p.available && p.name === Popups.current)
 
     function close() { if (root.open) Popups.close() }
 
@@ -32,11 +34,14 @@ Scope {
         Quickshell.execDetached(command)
     }
 
+    function theme(call) { root.run(["qs", "-c", "strix", "ipc", "call", "theme", call]) }
+    // A plate is revealed before the wheel asks for the one after it
+    Timer { id: plates; interval: 900 }
+
     IpcHandler {
         target: "dock"
-        function open(panel: string): void {
-            if (panel === "media" && root.player) Popups.show("media", Popups.here())
-        }
+        /// One of the panels of its tools, by name (DockPanel)
+        function open(panel: string): void { if (root.panels.some(p => p.available && p.name === panel)) Popups.show(panel, Popups.here()) }
         function close(): void { root.close() }
         function isOpen(): bool { return root.open }
     }
@@ -60,14 +65,13 @@ Scope {
             || players[0] || null
     }
     onPlayerChanged: {
-        if (!root.player) root.close()
-        else if (root.player.isPlaying) root.lastPlayer = root.player
+        if (root.player && root.player.isPlaying) root.lastPlayer = root.player
     }
     // MPRIS sends the position only on a seek: ask for it every second while the player is open
     Timer {
         interval: 1000
         repeat: true
-        running: root.open && !!root.player && root.player.isPlaying
+        running: Popups.current === "media" && !!root.player && root.player.isPlaying
         onTriggered: root.player.positionChanged()
     }
 
@@ -80,16 +84,21 @@ Scope {
             required property var modelData
             screen: modelData
 
-            readonly property bool open: Popups.shows("media", modelData.name)
+            /// For its panels (DockPanel): the dock they stand on, and the one that opened last
+            readonly property alias dock: dock
+            property Item panel: null
+            function adopt(panel) { root.panels = root.panels.filter(p => p !== panel).concat([panel]) }
+            function forget(panel) { root.panels = root.panels.filter(p => p !== panel) }
+            readonly property bool open: root.open && Popups.screen === modelData.name
 
-            // Out while the pointer is on it or the player is open, and a moment longer
-            readonly property bool wanted: edgeHover.hovered || panelHover.hovered || open
+            // Out while the pointer is on it or a panel is open, and a moment longer
+            readonly property bool wanted: edgeHover.hovered || open || !!panel && panel.present && panel.hovered
             property bool out: false
             onWantedChanged: {
                 if (wanted) { sink.stop(); out = true }
                 else sink.restart()
             }
-            onOutChanged: if (out) readNight.running = true
+            onOutChanged: if (out) { readNight.running = true; Hotkeys.load() }
             Timer { id: sink; interval: 350; onTriggered: win.out = false }
 
             WlrLayershell.namespace: "strix-dock"
@@ -98,8 +107,9 @@ Scope {
             WlrLayershell.keyboardFocus: win.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
             exclusionMode: ExclusionMode.Ignore
             anchors.bottom: true
-            implicitWidth: 640
-            implicitHeight: dock.openHeight + Theme.space2 + 200
+            // Room for the largest of its panels
+            implicitWidth: 760
+            implicitHeight: dock.openHeight + Theme.space2 + 480
             color: "transparent"
             // Only the dock and its panel take the pointer; the rest of this window lets it through
             mask: Region {
@@ -108,14 +118,12 @@ Scope {
                 width: edge.width
                 height: edge.height
                 Region {
-                    x: panelBox.x
-                    y: panelBox.y
-                    width: presence.present ? panelBox.width : 0
-                    height: presence.present ? panelBox.height : 0
+                    x: win.panel ? win.panel.x : 0
+                    y: win.panel ? win.panel.y : 0
+                    width: win.panel && win.panel.present ? win.panel.width : 0
+                    height: win.panel && win.panel.present ? win.panel.height : 0
                 }
             }
-
-            Presence { id: presence; open: win.open; duration: Theme.durSlow }
 
             // The strip the pointer has to reach: the tab at rest, the whole dock and the gap up to
             // its panel once it is out. The dock is its child, so its symbols keep the hover. It is
@@ -136,25 +144,40 @@ Scope {
                     out: win.out
 
                     // Capture
-                    Tool { iconName: "crop"; name: "Region screenshot"; onClicked: root.run(["strix-capture", "region"]) }
-                    Tool { iconName: "pencil"; name: "Annotated screenshot"; onClicked: root.run(["strix-capture", "annotate"]) }
-                    Tool { iconName: "type"; name: "Text from the screen"; onClicked: root.run(["strix-capture", "text"]) }
-                    Tool {
+                    DockTool { iconName: "crop"; name: "Region screenshot"; hotkey: "region-screenshot"; onClicked: root.run(["strix-capture", "region"]) }
+                    DockTool { iconName: "pencil"; name: "Annotated screenshot"; hotkey: "annotate-screenshot"; onClicked: root.run(["strix-capture", "annotate"]) }
+                    DockTool { iconName: "type"; name: "Text from the screen"; hotkey: "text-from-screen"; onClicked: root.run(["strix-capture", "text"]) }
+                    DockTool {
                         iconName: "video"
                         name: root.bar.recording ? "Stop the recording" : "Record a region"
+                        hotkey: "record-region"
                         on: root.bar.recording
                         onClicked: root.run(["strix-capture", root.bar.recording ? "stop" : "record"])
                     }
-                    Tool { iconName: "pipette"; name: "Colour picker"; onClicked: root.run(["strix-capture", "colour"]) }
+                    DockTool { iconName: "pipette"; name: "Colour picker"; hotkey: "colour-picker"; onClicked: root.run(["strix-capture", "colour"]) }
                     Separator {}
                     // The surfaces of the shell that have only a key
-                    Tool { iconName: "clipboard"; name: "Clipboard history"; onClicked: root.run(["qs", "-c", "strix", "ipc", "call", "clipboard", "toggle"]) }
-                    Tool { iconName: "palette"; name: "Theme picker"; onClicked: root.run(["qs", "-c", "strix", "ipc", "call", "theme", "picker"]) }
+                    DockTool { iconName: "clipboard"; name: "Clipboard history"; hotkey: "clipboard-history"; onClicked: root.run(["qs", "-c", "strix", "ipc", "call", "clipboard", "toggle"]) }
+                    DockTool {
+                        iconName: "palette"
+                        name: "Theme picker"
+                        hotkey: "theme-picker"
+                        more: "light or dark"
+                        wheel: "the next plate"
+                        onClicked: root.theme("picker")
+                        onSecond: root.theme("variant")
+                        onTurned: {
+                            if (plates.running) return
+                            plates.start()
+                            root.theme("next")
+                        }
+                    }
                     Separator {}
                     // Switches
-                    Tool {
+                    DockTool {
                         iconName: "moon"
                         name: "Night light"
+                        hotkey: "night-light"
                         on: root.night
                         onClicked: {
                             root.night = !root.night
@@ -164,7 +187,7 @@ Scope {
                     }
 
                     Separator { visible: !!root.player }
-                    Tool {
+                    DockTool {
                         visible: !!root.player
                         iconName: root.player && root.player.isPlaying ? "pause" : "play"
                         name: root.player && root.player.isPlaying ? "Pause" : "Play"
@@ -176,7 +199,7 @@ Scope {
                         visible: !!root.player
                         plate: false
                         iconName: "music"
-                        on: win.open
+                        on: Popups.shows("media", win.modelData.name)
                         text: {
                             const title = !root.player ? "" : [root.player.trackTitle, root.player.trackArtist].filter(t => t).join("  ") || root.player.identity
                             return title.length > 32 ? title.slice(0, 31) + "…" : title
@@ -199,13 +222,6 @@ Scope {
                 }
             }
 
-            component Tool: Chip {
-                id: tool
-                property string name
-                plate: false
-                Hint { of: tool; text: tool.name; side: Edges.Top }
-            }
-
             component Separator: Item {
                 width: Theme.space1 + Theme.lineHair
                 height: Theme.icon
@@ -213,85 +229,51 @@ Scope {
                 Rectangle { anchors.centerIn: parent; width: Theme.lineHair; height: parent.height; color: Theme.border }
             }
 
-            // ------------------------------------------------------------ the media player
-            Item {
-                id: panelBox
-
-                /// The middle of the title in the window, where it stands once the dock is out
-                readonly property real sourceX: (win.width - dock.openWidth) / 2 + Theme.space1 + mediaButton.x + mediaButton.width / 2
-
-                visible: presence.present
-                width: mediaPanel.width
-                height: mediaPanel.height + sound.height
-                x: Math.round(Math.max(0, Math.min(win.width - width, sourceX - width / 2)))
-                y: win.height - dock.openHeight - Theme.space2 - height
-                opacity: presence.shown
-                // It grows out of the title and is cut in from there like an engraving
-                layer.enabled: mediaCut.running
-                layer.effect: mediaCut.effect
-                Engrave { id: mediaCut; hold: Theme.durFast }
-                Connections {
-                    target: presence
-                    function onOpenChanged() { if (presence.open) mediaCut.play(panelBox.sourceX - panelBox.x, panelBox.height) }
-                }
-                transform: Scale {
-                    origin.x: panelBox.sourceX - panelBox.x
-                    origin.y: panelBox.height + Theme.space2
-                    xScale: 0.6 + 0.4 * presence.shown
-                    yScale: 0.6 + 0.4 * presence.shown
-                }
-                HoverHandler { id: panelHover }
-                // The keys go to Popups from the dock and from the player, whichever was clicked
-                focus: true
-                Keys.onPressed: event => Popups.key(event)
-                /// The button that plays and pauses: Space and Enter are for it when the player opens,
-                /// not for the tools of the dock beside it. The player of StrixUI does not name it
-                property Item play: null
-                Component.onCompleted: play = find(mediaPanel)
-                function find(item) {
-                    if (item.iconName === "play" || item.iconName === "pause") return item
-                    for (const child of item.children) {
-                        const found = find(child)
-                        if (found) return found
+            // ------------------------------------------------------------ the panels of the tools
+            DockPanel {
+                name: "media"
+                from: mediaButton
+                available: !!root.player
+                Item {
+                    /// The button that plays and pauses: Space and Enter are for it when the player
+                    /// opens. The player of StrixUI does not name it
+                    property Item first: null
+                    Component.onCompleted: first = find(mediaPanel)
+                    function find(item) {
+                        if (item.iconName === "play" || item.iconName === "pause") return item
+                        for (const child of item.children) {
+                            const found = find(child)
+                            if (found) return found
+                        }
+                        return null
                     }
-                    return null
-                }
+                    implicitWidth: mediaPanel.implicitWidth
+                    implicitHeight: mediaPanel.implicitHeight + sound.height
 
-                WayOut {
-                    name: "media"
-                    names: root.player ? ["media"] : []
-                    open: win.open
-                    windows: [win]
-                    first: panelBox.play || panelBox
-                    arrows: true
-                    here: win.modelData.name === Popups.here()
-                    onAsked: Popups.show("media", win.modelData.name)
-                    onDismissed: Popups.leave(["media"], win.modelData.name)
-                }
+                    // The sound as bars, standing on the player like hatching on a plate
+                    Visualizer {
+                        id: sound
+                        width: mediaPanel.width
+                        height: Theme.space6
+                        values: Spectrum.values
+                    }
+                    Binding { target: Spectrum; property: "forDock"; value: true }
 
-                // The sound as bars, standing on the player like hatching on a plate
-                Visualizer {
-                    id: sound
-                    width: mediaPanel.width
-                    height: Theme.space6
-                    values: Spectrum.values
-                }
-                Binding { target: Spectrum; property: "forDock"; value: win.open; when: win.open }
-
-                MediaPlayer {
-                    id: mediaPanel
-                    y: sound.height
-                    width: implicitWidth
-                    height: implicitHeight
-                    title: root.player ? root.player.trackTitle : ""
-                    artist: root.player ? root.player.trackArtist : ""
-                    cover: root.player ? root.player.trackArtUrl : ""
-                    playing: !!root.player && root.player.isPlaying
-                    position: root.player && root.player.positionSupported ? root.player.position : 0
-                    length: root.player && root.player.lengthSupported ? root.player.length : 0
-                    onPrevious: if (root.player.canGoPrevious) root.player.previous()
-                    onToggle: if (root.player.canTogglePlaying) root.player.togglePlaying()
-                    onNext: if (root.player.canGoNext) root.player.next()
+                    MediaPlayer {
+                        id: mediaPanel
+                        y: sound.height
+                        width: implicitWidth
+                        height: implicitHeight
+                        title: root.player ? root.player.trackTitle : ""
+                        artist: root.player ? root.player.trackArtist : ""
+                        cover: root.player ? root.player.trackArtUrl : ""
+                        playing: !!root.player && root.player.isPlaying
+                        position: root.player && root.player.positionSupported ? root.player.position : 0
+                        length: root.player && root.player.lengthSupported ? root.player.length : 0
+                        onPrevious: if (root.player.canGoPrevious) root.player.previous()
+                        onToggle: if (root.player.canTogglePlaying) root.player.togglePlaying()
+                        onNext: if (root.player.canGoNext) root.player.next()
+                    }
                 }
             }
         }
