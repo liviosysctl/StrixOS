@@ -41,6 +41,9 @@ PanelWindow {
         return item.mapToItem(null, 0, 0).y
     }
 
+    // Between the pieces is the desktop, as on the bar: a click there folds back what is open
+    MouseArea { anchors.fill: parent; onPressed: Popups.close() }
+
     Component.onCompleted: hub.railCame(screenName, rail)
     Component.onDestruction: hub.railLeft(screenName)
 
