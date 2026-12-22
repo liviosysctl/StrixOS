@@ -160,6 +160,19 @@ Scope {
         id: search
         service: "search"
         onFailed: (method, message) => console.warn("Strix search: " + method + ": " + message)
+        // It came (back) while the panel is open: what was typed is asked once more
+        onConnectedChanged: if (connected && root.open && !root.browsing) root.refresh(input.text)
+    }
+    /// The service has not answered for a while: said, so an empty panel is not taken for a result
+    property bool away: false
+    Timer {
+        interval: 1000
+        running: root.open && !search.connected
+        onTriggered: root.away = true
+    }
+    Connections {
+        target: search
+        function onConnectedChanged() { if (search.connected) root.away = false }
     }
 
     IpcHandler {
@@ -318,6 +331,16 @@ Scope {
                     text: root.answer ? root.answer.value : ""
                     detail: "Enter copies"
                     onClicked: { root.selected = -1; root.accept() }
+                }
+
+                Label {
+                    visible: root.away && root.grown === 0
+                    width: parent.width
+                    leftPadding: Theme.space3
+                    bottomPadding: Theme.space2
+                    wrapMode: Text.WordWrap
+                    color: Theme.textMuted
+                    text: "Search is not running. Trying again; the web still works."
                 }
 
                 // Nothing found: the web, in the browser this panel grows into
