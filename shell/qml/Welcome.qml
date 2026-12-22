@@ -154,7 +154,7 @@ Scope {
                     id: pages
                     width: scroll.width
                     height: Math.max(scroll.height, current.implicitHeight)
-                    readonly property Item current: [hello, network, god, phone, tailnet, keys][root.step]
+                    readonly property Item current: [hello, network, god, phone, tailnet, learn][root.step]
                     // A new step comes in from the side it lies on
                     transform: Translate { id: stepShift }
                     ParallelAnimation {
@@ -324,14 +324,12 @@ Scope {
 
                     // ------------------------------------------------ keys
                     Column {
-                        id: keys
+                        id: learn
                         visible: root.step === 5
                         width: parent.width - seal.width - Theme.space6
                         spacing: Theme.space1
                         PageHead { id: keysHead; width: parent.width; reading: "Keys"; caption: "The ones to know first" }
                         Repeater {
-                            // A row has `keys` of its own, so there the name of this column means those
-                            onItemAdded: (index, row) => row.width = Qt.binding(() => keys.width)
                             model: [
                                 { action: "Search: apps, settings, commands", keys: "Super Space" },
                                 { action: "A terminal", keys: "Super Return" },
@@ -343,7 +341,7 @@ Scope {
                             ]
                             KeyLine {
                                 required property var modelData
-                                width: keys.width
+                                width: learn.width
                                 action: modelData.action
                                 keys: modelData.keys
                             }
@@ -352,12 +350,12 @@ Scope {
                     // The last page is signed: the mark over the word
                     Drawing {
                         id: seal
-                        visible: keys.visible
-                        anchors { right: parent.right; verticalCenter: keys.verticalCenter; verticalCenterOffset: keysHead.height / 2 }
+                        visible: learn.visible
+                        anchors { right: parent.right; verticalCenter: learn.verticalCenter; verticalCenterOffset: keysHead.height / 2 }
                         width: 128
                         height: 238
                         piece: "-stacked"
-                        needed: keys.visible && presence.present
+                        needed: learn.visible && presence.present
                     }
                 }
             }
