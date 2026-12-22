@@ -165,24 +165,26 @@ Scope {
                     }
 
                     // ------------------------------------------------ hello
+                    // The title page: the owl over its moon
                     Column {
                         id: hello
                         visible: root.step === 0
+                        y: Math.max(0, (pages.height - height) / 2)
                         width: parent.width
                         spacing: Theme.space4
-                        Row {
-                            spacing: Theme.space4
-                            Owl {
-                                id: owl
-                                dir: Quickshell.env("STRIX_LOGOS") || ""
-                                width: 96
-                                height: 96
-                                MouseArea { anchors.fill: parent; onClicked: owl.blink() }
-                            }
-                            Wordmark { anchors.verticalCenter: parent.verticalCenter }
+                        readonly property bool seen: hello.visible && presence.present
+                        Drawing {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            width: 280
+                            height: 222
+                            piece: "-flight"
+                            needed: hello.seen
                         }
+                        Word { anchors.horizontalCenter: parent.horizontalCenter; needed: hello.seen }
                         Label {
-                            width: parent.width
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            width: 380
+                            horizontalAlignment: Text.AlignHCenter
                             wrapMode: Text.WordWrap
                             textStyle: "body"
                             color: Theme.textMuted
@@ -229,8 +231,8 @@ Scope {
                             width: parent.width
                             title: "Now: " + (Theme.aboutPlate ? Theme.aboutPlate.title : Theme.about.name)
                             text: Theme.aboutPlate ? Theme.aboutPlate.short : ""
+                            // One filled button on a page: the one that leads on
                             Button {
-                                variant: "primary"
                                 text: "Choose"
                                 enabled: !!root.picker
                                 onClicked: root.picker.show()
@@ -271,7 +273,7 @@ Scope {
                             title: phone.pairing ? "Scan this code with the Strix app" : PhoneLink.paired !== "" ? PhoneLink.paired + " is paired" : "Pair a phone"
                             text: phone.pairing ? "Valid for five minutes." : !PhoneLink.running ? "The link to the phone does not run." : ""
                             Button {
-                                variant: phone.pairing ? "quiet" : "primary"
+                                variant: phone.pairing ? "quiet" : "default"
                                 iconName: phone.pairing ? "" : "smartphone"
                                 text: phone.pairing ? "Cancel" : "Pair"
                                 enabled: PhoneLink.running
@@ -324,10 +326,12 @@ Scope {
                     Column {
                         id: keys
                         visible: root.step === 5
-                        width: parent.width
+                        width: parent.width - seal.width - Theme.space6
                         spacing: Theme.space1
-                        PageHead { width: parent.width; reading: "Keys"; caption: "The ones to know first" }
+                        PageHead { id: keysHead; width: parent.width; reading: "Keys"; caption: "The ones to know first" }
                         Repeater {
+                            // A row has `keys` of its own, so there the name of this column means those
+                            onItemAdded: (index, row) => row.width = Qt.binding(() => keys.width)
                             model: [
                                 { action: "Search: apps, settings, commands", keys: "Super Space" },
                                 { action: "A terminal", keys: "Super Return" },
@@ -344,6 +348,16 @@ Scope {
                                 keys: modelData.keys
                             }
                         }
+                    }
+                    // The last page is signed: the mark over the word
+                    Drawing {
+                        id: seal
+                        visible: keys.visible
+                        anchors { right: parent.right; verticalCenter: keys.verticalCenter; verticalCenterOffset: keysHead.height / 2 }
+                        width: 128
+                        height: 238
+                        piece: "-stacked"
+                        needed: keys.visible && presence.present
                     }
                 }
             }
