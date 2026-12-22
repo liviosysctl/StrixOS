@@ -9,7 +9,6 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Quickshell.Hyprland
 import Quickshell.Wayland
 import Strix
 
@@ -20,7 +19,7 @@ Scope {
     property var picker
     property bool open: false
     property int step: 0
-    /// Away for a moment while the theme picker is in front
+    /// Away for a moment while something else is in front
     property bool aside: false
     readonly property var steps: [
         { id: "hello", title: "Welcome" },
@@ -69,13 +68,13 @@ Scope {
     }
     Timer { id: arrive; interval: 3000; onTriggered: root.show() }
 
-    // The theme picker opens over the desktop; the welcome steps aside meanwhile and comes back
+    // Whatever opens over the desktop meanwhile (the theme picker, a key that is tried out) puts
+    // the welcome aside; it comes back once nothing stands in front any more
     Connections {
-        target: root.picker
-        function onOpenChanged() {
-            if (root.picker && !root.picker.open && root.aside) root.aside = false
-        }
+        target: Front
+        function onTopChanged() { if (!Front.top && root.aside) back.restart() }
     }
+    Timer { id: back; interval: 200; onTriggered: if (!Front.top) root.aside = false }
 
     property bool tailnet: false
     Process {
@@ -87,17 +86,12 @@ Scope {
 
     Presence { id: presence; open: root.open && !root.aside }
 
-    HyprlandFocusGrab {
-        windows: [overlay]
-        active: root.open && !root.aside
-    }
-
     PanelWindow {
         id: overlay
         visible: presence.present
         WlrLayershell.namespace: "strix-welcome"
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+        WlrLayershell.keyboardFocus: root.open && !root.aside ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         exclusionMode: ExclusionMode.Ignore
         anchors { top: true; bottom: true; left: true; right: true }
         color: Theme.alpha(Theme.scrim, Theme.scrim.a * presence.shown)
@@ -239,10 +233,7 @@ Scope {
                                 variant: "primary"
                                 text: "Choose"
                                 enabled: !!root.picker
-                                onClicked: {
-                                    root.aside = true
-                                    root.picker.show()
-                                }
+                                onClicked: root.picker.show()
                             }
                         }
                         SettingRow {
@@ -374,6 +365,7 @@ Scope {
                     spacing: Theme.space2
                     Button { variant: "quiet"; text: "Back"; visible: root.step > 0; onClicked: root.go(root.step - 1) }
                     Button {
+                        id: next
                         variant: "primary"
                         text: root.step === root.steps.length - 1 ? "Done" : "Next"
                         onClicked: root.step === root.steps.length - 1 ? root.finish(true) : root.go(root.step + 1)
@@ -382,6 +374,17 @@ Scope {
             }
         }
 
-        Shortcut { sequence: "Escape"; enabled: root.open && !root.aside; onActivated: root.finish(false) }
+        // Escape goes back through the steps and skips the rest from the first one
+        WayOut {
+            name: "welcome"
+            open: root.open && !root.aside
+            windows: [overlay]
+            first: next
+            stays: true
+            onAsked: root.show()
+            onDismissed: root.finish(false)
+            onDisplaced: root.aside = true
+        }
+        StepBack { when: root.open && !root.aside && root.step > 0; onTaken: root.go(root.step - 1) }
     }
 }

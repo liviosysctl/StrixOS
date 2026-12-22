@@ -4,7 +4,6 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Quickshell.Hyprland
 import Quickshell.Wayland
 import Strix
 import Strix.Shell
@@ -15,6 +14,17 @@ Scope {
     property bool open: false
     property var rows: []
     property string filter: ""
+
+    /// The keys of the shell's own panels. They are the same in all of them (WayOut, UndoLine) and
+    /// no binding of Hyprland, so the service does not know them
+    readonly property var within: [
+        ["One step back", "Escape", "Then close"],
+        ["Move through a list", "Arrows", ""],
+        ["Next field or button", "Tab", ""],
+        ["Do what is selected", "Return", ""],
+        ["Remove the entry", "Delete", "Clipboard, notifications"],
+        ["Undo a removal", "Ctrl Z", ""]
+    ].map(row => ({ title: row[0], keys: row[1], target: row[2], group: "Inside a panel" }))
 
     /// The groups in `count` columns, in their order: a column ends once it holds its share of what
     /// is left, a heading weighing about two rows
@@ -42,7 +52,9 @@ Scope {
     readonly property var groups: {
         const words = root.filter.toLowerCase().split(/\s+/).filter(w => w)
         const out = []
-        for (const r of root.rows) {
+        // Behind the first group, Learn: they are of use everywhere
+        const rest = Math.max(0, root.rows.findIndex(r => r.group !== root.rows[0].group))
+        for (const r of root.rows.length > 0 ? root.rows.slice(0, rest).concat(root.within, root.rows.slice(rest)) : []) {
             const hay = (r.title + " " + r.keys + " " + r.group + " " + r.target).toLowerCase()
             if (!words.every(w => hay.indexOf(w) >= 0)) continue
             let g = out.find(x => x.name === r.group)
@@ -52,27 +64,25 @@ Scope {
         return out
     }
 
+    function show() {
+        root.open = true
+        search.call("hotkeys", {}, r => root.rows = r || [])
+    }
+
     Backend { id: search; service: "search" }
 
     IpcHandler {
         target: "cheatsheet"
-        function toggle(): void {
-            root.open = !root.open
-            if (root.open) search.call("hotkeys", {}, r => root.rows = r || [])
-        }
+        function toggle(): void { if (root.open) root.open = false; else root.show() }
         function isOpen(): bool { return root.open }
         function count(): int { return root.rows.length }
     }
 
     onOpenChanged: if (!open) { field.text = ""; scroll.contentY = 0 }
+    // What is found starts at the top, not where the whole sheet was scrolled to
+    onFilterChanged: scroll.contentY = 0
 
     Presence { id: presence; open: root.open }
-
-    HyprlandFocusGrab {
-        windows: [overlay]
-        active: root.open
-        onCleared: root.open = false
-    }
 
     PanelWindow {
         id: overlay
@@ -80,7 +90,7 @@ Scope {
         WlrLayershell.namespace: "strix-cheatsheet"
         WlrLayershell.layer: WlrLayer.Overlay
         // Hyprland gives a layer the keyboard through a focus grab; a click outside ends it
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+        WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         exclusionMode: ExclusionMode.Ignore
         anchors { top: true; bottom: true; left: true; right: true }
         color: Theme.alpha(Theme.scrim, Theme.scrim.a * presence.shown)
@@ -124,13 +134,14 @@ Scope {
                         width: 280
                         placeholderText: "Filter"
                         onTextChanged: root.filter = text
-                        Timer {
-                            interval: 100
-                            repeat: true
-                            running: root.open && !field.field.activeFocus
-                            onTriggered: field.field.forceActiveFocus()
-                        }
                     }
+                }
+
+                Label {
+                    visible: root.groups.length === 0
+                    textStyle: "body"
+                    color: Theme.textMuted
+                    text: root.filter !== "" ? "No key does “" + root.filter + "”." : "One moment."
                 }
 
                 // The groups scroll when they are taller than the screen (a small or scaled one)
@@ -194,13 +205,14 @@ Scope {
         Shortcut { sequence: "PgDown"; enabled: root.open; onActivated: scroll.contentY = Math.min(scroll.contentY + scroll.height, Math.max(0, scroll.contentHeight - scroll.height)) }
         Shortcut { sequence: "PgUp"; enabled: root.open; onActivated: scroll.contentY = Math.max(0, scroll.contentY - scroll.height) }
 
-        Shortcut {
-            sequence: "Escape"
-            enabled: root.open
-            onActivated: {
-                if (field.text !== "") field.text = ""
-                else root.open = false
-            }
+        WayOut {
+            name: "cheatsheet"
+            open: root.open
+            windows: [overlay]
+            first: field.field
+            onAsked: root.show()
+            onDismissed: root.open = false
         }
+        StepBack { field: field.field }
     }
 }

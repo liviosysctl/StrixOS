@@ -11,13 +11,22 @@ QuickPanel {
     id: root
 
     readonly property var phone: PhoneLink.phone
-    readonly property var inbox: PhoneLink.inbox.items || []
+    /// The ids that are being removed: not shown, and really gone once the line under them is
+    property var going: []
+    readonly property var inbox: (PhoneLink.inbox.items || []).filter(i => root.going.indexOf(i.id) < 0)
 
     /// The code to scan, while a phone is being paired
     readonly property var pairing: PhoneLink.status.pairing || null
     onVisibleChanged: if (!visible) {
         PhoneLink.inboxSeen()
         if (root.pairing) PhoneLink.stopPairing()
+    }
+
+    /// Takes some of the inbox away, for good once nobody wants it back
+    function remove(ids, text, done) {
+        Sounds.play("remove")
+        undo.offer(text, () => root.going = root.going.filter(id => ids.indexOf(id) < 0), done)
+        root.going = root.going.concat(ids)
     }
 
     /// "now", "12 min", "3 h", "2 d": how long ago, from seconds since 1970
@@ -31,6 +40,9 @@ QuickPanel {
     reading: root.gauged ? String(root.phone.battery) : root.phone !== null ? "Linked" : "Away"
     unit: root.gauged ? "%" : ""
     caption: root.gauged && root.phone.charging ? "Phone, charging" : "Phone"
+
+    // The code goes before the panel does
+    StepBack { when: root.visible && root.pairing !== null; onTaken: PhoneLink.stopPairing() }
 
     QuickHint {
         visible: root.phone === null
@@ -136,7 +148,11 @@ QuickPanel {
                 width: Theme.control
                 height: Theme.control
                 iconName: "x"
-                onClicked: PhoneLink.inboxRemove(entry.modelData.id)
+                onClicked: {
+                    const id = entry.modelData.id
+                    root.remove([id], "Removed " + undo.title(entry.modelData.text), () => PhoneLink.inboxRemove(id))
+                }
+                Hint { of: remove; text: "Remove" }
             }
         }
     }
@@ -146,7 +162,8 @@ QuickPanel {
         iconName: "trash-2"
         text: "Clear the inbox"
         detail: root.inbox.length + " items"
-        onClicked: PhoneLink.inboxClear()
+        onClicked: root.remove(root.inbox.map(i => i.id), "Inbox cleared", () => PhoneLink.inboxClear())
     }
+    UndoLine { id: undo; width: parent.width; active: root.visible }
     ListRow { width: parent.width; iconName: "settings"; text: "Phone settings"; onClicked: root.settings("phone") }
 }

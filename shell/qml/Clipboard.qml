@@ -1,9 +1,8 @@
 // The clipboard history (Super V): what was copied, newest first, from cliphist. Type to filter,
-// Up and Down choose, Enter copies it again, Delete forgets it, Esc closes.
+// Up and Down choose, Enter copies it again, Delete forgets it (Ctrl Z brings it back), Esc closes.
 // The user service strix-clipboard keeps the history (wl-paste --watch cliphist store).
 import QtQuick
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
 import Strix
@@ -16,13 +15,19 @@ Scope {
     property var entries: []
     property int selected: 0
     property string filter: ""
-    readonly property var shown: root.entries.filter(e => root.filter === ""
-        || e.text.toLowerCase().indexOf(root.filter) >= 0)
+    /// The line of the entry that is being forgotten: not shown, and gone for good once it can no
+    /// longer be brought back
+    property string going: ""
+    readonly property var shown: root.entries.filter(e => e.line !== root.going
+        && (root.filter === "" || e.text.toLowerCase().indexOf(root.filter) >= 0))
+    // One entry less leaves the mark on the row that moved up, never on none
+    onShownChanged: root.selected = Math.max(0, Math.min(root.selected, root.shown.length - 1))
 
     function show() {
         root.filter = ""
         root.selected = 0
         root.open = true
+        rows.positionViewAtBeginning()
         list.running = true
     }
 
@@ -30,11 +35,20 @@ Scope {
         if (!entry) return
         // cliphist decode wants the whole line, copy it back exactly as it was
         Quickshell.execDetached(["sh", "-c", "printf '%s' \"$1\" | cliphist decode | wl-copy", "sh", entry.line])
+        Sounds.play("copy")
+        Pill.say("clipboard", "Copied")
         root.open = false
     }
 
     function forget(entry) {
         if (!entry) return
+        Sounds.play("remove")
+        undo.offer("Forgot " + (entry.picture !== "" ? "a picture" : undo.title(entry.text)),
+            () => root.going = "", () => root.erase(entry))
+        root.going = entry.line
+    }
+    function erase(entry) {
+        root.going = ""
         if (entry.picture !== "") Quickshell.execDetached(["rm", "-f", entry.picture.slice(7)])
         Quickshell.execDetached(["sh", "-c", "printf '%s' \"$1\" | cliphist delete", "sh", entry.line])
         root.entries = root.entries.filter(e => e.line !== entry.line)
@@ -83,18 +97,14 @@ Scope {
             Quickshell.execDetached(["cliphist", "wipe"])
             Quickshell.execDetached(["rm", "-rf", root.pictures])
             root.entries = []
+            Sounds.play("remove")
+            Pill.say("clipboard", "The clipboard history is empty")
         }
         function isOpen(): bool { return root.open }
-        function count(): int { return root.entries.length }
+        function count(): int { return root.shown.length }
     }
 
     Presence { id: presence; open: root.open }
-
-    HyprlandFocusGrab {
-        windows: [overlay]
-        active: root.open
-        onCleared: root.open = false
-    }
 
     PanelWindow {
         id: overlay
@@ -102,7 +112,7 @@ Scope {
         WlrLayershell.namespace: "strix-clipboard"
         WlrLayershell.layer: WlrLayer.Overlay
         // Hyprland gives a layer the keyboard through a focus grab; a click outside ends it
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+        WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         exclusionMode: ExclusionMode.Ignore
         anchors { top: true; bottom: true; left: true; right: true }
         color: Theme.alpha(Theme.scrim, Theme.scrim.a * presence.shown)
@@ -143,12 +153,6 @@ Scope {
                     KeyCaps { keys: "Esc" }
                     onTextChanged: { root.filter = text.toLowerCase(); root.selected = 0 }
                     onAccepted: root.pick(root.shown[root.selected])
-                    Timer {
-                        interval: 100
-                        repeat: true
-                        running: root.open && !input.field.activeFocus
-                        onTriggered: input.field.forceActiveFocus()
-                    }
                 }
 
                 Label {
@@ -178,6 +182,18 @@ Scope {
                         iconName: modelData.picture !== "" ? "image" : "copy"
                         selected: index === root.selected
                         onClicked: root.pick(modelData)
+                        rightPadding: hovered ? Theme.control + Theme.space1 : Theme.space2
+                        // What Delete does to the marked row, for the pointer
+                        IconButton {
+                            id: bin
+                            z: 1
+                            visible: parent.hovered
+                            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                            iconName: "x"
+                            focusPolicy: Qt.NoFocus
+                            onClicked: root.forget(modelData)
+                            Hint { of: bin; text: "Forget" }
+                        }
                         // A picture gets a taller row with itself at the right
                         implicitHeight: modelData.picture !== "" ? 2 * Theme.control + Theme.space2 : Theme.control
                         Image {
@@ -194,7 +210,10 @@ Scope {
                     }
                 }
 
+                UndoLine { id: undo; width: parent.width; active: root.open; field: input.field }
+
                 Row {
+                    visible: !undo.shown
                     x: Theme.space2
                     spacing: Theme.space4
                     Row { spacing: Theme.space2; KeyCaps { keys: "Enter" } Label { height: Theme.mark; textStyle: "caption"; color: Theme.textFaint; text: "copy" } }
@@ -205,14 +224,24 @@ Scope {
 
         Shortcut { sequence: "Down"; enabled: root.open; onActivated: root.selected = Math.min(root.selected + 1, root.shown.length - 1) }
         Shortcut { sequence: "Up"; enabled: root.open; onActivated: root.selected = Math.max(root.selected - 1, 0) }
-        Shortcut { sequence: "Delete"; enabled: root.open; onActivated: root.forget(root.shown[root.selected]) }
-        Shortcut {
-            sequence: "Escape"
-            enabled: root.open
-            onActivated: {
-                if (input.text !== "") input.text = ""
-                else root.open = false
+        // The field takes Delete before a Shortcut hears of it. Inside a text that is typed the key
+        // belongs to the text, at its end and in an empty field to the marked row
+        Connections {
+            target: input.field.Keys
+            function onPressed(event) {
+                if (event.key !== Qt.Key_Delete || input.field.cursorPosition < input.text.length || input.field.selectedText !== "") return
+                root.forget(root.shown[root.selected])
+                event.accepted = true
             }
         }
+        WayOut {
+            name: "clipboard"
+            open: root.open
+            windows: [overlay]
+            first: input.field
+            onAsked: root.show()
+            onDismissed: root.open = false
+        }
+        StepBack { field: input.field }
     }
 }

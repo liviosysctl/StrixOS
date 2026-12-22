@@ -1,6 +1,7 @@
 // The answer to the volume and brightness keys (Osd in StrixUI): a pill at the bottom centre that
 // leaves by itself after 1.5 seconds. Volume follows the default output of PipeWire; brightness
 // goes through here (ipc: osd brightness 5%+), because the backlight tells nobody it changed.
+// It also says in words what a key or an action did that nothing else shows (Pill).
 // A step of the volume also ticks, so the ear knows how loud it is now; brightness is seen and
 // stays silent.
 import QtQuick
@@ -15,7 +16,7 @@ Scope {
 
     readonly property var sink: Pipewire.defaultAudioSink
     property bool shown: false
-    /// "volume" or "brightness": what the pill shows
+    /// "volume", "brightness" or "words": what the pill shows
     property string kind: "volume"
     property real brightness: 0
 
@@ -83,6 +84,11 @@ Scope {
         function onMutedChanged() { root.heard() }
     }
 
+    Connections {
+        target: Pill
+        function onSaid() { root.kind = "words"; root.flash() }
+    }
+
     function flash() {
         root.shown = true
         hide.restart()
@@ -101,20 +107,38 @@ Scope {
         anchors.bottom: true
         // 8px lower than the pill's place: the room it rises through
         margins.bottom: Theme.space7 + Theme.space2
-        implicitWidth: osd.implicitWidth
+        implicitWidth: root.kind === "words" ? words.width : osd.implicitWidth
         implicitHeight: osd.implicitHeight + Theme.space2
         color: "transparent"
         mask: Region {}
 
+        Surface {
+            id: words
+            visible: root.kind === "words"
+            width: said.implicitWidth + 2 * Theme.space3
+            height: osd.implicitHeight
+            elevation: "pop"
+            opacity: presence.shown
+            y: Theme.space2 * (1 - presence.shown)
+            Row {
+                id: said
+                anchors.centerIn: parent
+                spacing: Theme.space2
+                Icon { name: Pill.iconName; color: Theme.text; anchors.verticalCenter: parent.verticalCenter }
+                Label { text: Pill.text; textStyle: "label"; color: Theme.text; anchors.verticalCenter: parent.verticalCenter }
+            }
+        }
+
         Osd {
             id: osd
+            visible: root.kind !== "words"
             // Cut in from its symbol like an engraving each time it comes
             Connections {
                 target: presence
                 function onOpenChanged() { if (presence.open) osd.engrave(Theme.space3 + Theme.icon / 2, osd.height / 2) }
             }
             iconName: root.kind === "brightness" ? "sun"
-                : root.sink && root.sink.audio && root.sink.audio.muted ? "x" : "volume-2"
+                : root.sink && root.sink.audio && root.sink.audio.muted ? "volume-x" : "volume-2"
             value: root.kind === "brightness" ? root.brightness
                 : root.sink && root.sink.audio ? root.sink.audio.volume : 0
             opacity: presence.shown

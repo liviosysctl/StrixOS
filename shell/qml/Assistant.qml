@@ -7,12 +7,15 @@
 // closes one, the field adds one. Notes: the newest twenty, the field adds one (first line the
 // title); a to-do one of the staff filed says so. Staff: the messages of GLaDOS, the cores and the
 // turrets not acknowledged yet, each beside the face of who wrote it (StaffMark), "Got it"
-// acknowledges one, "Answer" opens a new chat with the message as its context. Signed out, the sheet offers the sign-in: the code shows here and the browser opens.
-// Esc or a click beside it closes it.
+// acknowledges one, "Answer" opens a new chat with the message as its context. Signed out, the
+// sheet offers the sign-in: the code shows here and the browser opens.
+// What was ticked or acknowledged can be brought back for a moment (UndoLine), and what could not
+// be sent goes back into its field. Page Up and Page Down scroll without leaving the field.
+// Esc empties the field that is typed in, puts away the message that is answered, then closes the
+// sheet, as a click beside it does.
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Quickshell.Hyprland
 import Quickshell.Wayland
 import Strix
 import Strix.Shell
@@ -21,11 +24,17 @@ Scope {
     id: root
 
     property bool open: false
-    onOpenChanged: Sounds.play(root.open ? "open" : "close")
     /// 0 Chat, 1 To-dos, 2 Notes, 3 Staff
     property int view: 0
     property var status: null
     readonly property bool signedIn: root.status !== null && root.status.signed_in === true
+    /// The service did not answer: nothing to show and nothing to wait for
+    property bool away: false
+    /// What the view shows is still on its way
+    property bool loading: false
+    /// It could not be read: an empty list means nothing then
+    property bool unread: false
+    readonly property string blank: root.loading ? "One moment." : root.unread ? "The list could not be read." : ""
     property var login: null
 
     property string conversation: ""
@@ -38,7 +47,9 @@ Scope {
     property var messages: []
     readonly property var names: Staff.names
     function loadMessages() {
+        root.loading = root.messages.length === 0
         assistant.call("messages", { limit: 50 }, r => {
+            root.loading = root.unread = false
             root.messages = (r || []).filter(m => !m.acked_at)
             Staff.waiting = root.messages
         })
@@ -47,6 +58,12 @@ Scope {
         root.messages = root.messages.filter(m => m.id !== id)
         Staff.acknowledged(id)
         assistant.call("ack", { id: id }, () => {})
+    }
+    /// "Got it": told to the backend, which cannot take it back, only once the line that can is gone
+    function gotIt(m) {
+        const before = root.messages
+        root.messages = root.messages.filter(other => other.id !== m.id)
+        undo.offer("Got it: " + undo.title(m.text), () => root.messages = before, () => root.ack(m.id))
     }
     // The bar shows that she is at work on what he asked while this is closed (StaffSign)
     Binding { target: Staff; property: "working"; value: root.thinking }
@@ -59,16 +76,40 @@ Scope {
         root.refresh()
     }
 
+    /// A call that did not work: what Livio wrote or decided is there again to be sent once more,
+    /// and what he did is heard. A look that failed is only said
     function fail(method, message) {
-        root.thinking = false
-        root.error = message
         console.warn("Strix assistant: " + method + ": " + message)
+        root.loading = false
+        if (method === "status") {
+            root.away = root.status === null
+            return
+        }
+        root.error = "That did not work: " + message
+        if (method === "items" || method === "messages") root.unread = true
+        if (method === "chat" || method === "confirm") {
+            root.thinking = false
+            const last = root.turns[root.turns.length - 1]
+            if (method === "chat") {
+                root.turns = root.turns.slice(0, -1)
+                if (chatField.text === "") chatField.text = last.text
+            } else {
+                root.turns = root.turns.slice(0, -1).concat([Object.assign({}, last, { decided: undefined })])
+            }
+        } else if (method === "item_create") {
+            const field = root.saving.kind === "note" ? noteField : todoField
+            if (field.text === "") field.text = root.saving.text
+        } else if (method === "item_update") {
+            root.loadTodos()
+        }
+        if (["chat", "confirm", "item_create", "item_update", "ack", "login"].indexOf(method) >= 0) Sounds.play("error")
     }
 
     function refresh() {
         root.error = ""
         assistant.call("status", {}, s => {
             root.status = s
+            root.away = false
             if (s.login) root.login = s.login
             if (!s.signed_in) return
             root.login = null
@@ -77,7 +118,7 @@ Scope {
             if (root.view === 3) root.loadMessages()
         })
     }
-    onViewChanged: if (root.open) root.refresh()
+    onViewChanged: { undo.settle(); if (root.open) root.refresh() }
 
     function signIn() {
         assistant.call("login", {}, r => {
@@ -113,7 +154,6 @@ Scope {
         root.newChat()
         root.replyTo = m
         root.view = 0
-        chatField.forceActiveFocus()
     }
     function say(text) {
         text = text.trim()
@@ -124,6 +164,8 @@ Scope {
             root.ack(root.replyTo.id)
             root.replyTo = null
         }
+        root.error = ""
+        chatList.following = true
         root.turns = root.turns.concat([{ role: "user", text: text }])
         root.thinking = true
         const params = { text: sent }
@@ -132,12 +174,14 @@ Scope {
     }
     function answered(r) {
         root.thinking = false
+        Sounds.play("answer")
         root.conversation = r.conversation
         root.turns = root.turns.concat([{
             role: "assistant", text: r.reply, actions: r.actions || [], pending: r.pending || []
         }])
     }
     function decide(approve) {
+        root.error = ""
         root.thinking = true
         // The question stays where it was, decided
         const last = root.turns[root.turns.length - 1]
@@ -153,26 +197,55 @@ Scope {
 
     // ------------------------------------------------------------------ To-dos and notes
     function loadTodos() {
-        assistant.call("items", { kind: "todo", status: "open", limit: 100 }, r => root.todos = r || [])
+        root.loading = root.todos.length === 0
+        assistant.call("items", { kind: "todo", status: "open", limit: 100 }, r => { root.loading = root.unread = false; root.todos = r || [] })
     }
     function loadNotes() {
-        assistant.call("items", { kind: "note", limit: 20 }, r => root.notes = r || [])
+        root.loading = root.notes.length === 0
+        assistant.call("items", { kind: "note", limit: 20 }, r => { root.loading = root.unread = false; root.notes = r || [] })
+    }
+    /// What is being saved, as it was typed
+    property var saving: null
+    function create(item, text) {
+        root.error = ""
+        root.saving = { kind: item.kind, text: text }
+        assistant.call("item_create", item, () => {
+            Sounds.play("add")
+            if (item.kind === "note") root.loadNotes()
+            else root.loadTodos()
+        })
     }
     function addTodo(text) {
         text = text.trim()
-        if (text === "") return
-        assistant.call("item_create", { kind: "todo", title: text }, () => root.loadTodos())
+        if (text !== "") root.create({ kind: "todo", title: text }, text)
     }
-    function done(key) {
+    function done(todo) {
         Sounds.play("done")
-        root.todos = root.todos.filter(t => t.key !== key)
-        assistant.call("item_update", { key: key, status: "done" }, () => {})
+        const before = root.todos
+        root.todos = root.todos.filter(t => t.key !== todo.key)
+        assistant.call("item_update", { key: todo.key, status: "done" }, () => {})
+        undo.offer("Done: " + undo.title(todo.title), () => {
+            root.todos = before
+            assistant.call("item_update", { key: todo.key, status: "open" }, () => {})
+        })
     }
     function addNote(text) {
         text = text.trim()
         if (text === "") return
         const lines = text.split("\n")
-        assistant.call("item_create", { kind: "note", title: lines[0], body: lines.slice(1).join("\n").trim() }, () => root.loadNotes())
+        root.create({ kind: "note", title: lines[0], body: lines.slice(1).join("\n").trim() }, text)
+    }
+
+    /// A page up or down in the view shown
+    function turnPage(by) {
+        const list = [chatList, todoList.view, noteList, staffList][root.view]
+        list.contentY = Math.max(0, Math.min(list.contentHeight - list.height, list.contentY + by * list.height * 0.8))
+        chatList.following = chatList.atYEnd
+    }
+    /// Scrolls a list to the entry the keys went to
+    function reveal(list, entry) {
+        if (entry.y < list.contentY) list.contentY = entry.y
+        else if (entry.y + entry.height > list.contentY + list.height) list.contentY = entry.y + entry.height - list.height
     }
 
     /// "2026-12-19T09:00:00Z" as "Sat 19 Dec, 10:00" in local time
@@ -185,6 +258,8 @@ Scope {
         id: assistant
         service: "assistant"
         onFailed: (method, message) => root.fail(method, message)
+        // It came (back) while the sheet waits for it
+        onConnectedChanged: if (connected && root.open) root.refresh()
     }
 
     IpcHandler {
@@ -199,18 +274,12 @@ Scope {
 
     Presence { id: presence; open: root.open }
 
-    HyprlandFocusGrab {
-        windows: [overlay]
-        active: root.open
-        onCleared: root.open = false
-    }
-
     PanelWindow {
         id: overlay
         visible: presence.present
         WlrLayershell.namespace: "strix-assistant"
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+        WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         exclusionMode: ExclusionMode.Ignore
         anchors { top: true; bottom: true; left: true; right: true }
         color: Theme.alpha(Theme.scrim, Theme.scrim.a * presence.shown * 0.6)
@@ -257,11 +326,13 @@ Scope {
                     }
                 }
                 Segmented {
+                    id: tabs
                     width: parent.width
                     visible: root.signedIn
                     model: ["Chat", "To-dos", "Notes", "Staff"]
-                    currentIndex: root.view
                     onActivated: index => root.view = index
+                    // The buttons set the index themselves, which would end a binding written on it
+                    Binding { target: tabs; property: "currentIndex"; value: root.view }
                 }
                 Label {
                     width: parent.width
@@ -287,15 +358,22 @@ Scope {
                     onTriggered: root.signIn()
                 }
             }
+            // Nothing yet, or nobody there
             Label {
-                visible: root.status === null
+                visible: root.status === null && !root.away
+                anchors.centerIn: parent
+                textStyle: "aside"
+                color: Theme.textMuted
+                text: "One moment."
+            }
+            EmptyState {
+                visible: root.away
                 anchors.centerIn: parent
                 width: parent.width - Theme.space5 * 2
-                horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.WordWrap
-                textStyle: "body"
-                color: Theme.textMuted
-                text: "strix-assistant does not answer. Is the user service running?"
+                title: "The link to the homelab does not run."
+                text: "The sheet fills by itself as soon as it does (strix-assistant)."
+                action: "Try again"
+                onTriggered: root.refresh()
             }
 
             // ---------------------------------------------------------- Chat
@@ -309,7 +387,12 @@ Scope {
                     contentHeight: turnsColumn.implicitHeight
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
-                    onContentHeightChanged: contentY = Math.max(0, contentHeight - height)
+                    /// The newest turn is in sight. Who reads further up is not pulled down by what comes
+                    property bool following: true
+                    onMovementEnded: following = atYEnd
+                    function toEnd() { if (following) contentY = Math.max(0, contentHeight - height) }
+                    onContentHeightChanged: toEnd()
+                    onHeightChanged: toEnd()
 
                     Column {
                         id: turnsColumn
@@ -335,8 +418,12 @@ Scope {
                                 spacing: Theme.space2
                                 readonly property bool mine: modelData.role === "user"
 
+                                HoverHandler { id: over }
                                 Rectangle {
-                                    width: Math.min(turn.width, said.implicitWidth + Theme.space3 * 2)
+                                    id: bubble
+                                    // An answer leaves room for the button that copies it
+                                    readonly property real room: turn.width - (turn.mine ? 0 : copy.width + Theme.space1)
+                                    width: Math.min(room, said.implicitWidth + Theme.space3 * 2)
                                     height: said.implicitHeight + Theme.space2 * 2
                                     anchors.right: turn.mine ? parent.right : undefined
                                     radius: Theme.radiusMd
@@ -345,13 +432,22 @@ Scope {
                                         id: said
                                         x: Theme.space3
                                         y: Theme.space2
-                                        width: Math.min(implicitWidth, turn.width - Theme.space3 * 2)
+                                        width: Math.min(implicitWidth, bubble.room - Theme.space3 * 2)
                                         wrapMode: Text.WordWrap
-                                        textFormat: Text.MarkdownText
+                                        // What Livio typed stays as he typed it
+                                        textFormat: turn.mine ? Text.PlainText : Text.MarkdownText
                                         textStyle: "body"
                                         color: Theme.text
                                         text: turn.modelData.text
                                         onLinkActivated: link => Quickshell.execDetached(["xdg-open", link])
+                                        HoverHandler { enabled: said.hoveredLink !== ""; cursorShape: Qt.PointingHandCursor }
+                                    }
+                                    CopyButton {
+                                        id: copy
+                                        visible: !turn.mine
+                                        anchors { left: parent.right; leftMargin: Theme.space1; top: parent.top }
+                                        copies: turn.modelData.text
+                                        near: over.hovered
                                     }
                                 }
                                 Repeater {
@@ -414,6 +510,7 @@ Scope {
                         id: dropReply
                         iconName: "x"
                         onClicked: root.replyTo = null
+                        Hint { of: dropReply; text: "Do not answer it" }
                     }
                 }
 
@@ -431,7 +528,7 @@ Scope {
             // ---------------------------------------------------------- To-dos
             Item {
                 visible: root.signedIn && root.view === 1
-                anchors { top: head.bottom; bottom: parent.bottom; left: parent.left; right: parent.right; margins: Theme.space5 }
+                anchors { top: head.bottom; bottom: undo.top; left: parent.left; right: parent.right; margins: Theme.space5; bottomMargin: undo.shown ? Theme.space3 : 0 }
 
                 TextField {
                     id: todoField
@@ -439,61 +536,20 @@ Scope {
                     placeholderText: "A new to-do"
                     onAccepted: { root.addTodo(text); text = "" }
                 }
-                Flickable {
+                TodoList {
+                    id: todoList
                     anchors { top: todoField.bottom; bottom: parent.bottom; left: parent.left; right: parent.right; topMargin: Theme.space3 }
-                    contentHeight: todoColumn.implicitHeight
-                    clip: true
-                    boundsBehavior: Flickable.StopAtBounds
-                    Column {
-                        id: todoColumn
-                        width: parent.width
-                        spacing: Theme.space2
-                        Label {
-                            visible: root.todos.length === 0
-                            textStyle: "body"
-                            color: Theme.textMuted
-                            text: "Nothing open."
-                        }
-                        Repeater {
-                            model: root.todos
-                            Row {
-                                id: todo
-                                required property var modelData
-                                width: todoColumn.width
-                                spacing: Theme.space2
-                                CheckBox {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    onToggled: if (checked) root.done(todo.modelData.key)
-                                }
-                                Column {
-                                    width: todo.width - Theme.icon - Theme.space2
-                                    Label {
-                                        width: parent.width
-                                        wrapMode: Text.WordWrap
-                                        textStyle: "body"
-                                        color: Theme.text
-                                        text: todo.modelData.title
-                                    }
-                                    Label {
-                                        visible: text !== ""
-                                        textStyle: "caption"
-                                        color: Theme.textFaint
-                                        text: [todo.modelData.due ? "due " + root.when(todo.modelData.due) : "",
-                                               todo.modelData.list || "", todo.modelData.key].filter(s => s).join(" · ")
-                                    }
-                                    // One of the staff filed it
-                                    StaffByline { who: Staff.writer(todo.modelData.created_by || "") }
-                                }
-                            }
-                        }
-                    }
+                    todos: root.todos
+                    when: root.when
+                    empty: root.blank || "Nothing open."
+                    onTicked: todo => root.done(todo)
                 }
             }
 
             // ---------------------------------------------------------- Notes
             Item {
                 visible: root.signedIn && root.view === 2
-                anchors { top: head.bottom; bottom: parent.bottom; left: parent.left; right: parent.right; margins: Theme.space5 }
+                anchors { top: head.bottom; bottom: undo.top; left: parent.left; right: parent.right; margins: Theme.space5; bottomMargin: undo.shown ? Theme.space3 : 0 }
 
                 TextField {
                     id: noteField
@@ -502,6 +558,7 @@ Scope {
                     onAccepted: { root.addNote(text); text = "" }
                 }
                 Flickable {
+                    id: noteList
                     anchors { top: noteField.bottom; bottom: parent.bottom; left: parent.left; right: parent.right; topMargin: Theme.space3 }
                     contentHeight: noteColumn.implicitHeight
                     clip: true
@@ -514,20 +571,33 @@ Scope {
                             visible: root.notes.length === 0
                             textStyle: "body"
                             color: Theme.textMuted
-                            text: "No notes yet."
+                            text: root.blank || "No notes yet."
                         }
                         Repeater {
-                            model: root.notes
+                            model: ScriptModel { values: root.notes; objectProp: "key" }
                             Column {
                                 id: note
                                 required property var modelData
                                 width: noteColumn.width
-                                Label {
+                                HoverHandler { id: over }
+                                Item {
                                     width: parent.width
-                                    wrapMode: Text.WordWrap
-                                    textStyle: "heading"
-                                    color: Theme.text
-                                    text: note.modelData.title
+                                    height: Math.max(title.implicitHeight, copy.height)
+                                    Label {
+                                        id: title
+                                        anchors { left: parent.left; right: copy.left; rightMargin: Theme.space2; verticalCenter: parent.verticalCenter }
+                                        wrapMode: Text.WordWrap
+                                        textStyle: "heading"
+                                        color: Theme.text
+                                        text: note.modelData.title
+                                    }
+                                    CopyButton {
+                                        id: copy
+                                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                                        copies: [note.modelData.title, note.modelData.body].filter(t => t).join("\n")
+                                        near: over.hovered
+                                        onActiveFocusChanged: if (activeFocus) root.reveal(noteList, note)
+                                    }
                                 }
                                 Label {
                                     width: parent.width
@@ -552,8 +622,9 @@ Scope {
 
             // ---------------------------------------------------------- Staff
             Flickable {
+                id: staffList
                 visible: root.signedIn && root.view === 3
-                anchors { top: head.bottom; bottom: parent.bottom; left: parent.left; right: parent.right; margins: Theme.space5 }
+                anchors { top: head.bottom; bottom: undo.top; left: parent.left; right: parent.right; margins: Theme.space5; bottomMargin: undo.shown ? Theme.space3 : 0 }
                 contentHeight: staffColumn.implicitHeight
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
@@ -565,15 +636,20 @@ Scope {
                         visible: root.messages.length === 0
                         textStyle: "body"
                         color: Theme.textMuted
-                        text: "Nothing new from the staff."
+                        text: root.blank || "Nothing new from the staff."
                     }
                     Repeater {
-                        model: root.messages
+                        id: messageRows
+                        // Only what is new is made: the others keep their place and the focus
+                        model: ScriptModel { values: root.messages; objectProp: "id" }
                         Item {
                             id: message
                             required property var modelData
+                            required property int index
+                            function hold() { got.forceActiveFocus(Qt.TabFocusReason) }
                             width: staffColumn.width
                             height: Math.max(face.height, said.implicitHeight)
+                            HoverHandler { id: over }
                             // Who wrote it, beside what it wrote
                             StaffMark {
                                 id: face
@@ -608,14 +684,27 @@ Scope {
                                 Row {
                                     spacing: Theme.space2
                                     Button {
+                                        id: got
                                         variant: "quiet"
                                         text: "Got it"
-                                        onClicked: root.ack(message.modelData.id)
+                                        onClicked: {
+                                            // With the keys it goes on at the next one
+                                            const next = messageRows.itemAt(message.index + 1) || messageRows.itemAt(message.index - 1)
+                                            if (visualFocus && next) next.hold()
+                                            root.gotIt(message.modelData)
+                                        }
+                                        onActiveFocusChanged: if (activeFocus) root.reveal(staffList, message)
                                     }
                                     Button {
                                         variant: "quiet"
                                         text: "Answer"
                                         onClicked: root.reply(message.modelData)
+                                        onActiveFocusChanged: if (activeFocus) root.reveal(staffList, message)
+                                    }
+                                    CopyButton {
+                                        copies: [message.modelData.text, message.modelData.detail].filter(t => t).join("\n")
+                                        near: over.hovered
+                                        onActiveFocusChanged: if (activeFocus) root.reveal(staffList, message)
                                     }
                                 }
                             }
@@ -623,8 +712,33 @@ Scope {
                     }
                 }
             }
+
+            // Brings back what was just ticked or acknowledged
+            UndoLine {
+                id: undo
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.space5 }
+                active: root.open
+                field: root.view === 1 ? todoField.field : root.view === 2 ? noteField.field : null
+            }
         }
 
-        Shortcut { sequence: "Escape"; enabled: root.open; onActivated: root.open = false }
+        // The keys stay in the field, the pages turn all the same
+        Shortcut { sequence: "PgUp"; enabled: root.open && root.signedIn; onActivated: root.turnPage(-1) }
+        Shortcut { sequence: "PgDown"; enabled: root.open && root.signedIn; onActivated: root.turnPage(1) }
+
+        WayOut {
+            name: "assistant"
+            open: root.open
+            windows: [overlay]
+            first: !root.signedIn ? null : [chatField.field, todoField.field, noteField.field, staffList][root.view]
+            arrows: root.view === 3
+            onAsked: root.show()
+            onDismissed: root.open = false
+        }
+        StepBack { field: chatField.field }
+        StepBack { field: todoField.field }
+        StepBack { field: noteField.field }
+        // What Livio answers is put away before the sheet is
+        StepBack { when: root.open && root.view === 0 && !!root.replyTo; onTaken: root.replyTo = null }
     }
 }

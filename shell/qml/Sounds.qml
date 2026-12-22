@@ -4,14 +4,20 @@
 //   error                 a wrong password, there and in the password window (Lock, Authenticate)
 //   notify                a message (Notifs); urgent a critical one, capture one of Capture, timer
 //                         the timer of the desktop when it is over
+//   record, recorded      a recording of the screen starts and stops (Notifs, from Capture)
 //   done                  a to-do ticked off (StrixApp, Assistant), a file that reached the phone
 //                         (PhoneLink)
+//   answer                GLaDOS has answered in the sidebar (Assistant)
+//   add, remove           something the owner made or took away: a to-do, an event, a note, an
+//                         entry of the clipboard, a file of the inbox; undoing it adds it again
+//   copy                  something went to the clipboard from the shell (Clipboard, SearchPanel)
+//   theme                 the owner chose another plate or theme (ThemePicker), not its own turn
+//                         every ten minutes
 //   connect, disconnect   the charger, a Bluetooth device that carries sound, the network
 //                         (ConnectionWatch)
 //   volume                a step of the volume (VolumeOsd)
 //   on, off               a switch (`switched`: Settings, the quick panels, the welcome)
-//   open, close           what folds out of the bar or the dock, Search, the sidebar (Popups,
-//                         SearchPanel, Assistant)
+//   open, close           what stands in front of the windows opens and closes (Front, WayOut)
 // The stage of Aperture plays its own sounds through here too (Aperture), and so do the motors of
 // its figures (`motors`: what is heard when a core blinks or GLaDOS turns). Those have no key and
 // several takes each, of which one is picked at random: what moves all the time must not sound
@@ -52,7 +58,8 @@ Singleton {
     readonly property var small: ["volume", "on", "off", "open", "close"]
     /// What the desk does: silent behind the lock screen, where waking up brings the network and
     /// the devices back by itself
-    readonly property var desk: ["on", "off", "open", "close", "done", "connect", "disconnect"]
+    readonly property var desk: ["on", "off", "open", "close", "done", "connect", "disconnect",
+        "answer", "add", "remove", "copy", "record", "recorded", "theme"]
 
     /// The motors of Aperture's figures, and how many takes there are of each (packages/sounds,
     /// motion.rs); the wings of a turret only the game has, without it they are the middling servo

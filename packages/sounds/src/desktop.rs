@@ -14,6 +14,13 @@
 //!   capture     a tick of wood and a page turned
 //!   timer       tick, tock, tick, tock on wood, then a bowl that rings out
 //!   done        root, fifth and octave in one soft strum
+//!   answer      the fifth, the octave and the fifth again on glass: GLaDOS has answered
+//!   add         a tap, and its octave of glass out of it: something new stands there
+//!   remove      a breath that falls, and a dull tap where it lands
+//!   copy        a breath that rises, and a small tap at its top: taken along
+//!   record      the fifth twice on wood, then the octave: counted in, it runs
+//!   recorded    the octave, then the root far under it: it has stopped
+//!   theme       a long breath over the open fifth, as the picture changes
 //!   connect     a soft whistle that slides up from the fifth to the octave, and is home
 //!   disconnect  the same whistle sliding down from the octave, and left open
 //!   volume      one tick of wood
@@ -113,6 +120,48 @@ pub const SOUNDS: &[Sound] = &[
         loudness: OWN,
         seconds: 0.5,
         make: done,
+    },
+    Sound {
+        name: "answer",
+        loudness: PLAIN,
+        seconds: 0.75,
+        make: answer,
+    },
+    Sound {
+        name: "add",
+        loudness: OWN - 2.0,
+        seconds: 0.4,
+        make: add,
+    },
+    Sound {
+        name: "remove",
+        loudness: OWN - 3.0,
+        seconds: 0.3,
+        make: remove,
+    },
+    Sound {
+        name: "copy",
+        loudness: OWN - 3.0,
+        seconds: 0.24,
+        make: copy,
+    },
+    Sound {
+        name: "record",
+        loudness: OWN,
+        seconds: 0.7,
+        make: record,
+    },
+    Sound {
+        name: "recorded",
+        loudness: OWN,
+        seconds: 0.6,
+        make: recorded,
+    },
+    Sound {
+        name: "theme",
+        loudness: OWN - 2.0,
+        seconds: 1.0,
+        make: theme,
     },
     Sound {
         name: "connect",
@@ -344,6 +393,45 @@ fn done(out: &mut [f32], root: f32) {
     wood(out, 0.0, root, 0.8, 0.11);
     wood(out, 0.03, root * 1.5, 0.8, 0.11);
     wood(out, 0.06, root * 2.0, 0.7, 0.11);
+}
+
+fn answer(out: &mut [f32], root: f32) {
+    // As calm as a message, but it moves: a message only stands there
+    glass(out, 0.0, root * 1.5, 0.7, 0.07);
+    glass(out, 0.13, root * 2.0, 0.9, 0.08);
+    glass(out, 0.27, root * 1.5, 0.8, 0.13);
+}
+
+fn add(out: &mut [f32], root: f32) {
+    wood(out, 0.0, root, 0.7, 0.03);
+    glass(out, 0.05, root * 2.0, 0.6, 0.1);
+}
+
+fn remove(out: &mut [f32], root: f32) {
+    breath(out, 0.0, 0.17, 0.9, (950.0, 300.0), 0.4);
+    wood(out, 0.13, root, 0.7, 0.03);
+}
+
+fn copy(out: &mut [f32], root: f32) {
+    breath(out, 0.0, 0.14, 0.8, (450.0, 1000.0), 0.7);
+    wood(out, 0.1, root * 2.0, 0.7, 0.025);
+}
+
+fn record(out: &mut [f32], root: f32) {
+    wood(out, 0.0, root * 1.5, 0.7, 0.03);
+    wood(out, 0.13, root * 1.5, 0.7, 0.03);
+    glass(out, 0.26, root * 2.0, 1.0, 0.12);
+}
+
+fn recorded(out: &mut [f32], root: f32) {
+    glass(out, 0.0, root * 2.0, 0.8, 0.08);
+    wood(out, 0.17, root, 1.0, 0.1);
+}
+
+fn theme(out: &mut [f32], root: f32) {
+    breath(out, 0.0, 0.8, 1.0, (300.0, 800.0), 0.45);
+    glass(out, 0.2, root, 0.35, 0.18);
+    glass(out, 0.26, root * 1.5, 0.35, 0.18);
 }
 
 fn connect(out: &mut [f32], root: f32) {

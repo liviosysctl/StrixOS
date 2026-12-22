@@ -44,7 +44,8 @@ Scope {
     }
 
     /// The quick panel under a symbol: "", "update", "wifi", "bluetooth", "phone", "sound", "power" or "session"
-    readonly property string drop: ["update", "wifi", "bluetooth", "phone", "sound", "power", "session"].indexOf(Popups.current) >= 0 ? Popups.current : ""
+    readonly property var drops: ["update", "wifi", "bluetooth", "phone", "sound", "power", "session"]
+    readonly property string drop: root.drops.indexOf(Popups.current) >= 0 ? Popups.current : ""
     // Hidden, the bar takes what hangs from it along
     onShownChanged: if (!shown && Popups.current !== "media") Popups.close()
 
@@ -91,12 +92,16 @@ Scope {
         if (devices.some(d => d.type === DeviceType.Wired && d.connected)) return "Wired"
         return "Offline"
     }
+    readonly property bool cable: root.network === "Wired"
+    /// Its symbol: the network one is on, or that there is none
+    readonly property string networkIcon: root.network === "Offline" ? "wifi-off" : root.cable ? "globe" : "wifi"
 
     // The volume of the default output
     readonly property var sink: Pipewire.defaultAudioSink
     PwObjectTracker { objects: root.sink ? [root.sink] : [] }
     readonly property real volume: root.sink && root.sink.audio ? root.sink.audio.volume : 0
     readonly property bool muted: !!(root.sink && root.sink.audio && root.sink.audio.muted)
+    readonly property string volumeIcon: root.muted || Math.round(root.volume * 100) === 0 ? "volume-x" : "volume-2"
 
     // Bluetooth, when the machine has it
     readonly property var adapter: Bluetooth.defaultAdapter
@@ -226,7 +231,7 @@ Scope {
             WlrLayershell.namespace: "strix-bar"
             // A panel that hangs from the bar takes typing (the password of a Wi-Fi network):
             // Hyprland gives the layer the keyboard through the focus grab while one is open
-            WlrLayershell.keyboardFocus: bar.dropHere !== "" ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: Popups.open && Popups.screen === bar.modelData.name ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
             anchors { top: true; left: true; right: true }
             implicitHeight: Theme.barHeight
             exclusiveZone: Math.round(Look.top)
@@ -235,6 +240,14 @@ Scope {
             mask: Region {
                 width: bar.width
                 height: Look.side ? 0 : bar.height
+            }
+
+            /// A button of the bar, with its name under it for whoever does not know the symbol
+            component NamedChip: Chip {
+                id: chip
+                property string name
+                plate: false
+                Hint { of: chip; text: chip.name }
             }
 
             /// The rail of this screen while the bar is at the left, else null
@@ -270,14 +283,14 @@ Scope {
                     ChipGroup {
                         id: leftGroup
                         hangs: !bar.rail && calendarPresence.present
-                        Chip {
-                            plate: false
+                        NamedChip {
+                            name: "Search"
                             iconName: "search"
                             onClicked: { Popups.close(); Quickshell.execDetached(["qs", "-c", "strix", "ipc", "call", "search", "toggle"]) }
                         }
-                        Chip {
+                        NamedChip {
                             id: clockButton
-                            plate: false
+                            name: iconName !== "" ? "Calendar" : ""
                             open: bar.calendarHere
                             iconName: bar.clockOnDesktop ? "calendar" : ""
                             text: bar.clockOnDesktop ? "" : Qt.formatDateTime(clock.date, "ddd d MMM  HH:mm")
@@ -285,9 +298,9 @@ Scope {
                             Behavior on implicitWidth { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                         }
                         // CPU and memory are one button: the system monitor (btop, strix-monitor)
-                        Chip {
+                        NamedChip {
                             id: load
-                            plate: false
+                            name: "System monitor"
                             onClicked: { Popups.close(); Quickshell.execDetached(["strix-monitor"]) }
                             Icon { name: "cpu"; color: load.symbolInk; hovered: load.hovered; anchors.verticalCenter: parent.verticalCenter }
                             Label { textStyle: "value"; text: root.figure(root.cpu); anchors.verticalCenter: parent.verticalCenter }
@@ -339,34 +352,34 @@ Scope {
                         hangs: dropWindow.hung === stateGroup
                         // The keyboard layout, when there is more than one to tell apart: a click
                         // switches to the next one, like Alt Shift
-                        Chip {
-                            plate: false
+                        NamedChip {
+                            name: "Next keyboard layout"
                             visible: root.layout !== ""
                             text: root.layout.slice(0, 2).toUpperCase()
                             onClicked: Quickshell.execDetached(["hyprctl", "switchxkblayout", "all", "next"])
                         }
                         // A newer version is there: the mark drops what changed and installs it
-                        Chip {
+                        NamedChip {
                             id: upd
-                            plate: false
+                            name: "A newer version is ready"
                             visible: root.updateReady
                             iconName: "download"
                             on: true
                             open: bar.dropHere === "update"
                             onClicked: Popups.toggle("update", bar.modelData.name)
                         }
-                        Chip {
+                        NamedChip {
                             id: net
-                            plate: false
-                            iconName: "wifi"
+                            name: "Network"
+                            iconName: root.networkIcon
                             text: root.network.length > 20 ? root.network.slice(0, 19) + "…" : root.network
                             faint: root.network === "Offline"
                             open: bar.dropHere === "wifi"
                             onClicked: Popups.toggle("wifi", bar.modelData.name)
                         }
-                        Chip {
+                        NamedChip {
                             id: bt
-                            plate: false
+                            name: "Bluetooth"
                             visible: root.adapter !== null
                             iconName: "bluetooth"
                             text: root.btConnected > 0 ? String(root.btConnected) : ""
@@ -374,9 +387,9 @@ Scope {
                             open: bar.dropHere === "bluetooth"
                             onClicked: Popups.toggle("bluetooth", bar.modelData.name)
                         }
-                        Chip {
+                        NamedChip {
                             id: phone
-                            plate: false
+                            name: "Phone"
                             visible: PhoneLink.devices.length > 0
                             // a microphone that is live shows as one
                             iconName: PhoneLink.microphone ? "mic" : "smartphone"
@@ -393,10 +406,10 @@ Scope {
                                 text: String(PhoneLink.inbox.unread)
                             }
                         }
-                        Chip {
+                        NamedChip {
                             id: vol
-                            plate: false
-                            iconName: root.muted ? "volume-x" : "volume-2"
+                            name: "Sound"
+                            iconName: root.volumeIcon
                             text: root.muted ? "" : Math.round(root.volume * 100) + "%"
                             faint: root.muted
                             open: bar.dropHere === "sound"
@@ -416,9 +429,9 @@ Scope {
                                 }
                             }
                         }
-                        Chip {
+                        NamedChip {
                             id: bat
-                            plate: false
+                            name: "Power"
                             visible: root.hasBattery
                             iconName: root.charging ? "battery-charging" : "battery-medium"
                             text: Math.round(root.charge * 100) + "%"
@@ -434,9 +447,8 @@ Scope {
                             }
                         }
                         // While a recording runs: a pulsing dot and the time; a click stops it
-                        Chip {
+                        NamedChip {
                             id: rec
-                            plate: false
                             visible: root.recording
                             onClicked: { Popups.close(); Quickshell.execDetached(["strix-capture", "stop"]) }
                             Rectangle {
@@ -461,8 +473,8 @@ Scope {
                             }
                         }
                         // An app listens to the microphone: the mark says so, a click shows the sound panel
-                        Chip {
-                            plate: false
+                        NamedChip {
+                            name: "An app listens to the microphone"
                             visible: root.listening
                             iconName: "mic"
                             on: true
@@ -478,24 +490,24 @@ Scope {
                             window: bar
                             screenName: bar.modelData.name
                         }
-                        Chip {
-                            plate: false
+                        NamedChip {
+                            name: root.awake ? "Let the desktop rest again" : "Stay awake"
                             iconName: "coffee"
                             on: root.awake
-                            onClicked: { Popups.close(); root.stayAwake(!root.awake) }
+                            onClicked: { Popups.close(); Sounds.switched(!root.awake); root.stayAwake(!root.awake) }
                         }
                         // Who of the staff is at work or waits for an answer, while one is
                         StaffSign {}
-                        Chip {
-                            plate: false
+                        NamedChip {
+                            name: "Notifications"
                             iconName: "bell"
                             text: Notifs.count > 0 ? String(Notifs.count) : ""
                             open: bar.messagesHere
                             onClicked: Popups.toggle("notifications", bar.modelData.name)
                         }
-                        Chip {
+                        NamedChip {
                             id: powerButton
-                            plate: false
+                            name: "Log out or shut down"
                             iconName: "power"
                             open: bar.dropHere === "session"
                             onClicked: Popups.toggle("session", bar.modelData.name)
@@ -515,11 +527,6 @@ Scope {
 
             // The calendar under the clock, folded back like a quick panel
             readonly property bool calendarHere: Popups.shows("calendar", bar.modelData.name)
-            HyprlandFocusGrab {
-                windows: bar.rail ? [bar, calendarWindow, bar.rail] : [bar, calendarWindow]
-                active: bar.calendarHere
-                onCleared: if (bar.calendarHere) Popups.close()
-            }
             PopupWindow {
                 id: calendarWindow
                 visible: root.shown && calendarPresence.present
@@ -559,6 +566,15 @@ Scope {
                     }
                     focus: true
                     Keys.onPressed: event => Popups.key(event)
+                    WayOut {
+                        name: "calendar"
+                        open: bar.calendarHere
+                        windows: bar.rail ? [bar, calendarWindow, bar.rail] : [bar, calendarWindow]
+                        first: monthPlate
+                        here: bar.modelData.name === Popups.here()
+                        onAsked: Popups.show("calendar", bar.modelData.name)
+                        onDismissed: Popups.leave(["calendar"], bar.modelData.name)
+                    }
                     Calendar {
                         id: month
                         x: Theme.space3
@@ -585,19 +601,14 @@ Scope {
                 }
             }
 
-            HyprlandFocusGrab {
-                windows: bar.rail ? [bar, dropWindow, bar.rail] : [bar, dropWindow]
-                active: bar.dropHere !== ""
-                onCleared: if (bar.dropHere !== "") Popups.close()
-            }
-
             // The messages are a window of their own (Notifications). While the bell has them
-            // open, a click outside them and the bar folds them back like a quick panel
+            // open, a click on the bar is none beside them
             readonly property bool messagesHere: Popups.shows("notifications", bar.modelData.name)
-            HyprlandFocusGrab {
-                windows: bar.rail ? [bar, root.messages, bar.rail] : [bar, root.messages]
-                active: bar.messagesHere
-                onCleared: if (bar.messagesHere) Popups.close()
+            Binding {
+                target: root.messages
+                property: "beside"
+                value: bar.rail ? [bar, bar.rail] : [bar]
+                when: bar.messagesHere
             }
 
             PopupWindow {
@@ -634,6 +645,18 @@ Scope {
                     opacity: dropPresence.shown
                     focus: true
                     Keys.onPressed: event => Popups.key(event)
+                    WayOut {
+                        name: bar.dropHere
+                        names: root.drops.filter(n => n !== "update" || root.updateReady)
+                        open: bar.dropHere !== ""
+                        windows: bar.rail ? [bar, dropWindow, bar.rail] : [bar, dropWindow]
+                        // A question is where the answer is
+                        first: bar.dropShowing === "session" && sessionDrop.answer ? sessionDrop.answer : dropStage
+                        arrows: true
+                        here: bar.modelData.name === Popups.here()
+                        onAsked: which => Popups.show(which, bar.modelData.name)
+                        onDismissed: Popups.leave(root.drops, bar.modelData.name)
+                    }
                     transform: [dropTurn.scaling, dropShift]
                     Translate {
                         id: dropShift

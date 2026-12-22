@@ -1,7 +1,7 @@
 // Search (Search in StrixUI): one field for apps, actions, settings and commands, centred near the
 // top over the dimmed desktop. The search service answers over its socket (Backend "search").
 // An empty field is the system menu; Enter on a group opens it, Backspace on an empty field goes
-// back up. Up and Down move, Enter starts, Esc clears and a second Esc closes. An app with actions
+// back up. Up and Down move, Enter starts, Esc clears, goes back up and closes last. An app with actions
 // of its own (Steam: Store, Library) starts with Enter; Tab opens its actions.
 // Nothing scrolls: the results stand in as many rows as the screen has room for below the field,
 // and in up to three columns side by side when there are more; the panel widens for them. What
@@ -85,8 +85,18 @@ Scope {
         }
     }
 
+    /// How deep it was opened: Escape goes back as far as there
+    property int base: 0
+    /// Out of the group shown, into the one it was opened from
+    function up() {
+        root.trail = root.trail.slice(0, -1)
+        root.direction = -1
+        root.refresh("")
+    }
+
     function show(scope) {
         root.trail = scope ? [{ id: scope, title: "" }] : []
+        root.base = root.trail.length
         root.direction = 0
         root.open = true
         root.refresh("")
@@ -115,7 +125,10 @@ Scope {
             root.browse(input.text)
         } else if (root.answer && root.selected === -1) {
             // fend marks a rounded value; the number is what is wanted in the clipboard
-            Quickshell.execDetached(["wl-copy", root.answer.value.replace(/^approx\. /, "")])
+            const value = root.answer.value.replace(/^approx\. /, "")
+            Quickshell.execDetached(["wl-copy", "--", value])
+            Sounds.play("copy")
+            Pill.say("clipboard", "Copied " + value)
             root.open = false
         } else {
             root.activate(root.results[root.selected])
@@ -124,6 +137,13 @@ Scope {
 
     function activate(hit, inside) {
         if (!hit) return
+        // What ends the session asks first, where the session is ended (SessionPanel)
+        const ends = ["action:log-out", "action:restart", "action:shut-down"].indexOf(hit.id) >= 0
+        if (ends) {
+            root.open = false
+            Popups.ask(hit.id.slice("action:".length))
+            return
+        }
         search.call("activate", { id: hit.id, inside: !!inside }, r => {
             if (r && r.enter) {
                 root.trail = root.trail.concat([{ id: hit.id, title: hit.title }])
@@ -140,6 +160,19 @@ Scope {
         id: search
         service: "search"
         onFailed: (method, message) => console.warn("Strix search: " + method + ": " + message)
+        // It came (back) while the panel is open: what was typed is asked once more
+        onConnectedChanged: if (connected && root.open && !root.browsing) root.refresh(input.text)
+    }
+    /// The service has not answered for a while: said, so an empty panel is not taken for a result
+    property bool away: false
+    Timer {
+        interval: 1000
+        running: root.open && !search.connected
+        onTriggered: root.away = true
+    }
+    Connections {
+        target: search
+        function onConnectedChanged() { if (search.connected) root.away = false }
     }
 
     IpcHandler {
@@ -153,7 +186,6 @@ Scope {
     }
 
     onOpenChanged: {
-        Sounds.play(open ? "open" : "close")
         if (!open) { input.text = ""; root.trail = [] }
     }
 
@@ -165,19 +197,13 @@ Scope {
         onPresentChanged: if (!present) root.browsing = false
     }
 
-    HyprlandFocusGrab {
-        windows: [overlay]
-        active: root.open
-        onCleared: root.open = false
-    }
-
     PanelWindow {
         id: overlay
         visible: presence.present
         WlrLayershell.namespace: "strix-search"
         WlrLayershell.layer: WlrLayer.Overlay
         // Hyprland gives a layer the keyboard through a focus grab; a click outside ends it
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+        WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         exclusionMode: ExclusionMode.Ignore
         anchors { top: true; bottom: true; left: true; right: true }
         // The browser is a window among the others: the desktop comes back to full light
@@ -292,12 +318,6 @@ Scope {
                         KeyCaps { keys: "Esc" }
                         onTextChanged: root.refresh(text)
                         onAccepted: root.accept()
-                        Timer {
-                            interval: 100
-                            repeat: true
-                            running: root.open && !input.field.activeFocus
-                            onTriggered: input.field.forceActiveFocus()
-                        }
                     }
                 }
 
@@ -311,6 +331,16 @@ Scope {
                     text: root.answer ? root.answer.value : ""
                     detail: "Enter copies"
                     onClicked: { root.selected = -1; root.accept() }
+                }
+
+                Label {
+                    visible: root.away && root.grown === 0
+                    width: parent.width
+                    leftPadding: Theme.space3
+                    bottomPadding: Theme.space2
+                    wrapMode: Text.WordWrap
+                    color: Theme.textMuted
+                    text: "Search is not running. Trying again; the web still works."
                 }
 
                 // Nothing found: the web, in the browser this panel grows into
@@ -425,16 +455,18 @@ Scope {
         Shortcut { sequence: "Right"; enabled: root.open && !root.browsing && list.cols > 1 && input.text === ""; onActivated: root.selected = Math.min(root.selected + list.rows, list.shown.length - 1) }
         Shortcut { sequence: "Left"; enabled: root.open && !root.browsing && list.cols > 1 && input.text === ""; onActivated: root.selected = Math.max(root.selected - list.rows, 0) }
         Shortcut { sequence: "Up"; enabled: root.open && !root.browsing; onActivated: root.selected = Math.max(root.selected - 1, root.answer ? -1 : 0) }
-        Shortcut {
-            sequence: "Escape"
-            enabled: root.open
-            onActivated: {
-                // On the way to the browser there is no way back: it is already loading
-                if (root.browsing) return
-                if (input.text !== "") input.text = ""
-                else root.open = false
-            }
+        // Escape clears what is typed, then goes back out of the groups it was opened into, then
+        // closes; on the way to the browser it only takes the panel away, the page is loading
+        WayOut {
+            name: "search"
+            open: root.open
+            windows: [overlay]
+            first: input.field
+            onAsked: root.show(null)
+            onDismissed: root.open = false
         }
+        StepBack { when: root.open && !root.browsing && root.trail.length > root.base; onTaken: root.up() }
+        StepBack { field: input.field; when: root.open && !root.browsing && input.text !== "" }
         // Into an app's actions (or a group, as Enter does)
         Shortcut {
             sequence: "Tab"
@@ -444,11 +476,7 @@ Scope {
         Shortcut {
             sequence: "Backspace"
             enabled: root.open && !root.browsing && input.text === "" && root.trail.length > 0
-            onActivated: {
-                root.trail = root.trail.slice(0, -1)
-                root.direction = -1
-                root.refresh("")
-            }
+            onActivated: root.up()
         }
     }
 }

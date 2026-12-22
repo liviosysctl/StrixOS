@@ -63,7 +63,11 @@ Singleton {
 
     IpcHandler {
         target: "play"
-        function toggle(): void { root.manual = !root.manual }
+        function toggle(): void {
+            root.manual = !root.manual
+            Sounds.switched(root.manual)
+            Pill.say("gamepad-2", root.manual ? "Game mode is on" : "Game mode is off")
+        }
         function isActive(): bool { return root.active }
     }
 }

@@ -31,7 +31,11 @@ Column {
         noteField.text = form.note
         hostField.text = form.host
     }
-    onVisibleChanged: if (visible) reset()
+    onVisibleChanged: if (visible) {
+        reset()
+        // Where one types first
+        Qt.callLater(() => (form.fresh ? nameField : valueField).field.forceActiveFocus())
+    }
     onNameChanged: if (visible) reset()
 
     spacing: Theme.space2
