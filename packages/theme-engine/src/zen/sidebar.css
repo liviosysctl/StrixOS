@@ -1,0 +1,234 @@
+
+/* ---------------------------------------------------------------------------------------------
+   The sidebar: rows in the glass, as in the search of the shell. A row is muted until the
+   pointer is on it; the selected one is a well and carries a short line of the accent.
+   --------------------------------------------------------------------------------------------- */
+
+/* Zen sets these again in the places that use them: the same answer there */
+#navigator-toolbox,
+.zen-library-space-body,
+.tabbrowser-tab,
+.toolbarbutton-1,
+.urlbar-page-action,
+.identity-box-button,
+#urlbar,
+#zen-media-controls-toolbar {
+  --border-radius-medium: var(--strix-radius-control) !important;
+  --tab-border-radius: var(--strix-radius-control) !important;
+  --toolbarbutton-border-radius: var(--strix-radius-control) !important;
+  --urlbar-icon-border-radius: var(--strix-radius-control) !important;
+  --urlbar-inner-border-radius: var(--strix-radius-control) !important;
+}
+zen-workspace,
+.tabbrowser-tab,
+#tabs-newtab-button {
+  --tab-background-color-selected: var(--strix-well-selected) !important;
+  --tab-background-color-hover: var(--strix-well-hover) !important;
+  --tab-box-shadow-selected: none !important;
+  --tab-text-color-selected: var(--strix-text) !important;
+}
+
+/* ---- Tabs ---- */
+.tabbrowser-tab .tab-background,
+#tabs-newtab-button {
+  background-image: var(--strix-tick) !important;
+  background-repeat: no-repeat !important;
+  background-position: 0 50% !important;
+  background-size: 2px 0 !important;
+}
+.tabbrowser-tab .tab-background {
+  border-radius: var(--strix-radius-control) !important;
+  box-shadow: none !important;
+  transition: background-color var(--strix-fast), background-size var(--strix-fast) !important;
+}
+.tabbrowser-tab:not([visuallyselected], [multiselected]):hover .tab-background {
+  background-color: var(--strix-well-hover) !important;
+}
+.tabbrowser-tab:is([visuallyselected], [multiselected]) .tab-background {
+  background-color: var(--strix-well-selected) !important;
+}
+.tabbrowser-tab[visuallyselected] .tab-background,
+#tabs-newtab-button[in-urlbar] {
+  background-size: var(--strix-tick-size) !important;
+}
+.tabbrowser-tab .tab-label,
+.tabbrowser-tab .tab-icon-overlay,
+.tabbrowser-tab .tab-audio-button,
+.tabbrowser-tab .tab-close-button,
+.tabbrowser-tab .tab-reset-button {
+  color: var(--strix-muted) !important;
+  transition: color var(--strix-fast) !important;
+}
+.tabbrowser-tab:is([visuallyselected], [multiselected], :hover) .tab-label,
+.tabbrowser-tab:is([soundplaying], [muted]) :is(.tab-icon-overlay, .tab-audio-button),
+.tabbrowser-tab :is(.tab-close-button, .tab-reset-button):hover {
+  color: var(--strix-text) !important;
+}
+/* A tab that is asleep: its picture is a grey print until it wakes */
+.tabbrowser-tab[pending] .tab-icon-image {
+  filter: grayscale(1);
+  opacity: 0.75 !important;
+}
+
+/* Essentials: cards in the glass. The mark lies under the picture, since they stand side by side */
+.tabbrowser-tab[zen-essential] .tab-background {
+  background-position: 50% 100% !important;
+  background-size: 0 2px !important;
+  outline: 1px solid var(--strix-line-soft) !important;
+  outline-offset: -1px !important;
+}
+.tabbrowser-tab[zen-essential]:not([visuallyselected], [multiselected]) .tab-background {
+  background-color: var(--strix-well) !important;
+}
+.tabbrowser-tab[zen-essential]:not([visuallyselected], [multiselected]):hover .tab-background {
+  background-color: var(--strix-well-hover) !important;
+}
+.tabbrowser-tab[zen-essential][visuallyselected] .tab-background {
+  background-color: var(--strix-well-selected) !important;
+  background-size: 16px 2px !important;
+  outline-color: var(--strix-line) !important;
+}
+/* Zen washes the selected one in the colours of its picture */
+.tabbrowser-tab[zen-essential] .tab-background::before,
+.tabbrowser-tab[zen-essential] .tab-background::after {
+  display: none !important;
+}
+/* A page looked into from a tab stands at its end as a small mark */
+.tabbrowser-tab .tabbrowser-tab .tab-background {
+  background-image: none !important;
+  outline: 1px solid var(--strix-line) !important;
+  outline-offset: -1px !important;
+  border-radius: var(--strix-radius-mark) !important;
+}
+/* The tab that has the keyboard: inside its edge, where the sidebar cannot cut the ring off */
+.tabbrowser-tab:focus-visible > .tab-stack > .tab-background,
+#tabbrowser-tabs[tablist-has-focus] .tablist-keyboard-focus > .tab-stack > .tab-background {
+  outline: 2px solid var(--strix-focus) !important;
+  outline-offset: -2px !important;
+}
+/* Tabs that share the page: one well for all of them */
+tab-group[split-view-group] .tab-group-container {
+  background-color: var(--strix-well) !important;
+}
+
+/* ---- Spaces: their names are names, so they are set in the type of names ---- */
+.zen-current-workspace-indicator-name {
+  font-family: var(--strix-font-serif) !important;
+  font-size: calc(var(--strix-font-size) + 5px) !important;
+  font-style: italic !important;
+  font-weight: 500 !important;
+  line-height: 1.2 !important;
+  color: var(--strix-muted) !important;
+  transition: color var(--strix-fast) !important;
+}
+.zen-workspace-creation-title {
+  font-family: var(--strix-font-serif) !important;
+  font-size: calc(var(--strix-font-size) + 9px) !important;
+  font-style: italic !important;
+  font-weight: 500 !important;
+}
+.zen-current-workspace-indicator:hover .zen-current-workspace-indicator-name {
+  color: var(--strix-text) !important;
+}
+.zen-current-workspace-indicator-icon {
+  fill: var(--strix-muted) !important;
+  color: var(--strix-muted) !important;
+}
+
+/* ---- Folders: drawn in ink, the names as quiet as the tabs in them ---- */
+:root,
+zen-folder {
+  --zen-folder-behind-bgcolor: color-mix(in srgb, var(--strix-surface), var(--strix-text) 12%) !important;
+  --zen-folder-front-bgcolor: color-mix(in srgb, var(--strix-surface), var(--strix-text) 22%) !important;
+  --zen-folder-stroke: var(--strix-muted) !important;
+}
+zen-folder > .tab-group-label-container {
+  font-weight: 500 !important;
+}
+zen-folder > .tab-group-label-container::before {
+  border-radius: var(--strix-radius-control) !important;
+}
+zen-folder .tab-group-label {
+  color: var(--strix-muted) !important;
+  transition: color var(--strix-fast) !important;
+}
+zen-folder > .tab-group-label-container:hover .tab-group-label,
+zen-folder[has-active] > .tab-group-label-container .tab-group-label {
+  color: var(--strix-text) !important;
+}
+
+/* ---- Between the pinned and the other tabs ---- */
+.pinned-tabs-container-separator {
+  --zen-pinned-separator-color: var(--strix-line-soft) !important;
+}
+#navigator-toolbox[zen-has-implicit-hover="true"] .pinned-tabs-container-separator toolbarbutton :is(.toolbarbutton-icon, .toolbarbutton-text) {
+  opacity: 1 !important;
+}
+.pinned-tabs-container-separator toolbarbutton {
+  font-size: calc(var(--strix-font-size) - 2px) !important;
+}
+#tabs-newtab-button {
+  color: var(--strix-muted) !important;
+  border-radius: var(--strix-radius-control) !important;
+  transition: background-color var(--strix-fast), background-size var(--strix-fast), color var(--strix-fast) !important;
+}
+#tabs-newtab-button:is(:hover, [in-urlbar]) {
+  color: var(--strix-text) !important;
+}
+
+/* ---- What plays, what is loaded down, what Zen reports: cards at the foot of the sidebar ---- */
+:root {
+  --zen-sidebar-notification-bg: var(--strix-card) !important;
+  --zen-sidebar-notification-shadow: none !important;
+  --zen-sidebar-notification-outline: 1px solid var(--strix-line) !important;
+  --zen-media-progress-bar-background: var(--strix-line) !important;
+  --zen-loading-progress-bar-color: var(--strix-accent) !important;
+}
+.zen-media-card,
+zen-sidebar-notification {
+  outline-offset: -1px !important;
+  border-radius: var(--strix-radius-control) !important;
+}
+#zen-media-controls-toolbar .zen-media-progress-bar::-moz-range-progress,
+#zen-media-controls-toolbar .zen-media-progress-bar::-moz-range-thumb {
+  background: var(--strix-text) !important;
+}
+#zen-media-controls-toolbar :is(.zen-media-artist, .zen-media-current-time, .zen-media-duration) {
+  color: var(--strix-muted) !important;
+  opacity: 1 !important;
+}
+
+/* ---- The library: Zen's drawings in ink, cards as everywhere ---- */
+zen-library {
+  --zen-library-pill-bg: var(--strix-well) !important;
+  --zen-library-pill-hover-bg: var(--strix-well-hover) !important;
+  --zen-library-radius: var(--strix-radius-control) !important;
+  color: var(--strix-text) !important;
+}
+zen-library #zen-library-side {
+  background: var(--strix-well) !important;
+  box-shadow: none !important;
+  border-inline-end: 1px solid var(--strix-line-soft) !important;
+}
+:is(.zen-library-tab-icon-image, .empty-state-icon-image) {
+  --zen-library-tab-icon-stroke: var(--strix-muted) !important;
+  --zen-library-tab-icon-fill: color-mix(in srgb, var(--strix-surface), var(--strix-text) 22%) !important;
+}
+.zen-library-tab {
+  color: var(--strix-muted) !important;
+  font-weight: 500 !important;
+}
+.zen-library-tab:is([active], :hover) {
+  color: var(--strix-text) !important;
+}
+.zen-library-tab[active]::before {
+  background: var(--strix-tick) 0 50% / var(--strix-tick-size) no-repeat, var(--strix-well-selected) !important;
+}
+:is(.zen-library-search-box, .zen-library-routing-reference) {
+  background: var(--strix-field) !important;
+  box-shadow: inset 0 0 0 1px var(--strix-line-strong) !important;
+}
+.zen-library-search-box:focus-within {
+  background: var(--strix-field-focus) !important;
+  box-shadow: inset 0 0 0 1px var(--strix-focus) !important;
+}

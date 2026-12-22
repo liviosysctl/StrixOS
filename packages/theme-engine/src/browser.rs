@@ -10,7 +10,7 @@ use std::path::PathBuf;
 /// The shape of Zen and the settings it is given
 #[derive(Clone, Debug, PartialEq)]
 pub struct Browser {
-    /// The corners of the page, the panels, the dialogs and the address bar, in pixels
+    /// The corners of the page, in pixels; what floats over it takes four more
     pub radius: u32,
     /// The corners of tabs, essentials and buttons
     pub control: u32,
@@ -122,15 +122,30 @@ impl Browser {
         errors
     }
 
-    /// The corners of what stands in a list: rows of menus, of the address bar
-    pub fn item(&self) -> u32 {
-        self.control * 2 / 3
+    /// The corners of a plate that floats over the page: the address bar, panels, dialogs.
+    /// Rounder than the page, as what lies on top of it
+    pub fn plate(&self) -> u32 {
+        if self.radius == 0 { 0 } else { self.radius + 4 }
+    }
+
+    /// The corners of a menu, whose rows lie four pixels inside its edge
+    pub fn menu(&self) -> u32 {
+        if self.control == 0 {
+            0
+        } else {
+            self.control + 4
+        }
+    }
+
+    /// The corners of small marks: key caps, labels in the address bar
+    pub fn mark(&self) -> u32 {
+        self.control * 3 / 4
     }
 
     /// What the glass of a plate over a page covers (the address bar, a menu): more than the
     /// window, since a page behind it can be white where the desktop never is
     pub fn raised(&self) -> u32 {
-        (self.glass + 16).min(100)
+        (self.glass + 20).min(100)
     }
 }
 
@@ -181,8 +196,14 @@ mod tests {
                 .layer("radius = 4\n[prefs]\n\"zen.watermark.enabled\" = false\n")
                 .is_empty()
         );
-        assert_eq!((browser.radius, browser.control, browser.item()), (4, 9, 6));
-        assert_eq!((browser.glass, browser.raised()), (72, 88));
+        assert_eq!((browser.radius, browser.plate()), (4, 8));
+        assert_eq!(
+            (browser.control, browser.menu(), browser.mark()),
+            (9, 13, 6)
+        );
+        assert!(browser.layer("radius = 0\ncontrol = 0").is_empty());
+        assert_eq!((browser.plate(), browser.menu(), browser.mark()), (0, 0, 0));
+        assert_eq!((browser.glass, browser.raised()), (72, 92));
         assert!(browser.layer("glass = 90").is_empty());
         assert_eq!((browser.glass, browser.raised()), (90, 100));
         assert_eq!(browser.layer("glass = 10").len(), 1);

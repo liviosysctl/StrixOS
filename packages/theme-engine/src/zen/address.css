@@ -1,0 +1,157 @@
+
+/* ---------------------------------------------------------------------------------------------
+   The address bar. In the sidebar it is a field of the shell. Over the page it is the search of
+   the shell: a plate of glass with the field in it and the hits under it, so what the search
+   hands to Zen arrives in the same place and the same shape.
+   --------------------------------------------------------------------------------------------- */
+
+#urlbar .urlbar-background,
+#searchbar {
+  background: var(--strix-field) !important;
+  border: none !important;
+  border-radius: var(--strix-radius-control) !important;
+  box-shadow: none !important;
+  outline: 1px solid var(--strix-line) !important;
+  outline-offset: -1px !important;
+  transition: background-color var(--strix-fast), outline-color var(--strix-fast) !important;
+}
+#urlbar:not([breakout-extend]):hover .urlbar-background {
+  background: var(--strix-field) !important;
+  outline-color: var(--strix-muted) !important;
+}
+#urlbar[focused]:not([breakout-extend]) .urlbar-background,
+#searchbar:focus-within {
+  background: var(--strix-field-focus) !important;
+  outline-color: var(--strix-focus) !important;
+}
+#urlbar-input {
+  caret-color: var(--strix-accent) !important;
+  color: var(--strix-text) !important;
+}
+#urlbar-input::placeholder {
+  color: var(--strix-muted) !important;
+  opacity: 1 !important;
+}
+#urlbar,
+.urlbarView {
+  font-family: var(--strix-font) !important;
+}
+#urlbar :is(.urlbar-page-action, #identity-icon-box, #tracking-protection-icon-container) {
+  color: var(--strix-muted) !important;
+  border-radius: var(--strix-radius-control) !important;
+}
+#urlbar .urlbar-page-action:hover {
+  color: var(--strix-text) !important;
+}
+#notification-popup-box {
+  border-radius: var(--strix-radius-control) !important;
+}
+
+/* The place it leaves in the sidebar while it is over the page: the field, empty */
+#urlbar-container:has(#urlbar[open][zen-floating-urlbar="true"]) {
+  background: var(--strix-field) !important;
+  border-radius: var(--strix-radius-control) !important;
+  outline: 1px solid var(--strix-line-soft) !important;
+  outline-offset: -1px !important;
+}
+
+/* ---- Over the page: a control 30 pixels high, eight pixels from the edge of the plate ---- */
+#urlbar[open][zen-floating-urlbar="true"] {
+  --urlbar-container-height: 46px !important;
+  /* Zen puts it in the middle of the window; the search of the shell stands above it */
+  top: 10vh !important;
+  font-size: calc(var(--strix-font-size) + 1px) !important;
+}
+#urlbar[breakout-extend] {
+  --urlbarview-padding: 0px !important;
+  --urlbarview-margin-block: 0px !important;
+  --urlbarview-margin-inline: 8px !important;
+  --urlbarview-results-padding: 8px !important;
+  --urlbarview-row-min-height: 0px !important;
+  --urlbarview-separator-color: transparent !important;
+  --urlbarview-border-radius: var(--strix-radius-control) !important;
+}
+#urlbar[breakout-extend],
+#urlbar[breakout-extend] .urlbar-background {
+  border-radius: var(--strix-radius-plate) !important;
+}
+#urlbar[breakout-extend] .urlbar-background {
+  background: var(--strix-sheen), var(--strix-plate) !important;
+  backdrop-filter: blur(24px) !important;
+  outline: 1px solid var(--strix-line) !important;
+  outline-offset: -1px !important;
+  box-shadow: 0 14px 36px rgb(0 0 0 / 60%) !important;
+}
+#urlbar[breakout-extend] .urlbar-input-container {
+  height: calc(var(--urlbar-container-height) - 16px) !important;
+  width: calc(100% - 16px) !important;
+  margin: 8px !important;
+  padding: 0 4px !important;
+  background: var(--strix-field-focus) !important;
+  border-radius: var(--strix-radius-control) !important;
+  outline: 1px solid var(--strix-focus) !important;
+  outline-offset: -1px !important;
+}
+#zen-urlbar-underlay {
+  background-color: var(--strix-background) !important;
+  border-radius: var(--strix-radius-plate) !important;
+}
+
+/* The hits: rows as in the search of the shell, in line with the field */
+#urlbar[breakout-extend] .urlbarView-results {
+  margin-inline: 0 !important;
+  padding-block-start: 0 !important;
+}
+.urlbarView-row {
+  --urlbarview-row-padding-block: 7px !important;
+  border-block-width: 0 !important;
+  color: var(--strix-muted) !important;
+  border-radius: var(--strix-radius-control) !important;
+}
+.urlbarView-row:hover,
+.urlbarView-row:hover .urlbarView-favicon {
+  background-color: transparent !important;
+}
+.urlbarView-row:hover:not([selected]) {
+  background-color: var(--strix-well-hover) !important;
+}
+.urlbarView-row[selected] {
+  background: var(--strix-tick) 0 50% / var(--strix-tick-size) no-repeat, var(--strix-well-selected) !important;
+}
+.urlbarView-row[selected] *,
+.urlbarView-row:hover .urlbarView-title {
+  color: var(--strix-text) !important;
+}
+.urlbarView-row[selected] .urlbarView-favicon {
+  background-color: transparent !important;
+  fill: currentColor !important;
+}
+/* Where it lives and what Enter does are captions, never in the accent */
+.urlbarView-row :is(.urlbarView-url, .urlbarView-action, .urlbarView-title-separator)::before,
+.urlbarView-row :is(.urlbarView-url, .urlbarView-action, .urlbarView-title-separator) {
+  color: var(--strix-muted) !important;
+  font-weight: 400 !important;
+}
+.urlbarView-row :is(.urlbarView-url, .urlbarView-action) {
+  font-size: calc(var(--strix-font-size) - 1px) !important;
+}
+/* Shortcuts, folders and spaces stand in key caps */
+.urlbarView-row :is(.urlbarView-shortcutContent, .urlbarView-prettyName, .urlbarView-tabGroup) {
+  background: transparent !important;
+  box-shadow: inset 0 0 0 1px var(--strix-line) !important;
+  border-radius: var(--strix-radius-mark) !important;
+  color: var(--strix-muted) !important;
+  font-size: calc(var(--strix-font-size) - 2px) !important;
+  font-weight: 500 !important;
+  padding: 2px 6px !important;
+  text-transform: none !important;
+}
+#urlbar-search-mode-indicator,
+#urlbar-label-box {
+  background: var(--strix-well-selected) !important;
+  border-radius: var(--strix-radius-mark) !important;
+  color: var(--strix-text) !important;
+}
+#zen-urlbar-notification {
+  background: var(--strix-card) !important;
+}
