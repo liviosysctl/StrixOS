@@ -41,7 +41,7 @@ DeskWidget {
         }
     }
 
-    Dial {
+    Minutes {
         id: dial
         readonly property real size: widget.wide || widget.small ? parent.height : widget.tall ? parent.width : Math.min(parent.width, parent.height - Theme.control - Theme.space4)
         width: size
@@ -53,12 +53,11 @@ DeskWidget {
         onPressed: DeskBoard.timerRunning = !DeskBoard.timerRunning
         Column {
             anchors.centerIn: parent
-            spacing: widget.large ? Theme.space2 : 0
+            spacing: widget.large ? Theme.space2 : Theme.space1
             Figure {
                 visible: !widget.wide
                 anchors.horizontalCenter: parent.horizontalCenter
-                textStyle: "title"
-                pixelSize: widget.large ? 56 : 26
+                pixelSize: widget.large ? 60 : 28
                 value: DeskBoard.clock(widget.rest)
             }
             Icon {

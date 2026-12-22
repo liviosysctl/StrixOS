@@ -21,5 +21,5 @@ Item {
         }
     }
     Rectangle { width: parent.width; height: Theme.lineHair; color: Theme.alpha(Theme.text, 0.16) }
-    Item { id: inner; anchors { fill: parent; leftMargin: Theme.space3; rightMargin: Theme.space3 } }
+    Item { id: inner; anchors { fill: parent; leftMargin: Theme.space4; rightMargin: Theme.space4 } }
 }

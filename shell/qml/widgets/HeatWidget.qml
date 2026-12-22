@@ -23,7 +23,7 @@ DeskWidget {
     Item {
         visible: !!widget.lead
         width: widget.wide ? (parent.width - Theme.space5) / 2 : parent.width
-        height: widget.tall || widget.large ? 120 : parent.height
+        height: widget.tall || widget.large ? 132 : parent.height
         Reading { width: parent.width; caption: widget.lead ? widget.lead.name : ""; value: widget.lead ? String(Math.round(widget.lead.heat)) : ""; unit: "°C" }
         Store {
             anchors.bottom: parent.bottom
@@ -41,7 +41,7 @@ DeskWidget {
         anchors { right: parent.right; bottom: parent.bottom }
         width: widget.wide ? (parent.width - Theme.space5) / 2 : parent.width
         readonly property var shown: Sensors.list.filter(p => p !== widget.lead).slice(0, widget.wide ? 4 : 5)
-        spacing: widget.wide ? 9 : Math.min(20, (widget.height - 32 - 120 - 24 - 27 * shown.length) / Math.max(1, shown.length - 1))
+        spacing: widget.wide ? 9 : Math.min(20, (widget.height - 32 - 132 - 24 - 27 * shown.length) / Math.max(1, shown.length - 1))
         Repeater {
             model: lines.shown
             Entry {

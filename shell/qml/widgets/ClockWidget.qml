@@ -23,6 +23,8 @@ DeskWidget {
     readonly property string date: now.getDate() + " " + Words.MONTHS[now.getMonth()]
     readonly property string where: zone === "" ? day : Zones.city(zone) + ", " + day
 
+    Label { visible: widget.wide; anchors.right: parent.right; text: "Week " + Words.week(widget.now); textStyle: "caption"; color: Theme.textMuted }
+
     // The figures in the size that fills the width, on whole pixels
     component Time: Figure { textStyle: "clock"; value: widget.hours + ":" + widget.minutes }
 
@@ -30,9 +32,9 @@ DeskWidget {
 
     Time {
         visible: !widget.tall
-        readonly property real room: widget.small ? parent.width : widget.wide ? parent.width * 0.78 : parent.width
+        readonly property real room: widget.wide ? parent.width * 0.88 : parent.width
         // Five signs of the serif are 2.02 times as wide as they are high
-        pixelSize: Math.min(widget.large ? 156 : 132, Math.round(room / 2.02), Math.round((parent.height - 56) / 0.68))
+        pixelSize: Math.min(widget.large ? 156 : 132, Math.round(room / 2.02), Math.round((parent.height - 48) / 0.7))
         // The ciphers in the middle between the two lines of words
         y: Math.round(widget.large ? 16 + (past.y - Theme.space4 - 32) / 2 - middle : parent.height / 2 - middle)
     }
@@ -46,7 +48,7 @@ DeskWidget {
         anchors.bottomMargin: widget.large ? Theme.space4 : 0
         width: parent.width
         elide: Text.ElideRight
-        text: widget.date + (widget.small || widget.tall ? "" : ", week " + Words.week(widget.now))
+        text: widget.date + (!widget.large ? "" : ", week " + Words.week(widget.now))
         textStyle: "caption"
         color: Theme.textMuted
     }

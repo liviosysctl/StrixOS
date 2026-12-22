@@ -74,7 +74,7 @@ DeskWidget {
     }
     component Words_: Column {
         Label { width: parent.width; elide: Text.ElideRight; text: widget.words; textStyle: "body" }
-        Label { width: parent.width; elide: Text.ElideRight; text: widget.old ? "As of " + Words.clock(new Date(widget.said.at)) : widget.span_ + (widget.large ? ", feels like " + widget.degrees(widget.said ? widget.said.now.feels : 0) : ""); textStyle: "caption"; color: Theme.textMuted }
+        Label { width: parent.width; elide: Text.ElideRight; text: widget.old ? "Asked " + Words.ago(new Date(widget.said.at), clock.date) : widget.span_ + (widget.large ? ", feels like " + widget.degrees(widget.said ? widget.said.now.feels : 0) : ""); textStyle: "caption"; color: Theme.textMuted }
     }
     // Its lines stand on those of the figure beside it where there is one
     component Hour: Item {
@@ -124,8 +124,10 @@ DeskWidget {
         Now { id: now; width: widget.wide ? (parent.width - Theme.space5) / 2 : parent.width; height: 64 }
         Words_ {
             id: words
-            y: widget.wide || widget.small ? parent.height - height : 72
-            width: now.width
+            // Large: beside the figure, so the week has room under the hours
+            x: widget.large ? 104 : 0
+            y: widget.wide || widget.small ? parent.height - height : widget.large ? 25 : 72
+            width: now.width - (widget.large ? x + 48 : 0)
         }
         Row {
             visible: widget.wide
@@ -136,11 +138,11 @@ DeskWidget {
         Row {
             id: strip
             visible: widget.large
-            y: 124
+            y: 84
             width: parent.width
             Repeater { model: widget.large ? widget.hours : []; Hour { width: strip.width / widget.hours.length } }
         }
         Days { visible: widget.tall; anchors.bottom: parent.bottom; width: parent.width; height: parent.height - 72 - 36 - Theme.space5; count: Math.max(2, Math.floor((height + 8) / 32)) }
-        Days { visible: widget.large; ranges: true; anchors.bottom: parent.bottom; width: parent.width; height: parent.height - 124 - 88 - Theme.space3; count: Math.min(6, Math.max(2, Math.floor((height + 2) / 26))) }
+        Days { visible: widget.large; ranges: true; anchors.bottom: parent.bottom; width: parent.width; height: parent.height - 84 - 88 - Theme.space2; count: Math.min(6, Math.max(2, Math.floor((height + 2) / 26))) }
     }
 }

@@ -28,7 +28,7 @@ DeskWidget {
         readonly property real tall_: widget.small ? 38 : two ? 40 : (height - 20) / Math.max(1, Math.round((height - 20) / 23))
         readonly property int most: Math.max(1, Math.floor((height - 20) / tall_))
         spacing: 0
-        Label { height: 20; text: "Recent files"; textStyle: "caption"; color: Theme.textMuted }
+        Label { height: 20; verticalAlignment: Text.AlignTop; text: "Recent files"; textStyle: "caption"; color: Theme.textMuted }
         Repeater {
             model: widget.list.slice(0, lines.most)
             Item {

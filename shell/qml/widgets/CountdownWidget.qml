@@ -32,36 +32,56 @@ DeskWidget {
         return "About " + Math.round(away / 30.44) + " months"
     }
 
-    Label { width: parent.width; elide: Text.ElideRight; text: widget.name; textStyle: widget.large ? "title" : "caption"; font.italic: widget.large; color: widget.large ? Theme.text : Theme.textMuted }
+    readonly property bool high: tall || large
+    readonly property real half: wide ? (width - 2 * padding - Theme.space5) / 2 : width - 2 * padding
+
+    // Small and wide: a figure among the others, on their line
+    Reading {
+        visible: !widget.high
+        width: widget.half
+        caption: widget.name
+        value: widget.gap === 0 ? "Today" : String(widget.away)
+        unit: widget.unit
+        textStyle: widget.gap === 0 ? "title-lg" : "emblem"
+    }
+    Label { visible: !widget.high; anchors.bottom: parent.bottom; width: widget.half; elide: Text.ElideRight; text: widget.wide ? widget.brief + " " + widget.day.getFullYear() : widget.brief; textStyle: "caption"; color: Theme.textMuted }
+
+    // Tall and large: the figure alone, as a leaf of a calendar
+    Label { visible: widget.high; width: parent.width; elide: Text.ElideRight; text: widget.name; textStyle: widget.large ? "title" : "caption"; font.italic: widget.large; color: widget.large ? Theme.text : Theme.textMuted }
     Figure {
         id: big
-        visible: widget.gap !== 0
-        y: Math.round((widget.tall ? 64 : widget.large ? 120 : parent.height / 2) - middle)
-        width: widget.wide ? parent.width / 2 : parent.width
+        visible: widget.high
+        y: Math.round((widget.tall ? 60 : 88) - middle)
+        width: parent.width
         textStyle: "clock"
-        pixelSize: widget.large ? 156 : String(widget.away).length > 2 && widget.cols < 4 ? 64 : 92
-        value: String(widget.away)
+        pixelSize: widget.gap === 0 ? 56 : widget.large ? 132 : String(widget.away).length > 2 ? 64 : leafSize
+        value: widget.gap === 0 ? "Today" : String(widget.away)
         unit: widget.unit
     }
-    Label { visible: widget.gap === 0; y: (widget.tall ? 64 : widget.large ? 120 : parent.height / 2) - height / 2; text: "Today"; textStyle: widget.large ? "display" : "emblem" }
 
-    // A stroke for every day that is left, for every week when they are too many
-    readonly property int strokes: away <= 60 ? away : Math.round(away / 7)
+    // A stroke for every day that is left, a week to a line; for every week when they are too many,
+    // a quarter to a line. Small and wide have room for one line or two
+    readonly property bool byDay: away <= (high ? 56 : 28)
+    readonly property int strokes: Math.min(182, byDay ? away : Math.round(away / 7))
+    readonly property int line: high ? (byDay ? 7 : 13) : strokes > 28 ? Math.ceil(strokes / 2) : Math.max(1, strokes)
     Item {
         id: tally
-        visible: !widget.small && widget.gap > 0
-        readonly property int line: Math.max(1, Math.floor((width + 4) / 6))
-        readonly property int lines: Math.ceil(Math.min(widget.strokes, 200) / line)
-        readonly property real tallness: widget.wide ? 24 : widget.large && lines === 1 ? 48 : widget.large && lines < 4 ? 24 : 16
-        anchors { right: parent.right; bottom: foot.top; bottomMargin: widget.wide ? Theme.space2 : Theme.space4 }
-        width: widget.wide ? (parent.width - Theme.space5) / 2 : parent.width
-        height: lines * (tallness + Theme.space1) - Theme.space1
+        visible: widget.gap > 0
+        readonly property int lines: Math.ceil(widget.strokes / widget.line)
+        readonly property real gap: widget.high ? 6 : Theme.space1
+        /// A stroke stands no further from the next than this, so few of them stay together
+        readonly property real pitch: Math.min(widget.high ? width : 18, (width - 2) / Math.max(1, widget.line - 1))
+        readonly property real room: widget.high ? parent.height - (widget.tall ? 112 : 156) - foot.height - Theme.space4 : widget.wide ? 56 : 24
+        readonly property real tallness: Math.max(4, Math.min(widget.high ? 48 : 56, (room + gap) / lines - gap))
+        anchors { right: parent.right; bottom: widget.high ? foot.top : parent.bottom; bottomMargin: widget.high ? Theme.space4 : 16 + Theme.space2 }
+        width: widget.half
+        height: lines * (tallness + gap) - gap
         Repeater {
-            model: tally.visible ? Math.min(widget.strokes, 200) : 0
+            model: tally.visible ? widget.strokes : 0
             Rectangle {
                 required property int index
-                x: (index % tally.line) * 6
-                y: Math.floor(index / tally.line) * (tally.tallness + Theme.space1)
+                x: Math.round((index % widget.line) * tally.pitch)
+                y: Math.floor(index / widget.line) * (tally.tallness + tally.gap)
                 width: 2
                 height: tally.tallness
                 radius: 1
@@ -69,12 +89,14 @@ DeskWidget {
             }
         }
     }
+    Label { visible: widget.wide; anchors.right: parent.right; width: widget.half; elide: Text.ElideRight; text: widget.other; textStyle: "caption"; color: Theme.textMuted }
+    Label { visible: widget.wide && widget.gap > 0; anchors { right: parent.right; bottom: parent.bottom } width: widget.half; elide: Text.ElideRight; text: widget.byDay ? "Each stroke a day" : "Each stroke a week"; textStyle: "caption"; color: Theme.textMuted }
     Column {
         id: foot
-        anchors { right: parent.right; bottom: parent.bottom }
-        width: widget.wide ? (parent.width - Theme.space5) / 2 : parent.width
-        Label { visible: !widget.small && !widget.wide && widget.other !== ""; width: parent.width; wrapMode: widget.tall ? Text.Wrap : Text.NoWrap; elide: widget.tall ? Text.ElideNone : Text.ElideRight; text: widget.other; textStyle: "body" }
-        Label { width: parent.width; elide: Text.ElideRight; text: widget.large ? widget.when : widget.wide ? (widget.strokes === widget.away ? "Each stroke a day" : "Each stroke a week") : widget.brief; textStyle: "caption"; color: Theme.textMuted }
+        visible: widget.high
+        anchors.bottom: parent.bottom
+        width: parent.width
+        Label { visible: widget.other !== ""; width: parent.width; wrapMode: widget.tall ? Text.Wrap : Text.NoWrap; elide: widget.tall ? Text.ElideNone : Text.ElideRight; text: widget.other; textStyle: "body" }
+        Label { width: parent.width; elide: Text.ElideRight; text: widget.large ? widget.when : widget.brief; textStyle: "caption"; color: Theme.textMuted }
     }
-    Label { visible: widget.wide; anchors.bottom: parent.bottom; width: (parent.width - Theme.space5) / 2; elide: Text.ElideRight; text: widget.brief + " " + widget.day.getFullYear(); textStyle: "caption"; color: Theme.textMuted }
 }

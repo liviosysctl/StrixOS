@@ -1,4 +1,5 @@
-// How full something is, as engraved strokes with a line of words under them. From `high` on it is too full, and a sign beside the words says so.
+// How full something is, as engraved strokes with a line of words under them. From `high` on it is too
+// full, and a sign beside the words says so.
 import QtQuick
 import Strix
 
@@ -17,7 +18,7 @@ Item {
     implicitHeight: strokes + (note !== "" || aside !== "" ? Theme.space2 + 16 : 0)
 
     Strokes {
-        width: parent.width + 2
+        width: parent.width
         height: root.strokes
         value: root.value
     }

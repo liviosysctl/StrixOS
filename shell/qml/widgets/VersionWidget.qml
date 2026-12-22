@@ -29,8 +29,6 @@ DeskWidget {
 
     readonly property real half: (width - 2 * padding - Theme.space5) / 2
     Reading { id: head; width: widget.cols > 3 ? widget.half : parent.width; caption: Machine.name; value: Machine.version || "–" }
-    readonly property var ran: Words.span(Machine.uptime).split(" ")
-    Reading { visible: widget.large && widget.cols > 3; x: widget.half + Theme.space5; width: widget.half; caption: "Running for"; value: widget.ran[0]; unit: widget.ran.slice(1).join(" ") }
 
     component State: Item {
         id: state
@@ -63,7 +61,7 @@ DeskWidget {
         width: widget.wide ? widget.half : parent.width
         spacing: widget.wide ? 13 : news.visible ? Theme.space1 : ruled
         readonly property real ruled: Math.min(24, Math.max(Theme.space1, (widget.height - 32 - 64 - Theme.space3 - 30 - Theme.space4 - 24 * shown.length) / Math.max(1, shown.length)))
-        readonly property var shown: widget.large && widget.cols > 3 ? widget.facts.slice(1) : widget.facts
+        readonly property var shown: widget.facts
         Repeater {
             model: facts.shown
             Entry {

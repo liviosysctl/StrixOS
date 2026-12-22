@@ -66,12 +66,12 @@ DeskWidget {
         id: lines
         visible: !widget.single && widget.list.length > 0
         anchors.fill: parent
-        readonly property int most: Math.max(1, Math.floor((height + 8) / 36))
-        readonly property int count: Math.min(most, widget.list.length + (widget.wide ? 0 : 1))
-        spacing: Math.min(widget.wide ? Theme.space3 : 20, (height - count * 28) / Math.max(1, count - 1))
-        Label { visible: !widget.wide; text: "Batteries"; textStyle: "caption"; color: Theme.textMuted }
+        readonly property int most: Math.max(1, Math.floor((height - 16) / 40))
+        readonly property int count: Math.min(most, widget.list.length)
+        spacing: Math.min(20, (height - 16 - count * 28) / Math.max(1, count))
+        Label { height: 16; text: "Batteries"; textStyle: "caption"; color: Theme.textMuted }
         Repeater {
-            model: widget.list.slice(0, lines.most - (widget.wide ? 0 : 1))
+            model: widget.list.slice(0, lines.most)
             Entry {
                 required property var modelData
                 width: lines.width

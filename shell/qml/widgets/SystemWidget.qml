@@ -52,9 +52,9 @@ DeskWidget {
         anchors.fill: parent
         readonly property real half: (width - Theme.space5) / 2
         Busy { width: parent.half }
-        Full { x: parent.half + Theme.space5; width: parent.half; detail: Words.ofMemory(Load.memoryUsed, Load.memoryTotal) }
+        Full { x: parent.half + Theme.space5; width: parent.half }
         Line { y: 64 + Theme.space3; width: parent.width; height: Math.max(48, parent.height - y - fill.height - most.height - Theme.space4 - Theme.space3) }
-        Store { id: fill; anchors { bottom: most.top; bottomMargin: Theme.space3 } width: parent.width; strokes: 16; value: Load.memory }
+        Store { id: fill; anchors { bottom: most.top; bottomMargin: Theme.space3 } width: parent.width; strokes: 16; value: Load.memory; note: Words.ofMemory(Load.memoryUsed, Load.memoryTotal); aside: "Memory" }
         Column {
             id: most
             anchors.bottom: parent.bottom

@@ -10,7 +10,8 @@ Item {
 
     property real value: 0
     property color color: Theme.text
-    readonly property int count: Math.max(1, Math.floor((width - 2) / Theme.hatch) + 1)
+    /// As many as stand at the pitch of the hatching, give or take one: the last ends with the words
+    readonly property int count: Math.max(2, Math.round((width - 2) / Theme.hatch) + 1)
 
     implicitWidth: 136
     implicitHeight: 24
@@ -21,7 +22,7 @@ Item {
             required property int index
             /// How much of this stroke the value covers: the one on the edge stands in between
             readonly property real lit: Math.max(0, Math.min(1, root.value * root.count - index))
-            x: index * Theme.hatch
+            x: Math.round(index * (root.width - 2) / (root.count - 1))
             width: 2
             height: root.height
             radius: 1

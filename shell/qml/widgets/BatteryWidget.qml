@@ -51,14 +51,14 @@ DeskWidget {
         Reading { id: head; width: widget.cols > 3 ? parent.width / 2 : parent.width; caption: widget.low ? "Battery is low" : widget.charging ? "Charging" : widget.full ? "Plugged in" : "Battery"; value: Words.percent(widget.share); unit: "%" }
         Charge {
             anchors.right: parent.right
-            y: widget.cols > 3 ? 0 : 72
+            y: widget.cols > 3 ? 0 : widget.tall ? 80 : 72
             visible: widget.cols !== 3
             width: widget.cols > 3 ? 104 : parent.width
-            height: widget.cols > 3 ? 40 : 36
+            height: widget.cols > 3 ? 40 : widget.tall ? 56 : 36
             value: widget.share
             charging: widget.charging
         }
-        Label { x: widget.cols > 3 ? parent.width - width : 0; y: widget.cols > 3 ? 48 : widget.wide ? 68 : 120; text: widget.words; textStyle: "caption"; color: Theme.textMuted }
+        Label { x: widget.cols > 3 ? parent.width - width : 0; y: widget.cols > 3 ? 48 : widget.wide ? 68 : widget.tall ? 144 : 120; text: widget.words; textStyle: "caption"; color: Theme.textMuted }
         Profile { visible: widget.wide && widget.cols > 3; anchors.bottom: parent.bottom }
         Label { visible: !widget.wide && !widget.small; anchors { bottom: ways.top; bottomMargin: Theme.space1 } text: "Power profile"; textStyle: "caption"; color: Theme.textMuted }
         Lines { id: ways; visible: !widget.wide && !widget.small; anchors.bottom: parent.bottom; width: parent.width }

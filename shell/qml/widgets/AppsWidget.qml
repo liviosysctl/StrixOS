@@ -41,6 +41,13 @@ DeskWidget {
 
     Nothing { visible: widget.chosen.length === 0; iconName: "layout-grid"; title: "No apps"; text: widget.small ? "" : "Choose which ones stand here."; action: "Choose"; onTriggered: widget.setup() }
 
+    /// A name without what is the same in all of its kind, for where the whole one has no room
+    function brief(name) {
+        const cut = name.replace(/\s*\([^)]*\)$/, "").replace(/\s+(Web Browser|Browser|Media Player|Music Player|Terminal|Desktop|App)$/, "").replace(/^(Google|Mozilla|Microsoft|GNOME|KDE)\s+/, "")
+        return cut === "" ? name : cut
+    }
+    FontMetrics { id: measure; font.family: Theme.styles.micro.family; font.pixelSize: Theme.styles.micro.pixelSize; font.weight: Theme.styles.micro.weight }
+
     Grid {
         id: grid
         // The hover plates reach into the edge, the icons stand on the inset
@@ -89,7 +96,7 @@ DeskWidget {
                     // It has been heard: programs take a moment to show their window
                     SequentialAnimation on opacity { id: bounce; running: false; NumberAnimation { to: 0.35; duration: Theme.durBase } PauseAnimation { duration: Theme.durSlow } NumberAnimation { to: 1; duration: Theme.durSlow } }
                 }
-                Label { anchors { top: icon.bottom; topMargin: 2; horizontalCenter: parent.horizontalCenter } width: parent.width - 8; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: app.modelData.name; textStyle: "micro"; color: over.hovered ? Theme.text : Theme.textMuted }
+                Label { anchors { top: icon.bottom; topMargin: 2; horizontalCenter: parent.horizontalCenter } width: parent.width - 8; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: measure.advanceWidth(app.modelData.name) > width ? widget.brief(app.modelData.name) : app.modelData.name; textStyle: "micro"; color: over.hovered ? Theme.text : Theme.textMuted }
             }
         }
     }

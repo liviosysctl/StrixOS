@@ -40,7 +40,7 @@ DeskWidget {
         Accessible.onPressAction: Games.play(it.id)
         Rectangle { width: parent.width; height: art.height; radius: game.corner; color: Theme.alpha(Theme.surfaceSunken, 0.55); border.width: Theme.lineHair; border.color: Theme.glassEdge }
         Label { visible: !art.shown; x: Theme.space2; y: Theme.space2; width: parent.width - 2 * x; height: art.height - 2 * y; wrapMode: Text.Wrap; elide: Text.ElideRight; text: game.it ? game.it.name : ""; textStyle: "label"; verticalAlignment: Text.AlignTop }
-        Picture { id: art; width: parent.width; height: parent.height - (game.words ? 24 : 0); radius: game.corner; source: game.it && game.it.cover ? "file://" + game.it.cover : "" }
+        Picture { id: art; width: parent.width; height: parent.height - (game.words ? 36 : 0); radius: game.corner; source: game.it && game.it.cover ? "file://" + game.it.cover : "" }
         // The answer to the pointer: the sign to play over the picture
         Rectangle {
             width: parent.width
@@ -52,7 +52,7 @@ DeskWidget {
             Behavior on opacity { NumberAnimation { duration: Theme.durFast } }
             Icon { anchors.centerIn: parent; name: "play"; size: 24; color: Theme.text }
         }
-        Label { visible: game.words; anchors.bottom: parent.bottom; width: parent.width; elide: Text.ElideRight; text: !game.it ? "" : over.hovered ? widget.hours(game.it.minutes) + " played" : game.it.name; textStyle: "caption"; color: over.hovered ? Theme.text : Theme.textMuted }
+        Label { visible: game.words; y: art.height + 6; width: parent.width; height: 30; verticalAlignment: Text.AlignTop; lineHeight: 15; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; text: !game.it ? "" : over.hovered ? widget.hours(game.it.minutes) + " played" : game.it.name; textStyle: "caption"; color: over.hovered ? Theme.text : Theme.textMuted }
         HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
         TapHandler { id: tap; gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: Games.play(game.it.id) }
     }
@@ -91,7 +91,7 @@ DeskWidget {
             y: widget.large ? 28 : 0
             readonly property int lines: widget.large ? Math.max(1, Math.round((parent.height - y) / 146)) : 1
             readonly property real tall_: (parent.height - y - (lines - 1) * Theme.space3) / lines
-            columns: Math.max(2, Math.round((parent.width + Theme.space3) / ((tall_ - 24) / 1.5 + Theme.space3)))
+            columns: Math.max(2, Math.round((parent.width + Theme.space3) / ((tall_ - 36) / 1.5 + Theme.space3)))
             columnSpacing: Theme.space3
             rowSpacing: Theme.space3
             Repeater {

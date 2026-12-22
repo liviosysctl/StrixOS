@@ -87,12 +87,14 @@ DeskWidget {
 
     // Tall
     Column {
+        id: way
         visible: widget.tall
-        anchors { top: head.bottom; topMargin: Theme.space4 }
+        anchors { top: head.bottom; topMargin: Theme.space3 }
         width: parent.width
         spacing: Theme.space4
         Rounds { height: 8 }
-        Store { width: parent.width; strokes: 48; high: 2; value: widget.passed; note: widget.next }
+        // The strokes take the room there is
+        Store { width: parent.width; strokes: Math.max(48, widget.height - 32 - way.y - 24 - 24 - Theme.control - Theme.space5); high: 2; value: widget.passed; note: widget.next }
     }
     Column {
         visible: widget.tall

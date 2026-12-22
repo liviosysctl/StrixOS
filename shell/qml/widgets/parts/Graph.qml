@@ -61,6 +61,17 @@ Item {
         high: root.high
         span: root.span
         color: root.color
+        marker: false
+    }
+    // The newest value, in the ink: a dot in the accent on every graph would be a desktop of dots
+    Rectangle {
+        visible: root.seen.length > 1
+        x: Math.round(trace.width) - 2
+        y: trace.y + trace.py(root.seen.length ? root.seen[root.seen.length - 1] : 0) - 2.5
+        width: 5
+        height: 5
+        radius: 2.5
+        color: root.color
     }
 
     // Under the pointer: the moment, its value and how long ago
