@@ -38,14 +38,16 @@ Scope {
     readonly property bool fieldReady: root.focused > 0 && !root.busy && root.wait === 0
     /// Unlocked: the lock fades away before the session shows again
     property bool leaving: false
-    /// Locked: what lies below changes without motion meanwhile
-    readonly property bool active: sessionLock.locked
+    /// Locked: what lies below changes without motion meanwhile. Set by hand, since
+    /// sessionLock.locked tells only when it begins, not when it ends (Quickshell 0.3)
+    property bool active: false
 
     function unlocked() {
         root.leaving = false
         // The desktop's theme back while the lock still covers it, so the wallpaper changes unseen
         if (root.themeFile) root.themeFile.reload()
         sessionLock.locked = false
+        root.active = false
         Sounds.play("unlock")
     }
 
@@ -66,6 +68,7 @@ Scope {
         // The sound first: what folds back as the lock comes up then says nothing over it (Sounds)
         Sounds.play("lock")
         sessionLock.locked = true
+        root.active = sessionLock.locked
     }
 
     function tryUnlock(text) {
@@ -150,6 +153,9 @@ Scope {
 
     WlSessionLock {
         id: sessionLock
+
+        // The compositor ended it by itself
+        onSecureStateChanged: root.active = sessionLock.locked
 
         WlSessionLockSurface {
             id: surface
