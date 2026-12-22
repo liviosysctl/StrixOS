@@ -26,8 +26,10 @@ let
     font-style = SemiBold
     font-style-bold = Bold
     font-size = 13
-    # Smoked glass: the compositor blurs what lies behind the terminal
+    # Smoked glass: the compositor blurs what lies behind the terminal, but only for a window that
+    # asks for it
     background-opacity = 0.72
+    background-blur = true
     window-padding-x = 12
     window-padding-y = 8
     window-decoration = none

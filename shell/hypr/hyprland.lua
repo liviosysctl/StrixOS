@@ -47,7 +47,8 @@ hl.config({
     },
     decoration = {
         rounding = 6,
-        inactive_opacity = 0.92,
+        -- No window is seen through for being out of focus: the border tells which one has it
+        inactive_opacity = 1.0,
         shadow = { enabled = true, range = 22, render_power = 3, color = 0x80000000 },
         -- Smoked glass: what lies behind a translucent window is blurred, and behind what drops
         -- out of one (menus, the panels of the bar). It is darkened by half, so the glass stays
