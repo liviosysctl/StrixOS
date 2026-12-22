@@ -1,5 +1,6 @@
 # fastfetch with the owl of the distro, for every user (/etc/xdg/fastfetch/config.jsonc).
-# The logo is the owl in flight over the moon, as an image; the layout is the one of the
+# The logo is the owl in flight, as an image, without its moon: a terminal is glass over a print, a
+# busy ground; the layout is the one of the
 # configuration Strix grew out of: three ruled sections (Hardware, Software, Uptime / Age), keys
 # with a symbol in the colors of the terminal, which follow the theme. In a narrow terminal the owl
 # goes above the text.
@@ -53,7 +54,7 @@ let
       [ -r "$dir/tokens.json" ] || continue
       if read -r name variant < <(${lib.getExe pkgs.jq} -er \
         '[.theme, .variant] | join(" ")' "$dir/tokens.json" 2>/dev/null); then
-        logo=${logos}/$name-$variant-flight.png
+        logo=${logos}/$name-$variant-flight-none.png
         [ -f "$logo" ] && args+=(--logo "$logo")
       fi
       break
@@ -99,13 +100,13 @@ lib.mkIf config.${id}.apps.terminal.enable {
     lib.optionalAttrs themed {
       logo = {
         type = "auto";
-        source = "${logos}/${look.theme or ""}-${look.variant or ""}-flight.png";
-        # In cells, which are 10 by 22 pixels in Ghostty's font: this keeps the moon round
+        source = "${logos}/${look.theme or ""}-${look.variant or ""}-flight-none.png";
+        # In cells, which are 10 by 22 pixels in Ghostty's font: this is the shape of the picture
         width = 36;
-        height = 13;
+        height = 10;
         # In the middle of the 19 lines beside it
         padding = {
-          top = 3;
+          top = 4;
           right = 3;
         };
       };
