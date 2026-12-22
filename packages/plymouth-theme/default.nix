@@ -1,4 +1,4 @@
-# A Plymouth theme for one theme variant: the owl, the distro name as
+# A Plymouth theme for one theme variant: the mark, the distro name as
 # wordmark, the colors from the theme engine. The engine writes the pieces
 # (draw plymouth), rsvg-convert draws the wordmark in the serif italic of the
 # boot menu and the shell.
@@ -9,6 +9,7 @@
   imagemagick,
   librsvg,
   makeFontsConf,
+  oxipng,
 }:
 
 {
@@ -19,18 +20,19 @@
   # The theme engine and the checked themes folder (lib/themes.nix)
   engine,
   themes,
-  # The owl of the variant without its ending, <logos>/<theme>-<variant> (packages/logo)
-  owl,
 }:
 
 let
   branding = import ../../branding.nix;
+  # The sizes the mark is drawn in, for screens from 600 to 2400 lines (theme.script)
+  sizes = lib.genList (i: toString (96 + 32 * i)) 10;
 in
 runCommand name
   {
     nativeBuildInputs = [
       imagemagick
       librsvg
+      oxipng
     ];
     FONTCONFIG_FILE = makeFontsConf { fontDirectories = [ cormorant ]; };
   }
@@ -42,6 +44,12 @@ runCommand name
     rsvg-convert $dir/wordmark.svg | magick png:- -trim +repage PNG32:$dir/wordmark.png
     rm $dir/wordmark.svg
     for frame in "" -half -closed; do
-      cp "${owl}$frame.png" "$dir/owl$frame.png"
+      # An assignment fails the build if the engine fails
+      svg=$(${lib.getExe engine} render mark$frame ${lib.escapeShellArg selection} --themes ${themes})
+      for size in ${toString sizes}; do
+        rsvg-convert -w $size -h $size -o $dir/mark$frame-$size.png <<<"$svg"
+      done
     done
+    # The initrd holds the pictures of every theme: smaller without losing a pixel
+    oxipng --quiet $dir/*.png
   ''

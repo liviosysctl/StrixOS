@@ -109,7 +109,6 @@ let
       inherit (v) selection;
       inherit engine;
       themes = dir;
-      owl = "${logos}/${v.theme}-${v.variant}";
     }
   ) variants;
 
