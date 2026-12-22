@@ -19,7 +19,7 @@ SettingsRow {
 
     iconName: root.symbol(root.device.icon || "")
     title: root.device.name || root.device.address
-    text: [root.device.connected ? "Connected" : root.device.paired ? "Not connected" : root.device.pairing ? "Pairing" : "", root.charge].filter(t => t).join(" · ")
+    text: [root.device.connected ? "Connected" : root.device.paired ? "Not connected" : root.device.pairing ? "Pairing" : "", root.charge].filter(t => t).join(", ")
 
     IconButton {
         id: drop

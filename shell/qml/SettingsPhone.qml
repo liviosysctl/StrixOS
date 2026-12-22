@@ -53,7 +53,7 @@ SettingsPage {
                 title: modelData.name
                 text: [modelData.connected ? (modelData.via === "tailnet" ? "Connected over Tailscale" : "Connected") : "Not connected",
                     modelData.battery !== null && modelData.battery !== undefined ? modelData.battery + "% battery" : "",
-                    "key " + modelData.short].filter(t => t).join(" · ")
+                    "key " + modelData.short].filter(t => t).join(", ")
                 Button { visible: modelData.connected; iconName: "bell"; text: "Ring"; onClicked: PhoneLink.ring() }
                 IconButton {
                     id: drop

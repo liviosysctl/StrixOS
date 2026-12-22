@@ -40,7 +40,7 @@ SettingsPage {
                 row: modelData.default || index === 0 && !page.printers.some(p => p.default) ? "printer" : ""
                 iconName: "file-text"
                 title: modelData.name.replace(/_/g, " ")
-                text: (modelData.state === "printing" ? "Printing" : modelData.state === "off" ? "Turned off" : "Ready") + (modelData.default ? " · Default" : "")
+                text: (modelData.state === "printing" ? "Printing" : modelData.state === "off" ? "Turned off" : "Ready") + (modelData.default ? ", default" : "")
                 Button {
                     visible: !modelData.default
                     text: "Make default"

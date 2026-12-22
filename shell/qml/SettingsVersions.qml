@@ -117,7 +117,7 @@ SettingsPage {
                 readonly property bool open: page.shown === modelData.generation
                 row: index === 0 ? "installed" : ""
                 title: page.when(modelData.date)
-                text: "Generation " + modelData.generation + " · " + modelData.nixosVersion
+                text: "Generation " + modelData.generation + ", NixOS " + modelData.nixosVersion
                 Button { variant: "quiet"; text: version.open ? "Hide" : "Changes"; onClicked: page.show(version.modelData.generation) }
                 Item {
                     width: there.width

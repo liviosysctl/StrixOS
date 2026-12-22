@@ -58,7 +58,7 @@ SettingsGroup {
             readonly property string called: modelData.name || modelData.url
             iconName: "globe"
             title: repo.called
-            text: modelData.problem || (modelData.themes || []).join(", ") + " · " + modelData.url + " · " + (modelData.rev || "-").slice(0, 7)
+            text: modelData.problem || (modelData.themes || []).join(", ") + "\u2003" + modelData.url + "\u2003" + (modelData.rev || "-").slice(0, 7)
             problem: !!modelData.problem
             IconButton {
                 id: again

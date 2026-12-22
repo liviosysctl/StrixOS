@@ -92,7 +92,7 @@ SettingsPage {
                 row: index === 0 ? "layouts" : ""
                 iconName: "keyboard"
                 title: Layouts.name(modelData)
-                text: modelData + (index === 0 && page.layouts.length > 1 ? " · first after the login" : "")
+                text: modelData + (index === 0 && page.layouts.length > 1 ? ", first after the login" : "")
                 Component.onCompleted: {
                     if (page.kept !== modelData) return
                     page.kept = ""

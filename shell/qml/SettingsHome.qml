@@ -9,7 +9,7 @@ SettingsPage {
     readonly property var picker: page.settings ? page.settings.picker : null
 
     title: facts.host
-    status: page.settings ? page.settings.version + (facts.running !== "" ? " · running for " + facts.running : "") : ""
+    status: page.settings ? page.settings.version + (facts.running !== "" ? ", running for " + facts.running : "") : ""
 
     SettingsFacts { id: facts; active: page.active }
 
