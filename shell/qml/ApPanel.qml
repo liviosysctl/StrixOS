@@ -53,7 +53,7 @@ Item {
         if (runs) {
             out.push({ id: "restart", text: "Restart", asks: stops + " That takes a few seconds." })
             out.push({ id: "freeze", text: "Freeze", asks: "It stops where it is, keeps its memory and answers nobody until it is resumed." })
-            out.push({ id: "stop", text: "Shut down", asks: "It shuts down in order and stays off until it is started again. " + stops })
+            out.push({ id: "stop", text: "Shut down", asks: "It shuts down in order and stays off until it is started again. What runs in it is gone until then." })
         }
         if (runs || frozen) out.push({ id: "kill", text: "Force off", asks: "The plug is pulled. What it has not written yet is lost. Only for a machine that no longer shuts down." })
         return out
@@ -137,7 +137,7 @@ Item {
     function size(bytes) {
         if (bytes === null || bytes === undefined) return "unknown"
         const g = bytes / 1073741824
-        return g >= 10 ? Math.round(g) + " GiB" : g >= 1 ? g.toFixed(1) + " GiB" : Math.round(bytes / 1048576) + " MiB"
+        return g >= 10 ? Math.round(g) + " GiB" : g >= 0.95 ? g.toFixed(1) + " GiB" : Math.round(bytes / 1048576) + " MiB"
     }
     function since(at) {
         const s = (Date.now() - new Date(at).getTime()) / 1000
