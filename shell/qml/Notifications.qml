@@ -1,8 +1,9 @@
 // Messages top right under the bar (Notification in StrixUI). A popup shows each new message for
 // its time; Super N opens all of them, with the ones sent away earlier in this session under
 // them. Critical ones stay until dismissed, also when quiet.
-// A click on a message sends it away; in the panel the keys do as well, Delete sends the marked
-// one away and Enter presses its button. A click on an earlier one shows all it said. "Clear all"
+// A click on a message opens what it is about, where the app gave it that, and sends it away; the x
+// only sends it away. In the panel the keys do it as well: Delete sends the marked
+// one away and Enter opens it or presses its button. A click on an earlier one shows all it said. "Clear all"
 // can be taken back for a moment. A new one slides in from the edge of the screen, cut in like
 // an engraving, and the others make room; the ones already there stay where they are. One that goes
 // folds into a line of light.
@@ -90,8 +91,13 @@ PanelWindow {
                     body: modelData.body
                     time: modelData.appName
                     urgency: modelData.urgency === NotificationUrgency.Critical ? "critical" : "normal"
-                    actions: modelData.actions.map(a => a.text)
-                    onAction: index => modelData.actions[index].invoke()
+                    // What a click on the message does in the app that sent it is no button beside others
+                    readonly property var usual: modelData.actions.find(a => a.identifier === "default") || null
+                    readonly property var buttons: modelData.actions.filter(a => a !== usual)
+                    actions: buttons.map(a => a.text)
+                    onAction: index => buttons[index].invoke()
+                    HoverHandler { id: at }
+                    readonly property bool atCross: at.hovered && at.point.position.x > width - Theme.control && at.point.position.y < Theme.control
 
                     // In the panel a message is one stop for Tab and the arrows
                     readonly property bool visualFocus: activeFocus
@@ -99,7 +105,7 @@ PanelWindow {
                     FocusRing { target: note; targetRadius: note.radius; anchors.margins: 0 }
                     Keys.onPressed: event => {
                         const enter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter
-                        if (enter && modelData.actions.length > 0) modelData.actions[0].invoke()
+                        if (enter && modelData.actions.length > 0) (note.usual || note.buttons[0]).invoke()
                         else if (enter || event.key === Qt.Key_Delete) {
                             // On to the next one before this one folds away
                             const next = messages.itemAt(index + 1) || messages.itemAt(index - 1)
@@ -126,6 +132,7 @@ PanelWindow {
                         onTriggered: note.leave(() => win.fresh = win.fresh.filter(n => n !== modelData))
                     }
                     onDismissed: {
+                        if (usual && !atCross && !activeFocus) usual.invoke()
                         if (Notifs.open || modelData.urgency === NotificationUrgency.Critical) note.leave(() => modelData.dismiss())
                         else note.leave(() => win.fresh = win.fresh.filter(n => n !== modelData))
                     }
