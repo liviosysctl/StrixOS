@@ -16,11 +16,13 @@ const brought = [
 const src = (node, key) => (node.props.get(key) || { src: "" }).src
 /// Something to read or to choose from stands in it
 const holds = node => [...walk(node)].some(n => n !== node && n.via !== "background" && /^(Label|Text|TextEdit|ListView|Repeater|Loader|Column|Row|Grid|Flow|Flickable)$/.test(last(n.type)))
+/// As high as a control, a mark or a bar that fills
+const low = /^(\d|[12]\d|3[0-6]|Theme\.(control|mark|icon|space[1-6]))( [-+] (\d|Theme\.space[12]))?$/
 /// A Rectangle that is drawn as a plate: always there, with round corners, and it holds something.
 /// What is seen only under the pointer or when chosen is a state, what is as high as a control is one
 function drawn(node) {
     if (last(node.type) !== "Rectangle" || !node.props.has("radius") || node.via === "background" || node.via === "indicator") return false
-    if (/^(\d|[12]\d|3[0-6])$|Theme\.(control|mark|icon)/.test(src(node, "height") + src(node, "implicitHeight"))) return false
+    if (["height", "implicitHeight"].some(key => low.test(src(node, key)))) return false
     const seen = key => node.props.has(key) && !/transparent|\? *Theme\.alpha\([^)]*, 0\)/.test(src(node, key))
     return (seen("color") || seen("border.color") && src(node, "border.width") !== "0") && holds(node)
 }

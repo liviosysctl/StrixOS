@@ -117,11 +117,14 @@ const signsOnly = /^(IconButton|DockTool)$/
 const values = /^(Switch|Slider|TextField|SearchField|Dial)$/
 /// Accessible.name, or what the parts of the desktop make one of
 const names = ["Accessible.name", "text", "label", "name", "placeholderText"]
+const top = node => under(node, p => !p.parent) || node
 function* unnamed(node, type) {
     if (!signsOnly.test(type) && !values.test(type)) return
     if (names.some(n => node.props.has(n) && node.props.get(n).src !== '""')) return
     // The row of a setting gives its title to what stands in it (SettingsRow)
     if (values.test(type) && under(node, p => /Row$/.test(p.type) && p.props.has("title"))) return
+    // Who uses the component names it: property alias placeholderText: field.placeholderText
+    if (node.id && [...top(node).props.values()].some(p => names.some(n => p.src === node.id + "." + n))) return
     yield { rule: "name", line: node.line, about: type }
 }
 
@@ -143,7 +146,7 @@ const sees = /visualFocus|activeFocus|FocusRing/
 function* unseen(node, type) {
     // Its own stop is no answer to the focus
     const prop = node.props.get("activeFocusOnTab"), stops = prop && !/^false$/.test(prop.src)
-    if (!templates.test(node.type) && !stops) return
+    if (!templates.test(node.type) && !stops || /Qt.NoFocus$/.test((node.props.get("focusPolicy") || { src: "" }).src)) return
     for (const n of walk(node)) {
         if (sees.test(n.type)) return
         for (const [key, p] of n.props) if (key !== "activeFocusOnTab" && (sees.test(key) || p.tokens.some(t => sees.test(t.text)))) return

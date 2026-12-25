@@ -23,7 +23,6 @@ SettingsPage {
         { label: "Running for", value: facts.running }
     ].filter(l => l.value !== "")
 
-    status: page.settings ? page.settings.version : ""
     aside: Button {
         iconName: copied.running ? "check" : "copy"
         text: copied.running ? "Copied" : "Copy these facts"
@@ -55,12 +54,11 @@ SettingsPage {
     SettingsGroup {
         Item {
             width: parent.width
-            height: name.height + 2 * Theme.space5
+            height: name.height + 2 * Theme.space4
             Drawing {
                 id: name
                 piece: "-side"
-                x: Theme.space5
-                y: Theme.space5
+                y: Theme.space4
                 width: 264
                 height: 120
             }
@@ -75,8 +73,7 @@ SettingsPage {
                 Item {
                     id: line
                     required property var modelData
-                    x: Theme.space5
-                    width: parent.width - 2 * x
+                    width: parent.width
                     height: Theme.space6
                     Label { anchors.verticalCenter: parent.verticalCenter; color: Theme.textMuted; text: line.modelData.label }
                     Label {

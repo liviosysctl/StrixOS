@@ -15,7 +15,7 @@ SettingsRow {
     signal forget()
 
     title: root.net.name
-    text: root.net.connected ? "Connected" : root.net.stateChanging ? "Connecting" : root.net.known ? "Saved" : root.open ? "Open, without a password" : ""
+    value: root.net.connected ? "Connected" : root.net.stateChanging ? "Connecting" : root.net.known ? "Saved" : root.open ? "No password" : ""
     pressable: !root.net.connected && !root.net.stateChanging
     onPressed: root.join()
 
@@ -37,6 +37,8 @@ SettingsRow {
     Button {
         width: 104
         anchors.verticalCenter: parent.verticalCenter
+        // One word stands out: the way out of the network in use
+        variant: root.net.connected ? "default" : "quiet"
         text: root.net.connected ? "Disconnect" : "Connect"
         loading: root.net.stateChanging
         onClicked: root.net.connected ? root.net.disconnect() : root.join()

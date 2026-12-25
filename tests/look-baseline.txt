@@ -14,9 +14,6 @@ pointer  shell/qml/ColourPanel.qml  TapHandler on Rectangle: Captures.copyColour
 name  shell/qml/CopyButton.qml  IconButton
 name  shell/qml/DockPlayer.qml  Slider
 gradient  shell/qml/FadeEdge.qml  Gradient
-name  shell/qml/KeysDrawer.qml  IconButton
-name  shell/qml/KeysEntry.qml  IconButton
-plate  shell/qml/KeysEntry.qml  Rectangle on the FloatingWindow of Settings.qml
 gradient  shell/qml/Lock.qml  Gradient
 name  shell/qml/Lock.qml  IconButton
 name  shell/qml/Lock.qml  IconButton
@@ -41,13 +38,6 @@ name  shell/qml/SearchPanel.qml  IconButton
 name  shell/qml/SearchPanel.qml  SearchField
 plate  shell/qml/SearchPanel.qml  Rectangle on the Surface of SearchPanel.qml
 focus  shell/qml/SearchRow.qml  ItemDelegate
-name  shell/qml/SettingsFinder.qml  SearchField
-plate  shell/qml/SettingsGroup.qml  Surface on the FloatingWindow of Settings.qml
-focus  shell/qml/SettingsHit.qml  AbstractButton
-duration  shell/qml/SettingsRow.qml  duration: 1200
-focus  shell/qml/SettingsSegments.qml  AbstractButton
-plate  shell/qml/SettingsShares.qml  Rectangle on the FloatingWindow of Settings.qml
-plate  shell/qml/SettingsSide.qml  Surface on the FloatingWindow of Settings.qml
 name  shell/qml/SoundPanel.qml  Slider
 name  shell/qml/SoundPanel.qml  Slider
 name  shell/qml/SoundPanel.qml  Slider
@@ -100,7 +90,6 @@ size  shell/qml/widgets/HomelabWidget.qml  spacing: 9, which is no step of the s
 size  shell/qml/widgets/VersionWidget.qml  anchors.bottomMargin: -4, which is Theme.space1
 size  shell/qml/widgets/WorldWidget.qml  anchors.rightMargin: 84, which is no step of the scale
 pointer  shell/qml/widgets/board/Board.qml  TapHandler on FocusScope: event => { const there = root.places.on(Math.floor(event.position.x / root
-name  shell/qml/widgets/board/Finder.qml  SearchField
 name  shell/qml/widgets/parts/Level.qml  Slider
 pointer  shell/qml/widgets/parts/Minutes.qml  TapHandler on Item: (point) => root.turned(root.minutesAt(point.position.x, point.position.y) * root
 pointer  shell/qml/widgets/parts/Minutes.qml  TapHandler on Item: root.pressed()

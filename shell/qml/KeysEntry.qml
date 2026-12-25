@@ -1,16 +1,15 @@
 // A key on Settings › Keys: its name, its note and what uses it, and what can be done with it.
-// The value stays hidden until Show, in a well under the row; the page hides it again after
-// 30 seconds and when it is left.
+// The value stays hidden until Show, under the row; the page hides it again after 30 seconds and
+// when it is left.
 import QtQuick
 import Strix
 
-Column {
+SettingsRow {
     id: entry
 
     required property var key
     /// The value, while it is shown
     property string value: ""
-    property bool last: false
 
     signal show()
     signal copy()
@@ -31,58 +30,26 @@ Column {
         return line.charAt(0).toUpperCase() + line.slice(1)
     }
 
-    SettingRow {
-        width: parent.width
-        last: entry.last && entry.value === ""
-        title: entry.key.name
-        text: entry.about()
-        Row {
-            spacing: Theme.space2
-            Button {
-                variant: "quiet"
-                text: entry.value !== "" ? "Hide" : "Show"
-                onClicked: entry.show()
-            }
-            Button {
-                text: copiedTimer.running ? "Copied" : "Copy"
-                onClicked: entry.copy()
-            }
-            Button {
-                text: "Change"
-                onClicked: entry.change()
-            }
-            IconButton {
-                iconName: "trash-2"
-                danger: true
-                onClicked: entry.remove()
-            }
-        }
+    title: entry.key.name
+    text: entry.about()
+    below: Label {
+        visible: entry.value !== ""
+        width: parent ? parent.width : 0
+        wrapMode: Text.WrapAnywhere
+        textStyle: "code"
+        text: entry.value
+    }
+
+    Button { variant: "quiet"; text: entry.value !== "" ? "Hide" : "Show"; onClicked: entry.show() }
+    Button { text: copiedTimer.running ? "Copied" : "Copy"; onClicked: entry.copy() }
+    Button { text: "Change"; onClicked: entry.change() }
+    IconButton {
+        id: drop
+        iconName: "trash-2"
+        danger: true
+        Accessible.name: "Delete " + entry.key.name
+        onClicked: entry.remove()
+        ToolTip { text: "Delete"; visible: drop.hovered }
     }
     Timer { id: copiedTimer; interval: 1600 }
-
-    // The value, in the mono of everything that is typed exactly
-    Item {
-        visible: entry.value !== ""
-        width: parent.width
-        height: well.height + Theme.space3
-        Rectangle {
-            id: well
-            width: parent.width
-            height: shownValue.implicitHeight + 2 * Theme.space3
-            radius: Theme.radiusMd
-            color: Theme.alpha(Theme.text, 0.04)
-            border.width: Theme.lineHair
-            border.color: Theme.border
-            Label {
-                id: shownValue
-                x: Theme.space3
-                y: Theme.space3
-                width: parent.width - 2 * Theme.space3
-                wrapMode: Text.WrapAnywhere
-                textStyle: "code"
-                color: Theme.text
-                text: entry.value
-            }
-        }
-    }
 }

@@ -61,6 +61,7 @@ SettingsPage {
                 row: modelData.kind
                 iconName: page.symbols[modelData.kind] || "app-window"
                 title: page.titles[modelData.kind] || modelData.title
+                value: kind.apps.length === 1 ? kind.apps[0].name : ""
                 SettingsChoice {
                     least: 200
                     visible: kind.apps.length > 1
@@ -72,17 +73,10 @@ SettingsPage {
                         set.running = true
                     }
                 }
-                Label {
-                    visible: kind.apps.length === 1
-                    anchors.verticalCenter: parent.verticalCenter
-                    color: Theme.textMuted
-                    text: kind.apps.length === 1 ? kind.apps[0].name : ""
-                }
             }
         }
         SettingsEmpty {
             visible: page.kinds !== null && page.kinds.length === 0
-            iconName: "layout-grid"
             title: "The apps could not be read"
             text: "Close this page and open it again."
         }

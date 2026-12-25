@@ -14,7 +14,6 @@ Item {
     property var list: null
     readonly property var pages: ({ "Display": "display", "Input": "input", "Power": "power", "Hotkeys": "hotkeys", "Desktop": "themes", "Default apps": "apps" })
 
-    function icon(entry) { return SettingsIndex.find(root.pages[entry.page] || "").icon || "history" }
     function undo(entry) { Quickshell.execDetached(["strix-history", "undo", String(entry.id)]) }
 
     visible: false

@@ -56,9 +56,9 @@ SettingsGroup {
             id: repo
             required property var modelData
             readonly property string called: modelData.name || modelData.url
-            iconName: "globe"
             title: repo.called
-            text: modelData.problem || (modelData.themes || []).join(", ") + "\u2003" + modelData.url + "\u2003" + (modelData.rev || "-").slice(0, 7)
+            text: modelData.problem || modelData.url
+            value: (modelData.rev || "").slice(0, 7)
             problem: !!modelData.problem
             IconButton {
                 id: again
@@ -87,7 +87,7 @@ SettingsGroup {
                 ToolTip { text: "Remove"; visible: drop.hovered }
             }
             below: Switch {
-                text: "Its themes take their turn on the desktop"
+                text: (repo.modelData.themes || []).length > 0 ? repo.modelData.themes.join(", ") + " on the desktop in turn" : "Its themes on the desktop in turn"
                 checked: !!repo.modelData.cycle
                 enabled: root.admin && !root.settings.busy
                 onToggled: {
@@ -101,7 +101,6 @@ SettingsGroup {
         visible: root.admin
         row: "repositories"
         title: "Connect a repository"
-        text: root.repos.length === 0 ? "None is connected yet" : ""
         TextField { id: address; width: 240; placeholderText: "owner/strix-theme-name"; onAccepted: root.connect() }
         Button { text: "Connect"; enabled: address.text.trim() !== "" && !root.settings.busy; onClicked: root.connect() }
     }

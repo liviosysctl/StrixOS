@@ -34,20 +34,20 @@ SettingsGroup {
     SettingsRow {
         visible: !root.heard
         title: "Volume"
-        text: "No speakers or headphones found"
+        value: "No speakers or headphones"
         link: true
         onPressed: root.settings.go("sound", "")
     }
     SettingsRow {
         title: "Network"
-        text: root.joined ? root.joined.name : root.wired && root.wired.connected ? "Connected by cable" : "Offline"
+        value: root.joined ? root.joined.name : root.wired && root.wired.connected ? "Connected by cable" : "Offline"
         link: true
         onPressed: root.settings.go("network", "")
     }
     SettingsSwitch {
         visible: root.adapter !== null
         title: "Bluetooth"
-        text: root.linked.length > 0 ? root.linked.map(d => d.name).join(", ") : root.adapter && root.adapter.enabled ? "Nothing connected" : "Off"
+        value: root.linked.map(d => d.name).join(", ")
         checked: !!(root.adapter && root.adapter.enabled)
         onToggled: on => root.adapter.enabled = on
     }

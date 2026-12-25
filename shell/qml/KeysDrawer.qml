@@ -17,18 +17,7 @@ Column {
     property string sshError: ""
     property bool sshBusy: false
 
-    spacing: Theme.space2
-
-    component Heading: Column {
-        id: heading
-        property string title
-        property string text
-        width: drawer.width
-        topPadding: Theme.space4
-        spacing: Theme.space1
-        Label { textStyle: "subtitle"; color: Theme.text; text: heading.title }
-        Label { width: heading.width; wrapMode: Text.WordWrap; textStyle: "caption"; color: Theme.textMuted; text: heading.text }
-    }
+    spacing: Theme.space6
 
     function addKey(place) {
         drawer.keys.formError = ""
@@ -61,67 +50,94 @@ Column {
         })
     }
 
-    // ------------------------------------------------ Yours
-    Heading { title: "Yours"; text: "In your keyring, which opens with your login." }
-    Repeater {
-        model: drawer.keys.mine
-        KeysEntry {
-            id: mine
-            required property var modelData
-            required property int index
-            width: drawer.width
-            key: mine.modelData
-            value: drawer.keys.shown["yours/" + mine.modelData.name] || ""
-            last: mine.index === drawer.keys.mine.length - 1
-            onShow: drawer.keys.toggle("yours", mine.modelData.name)
-            onCopy: drawer.keys.copy("yours", mine.modelData.name, mine)
-            onChange: drawer.edit("yours", mine.modelData)
-            onRemove: drawer.confirm("yours", mine.modelData.name)
+    SettingsGroup {
+        title: "Yours"
+        note: "In your keyring, which opens with your login."
+        aside: Button {
+            visible: !yours.visible
+            text: "Add a key"
+            onClicked: drawer.addKey("yours")
         }
-    }
-    Label {
-        visible: drawer.keys.mine.length === 0
-        textStyle: "caption"
-        color: Theme.textFaint
-        text: "No keys yet"
-    }
-    KeysForm {
-        readonly property var open: drawer.keys.form
-        visible: open !== null && open.drawer === "yours"
-        width: drawer.width
-        place: "yours"
-        name: visible ? open.name : ""
-        note: visible ? open.note : ""
-        error: drawer.keys.formError
-        busy: drawer.keys.saving
-        onSave: (name, value, note, host) => drawer.keys.save("yours", name, value, note, "")
-        onCancel: drawer.keys.form = null
-    }
-    Button {
-        visible: !(drawer.keys.form && drawer.keys.form.drawer === "yours")
-        text: "Add a key"
-        onClicked: drawer.addKey("yours")
+        KeysForm {
+            id: yours
+            readonly property var open: drawer.keys.form
+            visible: open !== null && open.drawer === "yours"
+            place: "yours"
+            name: visible ? open.name : ""
+            note: visible ? open.note : ""
+            error: drawer.keys.formError
+            busy: drawer.keys.saving
+            onSave: (name, value, note, host) => drawer.keys.save("yours", name, value, note, "")
+            onCancel: drawer.keys.form = null
+        }
+        Repeater {
+            model: drawer.keys.mine
+            KeysEntry {
+                id: mine
+                required property var modelData
+                key: mine.modelData
+                value: drawer.keys.shown["yours/" + mine.modelData.name] || ""
+                onShow: drawer.keys.toggle("yours", mine.modelData.name)
+                onCopy: drawer.keys.copy("yours", mine.modelData.name, mine)
+                onChange: drawer.edit("yours", mine.modelData)
+                onRemove: drawer.confirm("yours", mine.modelData.name)
+            }
+        }
+        SettingsEmpty { visible: drawer.keys.mine.length === 0 && !yours.visible; title: "No keys yet" }
     }
 
-    // ------------------------------------------------ SSH keys
-    Heading {
+    SettingsGroup {
         title: "SSH keys"
-        text: "In ~/.ssh. The keyring keeps their passphrases and the agent gets them after the login, so you never type them."
-    }
-    Repeater {
-        model: drawer.keys.ssh
-        SettingRow {
-            id: pair
-            required property var modelData
-            required property int index
-            width: drawer.width
-            last: pair.index === drawer.keys.ssh.length - 1
-            title: pair.modelData.name
-            text: pair.modelData.kept ? "Opens at the login: the keyring keeps its passphrase"
-                : pair.modelData.encrypted ? "Asks for its passphrase on first use"
-                : "Has no passphrase"
+        note: "In ~/.ssh. The keyring keeps their passphrases and the agent gets them after the login, so you never type them."
+        aside: Button {
+            visible: drawer.sshForm === ""
+            text: "Make a key"
+            onClicked: drawer.openSsh("new")
+        }
+        Column {
+            visible: drawer.sshForm !== ""
+            width: Math.min(parent.width, 400)
+            spacing: Theme.space2
+            topPadding: Theme.space3
+            bottomPadding: Theme.space4
+            TextField {
+                id: sshField
+                width: parent.width
+                label: drawer.sshForm === "new" ? "Name" : "Passphrase of " + drawer.sshForm
+                help: drawer.sshForm === "new" ? "The file in ~/.ssh. Its passphrase is made for you and kept in the keyring." : ""
+                placeholderText: drawer.sshForm === "new" ? "id_ed25519" : ""
+                echoMode: drawer.sshForm === "new" ? TextInput.Normal : TextInput.Password
+                onAccepted: if (sshField.text !== "") drawer.runSsh()
+            }
+            Label {
+                visible: drawer.sshError !== ""
+                width: parent.width
+                wrapMode: Text.WordWrap
+                textStyle: "caption"
+                color: Theme.error
+                text: drawer.sshError
+            }
             Row {
                 spacing: Theme.space2
+                Button {
+                    text: drawer.sshForm === "new" ? "Make" : "Keep"
+                    variant: "primary"
+                    loading: drawer.sshBusy
+                    enabled: sshField.text !== "" && !drawer.sshBusy
+                    onClicked: drawer.runSsh()
+                }
+                Button { text: "Cancel"; variant: "quiet"; onClicked: drawer.sshForm = "" }
+            }
+        }
+        Repeater {
+            model: drawer.keys.ssh
+            SettingsRow {
+                id: pair
+                required property var modelData
+                title: pair.modelData.name
+                text: pair.modelData.kept ? "Opens at the login: the keyring keeps its passphrase"
+                    : pair.modelData.encrypted ? "Asks for its passphrase on first use"
+                    : "Has no passphrase"
                 Button {
                     text: copiedKey.running ? "Copied" : "Copy"
                     onClicked: { Quickshell.execDetached(["wl-copy", pair.modelData.public]); copiedKey.restart() }
@@ -132,105 +148,54 @@ Column {
                     onClicked: drawer.openSsh(pair.modelData.name)
                 }
                 IconButton {
+                    id: drop
                     iconName: "trash-2"
                     danger: true
+                    Accessible.name: "Delete " + pair.modelData.name
                     onClicked: drawer.confirm("ssh", pair.modelData.name)
+                    ToolTip { text: "Delete"; visible: drop.hovered }
                 }
                 Timer { id: copiedKey; interval: 1600 }
             }
         }
-    }
-    Label {
-        visible: drawer.keys.ssh.length === 0
-        textStyle: "caption"
-        color: Theme.textFaint
-        text: "No SSH keys yet"
-    }
-    Column {
-        visible: drawer.sshForm !== ""
-        width: drawer.width
-        spacing: Theme.space2
-        topPadding: Theme.space2
-        bottomPadding: Theme.space4
-        TextField {
-            id: sshField
-            width: parent.width
-            label: drawer.sshForm === "new" ? "Name" : "Passphrase of " + drawer.sshForm
-            help: drawer.sshForm === "new" ? "The file in ~/.ssh; its passphrase is made for you and kept in the keyring" : ""
-            placeholderText: drawer.sshForm === "new" ? "id_ed25519" : ""
-            echoMode: drawer.sshForm === "new" ? TextInput.Normal : TextInput.Password
-            onAccepted: if (sshField.text !== "") drawer.runSsh()
-        }
-        Label {
-            visible: drawer.sshError !== ""
-            width: parent.width
-            wrapMode: Text.WordWrap
-            textStyle: "caption"
-            color: Theme.error
-            text: drawer.sshError
-        }
-        Row {
-            spacing: Theme.space2
-            Button {
-                text: drawer.sshForm === "new" ? "Make" : "Keep"
-                variant: "primary"
-                loading: drawer.sshBusy
-                enabled: sshField.text !== "" && !drawer.sshBusy
-                onClicked: drawer.runSsh()
-            }
-            Button { text: "Cancel"; variant: "quiet"; onClicked: drawer.sshForm = "" }
-        }
-    }
-    Button {
-        visible: drawer.sshForm === ""
-        text: "Make a key"
-        onClicked: drawer.openSsh("new")
+        SettingsEmpty { visible: drawer.keys.ssh.length === 0 && drawer.sshForm === ""; title: "None in ~/.ssh" }
     }
 
-    // ------------------------------------------------ This machine
-    Heading {
+    SettingsGroup {
         title: "This machine"
-        text: "Only root can read them, each encrypted for this machine. A key with a host goes to Nix as a token for it, for a private repository in the configuration."
-    }
-    Repeater {
-        model: drawer.keys.machine
-        KeysEntry {
-            id: theirs
-            required property var modelData
-            required property int index
-            width: drawer.width
-            key: theirs.modelData
-            value: drawer.keys.shown["machine/" + theirs.modelData.name] || ""
-            last: theirs.index === drawer.keys.machine.length - 1
-            onShow: drawer.keys.toggle("machine", theirs.modelData.name)
-            onCopy: drawer.keys.copy("machine", theirs.modelData.name, theirs)
-            onChange: drawer.edit("machine", theirs.modelData)
-            onRemove: drawer.confirm("machine", theirs.modelData.name)
+        note: "Only root can read them, each encrypted for this machine. A key with a host goes to Nix as a token for it, for a private repository in the configuration."
+        aside: Button {
+            visible: !theirs.visible
+            text: "Add a key"
+            onClicked: drawer.addKey("machine")
         }
-    }
-    Label {
-        visible: drawer.keys.machine.length === 0
-        textStyle: "caption"
-        color: Theme.textFaint
-        text: "No keys yet"
-    }
-    KeysForm {
-        readonly property var open: drawer.keys.form
-        visible: open !== null && open.drawer === "machine"
-        width: drawer.width
-        place: "machine"
-        name: visible ? open.name : ""
-        note: visible ? open.note : ""
-        host: visible ? open.host : ""
-        error: drawer.keys.formError
-        busy: drawer.keys.saving
-        onSave: (name, value, note, host) => drawer.keys.save("machine", name, value, note, host)
-        onCancel: drawer.keys.form = null
-    }
-    Button {
-        visible: !(drawer.keys.form && drawer.keys.form.drawer === "machine")
-        text: "Add a key"
-        onClicked: drawer.addKey("machine")
+        KeysForm {
+            id: theirs
+            readonly property var open: drawer.keys.form
+            visible: open !== null && open.drawer === "machine"
+            place: "machine"
+            name: visible ? open.name : ""
+            note: visible ? open.note : ""
+            host: visible ? open.host : ""
+            error: drawer.keys.formError
+            busy: drawer.keys.saving
+            onSave: (name, value, note, host) => drawer.keys.save("machine", name, value, note, host)
+            onCancel: drawer.keys.form = null
+        }
+        Repeater {
+            model: drawer.keys.machine
+            KeysEntry {
+                id: kept
+                required property var modelData
+                key: kept.modelData
+                value: drawer.keys.shown["machine/" + kept.modelData.name] || ""
+                onShow: drawer.keys.toggle("machine", kept.modelData.name)
+                onCopy: drawer.keys.copy("machine", kept.modelData.name, kept)
+                onChange: drawer.edit("machine", kept.modelData)
+                onRemove: drawer.confirm("machine", kept.modelData.name)
+            }
+        }
+        SettingsEmpty { visible: drawer.keys.machine.length === 0 && !theirs.visible; title: "No keys yet" }
     }
 
     Dialog {

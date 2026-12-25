@@ -103,25 +103,16 @@ Stage {
 
         SettingsPane {
             id: pane
-            x: side.x + side.rest + Theme.space3
+            x: side.rest
             width: parent.width - x
             height: parent.height
             settings: root.settings
         }
 
-        // Nothing blurs the page under it: there it stands on a ground of its own
-        Rectangle {
-            visible: root.narrow && side.searching
-            anchors.fill: side
-            radius: side.radius
-            color: Theme.background
-        }
         // Over the page: narrow, it opens its names over it while it is searched
         SettingsSide {
             id: side
-            x: Theme.space3
-            y: Theme.space3
-            height: parent.height - 2 * Theme.space3
+            height: parent.height
             settings: root.settings
             narrow: root.narrow
             onReleased: rest.forceActiveFocus()

@@ -15,7 +15,7 @@ SettingsPage {
     property string gitEmail: ""
     readonly property bool changed: name.text.trim() !== page.gitName || email.text.trim() !== page.gitEmail
 
-    status: page.user + (page.admin ? ", administrator" : "")
+    status: page.user
 
     onActiveChanged: {
         if (!active) return
@@ -78,6 +78,7 @@ SettingsPage {
         SettingsRow {
             title: "Rights"
             text: page.admin ? "May change this machine, with the password" : "May not change this machine"
+            value: page.admin ? "Administrator" : "User"
         }
     }
 
@@ -123,9 +124,7 @@ SettingsPage {
 
     SettingsGroup {
         SettingsRow {
-            iconName: "lock"
             title: "SSH keys and tokens"
-            text: "On the page Keys"
             link: true
             onPressed: page.settings.go("keys", "ssh-key")
         }

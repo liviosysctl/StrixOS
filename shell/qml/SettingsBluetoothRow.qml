@@ -19,7 +19,8 @@ SettingsRow {
 
     iconName: root.symbol(root.device.icon || "")
     title: root.device.name || root.device.address
-    text: [root.device.connected ? "Connected" : root.device.paired ? "Not connected" : root.device.pairing ? "Pairing" : "", root.charge].filter(t => t).join(", ")
+    // The button says whether it is connected; how full it is only the device can
+    value: root.device.pairing ? "Pairing" : !root.device.connected ? "" : root.charge || "Connected"
 
     IconButton {
         id: drop
@@ -33,6 +34,7 @@ SettingsRow {
     Button {
         width: 104
         anchors.verticalCenter: parent.verticalCenter
+        variant: root.device.connected ? "default" : "quiet"
         text: !root.device.paired ? "Pair" : root.device.connected ? "Disconnect" : "Connect"
         loading: root.device.pairing
         onClicked: {

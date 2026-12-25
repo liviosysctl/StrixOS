@@ -13,12 +13,12 @@ Column {
     property bool active: false
     /// Its title, where it is another than its name in the list
     property string title: ""
-    /// How things stand, under the title
+    /// How things stand, under the title; empty where the first rows say it
     property string status: ""
     /// One control at the right of the title
     property Component aside: null
 
-    spacing: Theme.space5
+    spacing: Theme.space6
 
     /// Asks before something that cannot be taken back: { title, text, accept }
     function confirm(question, done) {

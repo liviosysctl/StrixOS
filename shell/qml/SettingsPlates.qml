@@ -12,13 +12,12 @@ Item {
 
     readonly property var plates: Theme.albums[root.album] ? Theme.albums[root.album].plates : []
     readonly property int columns: width > 520 ? 4 : 3
-    readonly property real cell: (width - (columns + 1) * Theme.space4) / columns
+    readonly property real cell: (width - (columns - 1) * Theme.space4) / columns
 
     implicitHeight: grid.height + 2 * Theme.space4
 
     Grid {
         id: grid
-        x: Theme.space4
         y: Theme.space4
         columns: root.columns
         columnSpacing: Theme.space4

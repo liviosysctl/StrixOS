@@ -25,9 +25,8 @@ Item {
 
     Column {
         id: body
-        x: Theme.space4
         y: Theme.space4
-        width: parent.width - 2 * Theme.space4
+        width: parent.width
         spacing: Theme.space4
 
         Item {

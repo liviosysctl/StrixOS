@@ -193,7 +193,6 @@ SettingsPage {
     SettingsGroup {
         visible: page.told !== null && page.shown.length === 0
         SettingsEmpty {
-            iconName: "keyboard"
             title: page.rows.length === 0 ? "The keys could not be read" : "Nothing found"
             text: page.rows.length === 0 ? "The search service holds them. It starts with the session: log out and in again." : "Try another word, or a key such as “Super K”."
         }

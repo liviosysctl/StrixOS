@@ -18,8 +18,6 @@ SettingsPage {
     /// machine.nix names the time zone: NixOS does not let it be changed
     property bool fixed: false
 
-    status: [page.city(page.zone), page.region(page.zone)].filter(w => w !== "").join(", ")
-
     function city(zone) { return zone.split("/").pop().replace(/_/g, " ") }
     function region(zone) { return zone.split("/").slice(0, -1).join(", ").replace(/_/g, " ") }
     function find(text) {
@@ -73,14 +71,9 @@ SettingsPage {
     SettingsGroup {
         Item {
             width: parent.width
-            height: face.height + 2 * Theme.space5
-            Column {
-                id: face
-                anchors.centerIn: parent
-                spacing: Theme.space2
-                Label { anchors.horizontalCenter: parent.horizontalCenter; textStyle: "display"; text: Qt.formatTime(clock.date, "HH:mm") }
-                Label { anchors.horizontalCenter: parent.horizontalCenter; color: Theme.textMuted; text: Qt.formatDate(clock.date, "dddd, d MMMM yyyy") }
-            }
+            height: face.height + Theme.space3
+            Label { id: face; y: Theme.space3; textStyle: "display"; text: Qt.formatTime(clock.date, "HH:mm") }
+            Label { anchors { right: parent.right; baseline: face.baseline } color: Theme.textMuted; text: Qt.formatDate(clock.date, "dddd, d MMMM yyyy") }
         }
     }
 
@@ -88,7 +81,7 @@ SettingsPage {
         SettingsSwitch {
             row: "internet-time"
             title: "Time from the internet"
-            text: !page.ntp ? "The clock runs by itself" : page.synced ? "Right to the second" : "Waiting for the network"
+            value: !page.ntp ? "" : page.synced ? "Right to the second" : "Waiting for the network"
             checked: page.ntp
             onToggled: on => page.run(["set-ntp", on ? "true" : "false"])
         }

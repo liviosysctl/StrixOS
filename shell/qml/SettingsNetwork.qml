@@ -34,8 +34,7 @@ SettingsPage {
     function named(name) { return page.wifi ? page.wifi.networks.values.find(n => n.name === name) || null : null }
 
     status: page.joined ? "Connected to " + page.joined.name
-        : page.wired && page.wired.connected ? "Connected by cable"
-        : page.on ? "Not connected" : page.wifi ? "Wi-Fi is off" : "No network"
+        : page.wired && page.wired.connected ? "Connected by cable" : "Offline"
 
     onActiveChanged: if (!active) { page.asking = ""; page.all = false; page.error = "" }
     Binding { target: page.wifi; property: "scannerEnabled"; value: page.active; when: page.wifi !== null }
@@ -63,8 +62,8 @@ SettingsPage {
         SettingsSwitch {
             row: "wifi"
             title: "Wi-Fi"
-            text: page.wifi === null ? "This machine has no Wi-Fi"
-                : !Networking.wifiHardwareEnabled ? "Turned off by a key or by flight mode" : ""
+            text: page.wifi !== null && !Networking.wifiHardwareEnabled ? "Turned off by a key or by flight mode" : ""
+            value: page.wifi === null ? "None in this machine" : ""
             checked: page.on
             fixed: page.wifi === null || !Networking.wifiHardwareEnabled
             onToggled: on => Networking.wifiEnabled = on
@@ -72,8 +71,7 @@ SettingsPage {
         SettingsRow {
             row: "wired"
             title: "Cable"
-            text: !page.wired ? "No network port found" : page.wired.connected ? "Connected" : "Nothing plugged in"
-            Icon { visible: !!page.wired && page.wired.connected; name: "check"; color: Theme.text; anchors.verticalCenter: parent.verticalCenter }
+            value: !page.wired ? "None in this machine" : page.wired.connected ? "Connected" : "Nothing plugged in"
         }
     }
 
@@ -127,9 +125,7 @@ SettingsPage {
         }
         SettingsEmpty {
             visible: page.networks.length === 0 && page.asking === ""
-            iconName: "wifi"
             title: "Looking for networks"
-            text: "What is in reach shows up here, the strongest first."
         }
     }
 }
