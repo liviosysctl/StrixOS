@@ -27,7 +27,7 @@ Item {
         }
     }
     onSessionChanged: Qt.callLater(root.tidy)
-    onBesideChanged: Qt.callLater(root.tidy)
+    onBesideChanged: { if (root.beside) root.aired = false; Qt.callLater(root.tidy) }
     /// The computer that was watched is gone
     readonly property bool blind: root.besideKind === "screen" && root.works(root.session) === null
     onBlindChanged: if (root.blind) Qt.callLater(() => { if (root.blind) root.beside = null })
@@ -94,10 +94,12 @@ Item {
     /// A talk with several: the faces at the left are then switched on and off
     property bool choosing: false
     function several() {
-        if (root.choosing) { root.choosing = false; root.toField(); return }
+        if (root.choosing) { root.chosen(); return }
         root.begin(root.session && root.session.several && root.session.talk === "" ? root.session.who : [])
         root.choosing = true
+        root.aired = root.narrow
     }
+    function chosen() { root.choosing = false; root.aired = false; root.toField() }
     function chose(id) {
         const who = root.session.who.indexOf(id) >= 0 ? root.session.who.filter(w => w !== id) : root.session.who.concat([id])
         const typed = root.session.typed
@@ -144,9 +146,9 @@ Item {
     }
     /// One step back: what is beside, the choice of several, the list over the talk, the window
     function back() {
-        if (root.beside) { root.beside = null; root.toField() }
-        else if (root.choosing) root.choosing = false
+        if (root.choosing) root.chosen()
         else if (root.aired) { root.aired = false; root.toField() }
+        else if (root.beside) { root.beside = null; root.toField() }
         else if (root.view === "newproject") root.arriveAnew()
         else root.closing()
     }

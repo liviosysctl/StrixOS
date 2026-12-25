@@ -33,7 +33,7 @@ Stage {
     function toField() { const p = root.app.besideKind === "side" ? root.pane : centre.item; if (p && p.toField) p.toField() }
     /// Opens or closes what stands beside, and the keys go along
     function turn(what) { root.app.toggle(what); Qt.callLater(() => { if (right.item && right.item.enter) right.item.enter(); else root.toField() }) }
-    function search() { root.app.aired = true; left.search() }
+    function search() { root.app.aired = root.app.narrow; left.search() }
     function rename() { if (centre.item && centre.item.rename) centre.item.rename() }
     /// A remark about what is marked, in a file or in the talk
     function remark() {

@@ -21,7 +21,13 @@ Item {
 
     function search() { find.field.forceActiveFocus(); find.field.selectAll() }
     /// True when there was a search to leave
-    function leave() { if (find.text === "" && !find.field.activeFocus) return false; find.text = ""; return true }
+    /// Escape: takes the search away, then goes back to the field; false when there was nothing of both
+    function leave() {
+        if (find.text !== "") { find.text = ""; return true }
+        if (!find.field.activeFocus || root.app.aired) return false
+        root.app.toField()
+        return true
+    }
     function look() {
         const q = find.text.trim()
         if (q === "") { root.hits = null; return }
