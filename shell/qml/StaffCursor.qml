@@ -37,18 +37,18 @@ Item {
 
     readonly property url drawing: Staff.pointer(who)
     readonly property bool drawn: drawing.toString() !== ""
-    /// How far the pointer reaches from its tip
-    readonly property size reach: drawn ? Qt.size(28, 38) : Qt.size(16, 22)
+    /// Where the plate begins, from the tip: beside the plain arrow, and behind a drawn one, whose
+    /// two wings leave room between them
+    readonly property size reach: drawn ? Qt.size(32, 36) : Qt.size(16, 22)
 
     Image {
         visible: root.drawn
         // The point it shows is its tip, a sixteenth into the drawing
         x: -width / 16
         y: -height / 16
-        width: 48
-        height: 48
+        width: 56
+        height: 56
         source: root.drawing
-        sourceSize: Qt.size(96, 96)
         smooth: true
         mipmap: true
     }
