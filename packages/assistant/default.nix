@@ -55,9 +55,9 @@ rustPlatform.buildRustPackage (
   // {
     pname = "${branding.id}-assistant";
 
-    # What GLaDOS is told of Aperture's sheet is tested against the sheet's own files. Only where
-    # they are given (the flake's check assistant-contract): else every change of the shell would
-    # build this package anew
+    # What GLaDOS is told of Aperture's sheet is tested against the sheet's own files, and dictation
+    # with the real recogniser. Only where the sheet is given (the flake's check assistant-contract):
+    # else every change of the shell would build this package anew
     env = lib.optionalAttrs (sheet != null) {
       APERTURE_QML = toString (
         lib.fileset.toSource {
@@ -69,8 +69,11 @@ rustPlatform.buildRustPackage (
           ];
         }
       );
+      ASSISTANT_SPEECH_MODEL = speech;
+      ASSISTANT_SPEECH_SAMPLE = "${whisper-cpp.src}/samples/jfk.wav";
     };
-    checkFlags = lib.optional (sheet == null) "--skip=aperture::contract";
+    nativeCheckInputs = lib.optional (sheet != null) whisper-cpp;
+    checkFlags = [ (if sheet == null then "--skip=aperture::contract" else "--include-ignored") ];
 
     nativeBuildInputs = [ makeWrapper ];
 

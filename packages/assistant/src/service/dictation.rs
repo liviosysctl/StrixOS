@@ -143,7 +143,9 @@ fn recognise(sound: &[u8]) -> Result<String, String> {
         .map_err(|_| "dictation is not set up on this computer")?;
     let cores = thread::available_parallelism().map_or(4, |n| n.get());
     let mut cmd = Command::new("whisper-cli");
-    cmd.args(["--model", &model, "--language", "auto", "--file", "-"])
+    // It reads the recording from here and, told to write a text file, writes that here as well
+    cmd.args(["--model", &model, "--language", "auto"])
+        .args(["--file", "-", "--output-txt"])
         .args(["--no-timestamps", "--no-prints", "--suppress-nst"])
         .args(["--prompt", WORDS])
         // Half of what there is: the other half of a laptop's are the same cores once more
@@ -181,6 +183,17 @@ mod tests {
         assert_eq!(&w[..4], b"RIFF");
         assert_eq!(w[40..44], 4u32.to_le_bytes());
         assert_eq!(w[4..8], 40u32.to_le_bytes());
+    }
+
+    /// With the real program and its model, on a sentence that comes with whisper.cpp: what it takes
+    /// and where it writes may change with an update. The flake's check assistant-contract gives both.
+    #[test]
+    #[ignore = "needs whisper-cli, its model and ASSISTANT_SPEECH_SAMPLE"]
+    fn a_spoken_sentence_is_written() {
+        let sample = std::fs::read(env::var("ASSISTANT_SPEECH_SAMPLE").unwrap()).unwrap();
+        let data = sample.windows(4).position(|w| w == b"data").unwrap();
+        let said = recognise(&sample[data + 8..]).unwrap();
+        assert!(said.contains("what you can do for your country"), "{said}");
     }
 
     #[test]
