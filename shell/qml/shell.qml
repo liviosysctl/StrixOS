@@ -35,6 +35,8 @@ ShellRoot {
         target: lock
         function onActiveChanged() { if (lock.active) Popups.close() }
     }
+    // Less motion (Settings › Display): every window of the shell has its times from the Theme
+    Binding { target: Theme; property: "reducedMotion"; value: !Desktop.motion }
     Binding { target: PhoneLink; property: "locked"; value: lock.active }
     Binding { target: Sounds; property: "locked"; value: lock.active }
     SearchPanel {}

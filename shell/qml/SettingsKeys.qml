@@ -6,7 +6,7 @@ import Strix
 SettingsPage {
     id: page
 
-    status: ring.unlocked ? "Open until you leave this page" : "Locked"
+    status: ring.unlocked ? "Open until you leave this page" : ""
     aside: Button { visible: ring.unlocked; iconName: "lock"; text: "Lock"; onClicked: ring.lock() }
     onActiveChanged: if (!active) ring.lock()
 
@@ -24,9 +24,8 @@ SettingsPage {
         SettingsEmpty {
             standsFor: ["ssh-key"]
             visible: !ring.unlocked
-            iconName: "lock"
-            title: ring.unlocking ? "Waiting for your password" : "Tokens and SSH keys"
-            text: "Apps ask for a key by its name and never keep its value. Your password opens this page; leaving it locks it again."
+            title: ring.unlocking ? "Waiting for your password" : "Locked"
+            text: "Your password opens your tokens and SSH keys. Leaving this page locks them again."
             action: ring.unlocking ? "" : "Unlock"
             primary: true
             onTriggered: ring.unlock()
@@ -34,17 +33,9 @@ SettingsPage {
     }
 
     // Only once there is something to show: a locked keyring has nothing behind it to list
-    SettingsGroup {
+    KeysDrawer {
         visible: ring.unlocked
-        Item {
-            width: parent.width
-            height: drawer.height + Theme.space4
-            KeysDrawer {
-                id: drawer
-                x: Theme.space4
-                width: parent.width - 2 * x
-                keys: ring
-            }
-        }
+        width: parent.width
+        keys: ring
     }
 }

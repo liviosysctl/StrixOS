@@ -477,7 +477,7 @@ Node {
     property bool doorOpen: false
     property real doorShown: 0
     // The door is heavy: it moves on the curve of the hydraulics
-    Behavior on doorShown { NumberAnimation { duration: 900; easing.type: Easing.BezierSpline; easing.bezierCurve: ApStyle.lowering } }
+    Behavior on doorShown { NumberAnimation { duration: ApStyle.ms(900); easing.type: Easing.BezierSpline; easing.bezierCurve: ApStyle.lowering } }
     onDoorOpenChanged: { doorShown = doorOpen ? 1 : 0; moved("door", 1) }
 
     readonly property var scenes: ({
@@ -664,8 +664,8 @@ Node {
         pose: ({ clawTop: 22 * claws, clawLeft: 22 * claws, clawRight: 22 * claws, clawTopTip: 16 * claws, clawLeftTip: 16 * claws, clawRightTip: 16 * claws })
         SequentialAnimation {
             id: kick
-            NumberAnimation { target: gun; property: "claws"; to: 1; duration: 70; easing.type: Easing.OutCubic }
-            NumberAnimation { target: gun; property: "claws"; to: 0; duration: 380; easing.type: Easing.InOutCubic }
+            NumberAnimation { target: gun; property: "claws"; to: 1; duration: ApStyle.ms(70); easing.type: Easing.OutCubic }
+            NumberAnimation { target: gun; property: "claws"; to: 0; duration: ApStyle.ms(380); easing.type: Easing.InOutCubic }
         }
     }
     // The shot: a short bright streak in the portal's colour from the gun to where it hits

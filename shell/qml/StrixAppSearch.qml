@@ -23,6 +23,8 @@ Item {
         if (root.store.docs.length === 0) root.store.loadDocs()
     }
     function hide() { root.shown = false; field.field.focus = false }
+    // The window that opens again shows the part one asked for, not the search of the last time
+    Connections { target: root.app; function onOpenChanged() { if (!root.app.open) root.hide() } }
 
     readonly property string words: field.text.trim()
     onWordsChanged: { root.at = 0; if (root.words.length > 1) later.restart(); else root.found = { items: [], docs: [] } }
@@ -74,10 +76,12 @@ Item {
     Behavior on opacity { NumberAnimation { duration: Theme.durFast } }
 
     Rectangle { anchors.fill: parent; color: Theme.alpha(Theme.scrim, 0.5) }
+    // look: pointer because it is the page behind the search, and Escape does the same
     MouseArea { anchors.fill: parent; hoverEnabled: true; onClicked: root.hide(); onWheel: wheel => wheel.accepted = true }
 
     // Glass over glass would let the page through: the plate stands on the ground of the window
     Rectangle { anchors.fill: plate; radius: plate.radius; scale: plate.scale; color: Theme.background }
+    // look: plate because it floats over the page while one looks for something
     Surface {
         id: plate
         width: Math.min(640, root.width - 2 * Theme.space5)
@@ -140,7 +144,7 @@ Item {
             visible: root.words.length > 1 && root.hits.length === 0
             anchors { horizontalCenter: parent.horizontalCenter; top: field.bottom; topMargin: Theme.space5 }
             color: Theme.textMuted
-            text: root.looking ? "Looking …" : root.store.trouble.search || "Nothing found."
+            text: root.looking ? "Searching …" : root.store.trouble.search || "Nothing found."
         }
     }
 }

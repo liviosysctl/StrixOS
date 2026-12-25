@@ -11,8 +11,6 @@ SettingsPage {
 
     /// null until they were read
     property var printers: null
-    readonly property var usual: (page.printers || []).find(p => p.default) || null
-    status: !page.printers ? "" : page.usual ? "Prints on " + page.usual.name.replace(/_/g, " ") : page.printers.length === 0 ? "No printer" : "No default printer"
 
     onActiveChanged: if (active) list.running = true
 
@@ -29,7 +27,6 @@ SettingsPage {
     Timer { interval: 5000; repeat: true; running: page.active; onTriggered: list.running = true }
 
     SettingsGroup {
-        title: "Printers"
         visible: page.printers !== null
         Repeater {
             model: page.printers || []
@@ -38,9 +35,9 @@ SettingsPage {
                 required property int index
                 // The default one; without one, the first that could be it
                 row: modelData.default || index === 0 && !page.printers.some(p => p.default) ? "printer" : ""
-                iconName: "file-text"
                 title: modelData.name.replace(/_/g, " ")
-                text: (modelData.state === "printing" ? "Printing" : modelData.state === "off" ? "Turned off" : "Ready") + (modelData.default ? ", default" : "")
+                text: modelData.default ? "Default printer" : ""
+                value: modelData.state === "printing" ? "Printing" : modelData.state === "off" ? "Turned off" : "Ready"
                 Button {
                     visible: !modelData.default
                     text: "Make default"
@@ -53,7 +50,6 @@ SettingsPage {
         }
         SettingsEmpty {
             visible: (page.printers || []).length === 0
-            iconName: "file-text"
             standsFor: ["printer"]
             title: "No printer found"
             text: "Turn on a printer in this network and it shows up here by itself. One on a cable is added in the printer settings."

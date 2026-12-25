@@ -102,7 +102,7 @@ ApTodosBase {
         readonly property point first: Qt.point(corridor.x + seen.box(0, slide.open).x, corridor.y + seen.box(0, slide.open).y)
         opacity: corridor.stands ? 1 : 0
         height: Math.max(next.height, exit.height)
-        Behavior on opacity { NumberAnimation { duration: 240 } }
+        Behavior on opacity { NumberAnimation { duration: ApStyle.ms(240) } }
         ApNote {
             id: next
             visible: slide.next !== null

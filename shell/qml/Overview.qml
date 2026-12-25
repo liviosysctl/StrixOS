@@ -229,12 +229,14 @@ Scope {
                                     }
 
                                     HoverHandler { id: tileHover; cursorShape: dragger.active ? Qt.ClosedHandCursor : Qt.PointingHandCursor }
-                                    TapHandler {
-                                        onTapped: {
-                                            root.open = false
-                                            if (tile.modelData.wayland) tile.modelData.wayland.activate()
-                                        }
+                                    function show() {
+                                        root.open = false
+                                        if (tile.modelData.wayland) tile.modelData.wayland.activate()
                                     }
+                                    TapHandler { onTapped: tile.show() }
+                                    Accessible.role: Accessible.Button
+                                    Accessible.name: tile.modelData.title || "A window"
+                                    Accessible.onPressAction: tile.show()
                                     // Dragged onto another workspace it moves there; let go elsewhere, it goes back
                                     DragHandler {
                                         id: dragger
@@ -265,6 +267,9 @@ Scope {
 
                             HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
                             TapHandler { onTapped: root.go(card.number) }
+                            Accessible.role: Accessible.Button
+                            Accessible.name: "Workspace " + card.number
+                            Accessible.onPressAction: root.go(card.number)
                         }
 
                         // The number, and the accent stroke under the workspace that is shown

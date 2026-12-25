@@ -284,6 +284,15 @@ end
 -- `strix-search aperture`), hyprland.lua is theirs to edit
 local home = os.getenv("HOME")
 if home then
+    -- Less motion (Settings > Display): windows and desktops change at once. The shell tells a running
+    -- Hyprland itself (Desktop.qml); hyprland.lua of the person, read after this, still decides
+    local desktop = io.open(home .. "/.config/strix/desktop.json", "r")
+    if desktop then
+        if desktop:read("a"):find('"motion"%s*:%s*false') then
+            hl.config({ animations = { enabled = false } })
+        end
+        desktop:close()
+    end
     for _, name in ipairs({ "monitors", "input", "keys", "added-keys", "aperture", "hyprland" }) do
         local own = home .. "/.config/strix/" .. name .. ".lua"
         local file = io.open(own, "r")

@@ -13,7 +13,7 @@ Item {
     property real value: full.ap.expanded !== "" ? 1 : 0
     Behavior on value {
         NumberAnimation {
-            duration: full.ap.expanded !== "" ? 360 : 260
+            duration: ApStyle.ms(full.ap.expanded !== "" ? 360 : 260)
             easing.type: full.ap.expanded !== "" ? Easing.OutCubic : Easing.InCubic
         }
     }

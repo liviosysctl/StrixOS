@@ -59,17 +59,6 @@ Column {
         }
     }
 
-    // Its title is the one of the group it stands in, in Settings › Phone
-
-    Label {
-        width: parent.width
-        wrapMode: Text.WordWrap
-        textStyle: "caption"
-        color: Theme.textMuted
-        text: (root.listed.own ? "Your keys." : "The keys the distribution ships; a change here makes them yours.")
-            + " The phone shows them under Remote › Macros, the keys of the app in front first."
-    }
-
     Repeater {
         model: root.listed.keys
         Column {
@@ -80,7 +69,9 @@ Column {
             spacing: Theme.space2
 
             ListRow {
-                width: parent.width
+                // Its words in line with those of the rows around the list
+                x: -Theme.space2
+                width: parent.width + 2 * Theme.space2
                 iconName: entry.modelData.symbol || "square"
                 text: entry.modelData.title || "New key"
                 detail: entry.modelData.problem ? entry.modelData.problem : root.describe(entry.modelData)
@@ -116,7 +107,7 @@ Column {
         Button {
             visible: root.listed.own
             variant: "quiet"
-            text: "Back to the distribution's keys"
+            text: "Back to the keys of Strix"
             onClicked: PhoneLink.call("macros.reset", {}, result => {
                 root.listed = result
                 root.editing = -1
@@ -158,7 +149,7 @@ Column {
             }
 
             Row {
-                width: parent.width
+                width: Math.min(parent.width, 400)
                 spacing: Theme.space3
                 TextField {
                     id: title
@@ -179,7 +170,7 @@ Column {
 
             TextField {
                 id: app
-                width: parent.width
+                width: Math.min(parent.width, 400)
                 label: "Only in"
                 placeholderText: "Every window"
                 help: "Part of the app's window class, whatever the case: zen finds zen-beta"
@@ -193,7 +184,7 @@ Column {
 
             TextField {
                 id: value
-                width: parent.width
+                width: Math.min(parent.width, 400)
                 label: root.kindNames[which.currentIndex]
                 placeholderText: form.kind === "keys" ? "Ctrl Shift T" : form.kind === "run" ? "ghostty" : "hl.dsp.window.fullscreen()"
                 help: form.kind === "keys" ? "Modifiers first, as on the cheat sheet: Ctrl, Shift, Alt, Super"

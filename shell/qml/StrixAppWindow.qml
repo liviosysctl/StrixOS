@@ -20,7 +20,9 @@ Stage {
     /// The list at the left shows only its symbols
     readonly property bool narrow: width < 1000
     /// The thing covers the part where both have no room beside each other
-    readonly property bool over: body.width - Theme.space3 < 860
+    readonly property bool over: body.width - Theme.space5 < 860
+    /// The room between the lines and what stands beside them
+    readonly property int air: narrow ? Theme.space5 : Theme.space6
 
     readonly property Item at: Window.activeFocusItem
     onAtChanged: if (at && at.visualFocus) keys.reveal(at)
@@ -131,18 +133,18 @@ Stage {
             else event.accepted = false
         }
 
-        StrixAppSide { id: side; app: root.app; narrow: root.narrow; x: Theme.space3; y: Theme.space3; height: root.height - 2 * Theme.space3; onSearched: search.show("") }
+        StrixAppSide { id: side; app: root.app; narrow: root.narrow; height: root.height; onSearched: search.show("") }
 
         Item {
             id: body
-            anchors { left: side.right; right: parent.right; top: parent.top; bottom: parent.bottom; leftMargin: Theme.space3; rightMargin: Theme.space3; topMargin: Theme.space3; bottomMargin: Theme.space3 }
+            anchors { left: side.right; right: parent.right; top: parent.top; bottom: parent.bottom; leftMargin: root.air; rightMargin: root.air; topMargin: Theme.space5; bottomMargin: Theme.space3 }
 
             // The part that is open. It stays while one goes back and forth, so it is made once
             Item {
                 id: stage
                 visible: root.ready
                 height: parent.height
-                width: parent.width - (beside.visible && !root.over ? beside.width + Theme.space3 : 0)
+                width: parent.width - (beside.visible && !root.over ? beside.width : 0)
                 Repeater {
                     id: slots
                     model: root.app.parts
@@ -153,8 +155,8 @@ Stage {
                         property bool made: false
                         onShownChanged: if (shown) { made = true; enter.restart() }
                         Component.onCompleted: if (shown) made = true
-                        // On a wide window it stands in the middle, and what belongs together stays together
-                        x: Math.round((stage.width - width) / 2)
+                        // No wider than it needs, and always at the same edge: nothing moves when another
+                        // part is opened, or a thing beside it
                         width: Math.min(stage.width, modelData.wide)
                         height: stage.height
                         active: made && (root.store.signedIn || !!modelData.here)
@@ -173,12 +175,13 @@ Stage {
             }
 
             // Over the part it stands on the ground of the window, or the part would show through
-            Rectangle { visible: beside.visible && root.over; anchors.fill: beside; radius: beside.radius; color: Theme.background }
+            Rectangle { visible: beside.visible && root.over; anchors.fill: beside; color: Theme.background }
             StrixAppItem {
                 id: beside
                 app: root.app
                 visible: root.ready && root.app.item !== ""
-                anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
+                // From edge to edge, as the side
+                anchors { right: parent.right; top: parent.top; bottom: parent.bottom; rightMargin: -root.air; topMargin: -Theme.space5; bottomMargin: -Theme.space3 }
                 width: root.over ? Math.min(parent.width, 520) : Math.max(360, Math.min(460, parent.width * 0.34))
             }
 

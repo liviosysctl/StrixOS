@@ -19,9 +19,9 @@ SettingsRow {
         return root.dated || today ? Qt.formatTime(at, "HH:mm") : Qt.formatDateTime(at, "d MMM, HH:mm")
     }
 
-    iconName: root.changes.icon(root.entry)
     title: root.entry.lines[0] + (!root.dated && root.rest.length > 0 ? ", and " + root.rest.length + " more" : "")
-    text: root.entry.page + ", " + root.when + (root.entry.undoes ? ", undid an earlier change" : root.entry.undone ? ", undone" : "")
+    text: root.entry.page + (root.entry.undoes ? ", undid an earlier change" : root.entry.undone ? ", undone" : "")
+    value: root.when
     opacity: root.entry.undone ? 0.55 : 1
     Button {
         visible: root.entry.canUndo

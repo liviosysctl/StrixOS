@@ -357,8 +357,8 @@ Item {
         // drawn at all, and would be all at once when it is shown
         opacity: scene.shown ? 1 : 0.002
         scale: scene.shown ? 1 : 0.94
-        Behavior on opacity { NumberAnimation { duration: 380; easing.type: Easing.OutCubic } }
-        Behavior on scale { NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: ApStyle.ms(380); easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: ApStyle.ms(420); easing.type: Easing.OutCubic } }
     }
 
     // Without Qt Quick 3D the building as drawn; while the 3D one is still coming, the same
@@ -371,10 +371,10 @@ Item {
         readonly property bool ghost: !scene.flat
         visible: opacity > 0.01
         opacity: scene.shown ? 0 : ghost ? breath : 1
-        Behavior on opacity { enabled: scene.shown; NumberAnimation { duration: 380; easing.type: Easing.OutCubic } }
+        Behavior on opacity { enabled: scene.shown; NumberAnimation { duration: ApStyle.ms(380); easing.type: Easing.OutCubic } }
         property real breath: 0.3
         SequentialAnimation on breath {
-            running: !scene.shown && drawing.ghost && scene.live
+            running: !scene.shown && drawing.ghost && scene.live && !ApStyle.calm
             loops: Animation.Infinite
             NumberAnimation { to: 0.16; duration: 800; easing.type: Easing.InOutSine }
             NumberAnimation { to: 0.3; duration: 800; easing.type: Easing.InOutSine }
@@ -400,7 +400,7 @@ Item {
         }
         opacity: seat ? 1 : 0
         visible: opacity > 0.01
-        Behavior on opacity { NumberAnimation { duration: 100 } }
+        Behavior on opacity { NumberAnimation { duration: ApStyle.ms(100) } }
         preferredRendererType: Shape.CurveRenderer
         component Ring: ShapePath { property real out: 0; fillColor: "transparent"; joinStyle: ShapePath.RoundJoin; PathPolyline { path: halo.around(ApStyle.u * out) } }
         Ring { out: 1.5; strokeWidth: 3 * ApStyle.u; strokeColor: Qt.rgba(1, 0.514, 0.13, 0.8) }
@@ -479,7 +479,7 @@ Item {
             : scene.at(0.3, scene.plan.maxV - scene.belt / 2 + 0.9, 0)
         visible: opacity > 0.01 && scene.solid
         opacity: what !== null && what.label !== "" ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 240 } }
+        Behavior on opacity { NumberAnimation { duration: ApStyle.ms(240) } }
         x: at.x - width
         y: at.y - height / 2
         width: signed.implicitWidth + ApStyle.px(22)
@@ -493,7 +493,7 @@ Item {
             Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 width: ApStyle.px(9); height: width; color: ApStyle.blue
-                SequentialAnimation on opacity { loops: Animation.Infinite; running: parent.parent.visible; NumberAnimation { to: 0.25; duration: 500 } NumberAnimation { to: 1; duration: 500 } }
+                SequentialAnimation on opacity { loops: Animation.Infinite; alwaysRunToEnd: true; running: parent.parent.visible && !ApStyle.calm; NumberAnimation { to: 0.25; duration: 500 } NumberAnimation { to: 1; duration: 500 } }
             }
             ApText { kind: "title"; color: ApStyle.pale; text: parent.parent.last ? parent.parent.last.label : "" }
         }

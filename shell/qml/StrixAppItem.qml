@@ -8,7 +8,7 @@ import Strix
 import "ApDue.js" as Due
 import "StrixAppMarkdown.js" as Markdown
 
-Surface {
+Item {
     id: root
 
     required property var app
@@ -22,7 +22,8 @@ Surface {
     /// The text is being written
     property bool writing: false
 
-    elevation: "none"
+    // A hair line parts it from the part it belongs to
+    Rectangle { width: Theme.lineHair; height: parent.height; color: Theme.border }
 
     function load() {
         const key = root.key
@@ -51,7 +52,7 @@ Surface {
     // ------------------------------------------------------------------ The head
     Item {
         id: head
-        anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space4 }
+        anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space5 }
         height: Theme.control
         Icon { id: sign; anchors.verticalCenter: parent.verticalCenter; name: root.store.icon(root.kind); color: Theme.textMuted }
         Label { id: code; anchors { left: sign.right; leftMargin: Theme.space2; verticalCenter: parent.verticalCenter } textStyle: "code"; text: root.key }
@@ -85,7 +86,7 @@ Surface {
     Flickable {
         id: scroll
         visible: root.item !== null
-        anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: parent.bottom; margins: Theme.space4; topMargin: Theme.space2 }
+        anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: parent.bottom; leftMargin: Theme.space5; rightMargin: Theme.space5; topMargin: Theme.space4 }
         contentHeight: column.implicitHeight + Theme.space5
         clip: true
         boundsBehavior: Flickable.StopAtBounds
@@ -101,7 +102,7 @@ Surface {
                 width: parent.width
                 kind: "error"
                 word: "Delete it?"
-                text: "It is gone for good, and so are its links."
+                text: "This cannot be undone. Its links go too."
                 action: "Delete"
                 onTriggered: { const key = root.key; root.app.item = ""; root.store.remove(key) }
             }
@@ -112,7 +113,8 @@ Surface {
                 readOnly: root.kind === "asset" || root.kind === "incident"
                 wrapMode: TextEdit.Wrap
                 // Names with figures in them are set in mono, as everywhere
-                font { family: root.kind === "asset" ? Theme.mono : Theme.serif; pixelSize: root.kind === "asset" ? 18 : 26; weight: Font.Medium }
+                readonly property bool named: root.kind === "asset"
+                font { family: named ? Theme.mono : Theme.serif; pixelSize: named ? Theme.space5 - 6 : Theme.styles.title.pixelSize; weight: Font.Medium }
                 color: Theme.text
                 selectionColor: Theme.accentSoft
                 selectedTextColor: Theme.text
@@ -123,10 +125,11 @@ Surface {
             }
 
             Segmented {
+                id: status
                 visible: (root.store.states[root.kind] || []).length > 0 && root.kind !== "incident"
                 readonly property var all: root.store.states[root.kind] || []
                 model: all.map(s => s[1])
-                currentIndex: Math.max(0, all.findIndex(s => root.item && s[0] === root.item.status))
+                Binding on currentIndex { value: Math.max(0, status.all.findIndex(s => root.item && s[0] === root.item.status)); restoreMode: Binding.RestoreNone }
                 onActivated: index => root.set({ status: all[index][0] })
             }
 
@@ -170,10 +173,10 @@ Surface {
             TextField {
                 visible: root.kind === "todo" && root.item !== null && root.item.status === "open"
                 width: parent.width
-                placeholderText: root.item && root.item.due ? "Another day: fri, 24.12., tomorrow" : "A day it is due: fri, 24.12., tomorrow"
+                placeholderText: root.item && root.item.due ? "Another day: fri, 24.12., tomorrow" : "Due on: fri, 24.12., tomorrow"
                 onAccepted: {
                     const d = root.store.parseDay(text.trim())
-                    if (!d) { error = "Not a day I know."; shake(); return }
+                    if (!d) { error = "This is no day. Write fri, 24.12. or tomorrow."; shake(); return }
                     error = ""
                     text = ""
                     root.set({ due: Due.endOf(d).toISOString() })
@@ -211,7 +214,8 @@ Surface {
                     source: root.item ? root.item.body : ""
                     onFollowed: link => root.app.follow(link)
                 }
-                Label { visible: !root.writing && root.item !== null && root.item.body === ""; color: Theme.textFaint; text: "Nothing written yet."; anchors.verticalCenter: parent.verticalCenter }
+                Label { visible: !root.writing && root.item !== null && root.item.body === ""; color: Theme.textFaint; text: "There is no text yet."; anchors.verticalCenter: parent.verticalCenter }
+                // look: plate because it is the field the text is written into
                 Rectangle {
                     id: pen
                     visible: root.writing
@@ -229,7 +233,7 @@ Surface {
                         color: Theme.text
                         selectionColor: Theme.accentSoft
                         selectedTextColor: Theme.text
-                        font { family: Theme.mono; pixelSize: 13 }
+                        font { family: Theme.mono; pixelSize: Theme.styles.body.pixelSize }
                         Keys.onPressed: event => { if (event.key === Qt.Key_S && event.modifiers & Qt.ControlModifier || event.key === Qt.Key_Return && event.modifiers & Qt.ControlModifier) { root.save(); event.accepted = true } }
                         Keys.onEscapePressed: root.writing = false
                     }
@@ -246,7 +250,7 @@ Surface {
             Row {
                 visible: root.item !== null && !root.writing && root.kind !== "asset"
                 spacing: Theme.space2
-                Button { iconName: "pencil"; text: root.item && root.item.body !== "" ? "Edit the text" : "Write a text"; onClicked: { body.text = root.item.body; root.writing = true; body.forceActiveFocus() } }
+                Button { iconName: "pencil"; text: root.item && root.item.body !== "" ? "Edit" : "Write"; onClicked: { body.text = root.item.body; root.writing = true; body.forceActiveFocus() } }
                 Button { visible: root.kind === "todo" && !!root.item && root.item.status === "open"; iconName: "ticket"; text: "Make it a ticket"; onClicked: root.ticket() }
             }
             Column {
@@ -257,7 +261,7 @@ Surface {
                 TextField { id: solution; width: parent.width; placeholderText: "What fixed it"; onAccepted: solve.clicked() }
                 Button {
                     id: solve
-                    text: "Resolved"
+                    text: "Resolve"
                     enabled: solution.text.trim() !== ""
                     onClicked: root.store.call("incident_resolve", { key: root.key, cause: cause.text.trim() || null, solution: solution.text.trim(), fixed_by: "Livio" }, () => { root.load(); root.store.loadIncidents() })
                 }
@@ -281,7 +285,7 @@ Surface {
                     placeholderText: "Tie to a key: TODO-12, NOTE-3"
                     onAccepted: {
                         const other = text.trim().toUpperCase()
-                        if (!/^[A-Z]+-\d+$/.test(other)) { error = "A key is letters, a dash and a number."; shake(); return }
+                        if (!/^[A-Z]+-\d+$/.test(other)) { error = "This is no key. A key looks like TODO-12."; shake(); return }
                         error = ""
                         text = ""
                         root.store.call("link", { src: root.key, dst: other }, () => root.load())

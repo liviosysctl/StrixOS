@@ -33,7 +33,6 @@ SettingsPage {
     SettingsGroup {
         visible: log.list !== null && log.list.length === 0
         SettingsEmpty {
-            iconName: "history"
             title: "Nothing changed yet"
             text: "What you change in Settings is listed here, and can be undone."
         }

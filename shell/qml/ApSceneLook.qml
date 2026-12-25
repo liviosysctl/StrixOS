@@ -32,7 +32,7 @@ Item {
 
     visible: opacity > 0
     opacity: shows ? 1 : 0
-    Behavior on opacity { NumberAnimation { duration: 120 } }
+    Behavior on opacity { NumberAnimation { duration: ApStyle.ms(120) } }
     Item {
         visible: place.straight
         x: look.tip.x

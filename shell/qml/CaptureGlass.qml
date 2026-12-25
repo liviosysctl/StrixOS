@@ -50,7 +50,9 @@ Item {
         width: root.times + 2
         height: width
         color: "transparent"
+        // look: colour because one white and one black line are seen on a picture of any colour
         border { width: Theme.lineHair; color: "white" }
+        // look: colour because it is the black one of the two
         Rectangle { anchors { fill: parent; margins: -1 } color: "transparent"; border { width: Theme.lineHair; color: "black" } }
     }
     Row {
@@ -71,6 +73,7 @@ Item {
     // One pixel of the still, read to say its colour
     Canvas {
         id: eye
+        // look: colour because it is what was read from the picture and none of the interface
         property string colour: "#000000"
         width: 1
         height: 1

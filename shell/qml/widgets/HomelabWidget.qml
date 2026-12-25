@@ -38,7 +38,7 @@ DeskWidget {
         id: marks
         property real side: 14
         columns: Math.max(1, Math.floor((width + spacing) / (side + spacing)))
-        spacing: 6
+        spacing: Theme.space1
         Repeater {
             model: widget.all
             Rectangle {
@@ -89,7 +89,7 @@ DeskWidget {
             visible: widget.wide
             anchors { right: parent.right; bottom: parent.bottom }
             width: (parent.width - Theme.space5) / 2
-            spacing: 9
+            spacing: Theme.space2
             Repeater {
                 model: widget.wide ? widget.all.slice().sort((a, b) => (b.state === "down") - (a.state === "down") || (b.cpu || 0) - (a.cpu || 0)).slice(0, 4) : []
                 Entry {

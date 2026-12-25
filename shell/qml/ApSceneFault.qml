@@ -34,7 +34,7 @@ Item {
     // Not before the building stands: its place is the building's; and not while a note is
     // carried, when the building may be on its way elsewhere
     opacity: seat === null || (marked !== "" && marked === name) || (told !== "" && told === name) || !(drawing.shown || drawing.flat) || drawing.quiet ? 0 : 1
-    Behavior on opacity { NumberAnimation { duration: 200 } }
+    Behavior on opacity { NumberAnimation { duration: ApStyle.ms(200) } }
     Rectangle {
         id: alarm
         // In three dimensions it lies on the floor itself (ApScene3D)
@@ -50,7 +50,7 @@ Item {
         border.width: ApStyle.leader
         border.color: ApStyle.orange
         opacity: (1 - grow) * 0.9
-        NumberAnimation on grow { running: fault.drawing.live && alarm.visible; loops: Animation.Infinite; from: 0; to: 1; duration: 1800; easing.type: Easing.OutCubic }
+        NumberAnimation on grow { running: fault.drawing.live && alarm.visible && !ApStyle.calm; loops: Animation.Infinite; from: 0; to: 1; duration: 1800; easing.type: Easing.OutCubic }
     }
     // Straight down from under its words to the lamp over the box, or up to its foot from under the
     // building, ending in a dot there
@@ -65,8 +65,8 @@ Item {
     Column {
         x: fault.spot.x
         y: fault.spot.y
-        Behavior on x { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
-        Behavior on y { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+        Behavior on x { NumberAnimation { duration: ApStyle.ms(240); easing.type: Easing.OutCubic } }
+        Behavior on y { NumberAnimation { duration: ApStyle.ms(240); easing.type: Easing.OutCubic } }
         ApText { id: lead; kind: "lead"; size: 23; elide: Text.ElideNone; color: ApStyle.orangeText; text: ApStyle.whole(fault.name) + " is down" }
         ApText {
             id: body

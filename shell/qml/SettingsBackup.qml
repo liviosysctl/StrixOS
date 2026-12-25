@@ -15,9 +15,6 @@ SettingsPage {
     readonly property bool on: page.state !== "off"
     readonly property var last: page.report.last || null
 
-    status: !page.on ? "Not set up" : page.state === "running" ? "Backing up"
-        : page.last ? (page.state === "failed" ? "Last good one " : "Last one ") + page.when(page.last.at) : "None made yet"
-
     FileView {
         path: "/var/lib/strix/backup/status.json"
         watchChanges: true
@@ -48,7 +45,6 @@ SettingsPage {
         note: "Setting up runs in a terminal and asks for your password."
         SettingsEmpty {
             standsFor: ["setup", "backup-now", "restore"]
-            iconName: "cloud"
             title: "If this disk breaks, your files are gone with it"
             text: "A backup copies your home and the machine's own data to another place, once a day: a server over SSH, Proton Drive, a disk or any restic repository."
             action: page.busy ? "" : "Set up a backup"
@@ -84,14 +80,12 @@ SettingsPage {
         }
         SettingsRow {
             row: "setup"
-            iconName: "server"
             title: "Goes to"
-            text: page.report.where || "The repository"
+            value: page.report.where || "The repository"
             Button { text: "Change"; enabled: !page.busy; onClicked: page.asRoot("sudo strix-backup setup", "Changing the backup") }
         }
         SettingsRow {
             row: "restore"
-            iconName: "undo-2"
             title: "Bring files back"
             text: "From any backup, into the folder Restored in your home"
             Button { text: "Restore"; enabled: !page.busy; onClicked: page.asRoot("sudo strix-backup restore", "Bringing files back") }

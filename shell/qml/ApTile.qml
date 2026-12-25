@@ -53,10 +53,10 @@ Item {
     z: held ? 10 : 0
 
     // From cell to cell: quick while it is held, a glide when the layout changes
-    Behavior on x { NumberAnimation { duration: tile.held ? 110 : 240; easing.type: Easing.OutCubic } }
-    Behavior on y { NumberAnimation { duration: tile.held ? 110 : 240; easing.type: Easing.OutCubic } }
-    Behavior on width { NumberAnimation { duration: tile.held ? 110 : 240; easing.type: Easing.OutCubic } }
-    Behavior on height { NumberAnimation { duration: tile.held ? 110 : 240; easing.type: Easing.OutCubic } }
+    Behavior on x { NumberAnimation { duration: ApStyle.ms(tile.held ? 110 : 240); easing.type: Easing.OutCubic } }
+    Behavior on y { NumberAnimation { duration: ApStyle.ms(tile.held ? 110 : 240); easing.type: Easing.OutCubic } }
+    Behavior on width { NumberAnimation { duration: ApStyle.ms(tile.held ? 110 : 240); easing.type: Easing.OutCubic } }
+    Behavior on height { NumberAnimation { duration: ApStyle.ms(tile.held ? 110 : 240); easing.type: Easing.OutCubic } }
 
     // What it takes, while arranging: a dashed outline of its cells with a small square at each
     // corner to take it by, as a drawing marks what may be moved; solid and blue while it is
@@ -66,7 +66,7 @@ Item {
         anchors.fill: parent
         opacity: tile.editing ? 1 : 0
         visible: opacity > 0
-        Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: ApStyle.ms(240); easing.type: Easing.OutCubic } }
         readonly property real pen: tile.held ? Math.max(1, Math.round(2 * ApStyle.u)) : ApStyle.line
         readonly property color ink: tile.held ? ApStyle.blue : ApStyle.alpha(ApStyle.rule, 0.55)
         Shape {
@@ -124,7 +124,7 @@ Item {
         opacity: tile.editing ? 1 : 0
         visible: opacity > 0
         // The word comes in over the last 80 ms of the outline
-        Behavior on opacity { SequentialAnimation { PauseAnimation { duration: tile.editing ? 160 : 0 } NumberAnimation { duration: 80 } } }
+        Behavior on opacity { SequentialAnimation { PauseAnimation { duration: ApStyle.ms(tile.editing ? 160 : 0) } NumberAnimation { duration: ApStyle.ms(80) } } }
         x: parent.width - width + ApStyle.px(2)
         y: tile.place.y === 0 ? parent.height + ApStyle.px(1) : -height - ApStyle.px(1)
         size: 16

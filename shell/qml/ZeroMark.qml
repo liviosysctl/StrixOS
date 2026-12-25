@@ -42,6 +42,7 @@ Chip {
                 from: 0
                 to: 360
                 duration: 4 * Theme.durLoop
+                // look: endless because it is the mark of Aperture, which turns while its desktop is open
                 loops: Animation.Infinite
             }
             Rectangle {

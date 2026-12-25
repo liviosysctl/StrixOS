@@ -38,8 +38,10 @@ Column {
     }
     onNameChanged: if (visible) reset()
 
+    // As wide as a name and a token need, not as the page
+    width: Math.min(parent ? parent.width : 400, 400)
     spacing: Theme.space2
-    topPadding: Theme.space2
+    topPadding: Theme.space3
     bottomPadding: Theme.space4
 
     Label {
@@ -52,7 +54,7 @@ Column {
         visible: form.fresh
         width: parent.width
         label: "Name"
-        help: "Apps ask for the key by this name: small letters, digits and dashes"
+        help: "Apps ask for the key by this name."
         placeholderText: "github-token"
         error: nameField.text !== "" && !form.fits ? "Small letters, digits and dashes only" : ""
     }

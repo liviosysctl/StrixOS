@@ -276,6 +276,29 @@ in
     touch $out
   '';
 
+  # The look: what .unslop-anything/chart.md rules out and a program can see, over every surface of the
+  # shell, the greeter and the installer, and the check itself with small examples
+  look =
+    let
+      source = lib.fileset.toSource {
+        root = ../.;
+        fileset = lib.fileset.unions [
+          ./look
+          ./look.js
+          ./look-test.js
+          ./look-baseline.txt
+          ../shell
+          ../installer/gui/qml
+          ../installer/gui/texts.json
+        ];
+      };
+    in
+    pkgs.runCommand "check-look" { nativeBuildInputs = [ pkgs.nodejs ]; } ''
+      node ${source}/tests/look-test.js
+      node ${source}/tests/look.js
+      touch $out
+    '';
+
   # The design system on the machine, and its QML module loads in Quickshell:
   # every component of the gallery, Strix.Shell, the theme from the engine's
   # tokens. Any QML warning or error fails the check.

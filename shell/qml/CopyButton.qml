@@ -15,6 +15,7 @@ IconButton {
     property bool copied: false
 
     iconName: root.copied ? "check" : "copy"
+    Accessible.name: root.copied ? "Copied" : "Copy"
     checked: root.copied
     opacity: root.near || root.hovered || root.visualFocus || root.copied ? 1 : 0
     Behavior on opacity { NumberAnimation { duration: Theme.durFast } }

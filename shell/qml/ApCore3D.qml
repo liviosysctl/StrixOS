@@ -47,7 +47,8 @@ Item {
     property real roomRight: 0
     property real roomBottom: 0
     /// Nothing moves by itself: for a picture of one pose (set the parts, then call `settle`)
-    property bool still: false
+    property bool still: ApStyle.calm
+    onStillChanged: if (core.still) { core.rest(); core.settle() }
     readonly property bool ready: figure.status === Loader3D.Ready && (core.portrait || hanger.status === Loader3D.Ready)
     readonly property var me: ApCast.of(who)
     /// The picture of the housing of the eye, for the light of its well

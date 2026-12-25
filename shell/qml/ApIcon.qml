@@ -29,7 +29,7 @@ Rectangle {
         : lamp === "plain" ? ApStyle.alpha(ApStyle.plate, 0.5) : "transparent"
     border.width: lamp === "alert" || lamp === "done" || lamp === "now" ? 0 : ApStyle.line
     border.color: lamp === "plain" ? ApStyle.alpha(ApStyle.ink, 0.7) : lamp === "off" ? ApStyle.alpha(ApStyle.ink, 0.2) : ApStyle.hair
-    Behavior on color { ColorAnimation { duration: 160 } }
+    Behavior on color { ColorAnimation { duration: ApStyle.ms(160) } }
 
     // A pictogram takes five eighths of the tile, as on the signs
     Shape {

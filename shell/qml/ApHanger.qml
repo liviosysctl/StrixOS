@@ -58,8 +58,8 @@ Item {
         letDown.from = 0
         letDown.start()
     }
-    NumberAnimation { id: hoist; target: hanger; property: "down"; to: 0; duration: hanger.away ? 400 : 600; easing.type: Easing.InCubic; onFinished: hanger.arrive() }
-    NumberAnimation { id: letDown; target: hanger; property: "down"; to: 1; duration: 900; easing.type: Easing.BezierSpline; easing.bezierCurve: ApStyle.lowering }
+    NumberAnimation { id: hoist; target: hanger; property: "down"; to: 0; duration: ApStyle.ms(hanger.away ? 400 : 600); easing.type: Easing.InCubic; onFinished: hanger.arrive() }
+    NumberAnimation { id: letDown; target: hanger; property: "down"; to: 1; duration: ApStyle.ms(900); easing.type: Easing.BezierSpline; easing.bezierCurve: ApStyle.lowering }
     visible: hanger.sheet.ap.open && down > 0.01
     // Its region of the grid, from the ceiling down: its note stands in the first of its columns,
     // on the line of the other notes of that row, and the figure hangs over the last
@@ -113,7 +113,7 @@ Item {
         lead: hanger.alert ? hanger.alert.lead : ""
         said: hanger.alert ? hanger.alert.facts : ""
         opacity: on ? Math.max(0, hanger.down * 2 - 1) : 0
-        Behavior on opacity { NumberAnimation { duration: 200 } }
+        Behavior on opacity { NumberAnimation { duration: ApStyle.ms(200) } }
     }
     // The rule its words stand on, as under every note
     ApRule { opacity: tag.opacity; x: hanger.rule.x; y: hanger.rule.y; width: hanger.rule.width }

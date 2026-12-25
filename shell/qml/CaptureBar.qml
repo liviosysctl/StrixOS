@@ -61,10 +61,11 @@ Surface {
             spacing: Theme.space3
             Label { anchors.verticalCenter: parent.verticalCenter; textStyle: "caption"; color: Theme.textMuted; text: root.capture.mode === "record" ? "Sound" : "Copy as" }
             Segmented {
+                id: choice
                 readonly property bool record: root.capture.mode === "record"
                 readonly property var ids: record ? Captures.sounds : Captures.formats
                 model: record ? Captures.soundNames : ["HEX", "RGB", "HSL", "OKLCH"]
-                currentIndex: Math.max(0, ids.indexOf(record ? Captures.sound : Captures.format))
+                Binding on currentIndex { value: Math.max(0, choice.ids.indexOf(choice.record ? Captures.sound : Captures.format)); restoreMode: Binding.RestoreNone }
                 onActivated: index => Captures.keep(record ? "sound" : "format", ids[index])
             }
         }

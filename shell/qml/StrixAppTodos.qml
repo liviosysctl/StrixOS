@@ -35,7 +35,7 @@ Item {
 
     PageHead {
         id: head
-        anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space4 }
+        anchors { left: parent.left; right: parent.right; top: parent.top }
         reading: "To-dos"
         caption: {
             if (!root.store) return ""
@@ -45,14 +45,12 @@ Item {
         aside: Segmented { model: ["Open", "Done"]; currentIndex: root.view; onActivated: index => root.view = index }
     }
 
-    Surface {
-        id: plate
-        anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: parent.bottom; topMargin: Theme.space4 }
-        elevation: "none"
+    Item {
+        anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: parent.bottom; topMargin: Theme.space5 }
         StrixAppAdd {
             id: field
             store: root.store
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space4 }
+            width: Math.min(parent.width, widest)
             placeholderText: "A new to-do: Call the bank !fri #home"
             make: text => {
                 const item = root.store.parseTodo(text)
@@ -63,7 +61,7 @@ Item {
         Flow {
             id: chips
             visible: root.names.length > 0 && root.view === 0
-            anchors { left: parent.left; right: parent.right; top: field.bottom; leftMargin: Theme.space4; rightMargin: Theme.space4; topMargin: visible ? Theme.space2 : 0 }
+            anchors { left: parent.left; right: parent.right; top: field.bottom; leftMargin: -Theme.space2; topMargin: visible ? Theme.space2 : 0 }
             height: visible ? implicitHeight : 0
             spacing: Theme.space1
             Repeater {
@@ -73,15 +71,16 @@ Item {
         }
         Flickable {
             id: flick
-            anchors { left: parent.left; right: parent.right; top: chips.bottom; bottom: undo.top; leftMargin: Theme.space5; rightMargin: Theme.space5; topMargin: Theme.space3; bottomMargin: Theme.space2 }
+            anchors { left: parent.left; right: parent.right; top: chips.bottom; bottom: undo.top; leftMargin: -Theme.space2; rightMargin: -Theme.space2; topMargin: Theme.space5; bottomMargin: Theme.space2 }
             contentHeight: groups.implicitHeight
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             Column {
                 id: groups
-                width: flick.width
-                spacing: Theme.space4
-                Label { visible: root.groups.length === 0 || root.all.length === 0; color: Theme.textMuted; text: root.view === 1 ? "Nothing done yet." : "Nothing open. Enjoy it." }
+                x: Theme.space2
+                width: flick.width - 2 * x
+                spacing: Theme.space5
+                Label { visible: root.groups.length === 0 || root.all.length === 0; color: Theme.textMuted; text: root.view === 1 ? "Nothing done yet." : root.list === "" ? "No to-do is open." : "No to-do is open in " + root.list + "." }
                 Repeater {
                     model: root.groups
                     Column {
@@ -106,6 +105,6 @@ Item {
                 }
             }
         }
-        UndoLine { id: undo; active: root.shown; field: field.field; anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.space3 } }
+        UndoLine { id: undo; active: root.shown; field: field.field; anchors { left: parent.left; right: parent.right; bottom: parent.bottom } }
     }
 }

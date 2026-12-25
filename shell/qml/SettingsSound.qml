@@ -20,7 +20,7 @@ SettingsPage {
 
     function called(node) { return node.description || node.nickname || node.name }
     status: page.sink && page.sink.audio
-        ? page.called(page.sink) + (page.sink.audio.muted ? ", muted" : ", " + Math.round(page.sink.audio.volume * 100) + "%") : "No speakers or headphones"
+        ? page.called(page.sink) + (page.sink.audio.muted ? ", muted" : ", " + Math.round(page.sink.audio.volume * 100) + "%") : ""
 
     SettingsGroup {
         title: "Output"
@@ -37,10 +37,9 @@ SettingsPage {
         }
         SettingsEmpty {
             visible: page.outputs.length === 0
-            iconName: "volume-x"
             standsFor: ["output"]
             title: "No speakers or headphones"
-            text: "Plug some in, or connect them on the page Bluetooth."
+            text: "Plug some in, or connect them over Bluetooth."
             action: "Open Bluetooth"
             onTriggered: page.settings.go("bluetooth", "")
         }
@@ -62,7 +61,6 @@ SettingsPage {
         }
         SettingsEmpty {
             visible: page.inputs.length === 0
-            iconName: "mic"
             standsFor: ["input"]
             title: "No microphone"
             text: "Plug one in and it shows up here."
@@ -88,7 +86,7 @@ SettingsPage {
         SettingsSwitch {
             row: "desktop"
             title: "Sounds of the desktop"
-            text: "Short, soft sounds for messages, locking, switches and devices"
+            text: "For messages, locking, switches and devices"
             checked: Desktop.sounds
             onToggled: on => {
                 Desktop.set("sounds", on)

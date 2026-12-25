@@ -1,5 +1,5 @@
 // Settings › Display: the screens as they stand, and for the chosen one its size, rate, scale,
-// place and whether it mirrors another or is off; then the night light. SettingsMonitors reads and
+// place and whether it mirrors another or is off; then the night light and less motion. SettingsMonitors reads and
 // writes them; what may leave a screen black goes back by itself unless it is kept.
 import QtQuick
 import Quickshell.Hyprland
@@ -14,10 +14,6 @@ SettingsPage {
     readonly property var others: page.screen ? screens.lit.filter(s => s.name !== page.screen.name) : []
     readonly property var sizes: page.screen ? screens.sizes(page.screen) : []
     readonly property var rates: page.screen ? screens.rates(page.screen, screens.sizeOf(page.screen)) : []
-
-    status: screens.lit.length === 1 && screens.lit[0].width > 0
-        ? screens.lit[0].width + " × " + screens.lit[0].height + " at " + Math.round(screens.lit[0].scale * 100) + "%"
-        : screens.lit.length > 1 ? screens.lit.length + " screens" : ""
 
     function set(change, risky) { screens.set(page.screen.name, change, !!risky) }
     function near(values, now) {
@@ -49,7 +45,7 @@ SettingsPage {
                 screens.set(name, { place: side }, false)
             }
         }
-        SettingsEmpty { visible: screens.screens.length === 0; iconName: "monitor"; title: "No screen found"; text: "Hyprland does not answer. Log out and in again." }
+        SettingsEmpty { visible: screens.screens.length === 0; title: "No screen found"; text: "Hyprland does not answer. Log out and in again." }
     }
 
     SettingsGroup {
@@ -69,7 +65,6 @@ SettingsPage {
             visible: !!page.screen && !page.screen.off
             row: "scale"
             title: "Scale"
-            text: "How large everything is"
             SettingsSegments {
                 readonly property var scales: [1, 1.25, 1.5, 1.75, 2]
                 model: scales.map(s => Math.round(s * 100) + "%")
@@ -93,13 +88,8 @@ SettingsPage {
             visible: !!page.screen && !page.screen.off && page.screen.rate > 0
             row: "rate"
             title: "Refresh rate"
-            Label {
-                // Nothing to choose from: what it runs at
-                visible: page.rates.length < 2
-                anchors.verticalCenter: parent.verticalCenter
-                color: Theme.textMuted
-                text: page.screen ? Math.round(page.screen.rate) + " Hz" : ""
-            }
+            // Nothing to choose from: what it runs at
+            value: page.screen && page.rates.length < 2 ? Math.round(page.screen.rate) + " Hz" : ""
             SettingsChoice {
                 visible: page.rates.length > 1
                 least: 168
@@ -150,7 +140,16 @@ SettingsPage {
     }
 
     SettingsGroup {
-        title: "Night"
         SettingsNight { active: page.active; whole: true }
+    }
+
+    SettingsGroup {
+        SettingsSwitch {
+            row: "less-motion"
+            title: "Less motion"
+            text: "Windows and panels are there at once instead of sliding in"
+            checked: !Desktop.motion
+            onToggled: on => Desktop.set("motion", !on)
+        }
     }
 }

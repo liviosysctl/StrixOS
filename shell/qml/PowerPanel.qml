@@ -63,6 +63,7 @@ QuickPanel {
             anchors { right: parent.right; rightMargin: Theme.space2; verticalCenter: parent.verticalCenter }
             // The row is the stop for Tab and the arrows
             focusPolicy: Qt.NoFocus
+            Accessible.name: toggle.text
             checked: toggle.on
             onToggled: {
                 toggle.clicked()
@@ -93,6 +94,7 @@ QuickPanel {
             width: parent.width - 2 * Theme.space2
             anchors.verticalCenter: parent.verticalCenter
             iconName: "sun"
+            Accessible.name: "Brightness"
             from: 0.05
             to: 1
             value: root.brightness
@@ -111,7 +113,7 @@ QuickPanel {
             x: Theme.space2
             anchors { bottom: parent.bottom; bottomMargin: Theme.space3 }
             model: root.profiles.map(p => root.names[p])
-            currentIndex: Math.max(0, root.profiles.indexOf(PowerProfiles.profile))
+            Binding on currentIndex { value: Math.max(0, root.profiles.indexOf(PowerProfiles.profile)); restoreMode: Binding.RestoreNone }
             onActivated: index => PowerProfiles.profile = root.profiles[index]
         }
     }

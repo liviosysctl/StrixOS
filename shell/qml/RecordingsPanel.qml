@@ -36,7 +36,7 @@ Surface {
             Segmented {
                 anchors.right: parent.right
                 model: Captures.soundNames
-                currentIndex: Math.max(0, Captures.sounds.indexOf(Captures.sound))
+                Binding on currentIndex { value: Math.max(0, Captures.sounds.indexOf(Captures.sound)); restoreMode: Binding.RestoreNone }
                 onActivated: index => Captures.keep("sound", Captures.sounds[index])
             }
         }

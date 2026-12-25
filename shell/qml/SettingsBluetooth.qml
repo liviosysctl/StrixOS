@@ -16,11 +16,6 @@ SettingsPage {
     readonly property var mine: page.devices.filter(d => d.paired)
     // Without a name it is a passer-by nobody wants to pair with
     readonly property var near: page.devices.filter(d => !d.paired && (d.name || "") !== "")
-    readonly property var linked: page.mine.filter(d => d.connected)
-
-    status: page.adapter === null ? "This machine has no Bluetooth"
-        : !page.on ? "Off"
-        : page.linked.length > 0 ? "Connected to " + page.linked.map(d => d.name).join(", ") : "On, nothing connected"
 
     function search(on) { if (page.adapter) page.adapter.discovering = on }
     onActiveChanged: if (!active && page.searching) search(false)
@@ -57,7 +52,6 @@ SettingsPage {
         }
         SettingsEmpty {
             visible: page.mine.length === 0
-            iconName: "bluetooth"
             title: "Nothing paired yet"
             text: "Put the device into pairing mode, then search for it."
             action: page.searching ? "" : "Search"
@@ -81,8 +75,7 @@ SettingsPage {
         }
         SettingsEmpty {
             visible: !page.searching || page.near.length === 0
-            title: page.searching ? "Searching" : "Not searching"
-            text: page.searching ? "Devices in pairing mode show up here." : "Search finds devices that are in pairing mode."
+            text: "Only a device in pairing mode is found."
         }
     }
 }

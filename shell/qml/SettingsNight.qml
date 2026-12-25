@@ -12,7 +12,8 @@ SettingsSwitch {
 
     row: "night-light"
     title: "Night light"
-    text: "Warmer colours, " + (NightLight.own ? "by the hours of your own hyprsunset.conf" : "by itself from " + NightLight.from + " to " + NightLight.to)
+    text: NightLight.own ? "By the hours of your own hyprsunset.conf" : ""
+    value: NightLight.own ? "" : NightLight.from + " to " + NightLight.to
     checked: NightLight.on
     onToggled: on => NightLight.turn(on)
     onActiveChanged: if (active) NightLight.refresh()

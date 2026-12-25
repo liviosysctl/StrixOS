@@ -88,14 +88,13 @@ Item {
         else store.read(entry)
     }
 
-    Rectangle {
+    // On the plate of the history itself, a hair line beside the list
+    Rectangle { width: Theme.lineHair; height: parent.height; color: Theme.border }
+    Item {
         id: plate
-        width: parent.width
+        x: Theme.space2
+        width: parent.width - x
         height: parent.height - foot.height - Theme.space2
-        radius: Theme.radiusMd
-        // A well in the glass, like a field
-        color: Theme.alpha(Theme.surfaceSunken, 0.5)
-        border { width: Theme.lineHair; color: Theme.border }
 
         Image {
             visible: root.kind === "picture"
@@ -154,7 +153,7 @@ Item {
         Flickable {
             id: page
             visible: root.kind === "text"
-            anchors { fill: parent; margins: Theme.space3 }
+            anchors { fill: parent; margins: Theme.space2; topMargin: Theme.space1 }
             contentHeight: prose.implicitHeight
             boundsBehavior: Flickable.StopAtBounds
             clip: true
@@ -174,7 +173,8 @@ Item {
     Column {
         id: foot
         anchors.bottom: parent.bottom
-        width: parent.width
+        x: Theme.space2
+        width: parent.width - x
         spacing: 0
         Label {
             // A text gets its figures a moment later: the line waits for them, so nothing moves

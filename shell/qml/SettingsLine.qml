@@ -26,22 +26,23 @@ Item {
     /// Early times stand close together: the root spreads them
     function at(seconds) { return Math.sqrt(seconds / root.end) }
 
-    implicitHeight: 84
+    implicitHeight: root.marks.length > 0 ? 84 : Theme.control + Theme.space3
 
-    readonly property real start: Theme.space4
-    readonly property real reach: width - 2 * Theme.space4 - 48
+    readonly property real start: 0
+    readonly property real reach: width - 48
 
     Rectangle {
+        visible: root.marks.length > 0
         x: root.start
         y: 36
-        width: root.marks.length > 0 ? root.reach + 40 : root.width - 2 * root.start
+        width: root.reach + 40
         height: Theme.lineHair
         color: Theme.borderStrong
     }
-    Rectangle { x: root.start; y: 36 - Theme.space1; width: Theme.lineBold; height: 2 * Theme.space1; color: Theme.textMuted }
+    Rectangle { visible: root.marks.length > 0; x: root.start; y: 36 - Theme.space1; width: Theme.lineBold; height: 2 * Theme.space1; color: Theme.textMuted }
     Label {
         x: root.start
-        y: 48
+        y: root.marks.length > 0 ? 48 : (root.height - height) / 2
         // The first time may stand right after it, its words under the line too
         visible: root.marks.length === 0 || root.reach * root.at(root.marks[0].seconds) > Theme.space8 + Theme.space5
         textStyle: "caption"
@@ -60,8 +61,8 @@ Item {
             Rectangle { x: -width / 2; y: -height / 2; width: Theme.space2; height: width; radius: width / 2; color: Theme.text }
             // Word over and under the line in turn, so neighbours do not touch
             Label {
-                // Centred on its time, and never past the edge of the plate
-                x: Math.min(-width / 2, root.width - Theme.space4 - width - mark.x)
+                // Centred on its time, and never past the edge of the page
+                x: Math.min(-width / 2, root.width - width - mark.x)
                 y: mark.index % 2 === 0 ? Theme.space3 : -Theme.space2 - height
                 textStyle: "caption"
                 text: mark.modelData.words.join(", ") + ", " + root.label(mark.modelData.seconds)

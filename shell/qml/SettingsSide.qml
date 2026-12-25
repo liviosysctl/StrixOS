@@ -1,20 +1,22 @@
 // The left side of Settings: this machine (the first page), the search and the list of the pages.
 // The search goes down to single rows: the search service answers (the same one as Super Space),
 // without it the pages are looked through by name. Narrow, only the symbols show and the names open
-// over the page while something is searched.
+// over the page while something is searched. A hair line parts it from the page.
 import QtQuick
 import Quickshell.Io
 import Strix
 import Strix.Shell
 
-Surface {
+Item {
     id: root
 
     /// The scope of Settings (Settings.qml)
     required property var settings
     property bool narrow: false
     /// The room it takes beside the page
-    readonly property real rest: root.narrow ? Theme.control + 2 * root.inset : 240
+    readonly property int inset: Theme.space3
+    readonly property int whole: 248
+    readonly property real rest: root.narrow ? Theme.control + 2 * root.inset : root.whole
     readonly property bool named: !root.narrow || root.searching
     readonly property bool searching: finder.field.activeFocus || finder.text !== ""
     /// What the search found: { title, page, row, icon, where }
@@ -23,10 +25,7 @@ Surface {
     /// The search was left: the keyboard goes back to the window
     signal released()
 
-    width: root.named ? 240 : root.rest
-    elevation: root.narrow && root.searching ? "window" : "none"
-    inset: Theme.space2
-    tint: root.narrow && root.searching ? Theme.surfaceRaised : Theme.surface
+    width: root.named ? root.whole : root.rest
 
     /// Starts the search, with what was typed already
     function search(typed) {
@@ -84,6 +83,10 @@ Surface {
 
     property string host: ""
     FileView { path: "/etc/hostname"; printErrors: false; onLoaded: root.host = text().trim() }
+
+    // Narrow, the names lie over the page: nothing blurs it under them, so they bring their ground
+    Rectangle { visible: root.narrow && root.searching; anchors.fill: parent; color: Theme.background }
+    Rectangle { anchors.right: parent.right; width: Theme.lineHair; height: parent.height; color: Theme.border }
 
     Column {
         id: top

@@ -5,6 +5,7 @@
 import QtQuick
 import Strix
 
+// look: plate because a reader of the code needs a light ground with a margin round it
 Rectangle {
     id: sheet
 

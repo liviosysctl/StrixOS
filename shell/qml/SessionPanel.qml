@@ -61,7 +61,6 @@ QuickPanel {
     }
 
     reading: Quickshell.env("USER") || "Session"
-    caption: "Signed in"
     implicitWidth: 240
 
     ListRow { width: parent.width; iconName: "lock"; text: "Lock"; detail: "Super Esc"; onClicked: root.run(["loginctl", "lock-session"]) }

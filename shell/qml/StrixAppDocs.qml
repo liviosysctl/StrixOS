@@ -87,17 +87,17 @@ Item {
     }
 
     readonly property bool roomy: width > 1040
-    Surface {
+    Item {
         id: tree
         width: Math.max(210, Math.min(270, root.width * 0.24))
         height: parent.height
-        elevation: "none"
-        inset: Theme.space2
-        SearchField { id: finder; x: tree.inset; y: tree.inset; width: parent.width - 2 * x; placeholderText: "Find a page"; onAccepted: { const hit = root.rows.find(r => r.path !== ""); if (hit) { root.app.read(hit.repo, hit.path, ""); text = "" } } }
+        // A hair line parts it from the page, over the whole height of the window
+        Rectangle { x: parent.width + Theme.space5; y: -Theme.space5; width: Theme.lineHair; height: parent.height + Theme.space5 + Theme.space3; color: Theme.border }
+        SearchField { id: finder; width: parent.width; placeholderText: "Find a page"; onAccepted: { const hit = root.rows.find(r => r.path !== ""); if (hit) { root.app.read(hit.repo, hit.path, ""); text = "" } } }
         ListView {
             // The arrows go from row to row by the window (StrixAppWindow)
             keyNavigationEnabled: false
-            anchors { left: parent.left; right: parent.right; top: finder.bottom; bottom: parent.bottom; margins: tree.inset }
+            anchors { left: parent.left; right: parent.right; top: finder.bottom; bottom: parent.bottom; topMargin: Theme.space3 }
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             model: ScriptModel { values: root.rows; objectProp: "path" }
@@ -132,22 +132,21 @@ Item {
                 Label { id: note; anchors { right: parent.right; rightMargin: Theme.space1; verticalCenter: parent.verticalCenter } width: Math.min(implicitWidth, row.width * 0.45); elide: Text.ElideLeft; textStyle: "micro"; color: Theme.textFaint; text: row.modelData.note }
             }
         }
-        Label { visible: root.store && root.store.docs.length === 0; anchors.centerIn: parent; width: parent.width - 2 * Theme.space4; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; textStyle: "caption"; color: Theme.textMuted; text: root.store ? root.store.trouble.docs || "Reading the list of pages …" : "" }
+        Label { visible: root.store && root.store.docs.length === 0; anchors.centerIn: parent; width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; textStyle: "caption"; color: Theme.textMuted; text: root.store ? root.store.trouble.docs || "Reading the list of pages …" : "" }
     }
 
     // ------------------------------------------------------------------ The page
-    Surface {
+    Item {
         id: paper
-        anchors { left: tree.right; leftMargin: Theme.space3; right: parent.right; top: parent.top; bottom: parent.bottom }
-        elevation: "none"
+        anchors { left: tree.right; leftMargin: Theme.space5; right: parent.right; top: parent.top; bottom: parent.bottom }
         clip: true
 
         EmptyState {
             visible: root.doc === null
             anchors.centerIn: parent
             width: Math.min(parent.width - 2 * Theme.space5, 440)
-            title: "Everything that is written down."
-            text: "Pick a page at the left, or press Ctrl K and ask in your own words."
+            title: "No page is open."
+            text: "Pick one at the left, or press Ctrl K and search in your own words."
         }
         EmptyState {
             visible: root.doc !== null && root.page === null && !root.reading
@@ -163,14 +162,23 @@ Item {
         Item {
             id: bar
             visible: root.page !== null
-            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: Theme.space5; rightMargin: Theme.space3; topMargin: Theme.space2 }
+            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: Theme.space5 }
             height: Theme.control
+            // It also tells that the arrows move the page
+            Rectangle { anchors { bottom: parent.bottom; bottomMargin: -Theme.space1 } width: parent.width; height: Theme.lineHair; color: sheet.activeFocus ? Theme.focus : Theme.border }
             Label {
-                anchors { left: parent.left; right: out.left; verticalCenter: parent.verticalCenter }
+                anchors { left: parent.left; right: last.left; rightMargin: Theme.space3; verticalCenter: parent.verticalCenter }
                 elide: Text.ElideMiddle
                 textStyle: "caption"
                 color: Theme.textFaint
-                text: root.page ? [root.page.repo.split("/")[1]].concat(root.page.path.replace(/\.md$/, "").split("/")).join("  ›  ") + (root.page.updated_at ? "\u2003\u2003" + (root.page.author ? root.page.author + ", " : "") + root.store.ago(root.page.updated_at) : "") : ""
+                text: root.page ? [root.page.repo.split("/")[1]].concat(root.page.path.replace(/\.md$/, "").split("/")).join("  ›  ") : ""
+            }
+            Label {
+                id: last
+                anchors { right: out.left; rightMargin: Theme.space2; verticalCenter: parent.verticalCenter }
+                textStyle: "caption"
+                color: Theme.textMuted
+                text: root.page && root.page.updated_at ? (root.page.author ? root.page.author + ", " : "") + root.store.ago(root.page.updated_at) : ""
             }
             Button { id: out; anchors { right: parent.right; verticalCenter: parent.verticalCenter } variant: "quiet"; iconName: "arrow-up-right"; text: "Forgejo"; onClicked: Quickshell.execDetached(["xdg-open", "https://git.strix-lab.ch/" + root.page.repo + "/src/branch/" + root.page.branch + "/" + encodeURI(root.page.path)]) }
         }
@@ -179,7 +187,6 @@ Item {
             /// Lines stay short enough to read, about 80 letters; code has more room, a table takes
             /// what is there. All of it begins at the same edge
             readonly property real measure: 560
-            readonly property real edge: Math.max(0, Math.round((room - 860) / 2))
             // The arrows move the page while it has the focus
             activeFocusOnTab: true
             keyNavigationEnabled: false
@@ -188,11 +195,11 @@ Item {
             Keys.onUpPressed: move(-64)
             Keys.onSpacePressed: move(height * 0.9)
             readonly property bool guided: root.roomy && root.outline.length > 2
-            readonly property real room: paper.width - 2 * Theme.space5 - (guided ? guide.width + Theme.space5 : 0)
+            readonly property real room: paper.width - Theme.space5 - (guided ? guide.width + Theme.space5 : 0)
             visible: root.page !== null
             opacity: root.reading ? 0.5 : 1
             Behavior on opacity { NumberAnimation { duration: Theme.durFast } }
-            anchors { left: parent.left; leftMargin: Theme.space5; top: bar.bottom; bottom: parent.bottom; topMargin: Theme.space2 }
+            anchors { left: parent.left; leftMargin: Theme.space5; top: bar.bottom; bottom: parent.bottom; topMargin: Theme.space5 }
             width: room
             clip: true
             boundsBehavior: Flickable.StopAtBounds
@@ -202,8 +209,7 @@ Item {
             delegate: StrixAppBlock {
                 required property var modelData
                 required property int index
-                x: sheet.edge
-                width: Math.min(sheet.room - sheet.edge, ({ table: 1080, code: 860, image: 860 })[modelData.type] || sheet.measure)
+                width: Math.min(sheet.room, ({ table: 1080, code: 860, image: 860 })[modelData.type] || sheet.measure)
                 size: 15
                 height: implicitHeight
                 block: modelData
@@ -220,7 +226,7 @@ Item {
             keyNavigationEnabled: false
             id: guide
             visible: sheet.guided && root.page !== null
-            anchors { right: parent.right; rightMargin: Theme.space4; top: bar.bottom; bottom: parent.bottom; topMargin: Theme.space5; bottomMargin: Theme.space5 }
+            anchors { right: parent.right; top: bar.bottom; bottom: parent.bottom; topMargin: Theme.space5; bottomMargin: Theme.space5 }
             width: 210
             clip: true
             boundsBehavior: Flickable.StopAtBounds

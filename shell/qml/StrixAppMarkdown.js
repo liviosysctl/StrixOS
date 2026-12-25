@@ -93,7 +93,7 @@ function blocks(source) {
                 rows.push(row.slice(0, head.length))
                 i++
             }
-            const numeric = head.map((_, c) => rows.length > 0 && rows.every(r => /^[-+]?[\d.,']+\s?(%|GiB|MiB|GB|MB|ms|s|W)?$/.test(plain(r[c])) || plain(r[c]) === ""))
+            const numeric = head.map((_, c) => rows.length > 0 && rows.every(r => /^((CHF|Fr\.|EUR|USD|[€$£])\s?)?[-+]?[\d.,']+\s?(%|[KMGT]i?B|[KMGT]bit\/s|ms|s|min|h|W|°C|CHF|EUR|USD|[€$£])?$/.test(plain(r[c])) || plain(r[c]) === ""))
             out.push({ type: "table", head: head, rows: rows, numeric: numeric })
             continue
         }
@@ -204,10 +204,12 @@ function html(text, look) {
 function marks(s) {
     return s.replace(/(\*\*|__)(?=\S)([\s\S]*?\S)\1/g, "<b>$2</b>").replace(/(^|[\s(\u0002>"])([*_])(?=\S)([^*_]*?\S)\2(?=[\s).,;:!?"\u0001<]|$)/g, "$1<i>$3</i>").replace(/~~(?=\S)([\s\S]*?\S)~~/g, "<s>$1</s>")
 }
-/// The first words of a text, for a card: no heading, no table, no code
+/// The first words of a text in one line: no heading, no table, no code. The points of a list are
+/// set apart by commas, and what comes after it begins a new sentence
 function brief(source) {
     return blocks(source).filter(b => b.type === "text" || b.type === "list" || b.type === "quote").slice(0, 4)
-        .map(b => plain(b.text.replace(/^\s*([-*+]|\d+[.)])\s+/gm, "").replace(/^\s*>\s?/gm, ""))).join(" · ").slice(0, 400)
+        .map(b => plain(b.text.replace(/[.,;]?\s*\n\s*([-*+]|\d+[.)])\s+/g, ", ").replace(/^\s*([-*+]|\d+[.)])\s+/gm, "").replace(/^\s*>\s?/gm, "")))
+        .filter(t => t !== "").reduce((all, t) => all + (all === "" ? "" : /[.!?:,;…]$/.test(all) ? " " : ". ") + t, "").slice(0, 400)
 }
 /// A list with its lists inside
 function list(text, look) {
@@ -230,6 +232,7 @@ function list(text, look) {
             top = inside
         }
         const box = m[3].match(/^\[([ xX])\]\s+(.*)$/)
+        // look: sparkle because in a rich text the box of a list to tick can only be a letter
         top.items.push({ text: box ? (box[1] === " " ? "\u2610 " : "\u2611 ") + box[2] : m[3], lists: [], gap: false })
     }
     const write = l => (l.ordered ? "<ol start=\"" + l.from + "\">" : "<ul>") + l.items.map(i => "<li style=\"margin-bottom:4px\">" + i.text.split("<br>").map(t => html(t, look)).join("<br>") + i.lists.map(write).join("") + "</li>").join("") + (l.ordered ? "</ol>" : "</ul>")

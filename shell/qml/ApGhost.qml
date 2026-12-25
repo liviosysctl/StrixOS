@@ -16,7 +16,7 @@ Item {
     property bool round: false
     visible: opacity > 0.01
     opacity: waiting ? 1 : 0
-    Behavior on opacity { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+    Behavior on opacity { NumberAnimation { duration: ApStyle.ms(260); easing.type: Easing.OutCubic } }
 
     Rectangle {
         id: plate
@@ -28,7 +28,8 @@ Item {
         clip: true
         // A disc breathes instead: the band would show past its round edge
         SequentialAnimation on opacity {
-            running: ghost.visible && ghost.round
+            running: ghost.visible && ghost.round && !ApStyle.calm
+            alwaysRunToEnd: true
             loops: Animation.Infinite
             NumberAnimation { to: 0.45; duration: 700; easing.type: Easing.InOutSine }
             NumberAnimation { to: 1; duration: 700; easing.type: Easing.InOutSine }
@@ -52,7 +53,7 @@ Item {
         }
         Rectangle {
             id: band
-            visible: !ghost.round
+            visible: !ghost.round && !ApStyle.calm
             width: plate.width * 0.45
             height: plate.height
             gradient: Gradient {
@@ -62,7 +63,7 @@ Item {
                 GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0) }
             }
             NumberAnimation on x {
-                running: ghost.visible && !ghost.round
+                running: ghost.visible && !ghost.round && !ApStyle.calm
                 loops: Animation.Infinite
                 from: -band.width
                 to: plate.width

@@ -73,6 +73,7 @@ ListRow {
         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
         iconName: "x"
         focusPolicy: Qt.NoFocus
+        Accessible.name: "Forget"
         onClicked: root.forget()
         Hint { of: bin; text: "Forget"; keys: "Delete" }
     }

@@ -65,8 +65,9 @@ DeskWidget {
         visible: !widget.large
     }
     // Small: the figure, the rounds and the one button
-    Rounds { visible: widget.small; anchors { left: parent.left; bottom: parent.bottom; bottomMargin: 11 } }
+    Rounds { visible: widget.small; anchors { left: parent.left; verticalCenter: go.verticalCenter } }
     IconButton {
+        id: go
         visible: widget.small
         anchors { right: parent.right; bottom: parent.bottom; rightMargin: -Theme.space2 }
         iconName: Focus.running ? "pause" : "play"

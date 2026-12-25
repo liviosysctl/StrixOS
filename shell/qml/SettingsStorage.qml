@@ -11,8 +11,6 @@ SettingsPage {
     readonly property var info: use.info
     readonly property int items: page.info ? page.info.trash.items : 0
 
-    status: page.info ? use.bytes(page.info.disk.used) + " of " + use.bytes(page.info.disk.size) + " used" : ""
-
     function files(place) { Quickshell.execDetached(["nautilus", "--new-window", place]) }
 
     SettingsUse { id: use; active: page.active }
@@ -37,7 +35,6 @@ SettingsPage {
         }
         SettingsEmpty {
             visible: page.info === null
-            iconName: "hard-drive"
             title: "Reading the disk"
         }
     }
@@ -49,11 +46,10 @@ SettingsPage {
             model: use.largest
             SettingsRow {
                 required property var modelData
-                iconName: "folder"
                 title: modelData.name
                 link: true
+                value: use.bytes(modelData.bytes)
                 onPressed: page.files(modelData.path)
-                Label { anchors.verticalCenter: parent.verticalCenter; color: Theme.textMuted; text: use.bytes(modelData.bytes) }
             }
         }
     }
@@ -62,9 +58,8 @@ SettingsPage {
         title: "Make room"
         SettingsRow {
             row: "trash"
-            iconName: "trash-2"
             title: "Trash"
-            text: !page.info ? "" : page.items === 0 ? "Empty" : page.items + (page.items === 1 ? " item, " : " items, ") + use.bytes(page.info.trash.bytes)
+            value: !page.info ? "" : page.items === 0 ? "Empty" : page.items + (page.items === 1 ? " item, " : " items, ") + use.bytes(page.info.trash.bytes)
             Button { text: "Open"; onClicked: page.files("trash:///") }
             Button {
                 text: "Empty"
@@ -80,9 +75,8 @@ SettingsPage {
         }
         SettingsRow {
             row: "generations"
-            iconName: "layout-grid"
             title: "Old versions of the system"
-            text: page.info ? page.info.generations + " installed" : ""
+            value: page.info ? page.info.generations + " installed" : ""
             link: true
             onPressed: page.settings.go("versions", "tidy")
         }
@@ -92,7 +86,6 @@ SettingsPage {
         title: "Earlier versions of your files"
         SettingsRow {
             row: "snapshots"
-            iconName: "history"
             title: "Snapshots of your home"
             text: !page.info ? "" : page.info.snapshots.count === 0 ? "None yet. One is taken every hour."
                 : page.info.snapshots.count + " kept, the newest from " + (page.info.snapshots.newest || "").slice(0, 16)

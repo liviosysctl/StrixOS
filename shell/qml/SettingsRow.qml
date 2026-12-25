@@ -1,7 +1,8 @@
-// One setting: its name, at most one line under it, its control at the right. A row that leads
-// somewhere (`link`) or has one obvious action (`pressable`) takes a press over its whole width.
+// One setting: its name, how it stands (`value`) and its control at the right. A line under the name
+// (`text`) only where it says what neither the name nor the control does. A row that leads somewhere
+// (`link`) or has one obvious action (`pressable`) takes a press over its whole width.
 // `row` is its address in shell/settings.toml: Search opens the page there and the row lights up.
-//   SettingsRow { row: "trash"; title: "Trash"; text: "3 items, 12 MB"; Button { text: "Empty" } }
+//   SettingsRow { row: "trash"; title: "Trash"; value: "12 MB"; Button { text: "Empty" } }
 import QtQuick
 import QtQuick.Templates as T
 import Strix
@@ -12,6 +13,8 @@ Item {
     property string row: ""
     property string title
     property string text
+    /// How it stands, before the control: a word or a figure
+    property string value
     property string iconName
     /// Shown at the left instead of the symbol
     property Component mark: null
@@ -31,10 +34,10 @@ Item {
     property alias below: under.data
     signal pressed()
 
-    /// The room at both sides
-    readonly property int edge: Theme.space4
+    /// How far the light of a row under the pointer reaches past its words
+    readonly property int over: Theme.space2
     readonly property real lead: root.iconName !== "" || root.mark ? Theme.icon + Theme.space3 : 0
-    readonly property bool stacked: slot.width > 0 && root.width - 2 * root.edge - root.lead - slot.width < 170
+    readonly property bool stacked: slot.width > 0 && root.width - root.lead - slot.width - (reading.visible ? reading.width + Theme.space4 : 0) < 170
 
     /// A list hangs open under the control: the words stay beside its first line
     readonly property bool tall: !root.stacked && slot.height > 2 * Theme.control
@@ -54,8 +57,7 @@ Item {
     Loader {
         id: light
         active: false
-        anchors.fill: parent
-        anchors.margins: Theme.space1
+        anchors { fill: parent; topMargin: Theme.space1; bottomMargin: Theme.space1; leftMargin: -root.over; rightMargin: -root.over }
         sourceComponent: Rectangle {
             id: glow
             function restart() { shine.restart() }
@@ -65,6 +67,7 @@ Item {
             SequentialAnimation {
                 id: shine
                 NumberAnimation { target: glow; property: "opacity"; to: 1; duration: Theme.durBase }
+                // look: duration because it says where to look, also where nothing moves
                 PauseAnimation { duration: 1200 }
                 NumberAnimation { target: glow; property: "opacity"; to: 0; duration: Theme.durReveal }
                 ScriptAction { script: light.active = false }
@@ -86,8 +89,7 @@ Item {
         HoverHandler { cursorShape: Qt.PointingHandCursor }
         background: Item {
             Rectangle {
-                anchors.fill: parent
-                anchors.margins: Theme.space1
+                anchors { fill: parent; topMargin: Theme.space1; bottomMargin: Theme.space1; leftMargin: -root.over; rightMargin: -root.over }
                 radius: Theme.radiusMd
                 color: Theme.alpha(Theme.text, press.down ? 0.08 : press.hovered ? 0.05 : 0)
                 Behavior on color { ColorAnimation { duration: Theme.durFast } }
@@ -107,16 +109,15 @@ Item {
         // A symbol carries its whole motion with it (StrixUI): made only where one shows
         Loader {
             active: root.iconName !== "" || root.mark !== null
-            x: root.edge
             y: words.y + (words.height - height) / 2
             sourceComponent: root.mark || symbol
             Component { id: symbol; Icon { name: root.iconName; color: Theme.textMuted } }
         }
         Column {
             id: words
-            x: root.edge + root.lead
+            x: root.lead
             y: root.stacked ? Theme.space3 : root.tall ? slot.y + Math.round((Theme.control - height) / 2) : Math.round((main.height - height) / 2)
-            width: parent.width - x - root.edge - (root.stacked ? 0 : slot.width + (slot.width > 0 ? Theme.space4 : 0) + arrow.room)
+            width: parent.width - x - arrow.room - (reading.visible ? reading.width + Theme.space4 : 0) - (root.stacked ? 0 : slot.width + (slot.width > 0 ? Theme.space4 : 0))
             Label { visible: root.title !== ""; width: parent.width; text: root.title; textStyle: "label"; elide: Text.ElideRight }
             Label {
                 width: parent.width
@@ -127,9 +128,19 @@ Item {
                 wrapMode: Text.WordWrap
             }
         }
+        Label {
+            id: reading
+            visible: root.value !== ""
+            x: parent.width - width - arrow.room - (root.stacked || slot.width === 0 ? 0 : slot.width + Theme.space4)
+            y: words.y + (words.height - height) / 2
+            width: Math.min(implicitWidth, Math.round(root.width * 0.5))
+            text: root.value
+            color: root.problem ? Theme.error : Theme.textMuted
+            elide: Text.ElideMiddle
+        }
         Row {
             id: slot
-            x: root.stacked ? words.x : parent.width - width - root.edge - arrow.room
+            x: root.stacked ? words.x : parent.width - width - arrow.room
             y: root.stacked ? words.y + words.height + Theme.space2 : Math.round((main.height - height) / 2)
             spacing: Theme.space2
         }
@@ -137,7 +148,7 @@ Item {
             id: arrow
             readonly property real room: root.link ? Theme.icon + Theme.space2 : 0
             active: root.link
-            x: parent.width - width - root.edge
+            x: parent.width - width
             anchors.verticalCenter: parent.verticalCenter
             sourceComponent: Icon { name: root.unfolds ? "chevron-down" : "chevron-right"; color: Theme.textFaint }
         }
@@ -145,17 +156,16 @@ Item {
 
     Column {
         id: under
-        x: root.edge + root.lead
+        x: root.lead
         y: main.height - Theme.space1
-        width: parent.width - x - root.edge
+        width: parent.width - x
         spacing: Theme.space2
     }
 
     Rectangle {
         visible: !root.last
-        x: root.edge
         anchors.bottom: parent.bottom
-        width: parent.width - 2 * root.edge
+        width: parent.width
         height: Theme.lineHair
         color: Theme.border
     }

@@ -80,7 +80,6 @@ SettingsGroup {
     SettingsRow {
         visible: root.kind < 2
         title: root.kinds[root.kind]
-        text: root.chosen ? "Chosen" : ""
         SettingsFinder {
             id: finder
             width: 320

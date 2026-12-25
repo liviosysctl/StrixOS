@@ -82,7 +82,7 @@ Item {
                 readonly property bool yields: board.over.some(r => meets(r))
                 opacity: yields ? 0 : 1
                 visible: opacity > 0
-                Behavior on opacity { NumberAnimation { duration: 260 } }
+                Behavior on opacity { NumberAnimation { duration: ApStyle.ms(260) } }
                 // The cells it was last carried to: the layout is worked out anew only when the
                 // pointer enters other cells, not at every pixel it moves
                 property var carried: null
@@ -139,10 +139,10 @@ Item {
         y: spot.y
         width: spot.width
         height: spot.height
-        Behavior on x { enabled: hand.visible; NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
-        Behavior on y { enabled: hand.visible; NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
-        Behavior on width { enabled: hand.visible; NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
-        Behavior on height { enabled: hand.visible; NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
+        Behavior on x { enabled: hand.visible; NumberAnimation { duration: ApStyle.ms(90); easing.type: Easing.OutCubic } }
+        Behavior on y { enabled: hand.visible; NumberAnimation { duration: ApStyle.ms(90); easing.type: Easing.OutCubic } }
+        Behavior on width { enabled: hand.visible; NumberAnimation { duration: ApStyle.ms(90); easing.type: Easing.OutCubic } }
+        Behavior on height { enabled: hand.visible; NumberAnimation { duration: ApStyle.ms(90); easing.type: Easing.OutCubic } }
         color: ApStyle.alpha(lands ? ApStyle.blue : ApStyle.ink, 0.06)
         border.width: Math.max(1, Math.round(2 * ApStyle.u))
         border.color: ApStyle.alpha(lands ? ApStyle.blue : ApStyle.ink, lands ? 0.9 : 0.4)

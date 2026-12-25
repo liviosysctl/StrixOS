@@ -226,6 +226,7 @@ Scope {
                     Rectangle {
                         anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
                         width: parent.width * 0.5
+                        // look: gradient because white type stands on a print here and has to be read on every one of them
                         gradient: Gradient {
                             orientation: Gradient.Horizontal
                             GradientStop { position: 0; color: Theme.alpha(Theme.background, 0.62) }
@@ -268,13 +269,6 @@ Scope {
                         Ticker { textStyle: "clock"; color: Theme.text; text: Qt.formatDateTime(clock.date, "HH"); Entrance { delay: 0 } }
                         Ticker { textStyle: "clock"; color: Theme.textMuted; text: Qt.formatDateTime(clock.date, "mm"); Entrance { delay: Theme.stagger * 2 } }
                         Label { textStyle: "subtitle"; color: Theme.text; text: Qt.formatDateTime(clock.date, "dddd, d MMMM"); Entrance { delay: Theme.stagger * 4 } }
-                        Label {
-                            Entrance { delay: Theme.stagger * 5 }
-                            textStyle: "aside"
-                            color: Theme.textMuted
-                            readonly property int hour: clock.date.getHours()
-                            text: hour < 5 ? "good night" : hour < 12 ? "good morning" : hour < 18 ? "good afternoon" : "good evening"
-                        }
 
                         Item { width: 1; height: Theme.space4 }
 
@@ -378,16 +372,19 @@ Scope {
                                 spacing: Theme.space1
                                 IconButton {
                                     iconName: "skip-back"
+                                    Accessible.name: "Previous track"
                                     enabled: !!root.player && root.player.canGoPrevious
                                     onClicked: root.player.previous()
                                 }
                                 IconButton {
                                     iconName: root.player && root.player.isPlaying ? "pause" : "play"
+                                    Accessible.name: root.player && root.player.isPlaying ? "Pause" : "Play"
                                     enabled: !!root.player && root.player.canTogglePlaying
                                     onClicked: root.player.togglePlaying()
                                 }
                                 IconButton {
                                     iconName: "skip-forward"
+                                    Accessible.name: "Next track"
                                     enabled: !!root.player && root.player.canGoNext
                                     onClicked: root.player.next()
                                 }

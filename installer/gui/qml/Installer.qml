@@ -307,6 +307,10 @@ Item {
                     }
                     HoverHandler { id: hover; enabled: row.done && !root.installing; cursorShape: Qt.PointingHandCursor }
                     TapHandler { enabled: row.done && !root.installing; onTapped: root.go(row.index) }
+                    // The keyboard goes back step by step, with the button below
+                    Accessible.role: Accessible.Button
+                    Accessible.name: root.t(row.modelData)
+                    Accessible.onPressAction: if (row.done) root.go(row.index)
                 }
             }
         }
@@ -339,12 +343,13 @@ Item {
                 width: parent.width
                 textStyle: "title-lg"
                 color: Theme.text
-                text: root.page === 0 ? root.tf("g_welcome", root.facts.name)
+                text: root.page === 0 ? root.tf("b_reopen", root.facts.name)
                     : root.page === 7 ? root.t("s_installing")
                     : root.page === 8 ? (root.ok ? root.t("s_done") : root.t("f_title"))
                     : root.t(root.steps[root.page])
             }
             Label {
+                visible: text !== ""
                 width: parent.width
                 wrapMode: Text.WordWrap
                 color: Theme.textMuted
@@ -391,7 +396,6 @@ Item {
                         ListRow {
                             required property var modelData
                             width: parent.width
-                            iconName: "keyboard"
                             text: root.t(modelData[1])
                             selected: root.keyboard === modelData[0]
                             onClicked: root.pickKeyboard(modelData[0])
@@ -406,12 +410,6 @@ Item {
                 visible: root.page === 1
                 width: parent.width
                 spacing: Theme.space3
-                Row {
-                    visible: root.online
-                    spacing: Theme.space2
-                    Icon { name: "wifi"; color: Theme.success; anchors.verticalCenter: parent.verticalCenter }
-                    Label { text: root.t("g_online"); color: Theme.text; anchors.verticalCenter: parent.verticalCenter }
-                }
                 Row {
                     visible: !root.online
                     width: parent.width
@@ -494,7 +492,6 @@ Item {
                     delegate: ListRow {
                         required property string modelData
                         width: zoneList.width
-                        iconName: "clock"
                         text: modelData.replace(/_/g, " ").replace("/", "  /  ")
                         selected: root.timeZone === modelData
                         onClicked: root.timeZone = modelData
@@ -770,7 +767,7 @@ Item {
                             Item {
                                 width: Theme.icon; height: Theme.mark
                                 Icon { anchors.centerIn: parent; visible: n < root.step; name: "check"; color: Theme.success }
-                                Label { anchors.centerIn: parent; visible: n === root.step; text: ">"; textStyle: "label"; color: Theme.accentText }
+                                Icon { anchors.centerIn: parent; visible: n === root.step; name: "chevron-right"; color: Theme.accentText }
                             }
                             Label {
                                 text: root.t("st" + n)
@@ -799,22 +796,24 @@ Item {
                 }
 
                 Button {
+                    // Its words under the words above
+                    x: -Theme.space3
                     variant: "quiet"
                     iconName: root.showLog ? "eye-off" : "eye"
                     text: root.showLog ? root.t("g_log_hide") : root.t("g_log_show")
                     onClicked: root.showLog = !root.showLog
                 }
-                Rectangle {
+                // The last lines of the log, between two hair lines
+                Item {
                     visible: root.showLog
                     width: parent.width
-                    height: 180
-                    color: Theme.surfaceSunken
-                    border.color: Theme.border
-                    radius: Theme.radiusMd
+                    height: 190
                     clip: true
+                    Rectangle { width: parent.width; height: Theme.lineHair; color: Theme.border }
+                    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: Theme.lineHair; color: Theme.border }
                     Label {
-                        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.space2 }
-                        textStyle: "caption"
+                        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: Theme.space2 }
+                        textStyle: "code"
                         color: Theme.textMuted
                         wrapMode: Text.WrapAnywhere
                         text: root.lines.slice(-10).join("\n")
@@ -830,7 +829,7 @@ Item {
             height: 72
             Rectangle { width: parent.width; height: Theme.lineHair; color: Theme.border }
             Row {
-                anchors { left: parent.left; leftMargin: Theme.space7; verticalCenter: parent.verticalCenter }
+                anchors { left: parent.left; leftMargin: Theme.space7 - Theme.space3; verticalCenter: parent.verticalCenter }
                 spacing: Theme.space3
                 Button {
                     visible: root.page > 0 && root.page <= root.summary
@@ -868,7 +867,6 @@ Item {
                     variant: "primary"
                     enabled: root.pageOk
                     text: root.t("b_next")
-                    iconName: "arrow-right"
                     onClicked: root.go(root.page + 1)
                 }
                 Button {

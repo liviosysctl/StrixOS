@@ -68,7 +68,6 @@ SettingsPage {
         SettingsRow {
             row: "widgets"
             title: "Widgets"
-            text: "Clock, weather, calendar, notes and more, each where it is wanted"
             Button {
                 text: "Arrange"
                 onClicked: { page.settings.open = false; Quickshell.execDetached(["qs", "-c", "strix", "ipc", "call", "widgets", "arrange"]) }

@@ -1,5 +1,6 @@
-// A group of settings: a heading, the rows on a plate of glass, and where it helps one line under it.
-// Rows (SettingsRow) reach over the whole plate and part themselves by hair lines; the last draws none.
+// A group of settings: a heading, a hair line, the rows under it, and where it helps one line at the
+// end. The window is the plate, so nothing here draws another. Rows (SettingsRow) part themselves by
+// hair lines; the last draws none.
 //   SettingsGroup { title: "Clock"; SettingsSwitch { title: "Time from the internet" } }
 import QtQuick
 import Strix
@@ -8,7 +9,7 @@ Column {
     id: root
 
     property string title
-    /// One line under the plate
+    /// One line under the rows
     property string note
     /// At the right of the heading: a button or a word
     property alias aside: aside.data
@@ -23,7 +24,6 @@ Column {
         visible: root.title !== "" || aside.width > 0
         Label {
             id: name
-            x: Theme.space1
             anchors.bottom: parent.bottom
             width: parent.width - aside.width - Theme.space3
             text: root.title
@@ -38,13 +38,9 @@ Column {
         }
     }
 
-    Surface {
+    Column {
         width: parent.width
-        elevation: "none"
-        // The light of a row under the pointer runs parallel to the corners of the plate
-        inset: Theme.space1
-        height: body.height
-
+        Rectangle { width: parent.width; height: Theme.lineHair; color: Theme.borderStrong }
         Column {
             id: body
             width: parent.width
@@ -58,8 +54,7 @@ Column {
     }
 
     Label {
-        x: Theme.space1
-        width: parent.width - 2 * Theme.space1
+        width: parent.width
         visible: root.note !== ""
         text: root.note
         textStyle: "caption"

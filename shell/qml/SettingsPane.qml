@@ -188,7 +188,7 @@ Item {
         }
         Rectangle {
             anchors.bottom: parent.bottom
-            width: parent.width - Theme.space3
+            width: parent.width
             height: Theme.lineHair
             color: Theme.border
             opacity: flick.contentY > 0 ? 1 : 0
@@ -208,10 +208,10 @@ Item {
 
         Column {
             id: column
-            // Room for the focus ring at the edges of the plates
+            // Room at both sides for the focus ring and for the light of a row
             width: Math.min(root.measure, flick.width - 2 * Theme.space4)
-            x: Math.round((flick.width - Theme.space3 - width) / 2)
-            spacing: Theme.space5
+            x: Math.round((flick.width - width) / 2)
+            spacing: Theme.space6
             transform: Translate { id: shift }
 
             // The name of the page and how things stand
@@ -221,11 +221,10 @@ Item {
                 height: words.height
                 Column {
                     id: words
-                    x: Theme.space1
-                    width: parent.width - 2 * x - (aside.width > 0 ? aside.width + Theme.space4 : 0)
+                    width: parent.width - (aside.width > 0 ? aside.width + Theme.space4 : 0)
                     spacing: Theme.space1
                     Label { width: parent.width; textStyle: "title-lg"; text: root.page && root.page.title || root.about.title; elide: Text.ElideRight }
-                    Label { width: parent.width; color: Theme.textMuted; text: root.page && root.page.status || root.about.about; elide: Text.ElideRight }
+                    Label { visible: text !== ""; width: parent.width; color: Theme.textMuted; text: root.page ? root.page.status : ""; elide: Text.ElideRight }
                 }
                 Loader {
                     id: aside

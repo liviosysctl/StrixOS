@@ -31,7 +31,7 @@ Node {
             readonly property bool over: modelData.to <= rail.picture.hour
             readonly property bool runs: modelData.from <= rail.picture.hour && !over
             property real high: rail.picture.view.blockHigh(modelData)
-            Behavior on high { NumberAnimation { duration: 700; easing.type: Easing.OutBack } }
+            Behavior on high { NumberAnimation { duration: ApStyle.ms(700); easing.type: Easing.OutBack } }
             position: Qt.vector3d((modelData.x0 + modelData.x1) / 2, 0, modelData.z)
             ApBlocks3D {
                 scale.y: block.high
@@ -81,7 +81,7 @@ Node {
         }
         // Between two looks nothing asks for a frame: the wait is a timer's, not a step's
         Timer {
-            running: keeper.live && !keeper.busy && keeper.manned && keeper.next !== null
+            running: keeper.live && !ApStyle.calm && !keeper.busy && keeper.manned && keeper.next !== null
             interval: 6000 + Math.random() * 5000
             onTriggered: {
                 interval = 6000 + Math.random() * 5000

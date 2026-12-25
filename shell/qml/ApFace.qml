@@ -61,7 +61,7 @@ Item {
         border.color: ApStyle.blue
         visible: face.said
         opacity: (1 - grow) * 0.8
-        NumberAnimation on grow { running: face.said && face.visible; loops: Animation.Infinite; from: 0; to: 1; duration: 1100; easing.type: Easing.OutCubic }
+        NumberAnimation on grow { running: face.said && face.visible && !ApStyle.calm; loops: Animation.Infinite; from: 0; to: 1; duration: 1100; easing.type: Easing.OutCubic }
     }
     // The picture brings its own ground: cut round, so that it is a window and not a photograph
     Item {
@@ -113,8 +113,8 @@ Item {
         visible: face.solid
         opacity: status === Loader.Ready ? 1 : 0
         scale: status === Loader.Ready ? 1 : 0.94
-        Behavior on opacity { NumberAnimation { duration: 380; easing.type: Easing.OutCubic } }
-        Behavior on scale { NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: ApStyle.ms(380); easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: ApStyle.ms(420); easing.type: Easing.OutCubic } }
         // Qt Quick 3D may be missing: then the picture stays
         source: active ? Qt.resolvedUrl("ApCore3D.qml") : ""
         onLoaded: { item.portrait = true; item.model = face.ap.coreModel }

@@ -25,12 +25,12 @@ Item {
     readonly property bool seen: visible && down > 0.001 && Window.visibility !== Window.Hidden
     SequentialAnimation on swing {
         loops: Animation.Infinite
-        running: unit.seen
+        running: unit.seen && !ApStyle.calm
         NumberAnimation { from: -3; to: 3; duration: 2100; easing.type: Easing.InOutSine }
         NumberAnimation { from: 3; to: -3; duration: 2100; easing.type: Easing.InOutSine }
     }
-    Behavior on turn { NumberAnimation { duration: 900; easing.type: Easing.InOutCubic } }
-    Behavior on level { NumberAnimation { duration: 90 } }
+    Behavior on turn { NumberAnimation { duration: ApStyle.ms(900); easing.type: Easing.InOutCubic } }
+    Behavior on level { NumberAnimation { duration: ApStyle.ms(90) } }
     Timer {
         interval: 110
         running: unit.seen

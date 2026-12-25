@@ -19,8 +19,6 @@ SettingsPage {
     property var machine: []
     readonly property var layouts: page.value("layouts", "") ? page.chosen.layouts.split(",") : page.machine
 
-    status: page.layouts.length > 0 ? page.layouts.map(l => Layouts.name(l)).join(", ") : ""
-
     onActiveChanged: if (active) readMachine.running = true
 
     FileView {
@@ -90,9 +88,8 @@ SettingsPage {
                 required property string modelData
                 required property int index
                 row: index === 0 ? "layouts" : ""
-                iconName: "keyboard"
                 title: Layouts.name(modelData)
-                text: modelData + (index === 0 && page.layouts.length > 1 ? ", first after the login" : "")
+                text: index === 0 && page.layouts.length > 1 ? "First after the login" : ""
                 Component.onCompleted: {
                     if (page.kept !== modelData) return
                     page.kept = ""
@@ -131,7 +128,6 @@ SettingsPage {
         SettingsRow {
             row: "add-layout"
             title: "Add a layout"
-            text: "By language or country"
             SettingsFinder {
                 id: finder
                 width: 280
@@ -149,7 +145,6 @@ SettingsPage {
         }
         SettingsRow {
             title: "Try it"
-            text: "Types with the layout that is in use"
             TextField { width: 280; placeholderText: "Type here" }
         }
     }
@@ -213,7 +208,6 @@ SettingsPage {
         SettingsSwitch {
             row: "typing"
             title: "Off while typing"
-            text: "A palm on the touchpad does nothing"
             checked: page.value("whileTyping", true)
             onToggled: on => page.set("whileTyping", on)
         }

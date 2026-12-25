@@ -197,6 +197,14 @@ title = "Night light"
 type = "switch"
 words = ["warm", "warmth", "temperature", "kelvin", "hours", "evening", "blue light", "sunset", "eyes"]
 
+[[row]]
+id = "less-motion"
+page = "display"
+title = "Less motion"
+description = "Windows and panels are there at once instead of sliding in"
+type = "switch"
+words = ["animation", "animations", "reduced motion", "reduce", "transitions", "effects", "dizzy", "accessibility", "calm"]
+
 [[page]]
 id = "sound"
 title = "Sound"

@@ -9,7 +9,6 @@ SettingsPage {
 
     readonly property var pairing: PhoneLink.status.pairing || null
     readonly property var devices: PhoneLink.devices || []
-    readonly property var linked: page.devices.filter(d => d.connected)
     /// Each kind of notice with whether it goes to the phone: { command: true, ... }
     property var notices: ({})
     readonly property var kinds: [
@@ -19,10 +18,6 @@ SettingsPage {
         { kind: "update", title: "The end of an update", text: "" },
         { kind: "warning", title: "Warnings", text: "A disk that is nearly full, a processor that runs hot" }
     ]
-
-    status: !PhoneLink.running ? "The link service is not running"
-        : page.linked.length > 0 ? page.linked.map(d => d.name).join(", ") + (page.linked.length === 1 ? " is connected" : " are connected")
-        : page.devices.length > 0 ? "Not connected" : "No phone paired"
 
     // The code goes away with the page; what the service keeps is read when it comes
     onActiveChanged: {
@@ -49,11 +44,11 @@ SettingsPage {
                 required property var modelData
                 required property int index
                 row: index === 0 ? "pair" : ""
-                iconName: "smartphone"
+                readonly property string charge: modelData.battery !== null && modelData.battery !== undefined ? modelData.battery + "% battery" : ""
                 title: modelData.name
-                text: [modelData.connected ? (modelData.via === "tailnet" ? "Connected over Tailscale" : "Connected") : "Not connected",
-                    modelData.battery !== null && modelData.battery !== undefined ? modelData.battery + "% battery" : "",
-                    "key " + modelData.short].filter(t => t).join(", ")
+                // The key is what the phone shows too: whoever doubts compares the two
+                text: modelData.short ? "Key " + modelData.short : ""
+                value: !modelData.connected ? "Not connected" : modelData.via === "tailnet" ? "Over Tailscale" : charge || "Connected"
                 Button { visible: modelData.connected; iconName: "bell"; text: "Ring"; onClicked: PhoneLink.ring() }
                 IconButton {
                     id: drop
@@ -74,11 +69,10 @@ SettingsPage {
         }
         SettingsEmpty {
             visible: page.devices.length === 0 && !page.pairing
-            iconName: "smartphone"
             standsFor: PhoneLink.running ? ["pair", "notices"] : ["pair", "notices", "macros"]
             title: PhoneLink.running ? "No phone paired" : "The link service is not running"
             text: PhoneLink.running
-                ? "The Strix app shares files, links and the clipboard with this desktop and controls it from the sofa, at home and over Tailscale."
+                ? "With the Strix app on it, the phone shares files, links and the clipboard with this desktop and can control it."
                 : "It starts with the session. Log out and in again to start it."
             action: PhoneLink.running ? "Pair a phone" : ""
             primary: true
@@ -94,7 +88,7 @@ SettingsPage {
             Column {
                 id: code
                 anchors.centerIn: parent
-                width: parent.width - 2 * Theme.space5
+                width: parent.width
                 spacing: Theme.space3
                 Label { width: parent.width; horizontalAlignment: Text.AlignHCenter; textStyle: "label"; text: "Scan this with the Strix app" }
                 PairCode { anchors.horizontalCenter: parent.horizontalCenter; rows: page.pairing ? page.pairing.rows : [] }
@@ -131,17 +125,17 @@ SettingsPage {
 
     SettingsGroup {
         title: "Macro keys"
+        note: "On the phone they are under Remote › Macros, those of the app in front first."
         visible: PhoneLink.running
         Item {
             readonly property string row: "macros"
             function flash() {}
             width: parent.width
-            height: macros.height + 2 * Theme.space4
+            height: macros.height + Theme.space3
             PhoneMacros {
                 id: macros
-                x: Theme.space4
-                y: Theme.space4
-                width: parent.width - 2 * x
+                y: Theme.space3
+                width: parent.width
             }
         }
     }

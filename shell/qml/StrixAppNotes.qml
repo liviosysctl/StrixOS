@@ -19,11 +19,11 @@ Item {
     readonly property string words: finder.text.trim().toLowerCase()
     readonly property var notes: !store ? [] : store.notes.filter(n => root.words === "" || (n.title + " " + n.body + " " + (n.tags || []).join(" ")).toLowerCase().indexOf(root.words) >= 0)
         .slice().sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at))
-    readonly property int columns: Math.max(1, Math.floor((flick.width + Theme.space3) / (280 + Theme.space3)))
+    readonly property bool roomy: width > 640
 
     PageHead {
         id: head
-        anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space4 }
+        anchors { left: parent.left; right: parent.right; top: parent.top }
         reading: "Notes"
         caption: root.store ? root.store.notes.length + (root.store.notes.length === 1 ? " note" : " notes") : ""
         aside: SearchField { id: finder; width: 220; placeholderText: "Find a note" }
@@ -31,8 +31,9 @@ Item {
     StrixAppAdd {
         id: field
         store: root.store
-        anchors { left: parent.left; right: parent.right; top: head.bottom; topMargin: Theme.space4 }
-        placeholderText: "A new note: its first line, Return opens it"
+        anchors { left: parent.left; top: head.bottom; topMargin: Theme.space5 }
+        width: Math.min(parent.width, widest)
+        placeholderText: "A new note: its first line"
         make: text => ({ kind: "note", title: text })
         onMade: thing => { if (thing && thing.key) root.app.show(thing.key) }
     }
@@ -40,47 +41,56 @@ Item {
         visible: !!root.store && root.notes.length === 0
         anchors.centerIn: parent
         width: Math.min(parent.width - 2 * Theme.space5, 420)
-        title: root.words !== "" ? "No note says that." : "No notes yet."
-        text: root.words !== "" ? "Ctrl K looks through everything else too." : "Write the first line above. GLaDOS and Claude can write notes as well."
+        title: root.words !== "" ? "No note has these words." : "There are no notes yet."
+        text: root.words !== "" ? "Ctrl K searches everything else too." : "Write the first line above. GLaDOS and Claude can write notes as well."
     }
     Flickable {
         id: flick
-        anchors { left: parent.left; right: parent.right; top: field.bottom; bottom: parent.bottom; topMargin: Theme.space3 }
-        contentHeight: grid.implicitHeight
+        anchors { left: parent.left; right: parent.right; top: field.bottom; bottom: parent.bottom; leftMargin: -Theme.space2; rightMargin: -Theme.space2; topMargin: Theme.space4 }
+        contentHeight: list.implicitHeight
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        Grid {
-            id: grid
-            columns: root.columns
-            spacing: Theme.space3
+        Column {
+            id: list
+            width: flick.width
             Repeater {
                 model: root.notes
-                Surface {
-                    id: card
+                Item {
+                    id: row
                     required property var modelData
-                    width: (flick.width - (root.columns - 1) * Theme.space3) / root.columns
-                    height: 148
-                    elevation: "none"
-                    tint: root.app.item === modelData.key || over.hovered ? Theme.surfaceRaised : Theme.surface
+                    required property int index
+                    readonly property bool lit: over.hovered || root.app.item === modelData.key
+                    width: list.width
+                    height: Theme.control + Theme.space2
+                    Rectangle { visible: row.index > 0; x: Theme.space2; width: parent.width - 2 * x; height: Theme.lineHair; color: Theme.border }
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: Theme.radiusMd
+                        color: row.lit ? Theme.surfaceRaised : "transparent"
+                        Behavior on color { ColorAnimation { duration: Theme.durFast } }
+                    }
                     HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: root.app.show(card.modelData.key) }
-                    StrixAppFocus { name: card.modelData.title; radius: Theme.radiusLg; onPressed: root.app.show(card.modelData.key) }
-                    Label { id: name; x: Theme.space4; y: Theme.space3; width: parent.width - 2 * x; textStyle: "heading"; elide: Text.ElideRight; maximumLineCount: 2; wrapMode: Text.WordWrap; text: card.modelData.title }
+                    TapHandler { onTapped: root.app.show(row.modelData.key) }
+                    StrixAppFocus { name: row.modelData.title; onPressed: root.app.show(row.modelData.key) }
                     Label {
-                        anchors { left: name.left; right: name.right; top: name.bottom; bottom: foot.top; topMargin: Theme.space1; bottomMargin: Theme.space2 }
-                        wrapMode: Text.WordWrap
+                        id: name
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: Theme.space2
+                        width: root.roomy ? Math.round(parent.width * 0.3) : age.x - x - Theme.space3
+                        textStyle: "label"
+                        elide: Text.ElideRight
+                        text: row.modelData.title
+                    }
+                    // How it begins, where there is room for it
+                    Label {
+                        visible: root.roomy
+                        anchors { left: name.right; right: age.left; leftMargin: Theme.space4; rightMargin: Theme.space4; verticalCenter: parent.verticalCenter }
                         elide: Text.ElideRight
                         color: Theme.textMuted
-                        verticalAlignment: Text.AlignTop
-                        text: Markdown.brief(card.modelData.body)
+                        text: Markdown.brief(row.modelData.body)
                     }
-                    Row {
-                        id: foot
-                        anchors { left: name.left; bottom: parent.bottom; bottomMargin: Theme.space3 }
-                        spacing: Theme.space3
-                        Label { textStyle: "caption"; color: Theme.textFaint; text: root.store.ago(card.modelData.updated_at) }
-                        Label { textStyle: "caption"; color: Theme.textFaint; text: card.modelData.key }
-                    }
+                    Label { id: age; anchors { right: key.left; rightMargin: Theme.space4; verticalCenter: parent.verticalCenter } width: 84; horizontalAlignment: Text.AlignRight; textStyle: "caption"; color: Theme.textMuted; text: root.store.ago(row.modelData.updated_at) }
+                    Label { id: key; anchors { right: parent.right; rightMargin: Theme.space2; verticalCenter: parent.verticalCenter } width: 64; horizontalAlignment: Text.AlignRight; textStyle: "caption"; color: Theme.textFaint; text: row.modelData.key }
                 }
             }
         }

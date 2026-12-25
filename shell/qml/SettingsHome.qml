@@ -17,11 +17,10 @@ SettingsPage {
     SettingsGroup {
         Item {
             width: parent.width
-            height: Math.max(plate.height, words.height) + 2 * Theme.space4
+            height: Math.max(plate.height, words.height) + Theme.space4
 
             SettingsPlate {
                 id: plate
-                x: Theme.space4
                 y: Theme.space4
                 width: Math.min(248, Math.round(parent.width * 0.4))
                 height: Math.round(width * 9 / 16)
@@ -33,7 +32,7 @@ SettingsPage {
                 id: words
                 x: plate.x + plate.width + Theme.space5
                 anchors.verticalCenter: plate.verticalCenter
-                width: parent.width - x - Theme.space4
+                width: parent.width - x
                 spacing: Theme.space3
                 SettingsFact { width: parent.width; label: "Processor"; value: facts.processor }
                 SettingsFact { width: parent.width; label: "Memory"; value: facts.memory; share: facts.memoryShare }

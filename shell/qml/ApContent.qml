@@ -47,13 +47,13 @@ Item {
     }
     SequentialAnimation {
         id: flicker
-        PauseAnimation { duration: 260 + Math.min(700, 45 * ((root.tile.x || 0) + 1.5 * (root.tile.y || 0))) }
+        PauseAnimation { duration: ApStyle.ms(260 + Math.min(700, 45 * ((root.tile.x || 0) + 1.5 * (root.tile.y || 0)))) }
         PropertyAction { target: root; property: "on"; value: true }
-        NumberAnimation { target: root; property: "glow"; to: 0.85; duration: 40 }
-        NumberAnimation { target: root; property: "glow"; to: 0.12; duration: 50 }
-        NumberAnimation { target: root; property: "glow"; to: 0.7; duration: 40 }
-        NumberAnimation { target: root; property: "glow"; to: 0.3; duration: 70 }
-        NumberAnimation { target: root; property: "glow"; to: 1; duration: 160; easing.type: Easing.OutCubic }
+        NumberAnimation { target: root; property: "glow"; to: 0.85; duration: ApStyle.ms(40) }
+        NumberAnimation { target: root; property: "glow"; to: 0.12; duration: ApStyle.ms(50) }
+        NumberAnimation { target: root; property: "glow"; to: 0.7; duration: ApStyle.ms(40) }
+        NumberAnimation { target: root; property: "glow"; to: 0.3; duration: ApStyle.ms(70) }
+        NumberAnimation { target: root; property: "glow"; to: 1; duration: ApStyle.ms(160); easing.type: Easing.OutCubic }
     }
 
     readonly property var notes: ({ todos: "ApNoteTodos", today: "ApNoteToday", system: "ApNoteSystem", facility: "ApNoteFacility", staff: "ApNoteStaff" })

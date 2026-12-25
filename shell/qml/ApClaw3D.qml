@@ -45,7 +45,8 @@ Item {
     /// How much higher than its place it hangs, in the units of the models
     property real lift: 0
     /// Nothing moves by itself: for a picture of one pose (set `yaw`, `wings`, the swing)
-    property bool still: false
+    property bool still: ApStyle.calm
+    onStillChanged: if (claw.still) { claw.swingX = 0; claw.swingZ = 0; claw.yaw = 0; claw.yawV = 0; claw.wings = 0 }
     /// More room around its item, in pixels: the picture is drawn there too, at the same place
     /// and size, so that what swings beyond the item is not cut off. Below it there is always
     /// some: where it stops, a little past its place, its feet reach the foot of the item

@@ -42,19 +42,19 @@ Node {
     // and slows to its size, the closing gathers speed into its middle
     ParallelAnimation {
         id: opening
-        NumberAnimation { target: portal; property: "shown"; to: 1; duration: 420; easing.type: Easing.OutCubic }
+        NumberAnimation { target: portal; property: "shown"; to: 1; duration: ApStyle.ms(420); easing.type: Easing.OutCubic }
         SequentialAnimation {
-            NumberAnimation { target: portal; property: "flare"; to: 1; duration: 120; easing.type: Easing.OutCubic }
-            NumberAnimation { target: portal; property: "flare"; to: 0; duration: 380; easing.type: Easing.InOutQuad }
+            NumberAnimation { target: portal; property: "flare"; to: 1; duration: ApStyle.ms(120); easing.type: Easing.OutCubic }
+            NumberAnimation { target: portal; property: "flare"; to: 0; duration: ApStyle.ms(380); easing.type: Easing.InOutQuad }
         }
         onFinished: portal.opened()
     }
     SequentialAnimation {
         id: shutting
-        NumberAnimation { target: portal; property: "flare"; to: 0.6; duration: 90; easing.type: Easing.OutQuad }
+        NumberAnimation { target: portal; property: "flare"; to: 0.6; duration: ApStyle.ms(90); easing.type: Easing.OutQuad }
         ParallelAnimation {
-            NumberAnimation { target: portal; property: "shown"; to: 0; duration: 330; easing.type: Easing.InCubic }
-            NumberAnimation { target: portal; property: "flare"; to: 0; duration: 330 }
+            NumberAnimation { target: portal; property: "shown"; to: 0; duration: ApStyle.ms(330); easing.type: Easing.InCubic }
+            NumberAnimation { target: portal; property: "flare"; to: 0; duration: ApStyle.ms(330) }
         }
         ScriptAction { script: portal.closed() }
     }

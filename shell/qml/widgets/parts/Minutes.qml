@@ -1,7 +1,8 @@
 // The kitchen timer of the design system (Dial) for the desktop: its strokes stand in the ink and take
 // the accent only while the time runs, so a timer at rest does not call. Sixty strokes round the rim,
 // one for each minute of an hour; while it stands a press or a drag on the rim sets the minutes
-// (`turned`), a press in the middle is `pressed`. What stands in the middle is its content.
+// (`turned`), a press in the middle is `pressed`. With the keyboard the arrows set the minutes, Space
+// and Return press. What stands in the middle is its content.
 //   Minutes { seconds: left; running: on; onTurned: s => left = s; onPressed: on = !on }
 import QtQuick
 import QtQuick.Shapes
@@ -101,6 +102,7 @@ Item {
             function contains(point: point): bool { return root.onRim(point.x, point.y) && Math.hypot(point.x - root.cx, point.y - root.cy) < root.outer + 6 }
         }
         HoverHandler { cursorShape: root.running ? Qt.ArrowCursor : Qt.PointingHandCursor }
+        // look: pointer because the arrow keys of the middle set the minutes too
         TapHandler { enabled: !root.running; onTapped: (point) => root.turned(root.minutesAt(point.position.x, point.position.y) * root.turn / 60) }
         DragHandler {
             target: null
@@ -115,5 +117,19 @@ Item {
         }
         HoverHandler { cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: root.pressed() }
+
+        id: press
+        readonly property bool visualFocus: activeFocus
+        /// The minutes that stand, one more or one less
+        function step(by) { if (!root.running) root.turned(Math.max(0, Math.min(60, Math.round(root.seconds / 60) + by)) * root.turn / 60) }
+        activeFocusOnTab: true
+        Keys.onSpacePressed: root.pressed()
+        Keys.onReturnPressed: root.pressed()
+        Keys.onUpPressed: press.step(1)
+        Keys.onDownPressed: press.step(-1)
+        Accessible.role: Accessible.Button
+        Accessible.name: root.running ? "Pause the timer" : "Start the timer"
+        Accessible.onPressAction: root.pressed()
+        FocusRing { target: press; anchors.margins: 0; targetRadius: root.outer }
     }
 }

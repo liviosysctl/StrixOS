@@ -10,6 +10,9 @@ import Strix
 T.ItemDelegate {
     id: root
 
+    // The arrows of the field choose the row, Tab stays in the field
+    focusPolicy: Qt.NoFocus
+
     /// The result as the search service gives it: kind, title, hits, path, detail, icon, keys, value, enter
     required property var hit
     property bool selected: false

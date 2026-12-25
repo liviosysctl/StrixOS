@@ -84,6 +84,7 @@ DeskWidget {
                     scale: tap.pressed ? 0.92 : 1
                     Behavior on scale { NumberAnimation { duration: Theme.durFast; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                     // An app without a picture of its own: the first letter of its name
+                    // look: plate because it stands for the picture of an app, which is a tile too
                     Rectangle {
                         anchors.fill: parent
                         visible: icon.status !== Image.Ready && icon.status !== Image.Loading

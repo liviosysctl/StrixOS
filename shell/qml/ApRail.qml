@@ -64,8 +64,8 @@ Item {
             tint: ApStyle.theme
             onDismissed: ApStage.removeCard(modelData.id)
             onOpenHeightChanged: rail.wants = Object.assign({}, rail.wants, { [modelData.id]: openHeight })
-            Behavior on y { enabled: one.landed >= 1; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-            Behavior on height { enabled: one.landed >= 1; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+            Behavior on y { enabled: one.landed >= 1; NumberAnimation { duration: ApStyle.ms(260); easing.type: Easing.OutCubic } }
+            Behavior on height { enabled: one.landed >= 1; NumberAnimation { duration: ApStyle.ms(260); easing.type: Easing.OutCubic } }
             // It lands from the right into its cells, once, and its corners light on their
             // crosses: a card that stood already stands
             property real landed: rail.seen[modelData.id] ? 1 : 0
@@ -73,11 +73,11 @@ Item {
                 rail.wants = Object.assign({}, rail.wants, { [modelData.id]: openHeight })
                 if (!rail.seen[modelData.id]) { rail.seen[modelData.id] = true; landed = 1 }
             }
-            Behavior on landed { NumberAnimation { duration: 380; easing.type: Easing.OutCubic } }
+            Behavior on landed { NumberAnimation { duration: ApStyle.ms(380); easing.type: Easing.OutCubic } }
             onLandedChanged: if (landed >= 1 && spot.shown) rail.sheet.land(cell)
             // And it leaves the way it came when the stage clears its cards
             property real away: ApStage.leaving ? 1 : 0
-            Behavior on away { NumberAnimation { duration: 340; easing.type: Easing.InCubic } }
+            Behavior on away { NumberAnimation { duration: ApStyle.ms(340); easing.type: Easing.InCubic } }
             opacity: spot.shown ? Math.min(1, landed * 1.5) * (1 - away) : 0
             visible: opacity > 0.01
             transform: Translate { x: (1 - one.landed + one.away) * ApStyle.px(120) }

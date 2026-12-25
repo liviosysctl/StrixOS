@@ -24,9 +24,10 @@ QuickPanel {
     readonly property bool heard: !!(root.sink && root.sink.audio)
     reading: !root.heard ? "None" : root.muted ? "Muted" : String(Math.round(root.sink.audio.volume * 100))
     unit: root.heard && !root.muted ? "%" : ""
-    caption: root.heard ? "Volume, " + (root.sink.description || root.sink.nickname || root.sink.name) : "No output"
+    caption: root.heard ? "Volume, " + (root.sink.description || root.sink.nickname || root.sink.name) : "Speakers or headphones"
 
     Item {
+        visible: root.heard
         width: parent.width
         height: Theme.control
         Slider {
@@ -34,9 +35,9 @@ QuickPanel {
             width: parent.width - 2 * Theme.space2
             anchors.verticalCenter: parent.verticalCenter
             iconName: root.muted ? "volume-x" : "volume-2"
+            Accessible.name: "Volume"
             from: 0
             to: 1
-            enabled: !!(root.sink && root.sink.audio)
             value: root.sink && root.sink.audio ? root.sink.audio.volume : 0
             onMoved: {
                 root.sink.audio.muted = false
@@ -48,13 +49,13 @@ QuickPanel {
         width: parent.width
         iconName: root.muted ? "volume-2" : "volume-x"
         text: root.muted ? "Unmute" : "Mute"
-        enabled: !!(root.sink && root.sink.audio)
+        visible: root.heard
         onClicked: root.sink.audio.muted = !root.sink.audio.muted
     }
     ListRow {
         width: parent.width
         visible: !!(root.source && root.source.audio)
-        iconName: root.micMuted ? "x" : "check"
+        iconName: "mic"
         text: root.micMuted ? "Turn the microphone on" : "Turn the microphone off"
         detail: root.micMuted ? "Off" : "On"
         onClicked: root.source.audio.muted = !root.source.audio.muted
@@ -69,6 +70,7 @@ QuickPanel {
             width: parent.width - 2 * Theme.space2
             anchors.verticalCenter: parent.verticalCenter
             iconName: "mic"
+            Accessible.name: "Volume of the microphone"
             from: 0
             to: 1
             value: root.source && root.source.audio ? root.source.audio.volume : 0
@@ -84,6 +86,7 @@ QuickPanel {
             required property var modelData
             width: parent.width
             Label {
+                id: called
                 x: Theme.space2
                 width: parent.width - 2 * Theme.space2
                 elide: Text.ElideRight
@@ -98,7 +101,8 @@ QuickPanel {
                     x: Theme.space2
                     width: parent.width - 2 * Theme.space2
                     anchors.verticalCenter: parent.verticalCenter
-                    iconName: app.modelData.audio && app.modelData.audio.muted ? "x" : "music"
+                    iconName: app.modelData.audio && app.modelData.audio.muted ? "volume-x" : "music"
+                    Accessible.name: "Volume of " + called.text
                     from: 0
                     to: 1
                     enabled: !!app.modelData.audio

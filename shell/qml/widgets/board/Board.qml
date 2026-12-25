@@ -96,6 +96,7 @@ FocusScope {
     }
 
     // A press on the bare desktop ends what was typed into a widget and closes the options
+    // look: pointer because it is the bare desktop, and Escape does the same
     TapHandler {
         enabled: root.writing || root.sheetFor !== ""
         onTapped: event => {

@@ -24,7 +24,6 @@ SettingsPage {
         const left = page.duration(page.battery.timeToEmpty)
         return left !== "" ? left + " left" : "On battery"
     }
-    status: page.hasBattery ? Math.round(page.charge * 100) + "%. " + page.told : ["Saver", "Balanced", "Performance"][[PowerProfile.PowerSaver, PowerProfile.Balanced, PowerProfile.Performance].indexOf(PowerProfiles.profile)] + " profile"
 
     function duration(seconds) {
         if (!seconds) return ""
@@ -83,7 +82,7 @@ SettingsPage {
             visible: page.hasBattery
             row: "battery"
             title: "Battery"
-            text: page.told
+            value: page.told
             Charge { width: 64; height: 28; value: page.charge; charging: page.hasBattery && page.battery.state === UPowerDeviceState.Charging }
         }
         SettingsSwitch {
@@ -139,11 +138,7 @@ SettingsPage {
             row: "lid"
             title: "Closing the lid"
             text: "Set by strix.desktop.lid in /etc/nixos/machine.nix"
-            Label {
-                anchors.verticalCenter: parent.verticalCenter
-                color: Theme.textMuted
-                text: ({ suspend: "Suspends", hibernate: "Hibernates", lock: "Locks", ignore: "Does nothing" })[page.lid] || page.lid
-            }
+            value: ({ suspend: "Suspends", hibernate: "Hibernates", lock: "Locks", ignore: "Does nothing" })[page.lid] || page.lid
         }
         SettingsRow {
             row: "sleep-now"

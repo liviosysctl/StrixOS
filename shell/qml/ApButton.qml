@@ -35,7 +35,7 @@ Item {
     implicitHeight: stamp ? ApStyle.px(22) : ApStyle.px(30)
     implicitWidth: row.width + ApStyle.px(4)
     opacity: !enabled ? 0.35 : quiet && !near && !hot ? 0.55 : 1
-    Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+    Behavior on opacity { NumberAnimation { duration: ApStyle.ms(180); easing.type: Easing.OutCubic } }
     transform: Translate { y: tap.pressed ? ApStyle.px(1) : 0 }
 
     Row {
@@ -53,7 +53,7 @@ Item {
             radius: width / 2
             color: root.lamp === "on" ? ApStyle.theme : root.lamp === "now" ? ApStyle.blue : ApStyle.stampOff
             SequentialAnimation on opacity {
-                running: root.lamp === "now" && root.visible
+                running: root.lamp === "now" && root.visible && !ApStyle.calm
                 loops: Animation.Infinite
                 alwaysRunToEnd: true
                 NumberAnimation { to: 0.3; duration: 450 }
@@ -69,7 +69,7 @@ Item {
             color: root.stamp ? (root.hot ? ApStyle.pale : ApStyle.stamp) : root.ink
             elide: Text.ElideNone
             text: root.text
-            Behavior on color { ColorAnimation { duration: 120 } }
+            Behavior on color { ColorAnimation { duration: ApStyle.ms(120) } }
             Rectangle {
                 visible: !root.stamp && (root.hot || root.main)
                 anchors { left: parent.left; right: parent.right; top: parent.baseline; topMargin: ApStyle.px(3) }
