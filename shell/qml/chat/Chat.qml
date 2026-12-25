@@ -2,33 +2,32 @@
 // Wheatley, every core, the turrets, Atlas and P-body each have their own talks here; a project
 // holds the talks, the files and the instructions of one matter.
 //
-// Opened by Super A (ipc: chat toggle). A message of the staff opens its talk (ipc: chat talk ID).
-// The window is made when it is first opened and let go a while after it was closed.
+// Opened by Super A (ipc: chat toggle). A message of the staff opens its talk (ipc: chat message ID).
+// What it knows is in ChatStore, where one is and what one does in ChatApp. The window is made when
+// it is first opened and let go a while after it was closed; what was typed stays.
 import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 import Strix
-import qs
+import ".."
 
 Scope {
     id: root
 
     property bool open: false
     property bool used: false
-    /// What the window shows: "talk", "project" or "new"
-    property string view: "talk"
-    /// The file that is open beside the talk, or null
-    property var file: null
-    /// Everything it knows. The drafts read it from ChatSample
-    readonly property ChatSample store: ChatSample {}
 
     function start() {
         root.used = true
+        // Open already, but maybe on another workspace: one goes there
         if (root.open) Hyprland.dispatch("hl.dsp.focus({ window = \"title:^Chat$\" })")
         root.open = true
+        chat.arrive()
     }
     onOpenChanged: Sounds.play(root.open ? "open" : "close")
+
+    ChatApp { id: chat; shown: root.open; onClosing: root.open = false }
 
     IpcHandler {
         target: "chat"
@@ -36,8 +35,12 @@ Scope {
         function open(): void { root.start() }
         function close(): void { root.open = false }
         function isOpen(): bool { return root.open }
-        /// One of the drafts, by its name (ChatSample)
-        function draft(name: string): void { root.store.play(name); root.view = root.store.view; root.file = root.store.file; root.start() }
+        /// Opens a talk by its id
+        function talk(id: string): void { root.start(); chat.open(id) }
+        /// Opens the talk about a message of the staff, or begins it
+        function message(id: string): void { root.start(); chat.about(id) }
+        /// A new talk with one of the staff
+        function staff(id: string): void { root.start(); chat.begin([id]) }
     }
 
     Timer { interval: 300000; running: root.used && !root.open; onTriggered: root.used = false }
@@ -54,11 +57,12 @@ Scope {
             }
             implicitWidth: Math.round(Math.min(1280, (on ? on.width : 1600) * 0.92))
             implicitHeight: Math.round(Math.min(860, (on ? on.height : 1000) * 0.88))
-            minimumSize: Qt.size(720, 480)
+            minimumSize: Qt.size(560, 480)
+            // Smoked glass: the compositor blurs what lies behind the window
             color: Theme.smoke(Theme.background)
             onVisibleChanged: if (!visible) root.open = false
 
-            ChatWindow { anchors.fill: parent; app: root }
+            ChatWindow { anchors.fill: parent; app: chat }
         }
     }
 }

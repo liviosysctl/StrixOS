@@ -1,32 +1,39 @@
-// The left side: the search over every talk, the staff by their faces, the projects, the talks.
-// A face shows the talks with that one; the talks that are pinned stand first.
+// The left side: the search over every talk, the staff by their faces, the projects, the talks. A face
+// begins a talk with that one, or opens the one in which it waits; the plus after them begins a talk
+// with several. The arrows walk through all of it.
 import QtQuick
 import Strix
-import qs
+import ".."
+import "ChatLists.js" as Lists
 
 Surface {
     id: root
 
     required property var app
-    readonly property var store: app.store
+    readonly property var store: root.app.store
+    readonly property bool searching: find.text.trim() !== ""
+    /// The talks out of the archive, once they were asked for
+    property var old: null
+    property var hits: null
     elevation: "none"
     inset: Theme.space2
 
-    component Head: Label {
-        x: Theme.space2
-        textStyle: "caption"
-        color: Theme.textFaint
-        height: 28
-        verticalAlignment: Text.AlignBottom
-        bottomPadding: Theme.space1
+    function search() { find.field.forceActiveFocus(); find.field.selectAll() }
+    /// True when there was a search to leave
+    function leave() { if (find.text === "" && !find.field.activeFocus) return false; find.text = ""; return true }
+    function look() {
+        const q = find.text.trim()
+        if (q === "") { root.hits = null; return }
+        root.store.link.ask("talks", { q: q }, r => { if (find.text.trim() === q) root.hits = r || [] }, why => { root.hits = []; root.store.complain(why) })
     }
-    component Line: ListRow {
-        id: line
-        property string who: ""
-        width: parent ? parent.width : 0
-        leftPadding: line.who !== "" ? 32 : Theme.space2
-        StaffMark { visible: line.who !== ""; who: line.who || "glados"; size: Theme.icon; x: Theme.space2; anchors.verticalCenter: parent.verticalCenter }
+    function away(talk) {
+        root.store.leave(talk.id)
+        undo.offer("Deleted " + undo.title(talk.title || "New chat"), () => root.store.keep(talk.id), () => root.store.drop(talk.id))
     }
+    function archived() { root.store.link.ask("talks", { archived: true }, r => root.old = Lists.ordered(r || []), root.store.complain) }
+    Connections { target: root.store; function onTalksChanged() { if (root.old) root.archived(); if (root.searching) pause.restart() } }
+
+    component Head: Label { x: Theme.space2; textStyle: "caption"; color: Theme.textFaint; height: 30; verticalAlignment: Text.AlignBottom; bottomPadding: Theme.space1 }
 
     Item {
         id: top
@@ -34,68 +41,109 @@ Surface {
         y: root.inset
         width: parent.width - 2 * x
         height: Theme.control
-        SearchField { id: find; width: parent.width - fresh.width - Theme.space1; placeholderText: "Search all chats" }
-        IconButton { id: fresh; anchors.right: parent.right; iconName: "pencil"; Accessible.name: "New chat"; ToolTip { text: "New chat, Ctrl N"; visible: fresh.hovered } }
+        SearchField {
+            id: find
+            width: parent.width - fresh.width - Theme.space1
+            placeholderText: "Search all chats"
+            field.Accessible.name: "Search all chats"
+            onTextChanged: if (text.trim() === "") root.hits = null; else pause.restart()
+            onAccepted: if (found.count > 0) found.itemAtIndex(0).click()
+            Keys.onDownPressed: if (root.searching) { if (found.count > 0) found.itemAtIndex(0).forceActiveFocus(Qt.TabFocusReason) } else list.headerItem.enter()
+        }
+        Timer { id: pause; interval: 180; onTriggered: root.look() }
+        ChatAct { id: fresh; anchors.right: parent.right; iconName: "pencil"; says: "New chat"; keys: "Ctrl N"; onClicked: root.app.fresh() }
     }
 
-    Flickable {
-        anchors { left: parent.left; right: parent.right; top: top.bottom; bottom: parent.bottom; margins: root.inset }
-        contentHeight: all.implicitHeight
+    // ------------------------------------------------------------------ what was searched for
+    ListView {
+        id: found
+        visible: root.searching
+        anchors { left: parent.left; right: parent.right; top: top.bottom; bottom: undo.top; margins: root.inset }
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-
-        Column {
-            id: all
-            width: parent.width
-
-            Grid {
-                topPadding: Theme.space1
-                columns: 4
-                rowSpacing: Theme.space1
-                columnSpacing: (all.width - 4 * 56) / 3
-                Repeater {
-                    model: root.store.staff
-                    ChatFace { required property var modelData; one: modelData; chosen: root.app.view !== "project" && root.store.who.indexOf(modelData.id) >= 0 }
-                }
-                // The twelfth place: several of them in one chat
-                T12 {}
-            }
-
-            Head { text: "Projects" }
-            Repeater {
-                model: root.store.projects
-                Line { required property var modelData; text: modelData.name; iconName: "folder"; selected: root.app.view === "project" && modelData.id === root.store.project.id }
-            }
-
-            Head { text: "Chats" }
-            Repeater {
-                model: root.store.talks
-                Line {
-                    required property var modelData
-                    who: modelData.who
-                    text: modelData.title
-                    detail: modelData.when
-                    selected: root.app.view === "talk" && modelData.id === root.store.talk
-                }
-            }
+        keyNavigationEnabled: false
+        model: root.hits || []
+        delegate: ChatRow {
+            required property var modelData
+            width: ListView.view.width
+            talk: modelData
+            selected: root.app.isOpen(modelData.id)
+            onClicked: root.app.open(modelData.id)
+            onMenued: (x, y) => root.app.menuOf(modelData, this, x, y)
         }
+        Label { visible: root.hits !== null && found.count === 0; width: parent.width; topPadding: Theme.space3; leftPadding: Theme.space2; wrapMode: Text.WordWrap; color: Theme.textMuted; text: "Nothing was said about that." }
     }
 
-    component T12: Item {
-        width: 56
-        height: 62
-        HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
-        Rectangle {
-            id: ring
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: 2
-            width: 38
-            height: 38
-            radius: Theme.radiusSm
-            color: over.hovered ? Theme.surfaceRaised : "transparent"
-            border { width: Theme.lineHair; color: Theme.borderStrong }
-            Icon { anchors.centerIn: parent; name: "plus"; hovered: over.hovered }
+    // ------------------------------------------------------------------ everything else
+    ListModel { id: rows }
+    readonly property var shown: root.store.shownTalks
+    onShownChanged: Lists.sync(rows, root.shown.map(t => t.id))
+    Component.onCompleted: Lists.sync(rows, root.shown.map(t => t.id))
+
+    ListView {
+        id: list
+        visible: !root.searching
+        anchors { left: parent.left; right: parent.right; top: top.bottom; bottom: undo.top; margins: root.inset }
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        keyNavigationEnabled: false
+        model: rows
+        delegate: ChatRow {
+            required property string key
+            width: ListView.view.width
+            talk: root.shown.find(t => t.id === key) || ({ id: key, who: [], title: "" })
+            selected: root.app.isOpen(key)
+            onClicked: root.app.open(key)
+            onMenued: (x, y) => root.app.menuOf(talk, this, x, y)
         }
-        Label { anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom } textStyle: "micro"; color: Theme.textMuted; text: "Several" }
+        header: Column {
+            id: head
+            width: ListView.view.width
+            topPadding: Theme.space1
+            function enter() { faces.take(0) }
+            ChatFaces {
+                id: faces
+                width: parent.width
+                staff: root.store.staff
+                chosen: root.app.view === "project" ? [] : root.app.session ? root.app.session.who : []
+                onChose: id => root.app.face(id)
+                onPast: root.step(1)
+                ChatSeveral { visible: root.store.staff.length > 0; on: root.app.choosing; onClicked: root.app.several() }
+            }
+            Item {
+                width: parent.width
+                height: 34
+                Head { anchors.bottom: parent.bottom; text: "Projects" }
+                ChatAct { anchors { right: parent.right; bottom: parent.bottom } width: 26; height: 26; iconName: "plus"; says: "New project"; onClicked: root.app.newProject() }
+            }
+            Repeater {
+                model: root.store.projects.filter(p => !p.done)
+                ListRow { required property var modelData; width: head.width; text: modelData.name; iconName: "folder"; selected: root.app.view === "project" && modelData.id === root.app.project; onClicked: root.app.openProject(modelData.id) }
+            }
+            Head { visible: rows.count > 0; text: "Chats" }
+        }
+        footer: Column {
+            width: ListView.view.width
+            topPadding: Theme.space2
+            ListRow { width: parent.width; iconName: root.old ? "chevron-down" : "chevron-right"; text: "Archive"; onClicked: if (root.old) root.old = null; else root.archived() }
+            Repeater {
+                model: root.old || []
+                ChatRow { required property var modelData; width: parent.width; talk: modelData; selected: root.app.isOpen(modelData.id); onClicked: root.app.open(modelData.id); onMenued: (x, y) => root.app.menuOf(modelData, this, x, y) }
+            }
+            Label { visible: root.old !== null && root.old.length === 0; leftPadding: Theme.space2; height: Theme.control; color: Theme.textMuted; text: "Nothing is archived." }
+        }
     }
+    FadeEdge { flick: list }
+
+    UndoLine { id: undo; anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: root.inset; rightMargin: root.inset; bottomMargin: shown ? root.inset : 0 } active: root.app.shown }
+
+    // ------------------------------------------------------------------ the keys
+    /// To the row before or after the one with the focus
+    function step(way) {
+        const from = root.Window.activeFocusItem
+        const next = from ? from.nextItemInFocusChain(way > 0) : null
+        for (let p = next; p; p = p.parent) if (p === root) { next.forceActiveFocus(way > 0 ? Qt.TabFocusReason : Qt.BacktabFocusReason); list.bring(next); return }
+    }
+    Keys.onUpPressed: root.step(-1)
+    Keys.onDownPressed: root.step(1)
 }

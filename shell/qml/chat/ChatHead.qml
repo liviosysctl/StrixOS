@@ -1,40 +1,95 @@
-// Over a talk: with whom, what it is about, what the one has cost today, and the ways to his memory
-// and to the files of the talk.
+// Over a talk: with whom, what it is about, what the one has cost today, and the ways to what it
+// remembers and to the files of the talk. Where there is little room the cost goes first, then the
+// title.
 import QtQuick
 import Strix
-import qs
+import ".."
+import "ChatLists.js" as Lists
 
 Item {
     id: root
 
     required property var app
-    readonly property var store: app.store
-    readonly property bool several: store.who.length > 1
+    required property var session
+    readonly property bool several: root.session.several
+    readonly property string first: root.session.who[0] || "glados"
+    readonly property var one: root.app.store.one(root.first)
+    property bool renaming: false
     height: 56
+
+    function rename() { root.renaming = true; name.text = root.session.title; name.field.forceActiveFocus(); name.field.selectAll() }
+    function renamed(keep) {
+        const title = name.text.trim()
+        root.renaming = false
+        if (keep && title !== "" && title !== root.session.title) root.app.store.change(root.session.talk, { title: title })
+        root.app.toField()
+    }
 
     Row {
         id: who
         anchors.verticalCenter: parent.verticalCenter
         spacing: Theme.space2
+        ChatAct { visible: root.app.narrow; anchors.verticalCenter: parent.verticalCenter; iconName: "message-square"; says: "Chats"; keys: "Ctrl F"; onClicked: root.app.aired = true }
         Row {
             anchors.verticalCenter: parent.verticalCenter
             spacing: -Theme.space1
-            Repeater { model: root.store.who; StaffMark { required property string modelData; who: modelData; size: 26 } }
+            Repeater { model: root.session.who.slice(0, 5); StaffMark { required property string modelData; who: modelData; size: 26 } }
         }
-        Label { id: name; anchors.verticalCenter: parent.verticalCenter; textStyle: "subtitle"; text: root.several ? root.store.title : Staff.name(root.store.who[0]) }
+        Label {
+            id: called
+            visible: !(root.renaming && root.several)
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(implicitWidth, root.width - acts.width - x - Theme.space3)
+            elide: Text.ElideRight
+            textStyle: "subtitle"
+            text: root.several ? root.session.title || Lists.listed(root.session.who.map(w => Staff.name(w))) : Staff.name(root.first)
+        }
     }
-    Label {
-        anchors { left: who.right; leftMargin: Theme.space3; right: acts.left; rightMargin: Theme.space3; verticalCenter: parent.verticalCenter; verticalCenterOffset: 2 }
-        elide: Text.ElideRight
-        color: Theme.textMuted
-        text: root.several ? root.store.who.map(w => Staff.name(w)).join(", ") : root.store.title
+    /// What is left between the name and the symbols
+    readonly property real room: acts.x - who.x - who.width - 2 * Theme.space3
+    Row {
+        id: about
+        visible: !root.renaming && root.room > 72
+        anchors { left: who.right; leftMargin: Theme.space3; verticalCenter: parent.verticalCenter; verticalCenterOffset: 2 }
+        spacing: Theme.space3
+        Row {
+            id: secret
+            visible: root.session.secret
+            spacing: Theme.space1
+            Icon { anchors.verticalCenter: parent.verticalCenter; size: 14; name: "lock"; color: Theme.text }
+            Label { text: "Private"; textStyle: "label" }
+        }
+        Label {
+            width: Math.min(implicitWidth, root.room - (secret.visible ? secret.width + Theme.space3 : 0))
+            elide: Text.ElideRight
+            color: Theme.textMuted
+            text: root.several ? (root.session.title === "" ? "" : root.session.who.map(w => Staff.name(w)).join(", ")) : root.session.title
+            HoverHandler { id: over }
+            TapHandler { onDoubleTapped: root.rename() }
+        }
+    }
+    TextField {
+        id: name
+        visible: root.renaming
+        anchors { left: root.several ? parent.left : who.right; leftMargin: Theme.space3; right: acts.left; rightMargin: Theme.space3; verticalCenter: parent.verticalCenter }
+        field.Accessible.name: "Title of the chat"
+        onAccepted: root.renamed(true)
+        Keys.onEscapePressed: root.renamed(false)
     }
     Row {
         id: acts
         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-        Label { anchors.verticalCenter: parent.verticalCenter; rightPadding: Theme.space2; color: Theme.textMuted; text: root.store.cost + " today" }
-        IconButton { id: memory; iconName: "book-open"; Accessible.name: "What he remembers"; ToolTip { text: "What " + name.text + " remembers"; visible: memory.hovered } }
-        IconButton { id: files; iconName: "folder"; Accessible.name: "Files of this chat"; ToolTip { text: "Files of this chat"; visible: files.hovered } }
-        IconButton { id: more; iconName: "sliders-horizontal"; Accessible.name: "This chat"; ToolTip { text: "Rename, pin, archive, export"; visible: more.hovered } }
+        Button {
+            visible: !root.several && root.width > 520 && root.one.cost > 0
+            variant: "quiet"
+            leftPadding: Theme.space2
+            rightPadding: Theme.space2
+            text: Lists.francs(root.one.cost) + " today"
+            onClicked: root.app.toggle({ kind: "one", who: root.first, part: 2 })
+        }
+        ChatAct { iconName: "book-open"; says: root.several ? "What they remember" : "What " + called.text + " remembers"; keys: "Ctrl I"; checked: root.app.besideKind === "one"; onClicked: root.app.toggle({ kind: "one", who: root.first, part: 0 }) }
+        ChatAct { visible: root.app.works(root.session) !== null; iconName: "monitor"; says: "Watch the screen"; checked: root.app.besideKind === "screen"; onClicked: root.app.toggle({ kind: "screen" }) }
+        ChatAct { iconName: "folder"; says: "Files of this chat"; keys: "Ctrl L"; enabled: root.session.talk !== ""; checked: root.app.besideKind === "files"; onClicked: root.app.toggle({ kind: "files" }) }
+        ChatAct { id: more; iconName: "sliders-horizontal"; says: "Rename, pin, archive, export"; enabled: root.session.talk !== ""; onClicked: root.app.menu(root.session.talk, more, 0, more.height) }
     }
 }

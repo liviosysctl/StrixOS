@@ -1,48 +1,164 @@
-// A talk: its head, the turns, and the field below them. What is read has a column of its own; the
-// margin beside it holds the remarks. With a file open there is no margin: the remarks then stand
-// in the field alone.
+// A talk: its head, the messages, and the field below them. What is read has a column of its own; the
+// margin beside it holds the remarks. Where there is no room for a margin they stand in the field.
 import QtQuick
+import Quickshell
 import Strix
+import ".."
 
-Item {
+FocusScope {
     id: root
 
     required property var app
-    readonly property var store: app.store
-    readonly property bool wide: width > 860
-    readonly property real air: wide ? Theme.space7 : Theme.space5
-    readonly property real column: wide ? Math.min(640, width - 2 * air - 250) : Math.min(640, width - 2 * air)
+    /// ChatSession
+    required property var session
+    /// It stands beside another talk: a question on the side
+    property bool beside: false
+    readonly property bool wide: !root.beside && width > 860
+    readonly property real note: 250
+    readonly property real column: root.wide ? 640 : Math.min(640, width - 2 * root.air)
+    readonly property real air: root.wide ? Math.max(Theme.space7, (width - root.column - Theme.space5 - root.note) / 2) : Math.max(Theme.space5, (width - 640) / 2)
+    /// The remark that has just been made and is written next
+    property int writing: -1
+    /// { number, kind }: an answer that is being made into something
+    property var making: null
 
-    ChatHead { id: head; app: root.app; x: root.air; width: parent.width - 2 * x + (root.wide ? Theme.space4 : 0) }
+    function toField() { field.take() }
+    // Letters typed while something else has the focus are meant for the field
+    Keys.onPressed: event => {
+        if (event.matches(StandardKey.Copy)) root.copy()
+        else if (field.typing || event.text === "" || event.text < " " || event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) return
+        else field.type(event.text)
+        event.accepted = true
+    }
+    function make(message, kind) { root.making = { number: message.number, kind: kind } }
+    function takeBack(message) { const text = message.text; root.session.drop(message); if (root.session.typed === "") root.session.typed = text; root.toField() }
+    onSessionChanged: { root.making = null; mark.of = null; roll.held = -1; roll.toEnd(); Qt.callLater(root.toField) }
+    Component.onCompleted: Qt.callLater(root.toField)
 
-    Flickable {
-        id: flick
-        anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: field.top; bottomMargin: Theme.space3 }
-        contentHeight: turns.implicitHeight + Theme.space5
-        onContentHeightChanged: contentY = Math.max(0, contentHeight - height)
-        onHeightChanged: contentY = Math.max(0, contentHeight - height)
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
-        Column {
-            id: turns
-            x: root.air
-            width: flick.width - x - Theme.space4
-            topPadding: Theme.space3
-            spacing: Theme.space5
-            Repeater {
-                model: root.store.turns
-                ChatTurn { required property var modelData; width: turns.width; turn: modelData; app: root.app; column: root.column; margin: root.wide; several: root.store.who.length > 1 }
-            }
+    // ------------------------------------------------------------------ marking
+    function picking(text, row) {
+        if (mark.of && mark.of !== text) mark.of.picker.clear()
+        mark.of = null
+        roll.held = row
+    }
+    function picked(text, message, row) {
+        if (!text.picker.some) { mark.of = null; roll.held = -1; return }
+        mark.of = text
+        mark.message = message
+        roll.held = row
+        mark.place()
+    }
+    /// The passage that is marked gets a remark, and one writes it
+    function remark() {
+        const passage = mark.of ? mark.of.passage() : null
+        if (!passage) return false
+        root.writing = root.session.mark({ message: mark.message.number, quote: passage.quote, nth: passage.nth })
+        root.unpick()
+        return true
+    }
+    function unpick() {
+        if (!mark.of) return false
+        const text = mark.of
+        mark.of = null
+        roll.held = -1
+        text.picker.clear()
+        return true
+    }
+    function copy() {
+        if (!mark.of) return
+        Quickshell.execDetached(["wl-copy", "--", mark.of.picker.text(true)])
+        Sounds.play("copy")
+    }
+    /// Into the text with the keys, from the last answer upwards
+    function read() { root.beyond(root.session.turns.count, -1) }
+    function beyond(row, way) {
+        for (let i = row + way; i >= 0 && i < root.session.turns.count; i += way) {
+            if (root.session.turns.get(i).message.mine) continue
+            roll.reveal(i)
+            const turn = roll.made(i)
+            if (turn && turn.text) { turn.text.enter(way); return }
+        }
+        if (way > 0) root.toField()
+    }
+    /// The last thing Livio said is changed
+    function changeLast() {
+        for (let i = root.session.turns.count - 1; i >= 0; i--) {
+            const m = root.session.turns.get(i).message
+            if (!m.mine || m.number === 0) continue
+            roll.reveal(i)
+            const turn = roll.made(i)
+            if (turn) turn.change()
+            return
         }
     }
+    function again() { for (let i = root.session.turns.count - 1; i >= 0; i--) { const m = root.session.turns.get(i).message; if (!m.mine) { root.session.again(m.number, ""); return } } }
+    function turn(pages) { roll.turn(pages) }
+    function toEnd() { roll.toEnd() }
+    function toStart() { roll.toStart() }
+    function rename() { head.rename() }
 
+    // ------------------------------------------------------------------ what is seen
+    ChatHead { id: head; visible: !root.beside; app: root.app; session: root.session; x: root.air; width: parent.width - x - (root.wide ? Math.max(Theme.space5, root.air - Theme.space5) : root.air) }
+    ChatRoll {
+        id: roll
+        pane: root
+        anchors { left: parent.left; right: parent.right; top: head.visible ? head.bottom : parent.top; bottom: field.top; bottomMargin: Theme.space3 }
+        edge: root.air
+        column: root.column
+        margin: root.wide
+        visible: root.session.loaded
+    }
+    ChatWait { anchors.fill: roll; visible: !root.session.loaded; trouble: root.session.trouble; text: "The chat is being read"; onAgain: root.session.load() }
+
+    // Beside the marked words: what can be done with them
+    Rectangle {
+        id: mark
+        property Item of: null
+        property var message: null
+        property point at: Qt.point(0, 0)
+        function place() { if (mark.of) mark.at = mark.of.mapToItem(root, mark.of.end()) }
+        visible: mark.of !== null && mark.of.picker.some && mark.at.y > roll.y && mark.at.y < roll.y + roll.height
+        x: Math.max(root.air, Math.min(root.width - width - Theme.space4, mark.at.x - Theme.space3))
+        y: mark.at.y + Theme.space1
+        width: go.width + 2
+        height: Theme.control + 2
+        radius: Theme.radiusMd + 1
+        color: Theme.surfaceRaised
+        border { width: Theme.lineHair; color: Theme.borderStrong }
+        Button { id: go; x: 1; y: 1; variant: "quiet"; focusPolicy: Qt.NoFocus; iconName: "message-square"; text: "Remark"; onClicked: root.remark(); Hint { of: go; text: "Say something about it"; keys: "Ctrl M" } }
+        Connections { target: roll.flick; function onContentYChanged() { mark.place() } }
+    }
+
+    // The way back to the end, when one has gone up
+    Rectangle {
+        anchors { bottom: roll.bottom; bottomMargin: Theme.space1 }
+        x: root.air + (root.column - width) / 2
+        width: Theme.control
+        height: width
+        radius: Theme.radiusMd
+        visible: roll.visible && !roll.following && !roll.atEnd
+        color: Theme.surfaceRaised
+        border { width: Theme.lineHair; color: Theme.borderStrong }
+        ChatAct { anchors.fill: parent; iconName: "arrow-down"; says: "To the end"; keys: "Ctrl End"; onClicked: { roll.toEnd(); root.toField() } }
+    }
+
+    readonly property string names: root.session.who.map(w => Staff.name(w)).join(", ")
     ChatField {
         id: field
+        focus: true
         x: root.air
         width: root.column
         anchors { bottom: parent.bottom; bottomMargin: Theme.space4 }
+        most: root.height * 0.36
         app: root.app
-        remarks: root.store.remarks
+        session: root.session
+        hint: root.session.several ? "Write to all " + ["", "", "both", "three", "four", "five"][Math.min(5, root.session.who.length)].replace("both", "two") + ", or to one with @"
+            : root.session.busy ? "Write in between, it is read after this step" : root.session.origin ? "Ask on the side" : "Write to " + root.names
         listed: !root.wide
+        writing: root.writing
+        onRemarked: root.writing = -1
+        onSaid: roll.toEnd()
+        onLast: root.changeLast()
+        onCopied: root.copy()
     }
 }
