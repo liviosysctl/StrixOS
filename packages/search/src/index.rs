@@ -1,17 +1,24 @@
-//! Every entry in memory, and the ranking.
+//! Every entry in memory, what fits a text, and the ranking.
+//!
+//! What fits: every word typed has to be there with its letters together (`fits`): at the
+//! beginning of words of the title ("nl" for "Night light"), at the beginning of one with some
+//! letters left out ("setings"), or three and more anywhere in one ("shot" in "Screenshot").
+//! Letters that only stand somewhere in the right order are no hit. What ends the session or the
+//! machine is stricter: there every word typed has to begin one of its own words. When nothing fits,
+//! two letters may have changed places ("udpate"), and the text is tried with each pair swapped.
 //!
 //! Ranking: the fuzzy score of the title (nucleo-matcher, the matcher of the Helix editor), an
 //! exact title counts extra, and so does one that begins with the text; an entry found only by its
 //! place or extra words counts half. What an app offers inside itself ("Store" in Steam) gets
 //! neither extra: that is no name of its own, and what has it as its name goes first. Then usage.
 //! Ties go to the kind order (action, app, setting, command, menu), then the shorter title.
-//! Results far below the best one are dropped, and so are titles that only have the letters somewhere
-//! ("st" in "Go to sleep by itself") once another title has a word that begins with them.
+//! Results far below the best one are dropped, and so are titles that only have the first letters
+//! ("st" for "Sounds of the desktop") once another title has a word that begins with the text.
 
 use std::collections::{HashMap, HashSet};
 
-use nucleo_matcher::pattern::{CaseMatching, Normalization, Pattern};
-use nucleo_matcher::{Config as MatcherConfig, Matcher, Utf32Str};
+use nucleo_matcher::pattern::{AtomKind, CaseMatching, Normalization, Pattern};
+use nucleo_matcher::{Config as MatcherConfig, Matcher, Utf32Str, chars};
 use serde::Serialize;
 
 use crate::config::Config;
@@ -21,6 +28,8 @@ use crate::usage::Usage;
 
 pub struct Index {
     pub entries: Vec<Entry>,
+    /// Of each entry, in the same order
+    words: Vec<Words>,
     by_id: HashMap<String, usize>,
     /// Problems found while reading the sources. The index works without the broken parts.
     pub warnings: Vec<String>,
@@ -47,6 +56,114 @@ pub struct Hit<'a> {
 const EXACT: f64 = 50.0;
 /// Results under this share of the best score are dropped.
 const KEEP: f64 = 0.5;
+
+/// The words of a text in small letters without accents: "Wi-Fi" is "wi" and "fi"
+fn words(text: &str) -> Vec<String> {
+    let mut words = vec![String::new()];
+    let mut before = ' ';
+    for c in text.chars() {
+        let hump = before.is_lowercase() && c.is_uppercase();
+        before = c;
+        if hump || !c.is_alphanumeric() {
+            words.push(String::new());
+        }
+        if c.is_alphanumeric()
+            && let Some(word) = words.last_mut()
+        {
+            word.push(chars::normalize(chars::to_lower_case(c)));
+        }
+    }
+    words.retain(|word| !word.is_empty());
+    words
+}
+
+/// How many letters of `word` are left out between those of `piece`, which begins like it
+fn left_out(word: &str, piece: &[char]) -> Option<usize> {
+    let mut letters = word.chars();
+    let mut out = 0;
+    for (i, c) in piece.iter().enumerate() {
+        let gap = letters.position(|letter| letter == *c)?;
+        if i == 0 && gap > 0 {
+            return None;
+        }
+        out += gap;
+    }
+    Some(out)
+}
+
+/// Whether `typed` can be cut into pieces of `least` letters or more that begin one word after the
+/// other, with no more than `spare` letters left out
+fn cut(typed: &[char], words: &[String], spare: usize, least: usize) -> bool {
+    typed.is_empty()
+        || words.iter().enumerate().any(|(i, word)| {
+            (least..=typed.len()).any(|n| {
+                left_out(word, &typed[..n]).is_some_and(|out| {
+                    out <= spare && cut(&typed[n..], &words[i + 1..], spare - out, least)
+                })
+            })
+        })
+}
+
+/// Whether the letters of one typed word stand together in a text (see the top of this file). When
+/// they come from several words of it, each has to give `least` or more.
+fn fits(typed: &str, text: &[String], least: usize) -> bool {
+    let letters: Vec<char> = typed.chars().collect();
+    let spare = letters.len() / 2;
+    !letters.is_empty()
+        && (letters.len() >= 3 && text.iter().any(|word| word.contains(typed))
+            || text
+                .iter()
+                .any(|word| left_out(word, &letters).is_some_and(|out| out <= spare))
+            || cut(&letters, text, spare, least))
+}
+
+/// The words an entry is found by
+struct Words {
+    /// Those of its title, the extra ones, those of its place
+    all: Vec<String>,
+    /// How many of them are of the title
+    title: usize,
+    /// How many are its own, without its place
+    own: usize,
+}
+
+impl Words {
+    fn of(e: &Entry) -> Words {
+        let mut all = words(&e.title);
+        let title = all.len();
+        all.extend(words(&e.words));
+        let own = all.len();
+        all.extend(words(&e.path.join(" ")));
+        Words { all, title, own }
+    }
+
+    /// Whether every word typed begins one of its own
+    fn begun(&self, typed: &[String]) -> bool {
+        let own = &self.all[..self.own];
+        typed
+            .iter()
+            .all(|t| !t.is_empty() && own.iter().any(|w| w.starts_with(t)))
+    }
+}
+
+/// The text with two neighbouring letters of a word swapped, once for every pair: "udpate" was
+/// meant to be one of these. Words of three letters and less are left alone.
+fn swapped(text: &str) -> Vec<String> {
+    let letters: Vec<char> = text.chars().collect();
+    let mut out = Vec::new();
+    let mut from = 0;
+    for word in letters.split(|c| c.is_whitespace()) {
+        if word.len() > 3 {
+            for i in from..from + word.len() - 1 {
+                let mut meant = letters.clone();
+                meant.swap(i, i + 1);
+                out.push(meant.into_iter().collect());
+            }
+        }
+        from += word.len() + 1;
+    }
+    out
+}
 
 /// Whether every word typed begins a word of the title, or stands in it as three letters or more
 fn plainly(title: &str, text: &str) -> bool {
@@ -164,6 +281,7 @@ impl Index {
             .map(|(i, e)| (e.id.clone(), i))
             .collect();
         Index {
+            words: list.iter().map(Words::of).collect(),
             entries: list,
             by_id,
             warnings,
@@ -221,31 +339,60 @@ impl Index {
                 })
                 .collect();
         }
+        let mut hits = self.find(text, q, usage, at, false);
+        if hits.is_empty() {
+            let meant = swapped(text);
+            let meant = meant.iter().map(|text| self.find(text, q, usage, at, true));
+            let best = |hits: &Vec<Hit>| hits.first().map_or(0.0, |h| h.score);
+            hits = meant
+                .max_by(|a, b| best(a).total_cmp(&best(b)))
+                .unwrap_or_default();
+        }
+        hits.truncate(limit);
+        hits
+    }
+
+    /// What fits a text, best first. `guessed`: it is not what was typed, so it has to stand in the
+    /// words as it is, and nothing that ends the session or the machine is offered for it.
+    fn find(&self, text: &str, q: &Query, usage: &Usage, at: u64, guessed: bool) -> Vec<Hit<'_>> {
         let mut matcher = Matcher::new(MatcherConfig::DEFAULT);
-        let pattern = Pattern::parse(text, CaseMatching::Ignore, Normalization::Smart);
+        let pattern = Pattern::new(
+            text,
+            CaseMatching::Ignore,
+            Normalization::Smart,
+            AtomKind::Fuzzy,
+        );
         let lower = text.to_lowercase();
+        let typed: Vec<String> = text.split_whitespace().map(|t| words(t).concat()).collect();
+        let fits = |text: &[String], least| {
+            typed.iter().all(|typed| match guessed {
+                true => !typed.is_empty() && text.iter().any(|word| word.contains(typed)),
+                false => fits(typed, text, least),
+            })
+        };
         let mut buf = Vec::new();
         let mut indices = Vec::new();
         let mut hits: Vec<Hit> = Vec::new();
-        for e in self.entries.iter().filter(|e| Index::in_scope(e, q)) {
+        for (e, words) in self.entries.iter().zip(&self.words) {
+            if !Index::in_scope(e, q) || e.ends && (guessed || !words.begun(&typed)) {
+                continue;
+            }
             indices.clear();
             let named = !self.inside_app(e);
             matcher.config.prefer_prefix = named;
-            let score = if let Some(s) = pattern.indices(
+            let title = pattern.indices(
                 Utf32Str::new(&e.title, &mut buf),
                 &mut matcher,
                 &mut indices,
-            ) {
-                f64::from(s)
-                    + if named && e.title.to_lowercase() == lower {
-                        EXACT
-                    } else {
-                        0.0
-                    }
+            );
+            let score = if let Some(s) = title.filter(|_| fits(&words.all[..words.title], 1)) {
+                let exact = named && e.title.to_lowercase() == lower;
+                f64::from(s) + if exact { EXACT } else { 0.0 }
             } else {
                 indices.clear();
                 let hay = format!("{} {} {}", e.title, e.path.join(" "), e.words);
-                match pattern.score(Utf32Str::new(&hay, &mut buf), &mut matcher) {
+                let score = pattern.score(Utf32Str::new(&hay, &mut buf), &mut matcher);
+                match score.filter(|_| fits(&words.all, 3)) {
                     Some(s) => f64::from(s) * 0.5,
                     None => continue,
                 }
@@ -281,7 +428,6 @@ impl Index {
             // One without letters in its title was found by its words or its place
             hits.retain(|h| h.hits.is_empty() || plainly(&h.entry.title, &lower));
         }
-        hits.truncate(limit);
         hits
     }
 
