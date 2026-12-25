@@ -35,6 +35,8 @@ SettingsPage {
         target: page.settings
         function onRanAsRoot() { read.running = true }
     }
+    // Another version runs, or a new one is there
+    Connections { target: Updater; enabled: page.active; function onStandingChanged() { read.running = true } }
 
     Process {
         id: read
@@ -133,7 +135,7 @@ SettingsPage {
                                 title: "Go back to generation " + to + "?",
                                 text: "The system of " + page.when(version.modelData.date) + " runs again at once. Your files stay as they are.",
                                 accept: "Use generation " + to
-                            }, () => page.asRoot("sudo strix-generations switch " + to, "Going back to generation " + to))
+                            }, () => Updater.go(to))
                         }
                     }
                     Label { visible: version.modelData.current; anchors.centerIn: parent; textStyle: "caption"; color: Theme.textMuted; text: "Running" }

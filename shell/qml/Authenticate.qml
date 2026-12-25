@@ -35,6 +35,17 @@ Scope {
         }
     }
 
+    /// What an app asks for, in words: systemd names only the unit it is to start
+    function asked(message) {
+        const unit = /'strix-([a-z-]+)(?:@([^']*))?\.service'/.exec(message)
+        if (!unit) return message
+        const of = (unit[2] || "").replace(/\\x([0-9a-f]{2})/g, (all, code) => String.fromCharCode(parseInt(code, 16)))
+        return unit[1] === "update" ? "To update Strix"
+            : unit[1] === "generation" ? "To go to version " + of
+            : unit[1] === "store-install" ? "To install " + of
+            : unit[1] === "store-remove" ? "To remove " + of : message
+    }
+
     function allow() {
         if (!root.flow || !root.flow.isResponseRequired) return
         root.error = ""
@@ -116,7 +127,7 @@ Scope {
                     color: Theme.textMuted
                     lineHeightMode: Text.ProportionalHeight
                     lineHeight: 1.4
-                    text: root.flow ? root.flow.message : ""
+                    text: root.flow ? root.asked(root.flow.message) : ""
                 }
 
                 Label {
