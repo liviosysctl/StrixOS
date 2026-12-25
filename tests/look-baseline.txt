@@ -5,8 +5,3 @@ plate  shell/qml/StrixAppChat.qml  Surface on the FloatingWindow of StrixApp.qml
 plate  shell/qml/StrixAppChat.qml  Surface on the FloatingWindow of StrixApp.qml
 plate  shell/qml/StrixAppChat.qml  Rectangle on the Surface of StrixAppChat.qml
 plate  shell/qml/StrixAppChat.qml  Approval on the Surface of StrixAppChat.qml
-gradient  shell/greeter/shell.qml  Gradient
-plate  shell/greeter/shell.qml  Surface on the FloatingWindow of shell.qml
-colour  shell/greeter/shell.qml  color: black
-pointer  installer/gui/qml/Installer.qml  TapHandler on Item: root.go(row.index)
-plate  installer/gui/qml/Installer.qml  Rectangle on the FloatingWindow of shell.qml
