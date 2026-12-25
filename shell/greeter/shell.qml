@@ -142,6 +142,7 @@ ShellRoot {
         Rectangle {
             anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
             width: parent.width * 0.5
+            // look: gradient because white type stands on a print here and has to be read on every one of them
             gradient: Gradient {
                 orientation: Gradient.Horizontal
                 GradientStop { position: 0; color: Theme.alpha(Theme.background, 0.62) }
@@ -180,12 +181,6 @@ ShellRoot {
             Ticker { textStyle: "clock"; color: Theme.text; text: Qt.formatDateTime(clock.date, "HH") }
             Ticker { textStyle: "clock"; color: Theme.textMuted; text: Qt.formatDateTime(clock.date, "mm") }
             Label { textStyle: "subtitle"; color: Theme.text; text: Qt.formatDateTime(clock.date, "dddd, d MMMM") }
-            Label {
-                textStyle: "aside"
-                color: Theme.textMuted
-                readonly property int hour: clock.date.getHours()
-                text: hour < 5 ? "good night" : hour < 12 ? "good morning" : hour < 18 ? "good afternoon" : "good evening"
-            }
 
             Item { width: 1; height: Theme.space4 }
 
@@ -201,6 +196,7 @@ ShellRoot {
                     at: Qt.point(column.x + plateBox.x, column.y + plateBox.y)
                     radius: loginPlate.radius
                 }
+                // look: plate because the window is a print here and this is the only plate on it
                 Surface {
                     id: loginPlate
                     width: parent.width
@@ -257,6 +253,7 @@ ShellRoot {
         // Black over everything while nobody is there; it fades, so waking up is not a flash
         Rectangle {
             anchors.fill: parent
+            // look: colour because the screen is off then, in every theme
             color: "black"
             opacity: idle.isIdle ? 1 : 0
             visible: opacity > 0
