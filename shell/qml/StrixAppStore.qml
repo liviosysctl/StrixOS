@@ -22,16 +22,17 @@ Item {
 
     Binding { target: StrixAppStoreShelf; property: "open"; value: root.shown }
     onWordsChanged: { list.positionViewAtBeginning(); wait.restart() }
-    onShownChanged: if (shown) shelf.search(words)
+    // What was searched last stays, chosen, so that the next letter takes its place
+    onShownChanged: if (shown) { field.field.selectAll(); shelf.search(words) }
     Component.onCompleted: if (shown) shelf.search(words)
     // A pause in typing, not every letter
     Timer { id: wait; interval: 90; onTriggered: root.shelf.search(root.words) }
 
-    /// A letter typed anywhere on the page goes into the field (StrixAppWindow)
+    /// A letter typed anywhere on the page begins a new search (StrixAppWindow)
     function type(text) {
         if (root.attr !== "") root.app.go("store")
         field.field.forceActiveFocus()
-        field.field.insert(field.field.length, text)
+        field.field.text = text
         return true
     }
     // The keys go along to the page of an app and come back to the row it was opened from
@@ -47,8 +48,11 @@ Item {
             if (page.item) page.item.land(root.reason)
             root.reason = Qt.OtherFocusReason
         })
-        else if (root.app.part === "store") (root.before || list).forceActiveFocus(root.before ? Qt.BacktabFocusReason : Qt.OtherFocusReason)
-        if (root.attr === "") root.before = null
+        else {
+            if (root.app.part === "store") (root.before || list).forceActiveFocus(root.before ? Qt.BacktabFocusReason : Qt.OtherFocusReason)
+            if (root.before === field.field) field.field.selectAll()
+            root.before = null
+        }
     }
     /// Escape: from the page of an app to the list
     function back() {
@@ -83,7 +87,7 @@ Item {
                 visible: list.visible
                 textStyle: "caption"
                 color: Theme.textMuted
-                text: root.shelf.answered === "" ? "Installed from here. Updates come with those of Strix." : root.shelf.hits.length >= 60 ? "The best 60" : Words.many(root.shelf.hits.length, "app")
+                text: root.shelf.held !== "" ? root.shelf.held + (Updater.busy ? " Apps" : " Others") + " can be installed after it." : root.shelf.answered === "" ? "Installed from here. Updates come with those of Strix." : root.shelf.hits.length >= 60 ? "The best 60" : Words.many(root.shelf.hits.length, "app")
             }
             ListView {
                 id: list

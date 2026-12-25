@@ -58,6 +58,9 @@ Singleton {
     /// The app a job is about, "" when none runs
     readonly property string at: work.running ? work.state.subject : work.starting ? root.last : ""
 
+    /// Why nothing more can be installed or removed now, "" when it can
+    readonly property string held: Updater.busy ? "Strix is updating." : work.busy ? "An app is being installed or removed." : ""
+
     /// The entry of an installed app among the programs, for its name, its icon and to open it
     function entry(app) {
         const id = String(app.name || "").toLowerCase()

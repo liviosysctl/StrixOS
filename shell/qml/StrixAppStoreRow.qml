@@ -68,7 +68,7 @@ Item {
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
             focusPolicy: Qt.NoFocus
             text: "Install"
-            enabled: !StrixAppStoreShelf.job.busy && !Updater.busy
+            enabled: StrixAppStoreShelf.held === ""
             Accessible.name: "Install " + root.app.name
             onClicked: StrixAppStoreShelf.install(root.app.attr)
         }

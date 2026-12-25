@@ -26,7 +26,7 @@ Flickable {
     readonly property var job: StrixAppStoreShelf.job
     readonly property bool mine: attr !== "" && StrixAppStoreShelf.at === attr
     readonly property bool failed: !!job.state && job.state.subject === attr && !!job.state.end && job.state.end.code !== 0 && !job.busy
-    readonly property string held: Updater.busy ? "Strix is updating. This can start after it." : job.busy && !mine ? "Another app is being installed or removed. This can start after it." : ""
+    readonly property string held: StrixAppStoreShelf.held !== "" && !mine ? StrixAppStoreShelf.held + " This can start after it." : ""
 
     contentHeight: col.implicitHeight + Theme.space4
     clip: true
