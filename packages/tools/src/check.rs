@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// update.json from what the history says
+/// update.json from what the history says; `at` is when the branch answered
 fn told(source: &Source, commits: &Commits, at: u64) -> Value {
     let newest = commits
         .new
@@ -44,6 +44,15 @@ fn told(source: &Source, commits: &Commits, at: u64) -> Value {
     state
 }
 
+/// When the branch answered last, as update.json has it; 0 when it has not since the start
+fn answered(file: &Path) -> u64 {
+    let state: Value = fs::read(file)
+        .ok()
+        .and_then(|text| serde_json::from_slice(&text).ok())
+        .unwrap_or_default();
+    state["checked"].as_u64().unwrap_or_default()
+}
+
 pub fn check(id: &str) -> Outcome {
     let machine = Machine::from_env()?;
     let runtime = setting("XDG_RUNTIME_DIR")
@@ -56,7 +65,12 @@ pub fn check(id: &str) -> Outcome {
     };
     let copy = history::path(id, &source);
     let commits = history::commits(&copy, &source.urls(), &source.branch, &source.rev);
-    let state = told(&source, &commits, now());
+    let at = if commits.offline {
+        answered(&file)
+    } else {
+        now()
+    };
+    let state = told(&source, &commits, at);
     write_whole(&file, &format!("{state}\n"))?;
     Ok(if commits.offline { 5 } else { 0 })
 }
@@ -122,6 +136,7 @@ pub fn size(id: &str, rev: &str) -> Outcome {
 mod tests {
     use super::*;
     use crate::history::Commit;
+    use crate::scratch::Scratch;
 
     fn commit(rev: &str, subject: &str) -> Commit {
         Commit {
@@ -159,6 +174,17 @@ mod tests {
         assert_eq!(state["fixed"], json!(["Keep the window"]));
         assert_eq!(state["inside"], 1);
         assert_eq!(state["checked"], 7);
+    }
+
+    #[test]
+    fn without_the_network_the_time_of_the_last_answer_stays() {
+        let scratch = Scratch::new().unwrap();
+        let file = scratch.path().join("update.json");
+        assert_eq!(answered(&file), 0, "it never answered");
+        fs::write(&file, r#"{"available": true, "checked": 41}"#).unwrap();
+        assert_eq!(answered(&file), 41);
+        fs::write(&file, "half a fi").unwrap();
+        assert_eq!(answered(&file), 0);
     }
 
     #[test]
