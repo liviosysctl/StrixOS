@@ -42,6 +42,25 @@ pub fn needs(tool: &str) -> Option<Needs> {
     })
 }
 
+/// What stands beside the pointer while a tool runs. The summary of the service says it as done,
+/// for the list of steps.
+pub fn words(tool: &str, input: &Value) -> String {
+    let said = |k: &str| input[k].as_str().unwrap_or("").trim();
+    match tool {
+        "desktop_point" => said("label").into(),
+        "desktop_see" => "Looks".into(),
+        "desktop_click" => "Clicks".into(),
+        "desktop_scroll" => "Scrolls".into(),
+        "desktop_drag" => "Drags".into(),
+        "desktop_type" => "Types".into(),
+        "desktop_keys" => format!("Presses {}", said("keys")),
+        "desktop_open" => format!("Opens {}", said("command")),
+        "desktop_focus" => "Brings it to the front".into(),
+        "desktop_close" => "Closes it".into(),
+        _ => String::new(),
+    }
+}
+
 /// Whether there is a desktop to act on
 pub fn present() -> bool {
     env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some()
@@ -105,4 +124,20 @@ pub fn act(grant: &Grant, tool: &str, input: &Value, label: &str) -> Done {
         }
     };
     Ok(json!(done))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_pointer_says_what_happens_now() {
+        let input = json!({ "keys": "ctrl+s", "command": "ghostty", "label": "Here" });
+        for tool in ["see", "click", "scroll", "drag", "type", "focus", "close"] {
+            assert_ne!(words(&format!("desktop_{tool}"), &input), "", "{tool}");
+        }
+        assert_eq!(words("desktop_keys", &input), "Presses ctrl+s");
+        assert_eq!(words("desktop_open", &input), "Opens ghostty");
+        assert_eq!(words("desktop_point", &input), "Here");
+    }
 }

@@ -58,7 +58,13 @@ pub fn task(who: &str, question: &str) -> Value {
             .join(", ")
     );
     let input = json!({ "goal": goal, "apps": apps, "beyond": beyond, "text": writes });
-    let call = call(0, "desktop_task", input, &goal, false);
+    let call = call(
+        0,
+        "desktop_task",
+        input,
+        &format!("Began on the desktop: {goal}"),
+        false,
+    );
     json!({ "title": goal, "text": text, "verb": format!("Let {name} do it"), "client": true, "calls": [call] })
 }
 
@@ -72,6 +78,15 @@ fn window_of(look: &Value, apps: &[&str]) -> Option<Value> {
     window.map(|w| w["address"].clone())
 }
 
+/// As the service says it: what was typed, or how it begins
+fn typed(text: &Value) -> String {
+    let text = text.as_str().unwrap_or("");
+    let begins: String = text.chars().take(60).collect();
+    let more = if text.chars().count() > 60 { "…" } else { "" };
+    format!("Typed \"{begins}{more}\"")
+}
+
+/// A call as the desktop gets it. Its words are those of the service, which says a step as done
 pub fn call(n: usize, tool: &str, input: Value, summary: &str, granted: bool) -> Value {
     json!({ "id": format!("t_{n}"), "tool": tool, "input": input, "summary": summary, "granted": granted })
 }
@@ -92,25 +107,20 @@ pub fn after(task: &Value, call: &Value, result: &Value, worked: bool) -> Option
     if !worked {
         // It gives up what it holds, and says why in its answer
         return (call["tool"] != "desktop_done")
-            .then(|| round(n + 1, "desktop_done", json!({}), "Lets go"))?;
+            .then(|| round(n + 1, "desktop_done", json!({}), "Finished on the desktop"))?;
     }
     match call["tool"].as_str()? {
         "desktop_task" if task["input"]["open"].is_string() => round(
             n + 1,
             "desktop_workspace",
             json!({ "number": 4 }),
-            "Goes to workspace 4",
+            "Went to workspace 4",
         ),
         "desktop_workspace" => {
             let open = json!({ "command": task["input"]["open"] });
-            round(n + 1, "desktop_open", open, "Opens a terminal")
+            round(n + 1, "desktop_open", open, "Started ghostty")
         }
-        "desktop_task" => round(
-            n + 1,
-            "desktop_look",
-            json!({}),
-            "Looks where the window is",
-        ),
+        "desktop_task" => round(n + 1, "desktop_look", json!({}), "Looked at the screens"),
         "desktop_look" => {
             let apps = task["input"]["apps"].as_array()?;
             let apps: Vec<&str> = apps.iter().filter_map(Value::as_str).collect();
@@ -118,38 +128,37 @@ pub fn after(task: &Value, call: &Value, result: &Value, worked: bool) -> Option
             match window_of(result, second.as_ref().map_or(&apps, std::slice::from_ref)) {
                 Some(w) if second.is_some() => {
                     let input = json!({ "window": w, "x": 120, "y": 90 });
-                    round(n + 1, "desktop_click", input, "Clicks into another window")
+                    round(n + 1, "desktop_click", input, "Clicked")
                 }
                 Some(w) => {
                     let input = json!({ "window": w });
-                    round(n + 1, "desktop_see", input, "Looks at the window")
+                    round(n + 1, "desktop_see", input, "Looked at a window")
                 }
-                None => round(n + 1, "desktop_done", json!({}), "Finds no window for it"),
+                None => round(n + 1, "desktop_done", json!({}), "Finished on the desktop"),
             }
         }
         "desktop_see" => {
             let input = json!({ "window": window, "x": 120, "y": 90 });
-            round(n + 1, "desktop_click", input, "Clicks into the first field")
+            round(n + 1, "desktop_click", input, "Clicked")
         }
         "desktop_click" => {
             let input = json!({ "window": window, "text": task["input"]["text"] });
-            round(n + 1, "desktop_type", input, "Writes the name")
+            round(n + 1, "desktop_type", input, &typed(&task["input"]["text"]))
         }
         "desktop_type" => {
             let input = json!({ "window": window, "keys": "Tab" });
-            round(n + 1, "desktop_keys", input, "Goes to the next field")
+            round(n + 1, "desktop_keys", input, "Pressed Tab")
         }
         "desktop_keys" => {
             let input = json!({ "window": window, "x": 120, "y": 90, "down": 3 });
-            round(n + 1, "desktop_scroll", input, "Looks further down")
+            round(n + 1, "desktop_scroll", input, "Scrolled")
         }
-        "desktop_scroll" if beyond.is_some() => round(
-            n + 1,
-            "desktop_look",
-            json!({}),
-            "Looks for the other window",
-        ),
-        "desktop_scroll" | "desktop_open" => round(n + 1, "desktop_done", json!({}), "Is done"),
+        "desktop_scroll" if beyond.is_some() => {
+            round(n + 1, "desktop_look", json!({}), "Looked at the screens")
+        }
+        "desktop_scroll" | "desktop_open" => {
+            round(n + 1, "desktop_done", json!({}), "Finished on the desktop")
+        }
         _ => None,
     }
 }

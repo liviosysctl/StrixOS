@@ -188,7 +188,11 @@ fn a_task_runs_after_one_yes() {
     let m = &asked.last().unwrap().1;
     assert_eq!(m["asks"]["calls"][0]["tool"], "desktop_task");
     // It waits, and says so with its cursor
-    assert_eq!(desktop.cursors()["glados"]["asks"], true);
+    let cursor = &desktop.cursors()["glados"];
+    assert_eq!(
+        (&cursor["asks"], &cursor["label"]),
+        (&json!(true), &m["asks"]["title"])
+    );
     let yes = json!({ "talk": talk, "message": m["id"], "approve": true });
     c.call("decide", yes).unwrap();
     let after = c.heard(rests(&talk));
@@ -205,10 +209,10 @@ fn a_task_runs_after_one_yes() {
     let did: Vec<&str> = steps.iter().filter_map(|s| s["text"].as_str()).collect();
     let expected = [
         "Began on the desktop: Fill in the form in the browser",
-        "Looks where the window is",
-        "Looks at the window",
-        "Clicks into the first field",
-        "Lets go",
+        "Looked at the screens",
+        "Looked at a window",
+        "Clicked",
+        "Finished on the desktop",
     ];
     assert_eq!(did, expected);
     until("the cursor to go", || desktop.cursors()["glados"].is_null());

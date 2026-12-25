@@ -43,7 +43,7 @@ pub fn handle(service: &Arc<Service>, p: &Params) -> Option<Res> {
         }),
         "talk_drop" => with(p, "id", |id| delete(&format!("/talks/{id}"))),
         "say" => with(p, "talk", |talk| {
-            // He writes on: what the desktop is asked in this talk is this desktop's from here on
+            // Livio writes here: what is asked of a desktop in this talk is asked of this one
             service.desk.here(p.need("talk")?);
             let mut body = p.without(&["talk"]);
             body["desktop"] = json!(desktop::present());

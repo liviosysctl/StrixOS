@@ -69,19 +69,13 @@ fn call(house: &House, talk: &str, id: i64, call: &Value) -> Result<Value, End> 
 pub fn run(house: &House, talk: &str, who: &str, id: i64, what: &Hands) -> Result<String, End> {
     let (task, mut said) = match what {
         Hands::Look => {
-            let look = desk::call(0, "desktop_look", json!({}), "Looks at the desktop", false);
+            let look = desk::call(0, "desktop_look", json!({}), "Looked at the screens", false);
             return Ok(seen(&call(house, talk, id, &look)?));
         }
         Hands::Task { call, said } => (call, said.clone()),
     };
-    let goal = task["input"]["goal"].as_str().unwrap_or("");
-    did(
-        house,
-        id,
-        &format!("Began on the desktop: {goal}"),
-        0,
-        worked(&said),
-    );
+    let began = task["summary"].as_str().unwrap_or("");
+    did(house, id, began, 0, worked(&said));
     if !worked(&said) {
         return Ok("Your desktop did not take it up, so nothing happened there.".into());
     }
