@@ -43,14 +43,15 @@ Item {
     ChatWait { anchors.fill: list; visible: root.jobs === null; trouble: root.trouble; text: "It is being read"; onAgain: root.load() }
     Flickable {
         id: list
-        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: undo.top }
+        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: undo.top; leftMargin: -Theme.space1; rightMargin: -Theme.space1 }
         contentHeight: all.implicitHeight + Theme.space4
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         visible: root.jobs !== null
         Column {
             id: all
-            width: parent.width
+            x: Theme.space1
+            width: list.width - 2 * x
             Repeater {
                 model: root.shownJobs
                 Column {
@@ -66,12 +67,13 @@ Item {
                         Label { id: words; y: Theme.space3; width: parent.width - turn.width - Theme.space4; wrapMode: Text.WordWrap; color: job.modelData.on ? Theme.text : Theme.textMuted; text: job.modelData.fixed && job.modelData.title || job.modelData.text }
                         Label { id: at; anchors { left: parent.left; top: words.bottom; topMargin: 2; right: acts.left; rightMargin: Theme.space2 } elide: Text.ElideRight; textStyle: "caption"; color: Theme.textFaint; text: Lists.spoken(job.modelData.when) + (!job.modelData.on ? "" : job.modelData.next ? ", next " + Lists.moment(job.modelData.next) : "") }
                         Switch { id: turn; anchors { right: parent.right; verticalCenter: words.top; verticalCenterOffset: 10 } checked: job.modelData.on === true; Accessible.name: job.modelData.text; onToggled: root.put({ id: job.modelData.id, on: checked }) }
-                        Row {
+                        ChatActs {
                             id: acts
-                            visible: !job.modelData.fixed && (over.hovered || pen.activeFocus || bin.activeFocus)
+                            visible: !job.modelData.fixed
+                            near: over.hovered
                             anchors { right: parent.right; bottom: parent.bottom; bottomMargin: 2 }
-                            ChatAct { id: pen; iconName: "pencil"; says: "Change it"; onClicked: root.form = job.modelData }
-                            ChatAct { id: bin; iconName: "trash-2"; says: "Delete it"; onClicked: root.drop(job.modelData) }
+                            ChatAct { iconName: "pencil"; says: "Change it"; onClicked: root.form = job.modelData }
+                            ChatAct { iconName: "trash-2"; says: "Delete it"; onClicked: root.drop(job.modelData) }
                         }
                     }
                     Loader { active: job.open; visible: active; width: parent.width; sourceComponent: form }

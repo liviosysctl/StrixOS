@@ -20,11 +20,17 @@ ChatPanel {
     Connections { target: root.session; function onBusyChanged() { root.gather() } }
 
     ListView {
-        anchors { fill: parent; rightMargin: root.inset; leftMargin: -Theme.space2 }
+        id: list
+        // Room at the sides and above for the ring around what has the focus
+        readonly property int ring: Theme.space1
+        anchors { fill: parent; topMargin: -list.ring; rightMargin: root.inset - list.ring; leftMargin: -Theme.space2 - list.ring }
+        leftMargin: list.ring
+        contentX: -list.ring
+        topMargin: list.ring
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         model: root.files
-        delegate: ChatFileLine { required property var modelData; width: ListView.view.width; file: modelData; onClicked: root.app.show(modelData) }
+        delegate: ChatFileLine { required property var modelData; width: ListView.view.width - 2 * list.ring; file: modelData; onClicked: root.app.show(modelData) }
         Label { visible: root.files.length === 0; x: Theme.space2; width: parent.width - 2 * x; wrapMode: Text.WordWrap; color: Theme.textMuted; text: "No files yet. Drop one on the chat, or press the plus in the field." }
     }
 }

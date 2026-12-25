@@ -39,8 +39,8 @@ Item {
             { keys: "Ctrl 1–9", text: "One of the staff, in their order" },
             { keys: "Ctrl Tab", text: "The next chat", run: () => root.window.along(1) },
             { keys: "Ctrl Shift Tab", text: "The chat before", run: () => root.window.along(-1) },
-            { keys: "Ctrl I", text: "What this one remembers", run: () => root.app.toggle({ kind: "one", who: root.app.session.who[0] || "glados", part: 0 }) },
-            { keys: "Ctrl L", text: "Files of this chat", run: () => { if (root.app.session.talk !== "") root.app.toggle({ kind: "files" }) } }] },
+            { keys: "Ctrl I", text: "What this one remembers", run: () => root.window.turn({ kind: "one", who: root.app.session.who[0] || "glados", part: 0 }) },
+            { keys: "Ctrl L", text: "Files of this chat", run: () => { if (root.app.session.talk !== "") root.window.turn({ kind: "files" }) } }] },
         { name: "This chat", keys: [
             { keys: "F2", text: "Rename", run: () => { if (root.app.session.talk !== "") root.app.rename(root.app.session.talk) } },
             { keys: "Ctrl P", text: "Pin, and unpin", run: () => { const s = root.app.session; if (s.talk !== "") root.app.store.change(s.talk, { pinned: !s.pinned }) } },

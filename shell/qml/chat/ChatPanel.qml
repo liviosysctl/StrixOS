@@ -13,6 +13,12 @@ Item {
     default property alias content: room.data
     readonly property real inset: Theme.space5
 
+    /// The keys go to the first thing in it
+    function enter() {
+        const first = room.nextItemInFocusChain(true)
+        for (let p = first; p; p = p.parent) if (p === room) { first.forceActiveFocus(Qt.TabFocusReason); return }
+    }
+
     Item {
         id: head
         x: root.inset

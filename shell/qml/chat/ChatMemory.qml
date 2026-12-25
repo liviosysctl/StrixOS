@@ -53,7 +53,7 @@ Item {
     ChatWait { anchors { fill: list } visible: root.entries === null; trouble: root.trouble; text: "It is being read"; onAgain: root.load() }
     ListView {
         id: list
-        anchors { left: parent.left; right: parent.right; top: fresh.bottom; bottom: undo.top; topMargin: Theme.space2 }
+        anchors { left: parent.left; right: parent.right; top: fresh.bottom; bottom: undo.top; topMargin: Theme.space2; rightMargin: -Theme.space1 }
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         model: (root.entries || []).filter(e => e.id !== root.leaving)
@@ -61,7 +61,7 @@ Item {
             id: entry
             required property var modelData
             readonly property bool open: root.changing === modelData.id
-            width: ListView.view.width
+            width: ListView.view.width - Theme.space1
             height: words.implicitHeight + 2 * Theme.space3
             HoverHandler { id: over }
             ChatWords {
@@ -80,13 +80,13 @@ Item {
                 anchors { right: parent.right; top: parent.top; topMargin: 6 }
                 width: 64
                 height: Theme.control
-                Label { visible: !acts.visible; anchors { right: parent.right; verticalCenter: parent.verticalCenter } textStyle: "caption"; color: Theme.textFaint; text: Lists.when(entry.modelData.at) }
-                Row {
+                Label { visible: !acts.shown; anchors { right: parent.right; verticalCenter: parent.verticalCenter } textStyle: "caption"; color: Theme.textFaint; text: Lists.when(entry.modelData.at) }
+                ChatActs {
                     id: acts
-                    visible: over.hovered || entry.open || pen.activeFocus || bin.activeFocus
+                    near: over.hovered || entry.open
                     anchors.right: parent.right
-                    ChatAct { id: pen; iconName: entry.open ? "check" : "pencil"; says: entry.open ? "Keep it" : "Change it"; onClicked: if (entry.open) root.change(entry.modelData, words.text.trim()); else { root.changing = entry.modelData.id; words.forceActiveFocus(); words.cursorPosition = words.length } }
-                    ChatAct { id: bin; iconName: "trash-2"; says: "Forget it"; onClicked: root.forget(entry.modelData) }
+                    ChatAct { iconName: entry.open ? "check" : "pencil"; says: entry.open ? "Keep it" : "Change it"; onClicked: if (entry.open) root.change(entry.modelData, words.text.trim()); else { root.changing = entry.modelData.id; words.forceActiveFocus(); words.cursorPosition = words.length } }
+                    ChatAct { iconName: "trash-2"; says: "Forget it"; onClicked: root.forget(entry.modelData) }
                 }
             }
             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: Theme.lineHair; color: Theme.border }

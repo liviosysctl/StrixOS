@@ -11,7 +11,7 @@ ListRow {
     /// docs/talks.md; `found` is a piece of the text that was searched for
     required property var talk
     readonly property bool aside: !!root.talk.parent
-    readonly property string found: root.talk.found || ""
+    readonly property string found: (root.talk.found || "").replace(/[`*#]+ ?/g, "")
     signal menued(real x, real y)
 
     text: root.talk.title || "New chat"

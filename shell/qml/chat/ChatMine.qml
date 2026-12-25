@@ -118,11 +118,12 @@ Item {
             }
         }
     }
-    Row {
+    ChatActs {
         anchors { right: said.left; rightMargin: Theme.space1; verticalCenter: said.verticalCenter }
-        visible: !root.changing && root.message.number > 0 && root.message.state !== "queued" && (over.hovered || edit.activeFocus)
-        CopyButton { copies: root.message.text; near: true; focusPolicy: Qt.NoFocus }
-        ChatAct { id: edit; iconName: "pencil"; says: "Change it"; focusPolicy: Qt.NoFocus; onClicked: root.change() }
+        visible: !root.changing && root.message.number > 0 && root.message.state !== "queued"
+        near: over.hovered
+        CopyButton { copies: root.message.text; near: true; focusPolicy: Qt.TabFocus }
+        ChatAct { iconName: "pencil"; says: "Change it"; focusPolicy: Qt.TabFocus; onClicked: root.change() }
     }
     Item {
         id: under

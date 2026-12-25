@@ -36,7 +36,7 @@ Column {
         radius: Theme.radiusMd
         color: Theme.alpha(Theme.surfaceSunken, 0.5)
         border { width: Theme.lineHair; color: words.activeFocus ? Theme.focus : Theme.alpha(Theme.text, 0.28) }
-        ChatWords { id: words; x: Theme.space2; y: Theme.space2; width: parent.width - 2 * x; height: parent.height - 2 * y; font.pixelSize: 13; hint: "What should be done"; onSent: root.keep(); Keys.onTabPressed: kind.forceActiveFocus(Qt.TabFocusReason) }
+        ChatWords { id: words; x: Theme.space2; y: Theme.space2; width: parent.width - 2 * x; height: parent.height - 2 * y; font.pixelSize: 13; hint: "What should be done"; onSent: root.keep() }
     }
     Row {
         spacing: Theme.space2

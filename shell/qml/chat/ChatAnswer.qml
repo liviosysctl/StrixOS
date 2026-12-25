@@ -63,7 +63,7 @@ Item {
                 anchors { left: parent.left; right: retry.left; rightMargin: Theme.space3; verticalCenter: parent.verticalCenter }
                 elide: Text.ElideRight
                 color: root.message.state === "failed" ? Theme.error : Theme.textMuted
-                text: root.message.state === "stopped" ? "Stopped." : "This answer broke off. " + root.message.error
+                text: root.message.state === "stopped" ? "Stopped." : "This answer broke off. " + root.pane.app.store.link.plain(root.message.error)
             }
             Button { id: retry; anchors.right: parent.right; visible: root.message.state === "failed"; text: "Try again"; onClicked: root.pane.session.again(root.message.number, "") }
         }

@@ -1,5 +1,5 @@
 // Words that Livio types, over as many lines as they need: Enter sends them, Shift Enter begins a
-// new line. The well around them belongs to who uses it.
+// new line, Tab goes on to what comes next. The well around them belongs to who uses it.
 import QtQuick
 import Strix
 
@@ -34,6 +34,12 @@ TextEdit {
     }
     Keys.onPressed: event => {
         if (root.first(event)) { event.accepted = true; return }
+        if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
+            const on = event.key === Qt.Key_Tab, next = root.nextItemInFocusChain(on)
+            if (next) next.forceActiveFocus(on ? Qt.TabFocusReason : Qt.BacktabFocusReason)
+            event.accepted = true
+            return
+        }
         if (event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter) return
         if (event.modifiers & (Qt.ShiftModifier | Qt.ControlModifier | Qt.AltModifier)) { if (!(event.modifiers & Qt.ShiftModifier)) return; root.insert(root.cursorPosition, "\n") }
         else root.sent()

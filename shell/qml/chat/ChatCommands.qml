@@ -33,13 +33,14 @@ ChatPanel {
     }
 
     Flickable {
-        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: undo.top; rightMargin: root.inset }
+        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: undo.top; leftMargin: -Theme.space1; rightMargin: root.inset - Theme.space1 }
         contentHeight: all.implicitHeight + Theme.space4
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         Column {
             id: all
-            width: parent.width
+            x: Theme.space1
+            width: parent.width - 2 * x
             Loader { active: root.form !== null && root.form.name === undefined; visible: active; width: parent.width; sourceComponent: form }
             Repeater {
                 model: root.store.commands.filter(c => c.name !== root.leaving)
@@ -54,14 +55,14 @@ ChatPanel {
                         height: words.y + words.implicitHeight + Theme.space3
                         HoverHandler { id: over }
                         Label { id: name; y: Theme.space3; font { family: Theme.mono; pixelSize: 12 } text: "/" + command.modelData.name }
-                        Label { anchors { left: name.right; leftMargin: Theme.space3; right: acts.visible ? acts.left : parent.right; baseline: name.baseline } elide: Text.ElideRight; text: command.modelData.about || "" }
+                        Label { anchors { left: name.right; leftMargin: Theme.space3; right: acts.shown ? acts.left : parent.right; baseline: name.baseline } elide: Text.ElideRight; text: command.modelData.about || "" }
                         Label { id: words; anchors { left: parent.left; right: parent.right; top: name.bottom; topMargin: Theme.space1 } wrapMode: Text.WordWrap; maximumLineCount: 3; elide: Text.ElideRight; color: Theme.textMuted; text: command.modelData.text }
-                        Row {
+                        ChatActs {
                             id: acts
-                            visible: over.hovered || pen.activeFocus || bin.activeFocus
+                            near: over.hovered
                             anchors { right: parent.right; top: parent.top; topMargin: 6 }
-                            ChatAct { id: pen; iconName: "pencil"; says: "Change it"; onClicked: root.form = command.modelData }
-                            ChatAct { id: bin; iconName: "trash-2"; says: "Delete it"; onClicked: root.drop(command.modelData) }
+                            ChatAct { iconName: "pencil"; says: "Change it"; onClicked: root.form = command.modelData }
+                            ChatAct { iconName: "trash-2"; says: "Delete it"; onClicked: root.drop(command.modelData) }
                         }
                     }
                     Loader { active: command.open; visible: active; width: parent.width; sourceComponent: form }
