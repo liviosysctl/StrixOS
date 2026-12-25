@@ -27,9 +27,9 @@
 //! submap of that name, which the shell enters while Aperture is in front, and every other key
 //! is bound for every submap (hyprland.lua). It holds Super and Alt, so it never takes a key
 //! that is typed and never one of the rest of the system, and instead of run or hypr it has
-//! `desk`, what Aperture does: ask, open {number}, back, question, replay. Hyprland hands it
-//! to the shell as a global shortcut (`hl.dsp.global("<id>:<name>")`), which shows the key and
-//! does it. The assistant adds keys of its own the same way (aperture.rs).
+//! `desk`, what Aperture does: open {number}, back, replay. Hyprland hands it to the shell as a
+//! global shortcut (`hl.dsp.global("<id>:<name>")`), which shows the key and does it. The
+//! assistant adds keys of its own the same way (aperture.rs).
 //!
 //! A key of everywhere may name a `desk` beside its `hypr`: on Aperture with no window in
 //! front, the desk does that instead (Super W closes the open plate where there is no window to
@@ -93,7 +93,7 @@ pub struct Binding {
     pub locked: bool,
     /// Only on Aperture: "aperture"
     pub submap: Option<String>,
-    /// What Aperture does, for a key of its submap: "ask", "open {number}", "back", ...
+    /// What Aperture does, for a key of its submap: "open {number}", "back", "replay"
     /// Beside `hypr`, for a key of everywhere: what the desk does instead while no window is
     /// in front there ("close")
     pub desk: Option<String>,
@@ -135,7 +135,7 @@ pub struct DeskKey {
     pub name: String,
     pub keys: String,
     pub title: String,
-    /// ask, open, back, question, replay, run; close for a key of everywhere the desk takes over
+    /// open, back, replay, run; close for a key of everywhere the desk takes over
     pub act: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub arg: String,
@@ -147,7 +147,7 @@ pub struct DeskKey {
 }
 
 /// What a key of Aperture may do; `run` only for the keys of the assistant (aperture.rs)
-pub const DESK_ACTS: [&str; 5] = ["ask", "open", "back", "question", "replay"];
+pub const DESK_ACTS: [&str; 3] = ["open", "back", "replay"];
 
 /// What the desk may do in place of a key of everywhere, while no window is in front
 pub const FRONT_ACTS: [&str; 1] = ["close"];
@@ -1101,13 +1101,13 @@ submap = "aperture"
 desk = "open {number}"
 
 [[binding]]
-id = "desk-ask"
-title = "Ask GLaDOS"
+id = "desk-replay"
+title = "Load again"
 group = "Aperture"
-target = "GLaDOS"
+target = "Aperture"
 keys = "Super Alt Space"
 submap = "aperture"
-desk = "ask"
+desk = "replay"
 
 [[binding]]
 id = "terminal"
@@ -1136,8 +1136,9 @@ run = ["ghostty"]
         assert!(everywhere.contains("hl.bind(\"SUPER + Return\""), "{text}");
         assert!(!everywhere.contains("ALT + 3"), "{text}");
         assert!(
-            desk0
-                .contains("    hl.bind(\"SUPER + ALT + space\", hl.dsp.global(\"strix:desk-ask\")"),
+            desk0.contains(
+                "    hl.bind(\"SUPER + ALT + space\", hl.dsp.global(\"strix:desk-replay\")"
+            ),
             "{text}"
         );
         assert!(desk0.trim_end().ends_with("end)"), "{text}");
@@ -1151,10 +1152,10 @@ run = ["ghostty"]
     #[test]
     fn desktop_zero_refuses() {
         for (keys, desk, extra, problem) in [
-            ("Super 4", "ask", "", "Super and Alt"),
-            ("Super Alt 4", "dance", "", "one of ask"),
-            ("Super Alt 4", "ask", "run = [\"x\"]", "not run or hypr"),
-            ("Super Alt Drag", "ask", "", "no mouse"),
+            ("Super 4", "back", "", "Super and Alt"),
+            ("Super Alt 4", "dance", "", "one of open"),
+            ("Super Alt 4", "back", "run = [\"x\"]", "not run or hypr"),
+            ("Super Alt Drag", "back", "", "no mouse"),
         ] {
             let p = file(&format!(
                 "[[binding]]\nid = \"d\"\ntitle = \"D\"\ngroup = \"Aperture\"\nkeys = \"{keys}\"\nsubmap = \"aperture\"\ndesk = \"{desk}\"\n{extra}\n"
@@ -1163,7 +1164,7 @@ run = ["ghostty"]
             assert!(e.contains(problem), "{keys} {desk}: {e}");
         }
         let p = file(
-            "[[binding]]\nid = \"d\"\ntitle = \"D\"\ngroup = \"G\"\nkeys = \"Super Alt 4\"\nsubmap = \"other\"\ndesk = \"ask\"\n",
+            "[[binding]]\nid = \"d\"\ntitle = \"D\"\ngroup = \"G\"\nkeys = \"Super Alt 4\"\nsubmap = \"other\"\ndesk = \"back\"\n",
         );
         assert!(read(&p, "strix").unwrap_err().contains("only submap"));
     }
@@ -1193,7 +1194,7 @@ run = ["ghostty"]
         for (keys, rest, problem) in [
             (
                 "Super W",
-                "hypr = \"hl.dsp.window.close()\"\ndesk = \"ask\"",
+                "hypr = \"hl.dsp.window.close()\"\ndesk = \"back\"",
                 "one of close",
             ),
             ("Super W", "run = [\"x\"]\ndesk = \"close\"", "beside hypr"),

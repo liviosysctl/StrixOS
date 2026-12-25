@@ -36,7 +36,7 @@ Usage:
   {name} serve                         the service: socket in $XDG_RUNTIME_DIR/<id>/search.sock
   {name} reload                        ask the running service to read everything again
   {name} aperture list [--json]        the keys the assistant added to Aperture
-  {name} aperture add ID KEYS TITLE (--ask TEXT | --open N | --run WORD...) [--by NAME]
+  {name} aperture add ID KEYS TITLE (--open N | --run WORD...) [--by NAME]
   {name} aperture remove ID            a key of Aperture the assistant added, and Hyprland reloads
 
 KIND is app, action, setting or command. Paths come from MENU_FILE, SETTINGS_FILE
@@ -277,14 +277,13 @@ fn desk_command(cfg: Config, args: &[String], as_json: bool) -> Result<Option<Va
                 rest.drain(at..at + 2);
             }
             match (*what, rest.as_slice()) {
-                ("--ask", words) if !words.is_empty() => key["ask"] = json!(words.join(" ")),
                 ("--open", [n]) => key["open"] = json!(n.parse::<u32>().map_err(|_| "--open needs the number of a plate")?),
                 ("--run", argv) if !argv.is_empty() => key["run"] = json!(argv),
-                _ => return Err("add needs --ask TEXT, --open N or --run WORD...".into()),
+                _ => return Err("add needs --open N or --run WORD...".into()),
             }
             state.handle("aperture_add", &key)?
         }
-        _ => return Err("aperture list, aperture add ID KEYS TITLE (--ask TEXT | --open N | --run WORD...), aperture remove ID".into()),
+        _ => return Err("aperture list, aperture add ID KEYS TITLE (--open N | --run WORD...), aperture remove ID".into()),
     };
     // Hyprland binds the new keys; running without it (a test, a script) the files are enough
     if env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some() {

@@ -506,12 +506,12 @@ keys = "Super PageUp"
 run = ["qs", "-c", "{id}", "ipc", "call", "aperture", "toggle"]
 
 [[binding]]
-id = "assistant"
-title = "GLaDOS"
+id = "chat"
+title = "Chat"
 group = "Apps"
-target = "Ask her something; the answer comes under the field"
+target = "Your talks with GLaDOS and the staff"
 keys = "Super A"
-run = ["qs", "-c", "{id}", "ipc", "call", "assistant", "toggle"]
+run = ["qs", "-c", "{id}", "ipc", "call", "chat", "toggle"]
 
 [[binding]]
 id = "terminal"
@@ -833,15 +833,6 @@ locked = true
 # The assistant adds its own beside these (`strix-search aperture add`).
 
 [[binding]]
-id = "desk-ask"
-title = "Ask GLaDOS"
-group = "Aperture"
-target = "GLaDOS"
-keys = "Super Alt Space"
-submap = "aperture"
-desk = "ask"
-
-[[binding]]
 id = "desk-open"
 title = "Open a tile"
 group = "Aperture"
@@ -858,15 +849,6 @@ target = "Tile"
 keys = "Super Alt Escape"
 submap = "aperture"
 desk = "back"
-
-[[binding]]
-id = "desk-question"
-title = "Approve what waits"
-group = "Aperture"
-target = "GLaDOS"
-keys = "Super Alt Return"
-submap = "aperture"
-desk = "question"
 
 [[binding]]
 id = "desk-replay"
