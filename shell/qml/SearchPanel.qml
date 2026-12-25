@@ -297,6 +297,8 @@ Scope {
                     // The strip, back, forward and again come out in front of the field, as Zen has them
                     Row {
                         id: steps
+                        // A picture of the browser that is about to open, not its buttons
+                        Accessible.ignored: true
                         visible: root.grown > 0
                         opacity: root.grown
                         width: implicitWidth * root.grown
@@ -317,6 +319,7 @@ Scope {
                     SearchField {
                         id: input
                         width: parent.width - x
+                        Accessible.name: "Search"
                         KeyCaps { keys: "Esc" }
                         onTextChanged: root.refresh(text)
                         onAccepted: root.accept()
@@ -435,6 +438,7 @@ Scope {
 
             // The page takes the place of the results, under the address: what was searched for
             // stands there until the window of the browser shows the page itself
+            // look: plate because it is the page of the browser that opens in its place a moment later
             Rectangle {
                 x: column.x
                 y: Theme.space2 + panel.row + Theme.space2
