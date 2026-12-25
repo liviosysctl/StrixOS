@@ -26,6 +26,8 @@ is("a list inside a list stays with it", kinds("- a\n  1. b\n- c"), ["list"])
 is("a heading ends a list", kinds("- a\n# B"), ["list", "heading"])
 is("a table", md.blocks("| Name | GiB |\n|---|---:|\n| a \\| b | 1.5 |\n| `x|y` | 2 |\n\nend")[0],
     { type: "table", head: ["Name", "GiB"], rows: [["a | b", "1.5"], ["`x|y`", "2"]], numeric: [false, true] })
+is("money and sizes are numbers in a table, a date is not", md.blocks("| What | Size | Per month | Since |\n|---|---|---|---|\n| Logs | 21 GB | Fr. 0.90 | 3 May |\n| **Together** | **1.2 TB** | **Fr. 1.60** | 4 May |")[0].numeric,
+    [false, true, true, false])
 is("a short row is filled up", md.blocks("| a | b |\n|---|---|\n| 1 |")[0].rows, [["1", ""]])
 is("a bar in a sentence is no table", kinds("this | that\nand more"), ["text"])
 is("headings twice", md.blocks("## Order\n## Order").map(b => b.anchor), ["order", "order-1"])

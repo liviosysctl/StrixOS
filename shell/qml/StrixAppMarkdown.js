@@ -93,7 +93,7 @@ function blocks(source) {
                 rows.push(row.slice(0, head.length))
                 i++
             }
-            const numeric = head.map((_, c) => rows.length > 0 && rows.every(r => /^[-+]?[\d.,']+\s?(%|GiB|MiB|GB|MB|ms|s|W)?$/.test(plain(r[c])) || plain(r[c]) === ""))
+            const numeric = head.map((_, c) => rows.length > 0 && rows.every(r => /^((CHF|Fr\.|EUR|USD|[€$£])\s?)?[-+]?[\d.,']+\s?(%|[KMGT]i?B|[KMGT]bit\/s|ms|s|min|h|W|°C|CHF|EUR|USD|[€$£])?$/.test(plain(r[c])) || plain(r[c]) === ""))
             out.push({ type: "table", head: head, rows: rows, numeric: numeric })
             continue
         }
