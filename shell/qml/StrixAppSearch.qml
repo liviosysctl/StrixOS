@@ -23,6 +23,8 @@ Item {
         if (root.store.docs.length === 0) root.store.loadDocs()
     }
     function hide() { root.shown = false; field.field.focus = false }
+    // The window that opens again shows the part one asked for, not the search of the last time
+    Connections { target: root.app; function onOpenChanged() { if (!root.app.open) root.hide() } }
 
     readonly property string words: field.text.trim()
     onWordsChanged: { root.at = 0; if (root.words.length > 1) later.restart(); else root.found = { items: [], docs: [] } }
