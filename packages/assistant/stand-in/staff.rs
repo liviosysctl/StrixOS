@@ -86,10 +86,7 @@ pub fn route(house: &Arc<House>, r: &Request) -> Reply {
         }
         ("POST", ["talks", id, "messages", m, "again"]) => again(house, id, m),
         ("POST", ["talks", id, "stop"]) => {
-            let mut t = house.things();
-            if t.busy.contains(*id) {
-                t.stopped.insert((*id).to_string());
-            }
+            writer::stop(house, id);
             Reply::ok(Value::Null)
         }
         ("POST", ["talks", id, "decide"]) => writer::decide(house, id, &r.json()),

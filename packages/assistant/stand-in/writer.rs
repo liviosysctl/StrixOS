@@ -2,6 +2,7 @@
 //! a yes. Everything is told on the stream while it happens.
 
 use crate::{
+    desk,
     house::{House, ago, message},
     http::Reply,
     script::{self, Script},
@@ -234,10 +235,12 @@ pub fn decide(house: &Arc<House>, talk: &str, said: &Value) -> Reply {
     let who = asked["who"].as_str().unwrap_or("glados").to_string();
     let (house, talk, results) = (Arc::clone(house), talk.to_string(), said["results"].clone());
     thread::spawn(move || {
-        if asked["asks"]["calls"][0]["granted"] == true
-            || (yes && asked["asks"]["calls"][0]["tool"] == "desktop_task")
-        {
-            task(&house, &talk, &who, &asked);
+        let call = &asked["asks"]["calls"][0];
+        let on_the_desktop = call["granted"] == true || (yes && call["tool"] == "desktop_task");
+        if on_the_desktop && !house.things().stopped.contains(&talk) {
+            if go_on(&house, &talk, &who, &asked, &results) {
+                return;
+            }
         } else {
             let looked = asked["asks"]["calls"][0]["tool"] == "desktop_look";
             let text = match (yes, looked) {
@@ -264,6 +267,34 @@ pub fn decide(house: &Arc<House>, talk: &str, said: &Value) -> Reply {
     Reply::Json(202, Value::Null)
 }
 
+/// Livio stops it: a call the desktop has not answered yet is not waited for
+pub fn stop(house: &House, talk: &str) {
+    let open: Vec<i64> = {
+        let mut t = house.things();
+        if !t.busy.contains(talk) {
+            return;
+        }
+        t.stopped.insert(talk.into());
+        let of_it = |m: &&mut Value| {
+            m["talk"] == talk && m["decided"].is_null() && m["asks"]["calls"][0]["granted"] == true
+        };
+        let open = t.messages.iter_mut().filter(of_it);
+        open.filter_map(|m| {
+            m["asks"] = Value::Null;
+            m["state"] = json!("stopped");
+            m["id"].as_i64()
+        })
+        .collect()
+    };
+    for id in &open {
+        house.tell_message(*id);
+    }
+    if !open.is_empty() {
+        house.things().busy.remove(talk);
+        house.settle(talk);
+    }
+}
+
 fn seen(result: &Value) -> String {
     let windows = result
         .as_str()
@@ -275,34 +306,66 @@ fn seen(result: &Value) -> String {
     }
 }
 
-/// The next round of a task on the desktop; the question it stands in is the message's own
-fn task(house: &House, talk: &str, who: &str, asked: &Value) {
-    let rounds = script::rounds();
-    let done = rounds
-        .iter()
-        .position(|r| r["calls"][0]["id"] == asked["asks"]["calls"][0]["id"])
-        .map_or(0, |i| i + 1);
-    let Some(next) = rounds.get(done) else {
+/// The next call of a task on the desktop, all of them in the one message; whether there is one
+fn go_on(house: &House, talk: &str, who: &str, asked: &Value, results: &Value) -> bool {
+    let call = &asked["asks"]["calls"][0];
+    let result = &results[call["id"].as_str().unwrap_or("")];
+    let task = {
+        let t = house.things();
+        let asked = t.messages.iter().rev().filter(|m| m["talk"] == talk);
+        asked
+            .map(|m| m["asks"]["calls"][0].clone())
+            .find(|c| c["tool"] == "desktop_task")
+            .unwrap_or(Value::Null)
+    };
+    // As long as a model thinks
+    let think = if house.pace.is_zero() { 0 } else { 700 };
+    if !wait(house, talk, Duration::from_millis(think)) {
+        return false;
+    }
+    let id = asked["id"].as_i64().unwrap_or(0);
+    let took = json!({ "text": call["summary"], "took": 300, "ok": true });
+    let Some(next) = desk::after(&task, call, result) else {
+        change(house, id, |m| {
+            if let Some(steps) = m["steps"].as_array_mut() {
+                steps.push(took);
+            }
+            m["state"] = json!("done");
+        });
+        let text = "That was all of it. Sending it is yours.".into();
+        let sources = json!([]);
         write(
             house,
             talk,
             who,
             Script {
-                text: "The form is filled in. Sending it is yours.".into(),
-                sources: json!([]),
+                text,
+                sources,
                 ..Script::default()
             },
         );
-        return;
+        return false;
     };
+    if call["tool"] != "desktop_task" {
+        change(house, id, |m| {
+            if let Some(steps) = m["steps"].as_array_mut() {
+                steps.push(took);
+            }
+            m["asks"] = next;
+            m["decided"] = Value::Null;
+        });
+        return true;
+    }
     let id = {
         let mut t = house.things();
         let id = t.next_id();
         let mut m = message(id, talk, who, "");
-        m["asks"] = next.clone();
+        m["asks"] = next;
         m["state"] = json!("writing");
         t.messages.push(m);
         id
     };
     house.tell_message(id);
+    house.settle(talk);
+    true
 }

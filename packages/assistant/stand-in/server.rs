@@ -4,7 +4,7 @@ use crate::{
     app,
     house::House,
     http::{Reply, Request},
-    staff,
+    staff, workplace,
 };
 use serde_json::json;
 use std::{
@@ -20,19 +20,13 @@ use std::{
 
 pub struct Running {
     pub url: String,
-    house: Arc<House>,
     thread: JoinHandle<()>,
 }
 
 impl Running {
+    #[allow(dead_code)]
     pub fn stay(self) {
         let _ = self.thread.join();
-    }
-
-    /// What it knows, for a test
-    #[allow(dead_code)]
-    pub fn house(&self) -> &Arc<House> {
-        &self.house
     }
 }
 
@@ -40,12 +34,13 @@ pub fn start(port: u16, pace: Duration) -> io::Result<Running> {
     let listener = TcpListener::bind(("127.0.0.1", port))?;
     let url = format!("http://{}", listener.local_addr()?);
     let house = Arc::new(House::new(pace));
-    let inside = Arc::clone(&house);
+    let at_work = Arc::clone(&house);
+    thread::spawn(move || workplace::work(&at_work));
     // How often the sign-in was asked after: the first two times it still waits
     let asked = Arc::new(AtomicU32::new(0));
     let thread = thread::spawn(move || {
         for stream in listener.incoming().flatten() {
-            let (house, asked) = (Arc::clone(&inside), Arc::clone(&asked));
+            let (house, asked) = (Arc::clone(&house), Arc::clone(&asked));
             thread::spawn(move || {
                 if let Some(request) = Request::read(&stream) {
                     serve(&house, &asked, &request, &stream);
@@ -53,7 +48,7 @@ pub fn start(port: u16, pace: Duration) -> io::Result<Running> {
             });
         }
     });
-    Ok(Running { url, house, thread })
+    Ok(Running { url, thread })
 }
 
 fn serve(house: &Arc<House>, asked: &AtomicU32, r: &Request, stream: &TcpStream) {
@@ -63,6 +58,7 @@ fn serve(house: &Arc<House>, asked: &AtomicU32, r: &Request, stream: &TcpStream)
         _ if r.header("authorization").is_none() => Reply::error(401, "Sign in first"),
         ["stream"] => return listen(house, stream),
         ["api", rest @ ..] => app::route(house, r, rest),
+        ["workplace", rest @ ..] => workplace::route(house, r, rest),
         _ => staff::route(house, r),
     };
     reply.write(stream);

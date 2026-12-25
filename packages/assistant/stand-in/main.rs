@@ -8,11 +8,13 @@
 //! STAND_IN_PACE=45 is the number of milliseconds between two words; 0 answers at once.
 
 mod app;
+mod desk;
 mod house;
 mod http;
 mod script;
 mod server;
 mod staff;
+mod workplace;
 mod writer;
 
 use std::{env, process::ExitCode, time::Duration};

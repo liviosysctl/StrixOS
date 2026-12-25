@@ -1,6 +1,7 @@
 //! What the stand-in knows: data.json made into the things of docs/talks.md, and who listens to
 //! the stream. Times in the data are minutes ago, so that it always looks like today.
 
+use crate::workplace::Workplaces;
 use serde_json::{Value, json};
 use std::{
     collections::HashSet,
@@ -27,7 +28,6 @@ impl Stored {
     }
 }
 
-#[derive(Default)]
 pub struct Things {
     pub staff: Vec<Value>,
     pub talks: Vec<Value>,
@@ -39,6 +39,7 @@ pub struct Things {
     pub projects: Vec<Value>,
     /// What only the Strix app has: its messages, items and machines
     pub app: Value,
+    pub workplaces: Workplaces,
     /// The talks somebody writes in now, and those told to stop
     pub busy: HashSet<String>,
     pub stopped: HashSet<String>,
@@ -71,6 +72,8 @@ impl Things {
     fn waiting(&self, of: impl Fn(&Value) -> bool) -> usize {
         self.messages
             .iter()
+            // What belongs to a task Livio said yes to does not wait for Livio
+            .filter(|m| m["asks"]["calls"][0]["granted"] != true)
             .filter(|m| m["asks"].is_object() && m["decided"].is_null() && of(m))
             .count()
     }
@@ -219,14 +222,20 @@ pub fn lay(base: &mut Value, over: &Value) {
 
 fn things(data: &Value) -> Things {
     let mut t = Things {
-        last: 10_000,
-        app: json!({ "messages": data["messages"], "items": data["items"], "machines": data["machines"] }),
+        staff: vec![],
+        talks: vec![],
+        messages: vec![],
+        files: list(&data["files"]).iter().map(file).collect(),
+        memory: vec![],
         commands: list(&data["commands"]).to_vec(),
-        ..Things::default()
+        jobs: vec![],
+        projects: vec![],
+        app: json!({ "messages": data["messages"], "items": data["items"], "machines": data["machines"] }),
+        workplaces: Workplaces::new(),
+        busy: HashSet::new(),
+        stopped: HashSet::new(),
+        last: 10_000,
     };
-    for f in list(&data["files"]) {
-        t.files.push(file(f));
-    }
     for s in list(&data["staff"]) {
         for text in list(&s["memory"]) {
             let id = t.next_id();

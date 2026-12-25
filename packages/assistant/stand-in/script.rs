@@ -1,6 +1,7 @@
 //! What the staff of the stand-in answer. A word in the question picks what happens, so that every
 //! state can be brought about by hand; without one, each says something of its own.
 
+use crate::desk;
 use serde_json::{Value, json};
 
 #[derive(Default)]
@@ -47,20 +48,11 @@ pub fn answer(who: &str, question: &str) -> Script {
     }
     if has(&["click", "desktop"]) {
         return Script {
-            asks: Some(task()),
+            asks: Some(desk::task(question)),
             ..say(
                 &[("Looked at the desktop", 300)],
                 "That takes a few clicks in the browser. I would do it myself.",
             )
-        };
-    }
-    if has(&["workspace"]) {
-        return Script {
-            asks: Some(
-                json!({ "title": "Go to workspace 4", "text": "Nothing is closed.", "verb": "Go there", "client": true,
-                "calls": [{ "id": "call_1", "tool": "desktop_workspace", "input": { "number": 4 }, "summary": "Go to workspace 4" }] }),
-            ),
-            ..say(&[], "Workspace 4 is empty.")
         };
     }
     if has(&["look"]) {
@@ -169,29 +161,3 @@ fn own(who: &str) -> Script {
 }
 
 const LONG: &str = "## What there is\n\nThe lab has two hosts and fourteen containers. Each does one thing, and most of them do it without being looked at. What needs a look is what stands between them: the names, the certificates and the way in.\n\n- **Names** come from one file, and a machine that is not in it does not exist\n- **Certificates** are made new after sixty days, and an alarm says when that did not happen\n- **The way in** is one door, with two factors\n\n### What I would change\n\nThe index and the logs lie on one pool. When one grows, the other has less room, and both stop on the same day. A limit for each costs nothing and says early which one it is.\n\n> A limit that nobody hears about is not a limit.\n\n";
-
-/// A task on the desktop: the one question that is asked for it (docs/desktop.md)
-fn task() -> Value {
-    json!({ "title": "Fill in the form in the browser", "text": "It touches the browser and nothing else. The yes is good for this task, ten minutes at most.", "verb": "Let GLaDOS do it", "client": true,
-        "calls": [{ "id": "task_1", "tool": "desktop_task", "input": { "goal": "Fill in the form in the browser", "apps": ["zen", "firefox"] }, "summary": "Fill in the form in the browser" }] })
-}
-
-/// What follows on a yes to the task, one round after the other
-pub fn rounds() -> Vec<Value> {
-    let round = |id: &str, tool: &str, input: Value, summary: &str| json!({ "title": summary, "text": "", "verb": "", "client": true, "calls": [{ "id": id, "tool": tool, "input": input, "summary": summary, "granted": true }] });
-    vec![
-        round(
-            "g_1",
-            "desktop_look",
-            json!({}),
-            "Looks where the browser is",
-        ),
-        round(
-            "g_2",
-            "desktop_workspace",
-            json!({ "number": 1 }),
-            "Goes to the browser",
-        ),
-        round("g_3", "desktop_done", json!({}), "Is done"),
-    ]
-}

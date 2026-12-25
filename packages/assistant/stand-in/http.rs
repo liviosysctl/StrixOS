@@ -101,8 +101,20 @@ fn plain(text: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// A header has room for plain letters only
+fn escaped(text: &str) -> String {
+    text.bytes()
+        .map(|b| match b {
+            b if b.is_ascii_alphanumeric() || b"-_.".contains(&b) => char::from(b).to_string(),
+            b => format!("%{b:02X}"),
+        })
+        .collect()
+}
+
 pub enum Reply {
     Json(u16, Value),
+    /// A screen of a workplace, with its number
+    Frame(usize, &'static [u8]),
     Bytes {
         name: String,
         kind: String,
@@ -121,16 +133,26 @@ impl Reply {
 
     pub fn write(self, mut stream: &TcpStream) {
         let (status, kind, more, bytes) = match self {
+            Self::Frame(number, bytes) => (
+                200,
+                "image/jpeg".into(),
+                format!("X-Frame: {number}\r\n"),
+                bytes.to_vec(),
+            ),
+            Self::Json(204, _) => (204, "text/plain".into(), String::new(), vec![]),
             Self::Json(status, v) => (
                 status,
-                "application/json".to_string(),
+                "application/json".into(),
                 String::new(),
                 v.to_string().into_bytes(),
             ),
             Self::Bytes { name, kind, bytes } => (
                 200,
                 kind,
-                format!("Content-Disposition: attachment; filename=\"{name}\"\r\n"),
+                format!(
+                    "Content-Disposition: attachment; filename*=UTF-8''{}\r\n",
+                    escaped(&name)
+                ),
                 bytes,
             ),
         };
