@@ -122,7 +122,8 @@ Item {
 
         Loader {
             id: page
-            anchors.fill: parent
+            // Wider than what it holds, so that it does not cut off the ring of a button at its edge
+            anchors { fill: parent; leftMargin: -Theme.space4; rightMargin: -Theme.space4 }
             active: root.attr !== ""
             // Another app is another page
             property string attr: root.attr

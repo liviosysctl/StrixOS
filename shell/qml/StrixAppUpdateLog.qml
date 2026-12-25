@@ -35,7 +35,7 @@ Item {
         running: root.visible
         onTriggered: {
             if (root.fresh.length === 0) return
-            for (const line of root.fresh) lines.append({ text: line })
+            for (const line of root.fresh) lines.append({ line: line })
             root.fresh = []
             if (lines.count > 3000) lines.remove(0, lines.count - 3000)
         }
@@ -58,8 +58,9 @@ Item {
         onMovementEnded: follow = atYEnd
         onCountChanged: if (follow) Qt.callLater(positionViewAtEnd)
         delegate: Label {
-            required property string text
+            required property string line
             width: ListView.view.width
+            text: line
             textStyle: "code"
             color: Theme.textMuted
             wrapMode: Text.WrapAnywhere

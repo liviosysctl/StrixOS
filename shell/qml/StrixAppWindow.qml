@@ -95,6 +95,12 @@ Stage {
         NumberAnimation { id: turning; property: "contentY"; duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
 
         Keys.onPressed: event => {
+            // The button that was pressed last may be gone: the next key finds the view as it is now
+            if (root.at && !root.at.visible && keys.inside(root.at, body) && [Qt.Key_Up, Qt.Key_Down, Qt.Key_Left, Qt.Key_Right, Qt.Key_Return, Qt.Key_Enter].includes(event.key)) {
+                keys.first(body)
+                event.accepted = true
+                return
+            }
             const plain = !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)), at = root.at
             const inThing = !!at && keys.inside(at, beside), inPage = !!at && keys.inside(at, body)
             const types = inPage && at.cursorPosition !== undefined && !at.readOnly

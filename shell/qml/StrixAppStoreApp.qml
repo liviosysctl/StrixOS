@@ -28,7 +28,7 @@ Flickable {
     readonly property bool failed: !!job.state && job.state.subject === attr && !!job.state.end && job.state.end.code !== 0 && !job.busy
     readonly property string held: Updater.busy ? "Strix is updating. This can start after it." : job.busy && !mine ? "Another app is being installed or removed. This can start after it." : ""
 
-    contentHeight: col.implicitHeight
+    contentHeight: col.implicitHeight + Theme.space4
     clip: true
     boundsBehavior: Flickable.StopAtBounds
     Component.onCompleted: StrixAppStoreShelf.about(attr)
@@ -43,7 +43,9 @@ Flickable {
 
     Column {
         id: col
-        width: root.width
+        x: Theme.space4
+        y: Theme.space1
+        width: root.width - 2 * x
         spacing: Theme.space5
 
         Button { id: way; x: -leftPadding; variant: "quiet"; iconName: "chevron-left"; text: "Store"; onClicked: root.leave() }

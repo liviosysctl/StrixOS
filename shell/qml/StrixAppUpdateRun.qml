@@ -90,13 +90,17 @@ Column {
     }
 
     Row {
+        // Alone, the symbol of the log stands under the marks of the steps
+        x: stop.visible ? 0 : -log.leftPadding
         spacing: Theme.space2
         Button {
+            id: stop
             visible: Words.stoppable(root.state)
             text: "Stop"
             onClicked: root.job.stop()
         }
         Button {
+            id: log
             visible: root.state !== null
             variant: "quiet"
             iconName: "scroll-text"

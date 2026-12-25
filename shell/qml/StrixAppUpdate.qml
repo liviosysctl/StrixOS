@@ -16,8 +16,8 @@ Item {
     readonly property Item scroller: sheet
 
     readonly property var job: Updater.job.state
-    /// How the last run ended, until the next one begins
-    readonly property var end: job && !Updater.busy ? job.end : null
+    /// How the last run ended, until the next one begins or it was looked for updates again
+    readonly property var end: job && !Updater.busy && !(Updater.found && Updater.found.checked > job.ended) ? job.end : null
     readonly property bool well: !!end && end.code === 0
     readonly property var standing: Updater.standing || ({})
     readonly property var restart: standing.restart || []
@@ -66,13 +66,15 @@ Item {
 
     Flickable {
         id: sheet
-        anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: parent.bottom; topMargin: Theme.space5 }
-        contentHeight: col.implicitHeight
+        // Wider than what it holds, so that it does not cut off the ring of a button at its edge
+        anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: parent.bottom; leftMargin: -Theme.space4; rightMargin: -Theme.space4; topMargin: Theme.space5 }
+        contentHeight: col.implicitHeight + Theme.space4
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         Column {
             id: col
-            width: sheet.width
+            x: Theme.space4
+            width: sheet.width - 2 * x
             spacing: Theme.space6
 
             // -------------------------------------------------------- What is the matter
@@ -96,7 +98,7 @@ Item {
                         onClicked: power.pressed("restart")
                     }
                 }
-                StrixAppUpdateRun { visible: Updater.busy || !!root.end && !root.well; job: Updater.job }
+                StrixAppUpdateRun { visible: Updater.job.running || !!root.end && !root.well; job: Updater.job }
             }
 
             // -------------------------------------------------------- What it brings
@@ -149,10 +151,10 @@ Item {
 
     readonly property string headline: {
         const found = Updater.found
-        if (Updater.starting) return Updater.job.asking ? "The password is asked for." : "The update is starting."
+        if (Updater.starting) return Updater.job.asking ? "The password is asked for." : Updater.going > 0 ? "Going to version " + Updater.going + "." : "The update is starting."
         if (Updater.job.running && root.job) return root.job.kind === "back" ? "Going to version " + root.job.subject + "." : "Strix is updating."
         if (root.end && !root.well) return root.end.code === 130 ? "The update was stopped." : root.job.kind === "back" ? "Going back did not work." : root.end.code === 7 ? "The update was undone." : "The update did not work."
-        if (Updater.job.problem !== "") return "The update was not started."
+        if (Updater.job.problem !== "") return Updater.going > 0 ? "Going to version " + Updater.going + " was not started." : "The update was not started."
         if (root.restart.length > 0) return "Restart to finish the update."
         if (Updater.available) {
             const n = (found.added || []).length + (found.changed || []).length + (found.fixed || []).length
@@ -169,6 +171,8 @@ Item {
         if (root.end && !root.well) return root.end.code === 7 ? "The desktop did not start with the new version. The one before it runs again." : root.end.message
         if (Updater.job.problem !== "") return Updater.job.problem
         if (root.held) return "An app is being installed or removed. The update can start after it."
+        if (root.restart.length > 0) return ""
+        if (Updater.available && found.offline) return "The update server cannot be reached now."
         if (Updater.available) return root.how + "It takes some minutes, and you can go on working."
         if (Updater.failed) return "The journal of strix-update-check says why."
         if (!found) return ""

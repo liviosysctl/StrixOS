@@ -48,12 +48,18 @@ Singleton {
     /// What the last update brought (news.json)
     property var news: null
 
+    /// The version that was asked for last, 0 for the newest
+    property int going: 0
     function start() {
         root.wanted()
+        root.going = 0
         work.start(["systemctl", "start", "--no-block", "strix-update.service"])
     }
     /// To an installed version by its number, back or forward
-    function go(number) { work.start(["systemctl", "start", "--no-block", "strix-generation@" + number + ".service"]) }
+    function go(number) {
+        root.going = number
+        work.start(["systemctl", "start", "--no-block", "strix-generation@" + number + ".service"])
+    }
 
     StrixAppUpdateJob {
         id: work
@@ -63,7 +69,7 @@ Singleton {
         onOver: state => {
             const words = Words.farewell(state, "")
             if (words) work.say(words.title, words.text, words.urgent)
-            root.look()
+            if (state.end.code === 0) root.look()
             root.stand()
         }
     }
