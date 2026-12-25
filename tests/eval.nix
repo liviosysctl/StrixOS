@@ -106,12 +106,19 @@ in
       cfg = reference.config;
       inherit (branding) id;
       without = (reference.extendModules { modules = [ { ${id}.link.update = false; } ]; }).config;
+      # The phone's units do the same as the desktop's: they tell how it goes and how it ended
+      same =
+        phones: desktops:
+        let
+          of = name: cfg.systemd.services."${id}-${name}";
+          work = name: { inherit ((of name).serviceConfig) ExecStart ExecStopPost; };
+        in
+        work phones == work desktops && !(of phones).restartIfChanged;
       hook = cfg.security.pam.services.sshd.rules.session."${id}-link";
     in
     assert cfg.systemd.user.services ? "${id}-link";
-    assert lib.hasSuffix "--service" cfg.systemd.services."${id}-link-update".serviceConfig.ExecStart;
-    assert lib.hasSuffix "switch %i"
-      cfg.systemd.services."${id}-link-generation@".serviceConfig.ExecStart;
+    assert same "link-update" "update";
+    assert same "link-generation@" "generation@";
     assert lib.hasInfix "${id}-link-(update|generation@[0-9]+)" cfg.security.polkit.extraConfig;
     assert !(without.systemd.services ? "${id}-link-update");
     assert !(lib.hasInfix "${id}-link-(update" without.security.polkit.extraConfig);

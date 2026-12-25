@@ -13,6 +13,7 @@
 
 let
   branding = import ../../branding.nix;
+  job = import ../../lib/job.nix { inherit config lib; };
 
   env = {
     DEFAULT_CONFIG_DIR = "/etc/nixos";
@@ -258,53 +259,39 @@ in
     );
 
     # What changes the system runs as a service, started by the Strix app, by the tools in the
-    # terminal or by hand, after polkit asked for the password. As root, and it tells how it goes
-    # in /run (eventsOf). The switch it does never restarts it, and neither closing the window or
-    # the terminal nor the restart of the shell at its end stops it.
+    # terminal or by hand, after polkit asked for the password. It tells how it goes in /run
+    # (eventsOf). Neither closing the window or the terminal nor the restart of the shell at its
+    # end stops it.
     #   <id>-update                  the update to the newest commit, @<commit> to that one
     #   <id>-generation@<N>          to an installed version, by its number
     #   <id>-store-install@<app>     adds the app, escaped as systemd wants it (%I)
     #   <id>-store-remove@<app>
-    systemd.services =
-      let
-        job = description: tool: arguments: {
-          inherit description;
-          restartIfChanged = false;
-          environment = config.nix.envVars // config.networking.proxy.envVars // { HOME = "/root"; };
-          serviceConfig = {
-            Type = "oneshot";
-            ExecStart = "${lib.getExe tool} ${arguments}";
-            # One that was killed could not say how it ended
-            ExecStopPost = "${lib.getExe tool} --ended";
-          };
-        };
-      in
-      lib.mkIf config.${branding.id}.tools.enable {
-        "${branding.id}-update" = job "Update ${branding.name}" update "--service";
-        "${branding.id}-update@" = job "Update ${branding.name}" update "--service %i";
-        "${branding.id}-generation@" =
-          job "Go to version %i of ${branding.name}" generations
-            "switch --service %i";
-        "${branding.id}-store-install@" = job "Install %I" apps "add --service %I";
-        "${branding.id}-store-remove@" = job "Remove %I" apps "remove --service %I";
+    systemd.services = lib.mkIf config.${branding.id}.tools.enable {
+      "${branding.id}-update" = job "Update ${branding.name}" update "--service";
+      "${branding.id}-update@" = job "Update ${branding.name}" update "--service %i";
+      "${branding.id}-generation@" =
+        job "Go to version %i of ${branding.name}" generations
+          "switch --service %i";
+      "${branding.id}-store-install@" = job "Install %I" apps "add --service %I";
+      "${branding.id}-store-remove@" = job "Remove %I" apps "remove --service %I";
 
-        # The list of the store, started by its timer only: a target that wanted it would wait
-        # for the download at boot and at every switch. --if-stale fetches when the list is
-        # missing, older than six days or of another nixpkgs.
-        "${branding.id}-store-index" = {
-          description = "Fetch the package list for ${branding.id}-store";
-          wants = [ "network-online.target" ];
-          after = [ "network-online.target" ];
-          environment = config.networking.proxy.envVars;
-          serviceConfig = {
-            Type = "oneshot";
-            ExecStart = "${lib.getExe store} index --if-stale";
-            Nice = 19;
-            IOSchedulingClass = "idle";
-            TimeoutStartSec = 900;
-          };
+      # The list of the store, started by its timer only: a target that wanted it would wait
+      # for the download at boot and at every switch. --if-stale fetches when the list is
+      # missing, older than six days or of another nixpkgs.
+      "${branding.id}-store-index" = {
+        description = "Fetch the package list for ${branding.id}-store";
+        wants = [ "network-online.target" ];
+        after = [ "network-online.target" ];
+        environment = config.networking.proxy.envVars;
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStart = "${lib.getExe store} index --if-stale";
+          Nice = 19;
+          IOSchedulingClass = "idle";
+          TimeoutStartSec = 900;
         };
       };
+    };
 
     systemd.timers."${branding.id}-store-index" = lib.mkIf config.${branding.id}.tools.enable {
       wantedBy = [ "timers.target" ];

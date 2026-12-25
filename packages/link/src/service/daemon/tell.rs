@@ -148,12 +148,14 @@ impl Daemon {
                 for session in self.sessions("update") {
                     let _ = session.send(&message).await;
                 }
-                if let Some(end) = change.ended {
-                    let title = match end.code {
-                        0 => "Update finished",
-                        _ => "Update failed",
+                if let Some(update::Ended { version, end }) = change.ended {
+                    let title = match (version, end.code) {
+                        (None, 0) => "Update finished".to_owned(),
+                        (None, _) => "Update failed".to_owned(),
+                        (Some(version), 0) => format!("Version {version} runs"),
+                        (Some(version), _) => format!("The switch to version {version} failed"),
                     };
-                    self.tell(NoticeKind::Update, title, &end.message, &self.hello.name)
+                    self.tell(NoticeKind::Update, &title, &end.message, &self.hello.name)
                         .await;
                 }
             }
