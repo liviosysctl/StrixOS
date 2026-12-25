@@ -70,14 +70,16 @@ Item {
                 width: parent.width - side.width - Theme.space3
                 readOnly: !entry.open
                 activeFocusOnTab: entry.open
-                font.pixelSize: 13
+                small: true
                 text: entry.modelData.text
                 onSent: root.change(entry.modelData, text.trim())
                 Keys.onEscapePressed: { text = entry.modelData.text; root.rest() }
             }
             Item {
                 id: side
-                anchors { right: parent.right; top: parent.top; topMargin: 6 }
+                // Beside the first line of the entry
+                anchors.right: parent.right
+                y: words.y + (Theme.styles.body.lineHeight - height) / 2
                 width: 64
                 height: Theme.control
                 Label { visible: !acts.shown; anchors { right: parent.right; verticalCenter: parent.verticalCenter } textStyle: "caption"; color: Theme.textFaint; text: Lists.when(entry.modelData.at) }

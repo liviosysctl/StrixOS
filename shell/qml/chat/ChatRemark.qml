@@ -32,7 +32,7 @@ Item {
         width: parent.width - drop.width
         text: root.note
         hint: "What about it?"
-        font.pixelSize: 13
+        small: true
         onTextChanged: root.session.note(root.key, text)
         onSent: root.done()
         Accessible.name: "Remark"

@@ -17,11 +17,11 @@ Item {
     function change() { root.changing = true; Qt.callLater(() => { if (form.item) form.item.begin() }) }
 
     // As wide as its longest line; measured apart from the words, whose own width follows this one
-    FontMetrics { id: metrics; font { family: Theme.sans; pixelSize: 14 } }
-    readonly property real long: Math.ceil(Math.max(0, ...root.message.text.split("\n").slice(0, 60).map(l => metrics.advanceWidth(l)))) + 2
+    readonly property real long: Math.ceil(Math.max(0, ...root.message.text.split("\n").slice(0, 60).map(l => ChatProse.reach(l)))) + 2
     implicitHeight: said.height + (under.visible ? under.height + Theme.space1 : 0)
     HoverHandler { id: over }
 
+    // look: plate because it is seen at a glance who said what, while the answers stand open on the page
     Rectangle {
         id: said
         x: root.width - width
@@ -54,7 +54,7 @@ Item {
                         width: passages.width
                         Component.onCompleted: passages.wants = Math.max(passages.wants, quote.implicitWidth, note.implicitWidth)
                         Label { id: quote; width: parent.width; elide: Text.ElideRight; textStyle: "motto"; color: Theme.textMuted; text: "“" + passage.modelData.quote.replace(/\s+/g, " ") + "”" }
-                        Label { id: note; visible: text !== ""; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 14; lineHeight: 21; text: passage.modelData.note || "" }
+                        Label { id: note; visible: text !== ""; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: ChatProse.size; lineHeight: ChatProse.line; text: passage.modelData.note || "" }
                     }
                 }
             }
@@ -69,7 +69,7 @@ Item {
                 id: files
                 visible: root.papers.length > 0
                 width: parent.width
-                Repeater { model: root.papers; ChatFileLine { required property var modelData; x: -Theme.space2; width: files.width + Theme.space3; file: modelData; onClicked: root.pane.app.show(modelData) } }
+                Repeater { model: root.papers; ChatFileLine { required property var modelData; x: -Theme.space2; width: files.width + 2 * Theme.space2; file: modelData; onClicked: root.pane.app.show(modelData) } }
             }
             TextEdit {
                 id: own
@@ -83,8 +83,8 @@ Item {
                 color: Theme.text
                 selectionColor: Theme.accentSoft
                 selectedTextColor: Theme.text
-                font { family: Theme.sans; pixelSize: 14 }
-                text: "<div style=\"line-height:21px; white-space:pre-wrap\">" + root.message.text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>") + "</div>"
+                font { family: Theme.sans; pixelSize: ChatProse.size }
+                text: "<div style=\"line-height:" + ChatProse.line + "px; white-space:pre-wrap\">" + root.message.text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>") + "</div>"
             }
         }
         Loader {
@@ -111,7 +111,7 @@ Item {
                         id: acts
                         anchors.right: parent.right
                         spacing: Theme.space1
-                        Button { variant: "quiet"; text: "Leave it"; onClicked: { root.changing = false; root.pane.toField() } }
+                        Button { variant: "quiet"; text: "Cancel"; onClicked: { root.changing = false; root.pane.toField() } }
                         Button { text: "Send again"; onClicked: words.sent() }
                     }
                 }

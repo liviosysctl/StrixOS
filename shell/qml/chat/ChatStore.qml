@@ -79,6 +79,12 @@ Item {
         function onEvent(name, data) { root.hear(name, data) }
     }
 
+    /// The homelab did not answer and one does not want to wait: any answer brings the stream back at once
+    property bool trying: false
+    function look() {
+        root.trying = true
+        root.link.ask("staff", {}, () => root.trying = false, () => root.trying = false)
+    }
     function signIn() {
         root.link.ask("login", {}, r => {
             if (r && r.code) {

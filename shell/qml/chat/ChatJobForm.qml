@@ -13,31 +13,24 @@ Column {
     readonly property var kinds: [["daily", "Every day"], ["weekdays", "Weekdays"], ["mon", "Every Monday"], ["tue", "Every Tuesday"], ["wed", "Every Wednesday"], ["thu", "Every Thursday"], ["fri", "Every Friday"], ["sat", "Every Saturday"], ["sun", "Every Sunday"], ["monthly", "Every month"], ["once", "Once"]]
     property string every: "daily"
     readonly property string when: Lists.scheduled({ every: root.every, at: hour.text, on: root.every === "once" ? Lists.dated(day.text) : day.text })
-    readonly property bool good: words.text.trim() !== "" && root.when !== ""
+    readonly property bool good: box.text.trim() !== "" && root.when !== ""
     topPadding: Theme.space3
     bottomPadding: Theme.space3
     spacing: Theme.space3
 
     Component.onCompleted: {
         const s = Lists.schedule(root.job.when) || { every: "daily", at: "08:00", on: "" }
-        words.text = root.job.text || ""
+        box.text = root.job.text || ""
         root.every = s.every
         hour.text = s.at
         day.text = s.on
-        words.forceActiveFocus()
-        words.cursorPosition = words.length
+        box.words.forceActiveFocus()
+        box.words.cursorPosition = box.words.length
     }
     Keys.onEscapePressed: root.shut()
-    function keep() { if (root.good) root.kept({ text: words.text.trim(), when: root.when }) }
+    function keep() { if (root.good) root.kept({ text: box.text.trim(), when: root.when }) }
 
-    Rectangle {
-        width: parent.width
-        height: Math.max(62, words.implicitHeight + 2 * Theme.space2)
-        radius: Theme.radiusMd
-        color: Theme.alpha(Theme.surfaceSunken, 0.5)
-        border { width: Theme.lineHair; color: words.activeFocus ? Theme.focus : Theme.alpha(Theme.text, 0.28) }
-        ChatWords { id: words; x: Theme.space2; y: Theme.space2; width: parent.width - 2 * x; height: parent.height - 2 * y; font.pixelSize: 13; hint: "What should be done"; onSent: root.keep() }
-    }
+    ChatBox { id: box; width: parent.width; least: 62; hint: "What should be done"; onSent: root.keep() }
     Row {
         spacing: Theme.space2
         Button { id: kind; iconName: "calendar"; text: (root.kinds.find(k => k[0] === root.every) || ["", ""])[1]; Accessible.name: "How often: " + text; onClicked: kinds.popup(kind, 0, kind.height + Theme.space1) }
@@ -56,6 +49,6 @@ Column {
     Row {
         spacing: Theme.space1
         Button { text: root.job.id === undefined ? "Add it" : "Keep it"; enabled: root.good; onClicked: root.keep() }
-        Button { variant: "quiet"; text: "Leave it"; onClicked: root.shut() }
+        Button { variant: "quiet"; text: "Cancel"; onClicked: root.shut() }
     }
 }

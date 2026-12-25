@@ -42,7 +42,7 @@ Column {
     function leave() { root.pane.making = null; root.pane.toField() }
     Keys.onEscapePressed: root.leave()
 
-    TextField { id: title; width: Math.min(parent.width, 520); onAccepted: root.keep(); field.Accessible.name: "Title" }
+    TextField { id: title; width: parent.width; onAccepted: root.keep(); field.Accessible.name: "Title" }
     Row {
         visible: root.kind !== "note"
         spacing: Theme.space2
@@ -53,6 +53,6 @@ Column {
     Row {
         spacing: Theme.space1
         Button { text: ({ todo: "Make the to-do", event: "Make the event", note: "Keep the note" })[root.kind]; enabled: root.good && !root.busy; loading: root.busy; onClicked: root.keep() }
-        Button { variant: "quiet"; text: "Leave it"; onClicked: root.leave() }
+        Button { variant: "quiet"; text: "Cancel"; onClicked: root.leave() }
     }
 }

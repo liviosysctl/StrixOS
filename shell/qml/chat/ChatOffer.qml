@@ -5,6 +5,7 @@ import Strix
 import ".."
 import "ChatComplete.js" as Complete
 
+// look: plate because it lies over the talk while a name or a command is chosen
 Surface {
     id: root
 

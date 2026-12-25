@@ -46,6 +46,7 @@ FocusScope {
         Repeater { model: root.paused; ChatPause { required property var modelData; width: all.width; one: modelData; onGoOn: root.store.link.ask("staff_continue", { id: modelData.id }, null, root.store.complain) } }
         ChatNote { width: parent.width; store: root.store }
 
+        // look: plate because it is the field one writes into
         Rectangle {
             id: well
             width: parent.width
@@ -53,6 +54,7 @@ FocusScope {
             radius: Theme.radiusMd + Theme.space2
             color: Theme.alpha(Theme.surfaceSunken, 0.6)
             border { width: Theme.lineHair; color: words.activeFocus ? Theme.textMuted : Theme.borderStrong }
+            // look: pointer because it only leads into the words, which Tab does as well
             TapHandler { onTapped: root.take() }
 
             Column {
@@ -125,7 +127,7 @@ FocusScope {
                             id: go
                             readonly property bool stops: root.session.busy && !root.session.ready
                             variant: "primary"
-                            leftPadding: 7
+                            leftPadding: (Theme.control - Theme.icon) / 2
                             iconName: go.stops ? "square" : "arrow-up"
                             enabled: go.stops || root.session.ready && root.store.place === "here"
                             Accessible.name: go.stops ? "Stop the answer" : "Send"

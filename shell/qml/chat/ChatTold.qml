@@ -9,7 +9,7 @@ Column {
     property string text
     property bool changing: false
     signal kept(string words)
-    spacing: 6
+    spacing: Theme.space2
 
     function begin() { root.changing = true; words.text = root.text; words.forceActiveFocus() }
     function keep() { root.changing = false; if (words.text.trim() !== root.text.trim()) root.kept(words.text.trim()) }
@@ -47,6 +47,6 @@ Column {
         visible: root.changing
         spacing: Theme.space1
         Button { text: "Keep it"; onClicked: root.keep() }
-        Button { variant: "quiet"; text: "Leave it as it was"; onClicked: root.changing = false }
+        Button { variant: "quiet"; text: "Cancel"; onClicked: root.changing = false }
     }
 }

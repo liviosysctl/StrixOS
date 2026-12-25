@@ -61,7 +61,7 @@ Stage {
     Item {
         id: room
         visible: !root.gated
-        readonly property real start: root.app.narrow ? 0 : left.x + left.width
+        readonly property real start: root.app.narrow ? 0 : left.width
         x: start
         width: root.width - start
         height: parent.height
@@ -88,12 +88,10 @@ Stage {
     ChatSide {
         id: left
         visible: !root.gated && (!root.app.narrow || root.app.aired)
-        x: Theme.space3
-        y: Theme.space3
-        width: 256
-        height: parent.height - 2 * Theme.space3
+        height: parent.height
         app: root.app
-        Rectangle { visible: root.app.narrow; anchors.fill: parent; z: -1; radius: left.radius; color: Theme.surface }
+        // Over the page it needs a ground of its own
+        Rectangle { visible: root.app.narrow; anchors.fill: parent; z: -1; color: Theme.surface }
     }
     // What is dropped on the window goes with the message, or into the project that is open
     DropArea {
@@ -104,8 +102,7 @@ Stage {
         onDropped: event => { root.into = root.app.view === "project" ? root.app.project : ""; root.app.add(event.urls, root.into); event.accept() }
         Rectangle {
             visible: drop.containsDrag
-            anchors { fill: parent; margins: Theme.space3 }
-            radius: Theme.radiusLg
+            anchors.fill: parent
             color: Theme.alpha(Theme.background, 0.86)
             border { width: Theme.lineBold; color: Theme.accent }
             Label { anchors.centerIn: parent; textStyle: "title"; text: root.app.view === "project" ? "Into the project" : "Add it to the message" }

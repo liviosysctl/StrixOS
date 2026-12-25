@@ -36,7 +36,7 @@ Item {
     readonly property var look: ({ link: String(Theme.text), code: String(Theme.surfaceRaised), mono: Theme.mono })
     // Bold as a weight the typeface has: for <b> Qt would only smear the letters
     function dressed(text) {
-        return "<div style=\"line-height:22px\">" + Markdown.html(text, root.look).replace(/text-decoration:none/g, "text-decoration:underline")
+        return "<div style=\"line-height:" + ChatProse.line + "px\">" + Markdown.html(text, root.look).replace(/text-decoration:none/g, "text-decoration:underline")
             .replace(/<b>/g, "<span style=\"font-weight:600\">").replace(/<\/b>/g, "</span>") + "</div>"
     }
 
@@ -60,7 +60,7 @@ Item {
         color: Theme.text
         selectionColor: Theme.alpha(Theme.accent, 0.34)
         selectedTextColor: Theme.text
-        font { family: Theme.sans; pixelSize: 14 }
+        font { family: Theme.sans; pixelSize: ChatProse.size }
 
         // The passages with a remark, line by line
         Repeater {
@@ -120,9 +120,9 @@ Item {
                 x: parent.indent
                 y: 1
                 width: 18
-                height: 22
+                height: ChatProse.line
                 horizontalAlignment: root.piece.mark === "•" ? Text.AlignLeft : Text.AlignRight
-                font.pixelSize: 14
+                font.pixelSize: ChatProse.size
                 color: Theme.textMuted
                 text: root.piece.mark
             }
@@ -153,6 +153,7 @@ Item {
     }
     Component {
         id: code
+        // look: plate because it shows where the lines begin and end that are copied whole
         Rectangle {
             readonly property alias words: lines
             implicitHeight: lines.implicitHeight + 2 * Theme.space3
@@ -166,7 +167,7 @@ Item {
                 flickableDirection: Flickable.HorizontalFlick
                 boundsBehavior: Flickable.StopAtBounds
                 interactive: contentWidth > width
-                Words { id: lines; textFormat: TextEdit.PlainText; wrapMode: TextEdit.NoWrap; font { family: Theme.mono; pixelSize: 12 } text: root.piece.text }
+                Words { id: lines; textFormat: TextEdit.PlainText; wrapMode: TextEdit.NoWrap; font { family: Theme.mono; pixelSize: Theme.styles.code.pixelSize } text: root.piece.text }
             }
             HoverHandler { id: near }
             CopyButton { anchors { right: parent.right; top: parent.top; margins: Theme.space1 } copies: root.piece.text; near: near.hovered }

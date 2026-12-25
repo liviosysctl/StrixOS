@@ -27,17 +27,10 @@ Column {
         TextField { id: name; width: 130; placeholderText: "/word"; field.Accessible.name: "The word after the slash"; field.font.family: Theme.mono; error: root.double ? "Is there already" : ""; onAccepted: root.keep() }
         TextField { id: about; width: parent.width - name.width - parent.spacing; placeholderText: "What it is for"; field.Accessible.name: "What it is for"; onAccepted: root.keep() }
     }
-    Rectangle {
-        width: parent.width
-        height: Math.max(84, words.implicitHeight + 2 * Theme.space2)
-        radius: Theme.radiusMd
-        color: Theme.alpha(Theme.surfaceSunken, 0.5)
-        border { width: Theme.lineHair; color: words.activeFocus ? Theme.focus : Theme.alpha(Theme.text, 0.28) }
-        ChatWords { id: words; x: Theme.space2; y: Theme.space2; width: parent.width - 2 * x; height: parent.height - 2 * y; font.pixelSize: 13; hint: "What is sent. {} stands for what you type after the word."; onSent: root.keep() }
-    }
+    ChatBox { id: words; width: parent.width; hint: "What is sent. {} stands for what you type after the word."; onSent: root.keep() }
     Row {
         spacing: Theme.space1
         Button { text: root.command.name === undefined ? "Add it" : "Keep it"; enabled: root.good; onClicked: root.keep() }
-        Button { variant: "quiet"; text: "Leave it"; onClicked: root.shut() }
+        Button { variant: "quiet"; text: "Cancel"; onClicked: root.shut() }
     }
 }

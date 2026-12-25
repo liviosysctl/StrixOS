@@ -63,7 +63,7 @@ FocusScope {
                 width: parent.width
                 height: 48
                 ChatAct { id: way; visible: root.app.narrow; anchors.verticalCenter: parent.verticalCenter; iconName: "message-square"; says: "Chats"; keys: "Ctrl F"; onClicked: root.app.aired = true }
-                Label { anchors { left: way.visible ? way.right : parent.left; right: people.left; rightMargin: Theme.space4; verticalCenter: parent.verticalCenter } elide: Text.ElideRight; textStyle: "title-lg"; font.pixelSize: 38; lineHeight: 46; text: root.project ? root.project.name : "" }
+                Label { anchors { left: way.visible ? way.right : parent.left; right: people.left; rightMargin: Theme.space4; verticalCenter: parent.verticalCenter } elide: Text.ElideRight; textStyle: "title-lg"; text: root.project ? root.project.name : "" }
                 Row {
                     id: people
                     anchors { right: parent.right; verticalCenter: parent.verticalCenter }

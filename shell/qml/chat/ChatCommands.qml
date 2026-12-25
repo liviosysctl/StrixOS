@@ -54,13 +54,13 @@ ChatPanel {
                         width: parent.width
                         height: words.y + words.implicitHeight + Theme.space3
                         HoverHandler { id: over }
-                        Label { id: name; y: Theme.space3; font { family: Theme.mono; pixelSize: 12 } text: "/" + command.modelData.name }
+                        Label { id: name; y: Theme.space3; textStyle: "code"; text: "/" + command.modelData.name }
                         Label { anchors { left: name.right; leftMargin: Theme.space3; right: acts.shown ? acts.left : parent.right; baseline: name.baseline } elide: Text.ElideRight; text: command.modelData.about || "" }
                         Label { id: words; anchors { left: parent.left; right: parent.right; top: name.bottom; topMargin: Theme.space1 } wrapMode: Text.WordWrap; maximumLineCount: 3; elide: Text.ElideRight; color: Theme.textMuted; text: command.modelData.text }
                         ChatActs {
                             id: acts
                             near: over.hovered
-                            anchors { right: parent.right; top: parent.top; topMargin: 6 }
+                            anchors { right: parent.right; verticalCenter: name.verticalCenter }
                             ChatAct { iconName: "pencil"; says: "Change it"; onClicked: root.form = command.modelData }
                             ChatAct { iconName: "trash-2"; says: "Delete it"; onClicked: root.drop(command.modelData) }
                         }

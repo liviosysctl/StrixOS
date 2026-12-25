@@ -18,11 +18,14 @@ Item {
     /// It has reached what it may cost today; the message is written further once it goes on
     readonly property bool paused: root.writing && root.pane.app.store.one(root.message.who).state === "paused"
     readonly property bool broken: root.message.state === "failed" || root.message.state === "stopped"
+    /// Livio is asked something: until he answered there is nothing else to do with it
+    readonly property bool waits: root.message.asks !== null && root.message.decided === ""
+    readonly property bool usable: !root.writing && !root.waits && root.message.text !== ""
     readonly property Item text: words
     signal placed()
     function spot(quote, nth) { const p = words.spot(quote, nth); return p ? words.mapToItem(root, p.x, p.y) : null }
 
-    implicitHeight: all.implicitHeight + (root.last && !root.writing ? Theme.space1 + Theme.control : 0)
+    implicitHeight: all.implicitHeight + (root.last && root.usable ? Theme.space1 + Theme.control : 0)
     HoverHandler { id: over }
 
     StaffMark { visible: root.several; who: root.message.who; size: 22 }
@@ -75,14 +78,14 @@ Item {
                 ChatFileLine {
                     required property var modelData
                     x: -Theme.space2
-                    width: Math.min(all.width, 420) + Theme.space2
+                    width: all.width + 2 * Theme.space2
                     file: modelData
                     selected: root.pane.app.besideFile === modelData.id
                     onClicked: root.pane.app.show(modelData)
                 }
             }
         }
-        ChatSources { visible: root.message.sources.length > 0; x: -Theme.space2; width: Math.min(parent.width, 520) + Theme.space2; sources: root.message.sources }
+        ChatSources { visible: root.message.sources.length > 0; x: -Theme.space2; width: parent.width + 2 * Theme.space2; sources: root.message.sources }
         Loader { active: root.message.asks !== null; visible: active; width: parent.width; sourceComponent: ChatAsk { asks: root.message.asks; decided: root.message.decided; onAnswered: yes => root.pane.session.decide(root.message, yes) } }
         Loader {
             active: root.pane.making !== null && root.pane.making.number === root.message.number
@@ -93,9 +96,9 @@ Item {
     }
     ChatAfter {
         id: after
-        x: all.x - 7
+        x: all.x - (Theme.control - Theme.icon) / 2
         y: all.implicitHeight + (root.last ? Theme.space1 : 1)
-        visible: !root.writing && root.message.text !== ""
+        visible: root.usable
         opacity: root.last || over.hovered || near.hovered || after.activeFocus ? 1 : 0
         message: root.message
         pane: root.pane

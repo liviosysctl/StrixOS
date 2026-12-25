@@ -1,6 +1,6 @@
 // One of the staff wants to do something that needs a yes: what, what it means, and the answer.
-// It is the only plate in a talk besides Livio's own words, so it is not read over. Answered, only
-// a line stays.
+// A line over it and the one filled button of the talk keep it from being read over. Answered, only a
+// line of words stays.
 import QtQuick
 import Strix
 
@@ -12,35 +12,28 @@ Item {
     /// "", "yes" or "no"
     property string decided: ""
     signal answered(bool yes)
-    implicitHeight: root.decided === "" ? plate.height : after.height
+    readonly property bool open: root.decided === ""
+    implicitHeight: root.open ? all.implicitHeight : after.height
 
-    Rectangle {
-        id: plate
-        visible: root.decided === ""
-        width: Math.min(root.width, 520)
-        height: all.implicitHeight + 2 * Theme.space4
-        radius: Theme.radiusLg
-        color: Theme.surfaceRaised
-        border { width: Theme.lineHair; color: Theme.borderStrong }
-        Column {
-            id: all
-            x: Theme.space4
-            y: Theme.space4
-            width: parent.width - 2 * x
-            spacing: Theme.space1
-            Label { width: parent.width; wrapMode: Text.WordWrap; textStyle: "heading"; text: root.asks.title }
-            Label { visible: text !== ""; width: parent.width; wrapMode: Text.WordWrap; color: Theme.textMuted; text: root.asks.text || "" }
-            Item { width: 1; height: Theme.space2 }
-            Row {
-                spacing: Theme.space2
-                Button { variant: "primary"; text: root.asks.verb || "Do it"; onClicked: root.answered(true) }
-                Button { variant: "quiet"; text: "Not now"; onClicked: root.answered(false) }
-            }
+    Column {
+        id: all
+        visible: root.open
+        width: parent.width
+        spacing: Theme.space1
+        Rectangle { width: parent.width; height: Theme.lineHair; color: Theme.borderStrong }
+        Item { width: 1; height: Theme.space2 }
+        Label { width: parent.width; wrapMode: Text.WordWrap; textStyle: "heading"; text: root.asks.title }
+        Label { visible: text !== ""; width: parent.width; wrapMode: Text.WordWrap; color: Theme.textMuted; text: root.asks.text || "" }
+        Item { width: 1; height: Theme.space2 }
+        Row {
+            spacing: Theme.space2
+            Button { variant: "primary"; text: root.asks.verb || "Do it"; onClicked: root.answered(true) }
+            Button { variant: "quiet"; text: "Not now"; onClicked: root.answered(false) }
         }
     }
     Row {
         id: after
-        visible: root.decided !== ""
+        visible: !root.open
         height: 22
         spacing: Theme.space2
         Icon { anchors.verticalCenter: parent.verticalCenter; name: root.decided === "yes" ? "check" : "x" }

@@ -7,6 +7,8 @@ TextEdit {
     id: root
 
     property string hint
+    /// As large as a label: in a form, where one does not read but fills in
+    property bool small: false
     signal sent()
     /// Looks at a key before the words do; true when it was for something else
     property var first: event => false
@@ -17,7 +19,7 @@ TextEdit {
     color: Theme.text
     selectionColor: Theme.accentSoft
     selectedTextColor: Theme.text
-    font { family: Theme.sans; pixelSize: 14 }
+    font { family: Theme.sans; pixelSize: root.small ? Theme.styles.body.pixelSize : ChatProse.size }
     activeFocusOnTab: true
     cursorDelegate: Rectangle { width: 1; color: Theme.accent; visible: root.cursorVisible }
     Accessible.role: Accessible.EditableText

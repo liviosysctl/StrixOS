@@ -39,19 +39,12 @@ FocusScope {
             width: parent.width
             spacing: Theme.space2
             Label { textStyle: "label"; text: "What they are told" }
-            Rectangle {
-                width: parent.width
-                height: Math.max(84, told.implicitHeight + 2 * Theme.space2)
-                radius: Theme.radiusMd
-                color: Theme.alpha(Theme.surfaceSunken, 0.5)
-                border { width: Theme.lineHair; color: told.activeFocus ? Theme.focus : Theme.alpha(Theme.text, 0.28) }
-                ChatWords { id: told; x: Theme.space2; y: Theme.space2; width: parent.width - 2 * x; height: parent.height - 2 * y; font.pixelSize: 13; hint: "What always counts here. It can wait."; onSent: root.make() }
-            }
+            ChatBox { id: told; width: parent.width; hint: "What always counts here (optional)"; onSent: root.make() }
         }
         Row {
             spacing: Theme.space1
             Button { variant: "primary"; text: "Make the project"; enabled: root.good && !root.busy; loading: root.busy; onClicked: root.make() }
-            Button { variant: "quiet"; text: "Leave it"; onClicked: root.app.back() }
+            Button { variant: "quiet"; text: "Cancel"; onClicked: root.app.back() }
         }
     }
 }

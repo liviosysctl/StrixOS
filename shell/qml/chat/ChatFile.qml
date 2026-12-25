@@ -124,7 +124,8 @@ ChatPanel {
         visible: root.about !== null && !root.editing
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; rightMargin: root.inset }
         height: visible ? 48 : 0
-        Label { anchors { left: parent.left; right: differ.visible ? differ.left : parent.right; rightMargin: Theme.space3; verticalCenter: parent.verticalCenter } elide: Text.ElideRight; color: Theme.textMuted; text: root.about ? (root.about.note || (root.about.who === "me" ? "Changed by hand" : "Written by " + root.app.store.name(root.about.who))) + (root.about.at ? ", " + Lists.moment(root.about.at) : "") : "" }
+        Label { id: since; anchors { left: parent.left; top: note.top } color: Theme.textFaint; text: root.about ? Lists.moment(root.about.at) : "" }
+        Label { id: note; anchors { left: since.right; leftMargin: since.text === "" ? 0 : Theme.space3; right: differ.visible ? differ.left : parent.right; rightMargin: Theme.space3; verticalCenter: parent.verticalCenter } wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight; color: Theme.textMuted; text: root.about ? root.about.note || (root.about.who === "me" ? "Changed by hand" : "Written by " + root.app.store.name(root.about.who)) : "" }
         Button { id: differ; visible: root.version > 1 && root.text; anchors { right: parent.right; verticalCenter: parent.verticalCenter } variant: "quiet"; text: root.before !== null ? "Show the file" : "Show changes"; onClicked: root.compare() }
     }
 }

@@ -33,8 +33,8 @@ FocusScope {
                 anchors.verticalCenter: parent.verticalCenter
                 width: all.width - face.width - Theme.space5
                 spacing: Theme.space1
-                Label { textStyle: "title-lg"; font.pixelSize: 38; lineHeight: 42; text: root.app.store.name(root.first.id) }
-                Label { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 14; lineHeight: 20; color: Theme.textMuted; text: root.first.job || "" }
+                Label { width: parent.width; elide: Text.ElideRight; textStyle: "emblem"; text: root.app.store.name(root.first.id) }
+                Label { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: ChatProse.size; lineHeight: ChatProse.line; color: Theme.textMuted; text: root.first.job || "" }
             }
         }
         Column {
@@ -73,7 +73,7 @@ FocusScope {
             width: parent.width + 2 * Theme.space2
             Repeater {
                 model: root.before
-                ListRow { required property var modelData; width: parent.width; text: modelData.title; detail: Lists.when(modelData.updated_at); iconName: "message-square"; onClicked: root.app.open(modelData.id) }
+                ChatRow { required property var modelData; width: parent.width; plain: true; talk: modelData; onClicked: root.app.open(modelData.id); onMenued: (x, y) => root.app.menuOf(modelData, this, x, y) }
             }
         }
     }

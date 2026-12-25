@@ -20,20 +20,18 @@ Item {
             width: parent.width
             wrapMode: Text.WordWrap
             horizontalAlignment: Text.AlignHCenter
-            font.pixelSize: 14
-            lineHeight: 21
             text: root.store.place === "away" ? "The assistant of this computer does not run."
                 : root.store.place === "offline" ? "The homelab does not answer. The chats are there again as soon as it does."
                 : root.signing ? "Enter this code on the page that opened, and this window goes on by itself." : "Sign in to the homelab to write with the staff."
         }
-        Label { visible: root.store.place === "out" && root.signing; anchors.horizontalCenter: parent.horizontalCenter; textStyle: "title"; font { family: Theme.mono; pixelSize: 26 } text: root.signing ? root.store.login.code : "" }
+        Label { visible: root.store.place === "out" && root.signing; anchors.horizontalCenter: parent.horizontalCenter; textStyle: "title"; font.family: Theme.mono; text: root.signing ? root.store.login.code : "" }
         Button {
-            visible: root.store.place !== "offline"
             anchors.horizontalCenter: parent.horizontalCenter
-            variant: root.signing ? "quiet" : "primary"
-            text: root.store.place === "away" ? "Start it" : root.signing ? "Open the page again" : "Sign in"
+            variant: root.signing || root.store.place === "offline" ? "default" : "primary"
+            loading: root.store.trying
+            text: root.store.place === "away" ? "Start it" : root.store.place === "offline" ? "Try again" : root.signing ? "Open the page again" : "Sign in"
             focus: true
-            onClicked: if (root.store.place === "away") root.store.wake(); else root.store.signIn()
+            onClicked: if (root.store.place === "away") root.store.wake(); else if (root.store.place === "offline") root.store.look(); else root.store.signIn()
         }
     }
 }

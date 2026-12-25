@@ -30,6 +30,7 @@ Rectangle {
             }
         }
     }
+    // look: plate because it lies over the window while one looks for a key, and Escape takes it away
     Surface {
         id: sheet
         anchors.centerIn: parent

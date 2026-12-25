@@ -25,16 +25,15 @@ ListView {
         height: modelData.kind === "cut" ? 28 : Math.max(22, words.implicitHeight + 4)
         color: line.gone ? Theme.alpha(Theme.error, 0.12) : line.fresh ? Theme.alpha(Theme.success, 0.14) : "transparent"
         Rectangle { visible: line.modelData.kind === "cut"; anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: Theme.lineHair; color: Theme.border }
-        Label { x: Theme.space2; y: 2; font.family: Theme.mono; color: line.gone ? Theme.error : Theme.success; text: line.gone ? "−" : line.fresh ? "+" : "" }
-        Text {
+        Label { x: Theme.space2; y: 2; textStyle: "code"; color: line.gone ? Theme.error : Theme.success; text: line.gone ? "−" : line.fresh ? "+" : "" }
+        Label {
             id: words
             x: Theme.space5
             y: 2
             width: parent.width - x - Theme.space2
             wrapMode: Text.Wrap
-            textFormat: Text.PlainText
             color: line.modelData.kind === "same" ? Theme.textMuted : Theme.text
-            font { family: Theme.mono; pixelSize: 12; strikeout: false }
+            textStyle: "code"
             text: line.modelData.text
         }
     }
