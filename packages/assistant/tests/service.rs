@@ -6,10 +6,14 @@ mod lab;
 mod app;
 #[path = "../stand-in/desk.rs"]
 mod desk;
+#[path = "../stand-in/hands.rs"]
+mod hands;
 #[path = "../stand-in/house.rs"]
 mod house;
 #[path = "../stand-in/http.rs"]
 mod http;
+#[path = "../stand-in/livio.rs"]
+mod livio;
 #[path = "../stand-in/script.rs"]
 mod script;
 #[path = "../stand-in/server.rs"]
@@ -200,6 +204,7 @@ fn a_task_runs_after_one_yes() {
     // The click ends it: there is no Wayland here for a stroke
     let did: Vec<&str> = steps.iter().filter_map(|s| s["text"].as_str()).collect();
     let expected = [
+        "Began on the desktop: Fill in the form in the browser",
         "Looks where the window is",
         "Looks at the window",
         "Clicks into the first field",
@@ -207,6 +212,74 @@ fn a_task_runs_after_one_yes() {
     ];
     assert_eq!(did, expected);
     until("the cursor to go", || desktop.cursors()["glados"].is_null());
+}
+
+#[test]
+fn a_look_is_no_question() {
+    let desktop = Desktop::new("look", &lab(0), true);
+    let mut c = desktop.connect();
+    c.heard(|event, data| event == "link" && data["up"] == true);
+    c.begin(&["glados"], "Have a look");
+    let events =
+        c.heard(|event, m| event == "message" && m["who"] == "glados" && m["state"] != "writing");
+    let messages: Vec<&Value> = events
+        .iter()
+        .filter(|(e, m)| e == "message" && m["who"] == "glados")
+        .map(|(_, m)| m)
+        .collect();
+    assert!(
+        messages
+            .iter()
+            .all(|m| m["asks"].is_null() && m["id"] == messages[0]["id"])
+    );
+    let last = messages.last().unwrap();
+    assert_eq!(last["text"], "One moment.\n\nThere are 2 windows open.");
+}
+
+#[test]
+fn what_livio_does_with_a_talk() {
+    let desktop = Desktop::new("talk", &lab(0), true);
+    let mut c = desktop.connect();
+    c.heard(|event, data| event == "link" && data["up"] == true);
+    let messages = |c: &mut lab::Client, talk: &str| -> Vec<Value> {
+        let talk = c.call("talk", json!({ "id": talk })).unwrap();
+        talk["messages"].as_array().unwrap().clone()
+    };
+    // Written on instead of answered: that is a no
+    let talk = c.begin(&["wheatley"], "Delete the old ones");
+    c.heard(|event, m| event == "message" && m["asks"].is_object());
+    let said = json!({ "talk": talk, "text": "Which ones?" });
+    assert_eq!(c.call("say", said).unwrap()["state"], "queued");
+    c.heard(|event, m| event == "message" && m["decided"] == "no");
+    c.heard(rests(&talk));
+    let before = messages(&mut c, &talk);
+    let yes = json!({ "talk": talk, "message": before[1]["id"], "approve": true });
+    assert_eq!(
+        c.call("decide", yes).unwrap_err(),
+        "this was decided already"
+    );
+    // Written again, an answer keeps its number, and what came after it goes
+    let again = json!({ "talk": talk, "message": before[1]["id"] });
+    c.call("again", again).unwrap();
+    c.heard(|event, data| event == "gone" && data["message"] == before[3]["id"]);
+    c.heard(|event, m| event == "message" && m["asks"].is_object());
+    let after = messages(&mut c, &talk);
+    assert_eq!((after.len(), &after[1]["id"]), (2, &before[1]["id"]));
+    // One that paused goes on in the message it had begun
+    let all = c.call("talks", json!({ "staff": "adventure" })).unwrap();
+    let talk = all[0]["id"].as_str().unwrap();
+    let left = messages(&mut c, talk).pop().unwrap();
+    assert_eq!(left["state"], "writing");
+    c.call("staff_continue", json!({ "id": "adventure" }))
+        .unwrap();
+    c.heard(rests(talk));
+    let whole = messages(&mut c, talk).pop().unwrap();
+    assert_eq!(
+        (&whole["id"], &whole["state"]),
+        (&left["id"], &json!("done"))
+    );
+    let begins = left["text"].as_str().unwrap();
+    assert!(whole["text"].as_str().unwrap().starts_with(begins));
 }
 
 #[test]

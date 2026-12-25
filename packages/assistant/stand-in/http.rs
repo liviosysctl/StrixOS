@@ -127,6 +127,11 @@ impl Reply {
         Self::Json(200, v)
     }
 
+    /// It is done, and there is nothing to say
+    pub fn nothing() -> Self {
+        Self::Json(204, Value::Null)
+    }
+
     pub fn error(status: u16, sentence: &str) -> Self {
         Self::Json(status, serde_json::json!({ "error": sentence }))
     }

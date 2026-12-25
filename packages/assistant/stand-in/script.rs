@@ -1,7 +1,7 @@
 //! What the staff of the stand-in answer. A word in the question picks what happens, so that every
 //! state can be brought about by hand; without one, each says something of its own.
 
-use crate::desk;
+use crate::{desk, hands::Hands};
 use serde_json::{Value, json};
 
 #[derive(Default)]
@@ -13,7 +13,23 @@ pub struct Script {
     /// A file it writes: name, type, text
     pub file: Option<(&'static str, &'static str, &'static str)>,
     pub asks: Option<Value>,
+    /// What it does on the desktop after these words; what it says then depends on that
+    pub hands: Option<Hands>,
     pub fails: bool,
+}
+
+impl Script {
+    pub fn saying(text: &str) -> Self {
+        say(&[], text)
+    }
+}
+
+/// How a member goes on that paused before the stand-in was started
+pub fn left(_who: &str) -> Script {
+    say(
+        &[("Counted what it takes", 1200)],
+        "a name in the certificate. I would keep it for a week and then say whether it earned its place.",
+    )
 }
 
 fn say(steps: &[(&'static str, u64)], text: &str) -> Script {
@@ -25,8 +41,8 @@ fn say(steps: &[(&'static str, u64)], text: &str) -> Script {
     }
 }
 
-/// The words that bring something about, in this order
-pub fn answer(who: &str, question: &str) -> Script {
+/// The words that bring something about, in this order; `desktop` says whether Livio's is on offer
+pub fn answer(who: &str, question: &str, desktop: bool) -> Script {
     let q = question.to_lowercase();
     let has = |words: &[&str]| words.iter().any(|w| q.contains(w));
     if has(&["fail"]) {
@@ -46,22 +62,19 @@ pub fn answer(who: &str, question: &str) -> Script {
             )
         };
     }
+    if has(&["click", "desktop", "write much", "look"]) && !desktop {
+        return Script::saying("I cannot see your desktop from where you write.");
+    }
     if has(&["click", "desktop", "write much"]) {
         return Script {
-            asks: Some(desk::task(question)),
-            ..say(
-                &[("Looked at the desktop", 300)],
-                "That takes a few clicks in the browser. I would do it myself.",
-            )
+            asks: Some(desk::task(who, question)),
+            ..Script::saying("That takes a few clicks. I would do it myself.")
         };
     }
     if has(&["look"]) {
         return Script {
-            asks: Some(
-                json!({ "title": "Look at the desktop", "text": "", "verb": "Look", "client": true,
-                "calls": [{ "id": "call_1", "tool": "desktop_look", "input": {}, "summary": "Looks at the desktop" }] }),
-            ),
-            ..say(&[], "One moment.")
+            hands: Some(Hands::Look),
+            ..Script::saying("One moment.")
         };
     }
     if has(&["file", "write"]) {

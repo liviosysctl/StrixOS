@@ -9,8 +9,10 @@
 
 mod app;
 mod desk;
+mod hands;
 mod house;
 mod http;
+mod livio;
 mod script;
 mod server;
 mod staff;

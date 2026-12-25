@@ -1,9 +1,9 @@
 //! The routes of docs/talks.md, as the staff service answers them.
 
 use crate::{
-    house::{House, Stored, ago, lay, message, talk_id},
+    house::{House, Stored, ago, lay, talk_id},
     http::{Reply, Request},
-    writer,
+    livio,
 };
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -22,7 +22,7 @@ pub fn route(house: &Arc<House>, r: &Request) -> Reply {
             Reply::ok(Value::Array(staff))
         }
         ("GET", ["staff", id]) => found(house.things().member(id).map(|s| whole(s))),
-        ("POST", ["staff", id, "continue"]) => go_on(house, id),
+        ("POST", ["staff", id, "continue"]) => livio::go_on(house, id),
         ("GET", ["staff", id, "memory"]) => {
             let t = house.things();
             let theirs = t.memory.iter().filter(|m| m["who"] == **id).cloned();
@@ -47,7 +47,7 @@ pub fn route(house: &Arc<House>, r: &Request) -> Reply {
                 .things()
                 .memory
                 .retain(|m| Some(&m["id"]) != number(id).map(Value::from).as_ref());
-            Reply::ok(Value::Null)
+            Reply::nothing()
         }
         ("GET", ["talks"]) => Reply::ok(talks(house, r)),
         ("POST", ["talks"]) => new_talk(house, &r.json()),
@@ -69,27 +69,18 @@ pub fn route(house: &Arc<House>, r: &Request) -> Reply {
             t.stopped.insert((*id).to_string());
             drop(t);
             house.tell("gone", &json!({ "talk": id }));
-            Reply::ok(Value::Null)
+            Reply::nothing()
         }
-        ("POST", ["talks", id, "messages"]) => say(house, id, &r.json()),
-        ("PATCH", ["talks", id, "messages", m]) => {
-            let Some(m) = number(m) else {
-                return Reply::error(404, NOT_THERE);
-            };
-            if let Some(one) = house.things().message(m) {
-                one["text"] = r.json()["text"].clone();
-            }
-            after(house, id, m);
-            house.tell_message(m);
-            writer::answer(house, id, m);
-            found(house.things().message(m).cloned_now())
-        }
-        ("POST", ["talks", id, "messages", m, "again"]) => again(house, id, m),
-        ("POST", ["talks", id, "stop"]) => {
-            writer::stop(house, id);
-            Reply::ok(Value::Null)
-        }
-        ("POST", ["talks", id, "decide"]) => writer::decide(house, id, &r.json()),
+        ("POST", ["talks", id, "messages"]) => livio::say(house, id, &r.json()),
+        ("PATCH", ["talks", id, "messages", m]) => livio::change(
+            house,
+            id,
+            number(m),
+            r.json()["text"].as_str().unwrap_or(""),
+        ),
+        ("POST", ["talks", id, "messages", m, "again"]) => livio::again(house, id, number(m)),
+        ("POST", ["talks", id, "stop"]) => livio::stop(house, id),
+        ("POST", ["talks", id, "decide"]) => livio::decide(house, id, &r.json()),
         ("GET", ["talks", id, "export"]) => export(house, id),
         ("GET", ["files"]) => {
             let t = house.things();
@@ -127,7 +118,7 @@ pub fn route(house: &Arc<House>, r: &Request) -> Reply {
         }
         ("DELETE", ["commands", name]) => {
             house.things().commands.retain(|c| c["name"] != **name);
-            Reply::ok(Value::Null)
+            Reply::nothing()
         }
         ("GET", ["jobs"]) => Reply::ok(Value::Array(house.things().jobs.clone())),
         ("POST", ["jobs"]) => {
@@ -150,18 +141,9 @@ pub fn route(house: &Arc<House>, r: &Request) -> Reply {
                 .things()
                 .jobs
                 .retain(|j| Some(&j["id"]) != number(id).map(Value::from).as_ref());
-            Reply::ok(Value::Null)
+            Reply::nothing()
         }
         _ => Reply::error(404, "The stand-in does not know that route"),
-    }
-}
-
-trait ClonedNow {
-    fn cloned_now(self) -> Option<Value>;
-}
-impl ClonedNow for Option<&mut Value> {
-    fn cloned_now(self) -> Option<Value> {
-        self.map(|v| v.clone())
     }
 }
 
@@ -170,7 +152,7 @@ fn number(id: &str) -> Option<i64> {
 }
 
 /// A member in the list: without what only its own page shows
-fn brief(s: &Value) -> Value {
+pub fn brief(s: &Value) -> Value {
     let keep = [
         "id", "name", "job", "state", "waiting", "cost", "limit", "left",
     ];
@@ -211,19 +193,6 @@ fn whole(s: &Value) -> Value {
         })
         .collect();
     one
-}
-
-fn go_on(house: &Arc<House>, id: &str) -> Reply {
-    let one = house.things().member(id).map(|s| {
-        s["limit"] = json!(s["limit"].as_f64().unwrap_or(7.0) + 7.0);
-        s["state"] = json!("idle");
-        s["left"] = json!("");
-        brief(s)
-    });
-    if let Some(s) = &one {
-        house.tell("staff", s);
-    }
-    found(one)
 }
 
 fn talks(house: &House, r: &Request) -> Value {
@@ -303,79 +272,6 @@ fn read(house: &House, id: &str) -> Reply {
     }
     talk["messages"] = Value::Array(messages);
     Reply::ok(talk)
-}
-
-fn say(house: &Arc<House>, id: &str, asked: &Value) -> Reply {
-    let text = asked["text"].as_str().unwrap_or("").to_string();
-    let mut t = house.things();
-    if t.talk(id).is_none() {
-        return Reply::error(404, NOT_THERE);
-    }
-    let mut one = message(t.next_id(), id, "me", &text);
-    if t.busy.contains(id) {
-        one["state"] = json!("queued");
-    }
-    if asked["passages"].is_array() {
-        one["passages"] = asked["passages"].clone();
-    }
-    let files = asked["files"].as_array().cloned().unwrap_or_default();
-    one["files"] = files
-        .iter()
-        .filter_map(|f| {
-            let f = t.file(f.as_i64()?)?;
-            f.talk = Some(id.to_string());
-            Some(f.shown(f.versions.len()))
-        })
-        .collect();
-    t.messages.push(one.clone());
-    if let Some(talk) = t.talk(id)
-        && talk["title"] == ""
-    {
-        talk["title"] = json!(text.chars().take(48).collect::<String>());
-    }
-    drop(t);
-    house.tell("message", &one);
-    if one["state"] != "queued" {
-        writer::answer(house, id, one["id"].as_i64().unwrap_or(0));
-    }
-    Reply::Json(202, one)
-}
-
-/// What came after a message goes
-fn after(house: &House, id: &str, m: i64) {
-    let mut t = house.things();
-    let gone: Vec<i64> = t
-        .messages
-        .iter()
-        .filter(|x| x["talk"] == id)
-        .filter_map(|x| x["id"].as_i64())
-        .filter(|x| *x > m)
-        .collect();
-    t.messages
-        .retain(|x| !x["id"].as_i64().is_some_and(|x| gone.contains(&x)));
-    drop(t);
-    for g in gone {
-        house.tell("gone", &json!({ "talk": id, "message": g }));
-    }
-}
-
-/// The answer and what followed it go, and the message before it is answered once more
-fn again(house: &Arc<House>, id: &str, m: &str) -> Reply {
-    let before = number(m).and_then(|m| {
-        let t = house.things();
-        let mine = t
-            .messages
-            .iter()
-            .rev()
-            .filter(|x| x["talk"] == id && x["who"] == "me");
-        mine.filter_map(|x| x["id"].as_i64()).find(|x| *x < m)
-    });
-    let Some(before) = before else {
-        return Reply::error(404, NOT_THERE);
-    };
-    after(house, id, before);
-    writer::answer(house, id, before);
-    Reply::Json(202, Value::Null)
 }
 
 fn export(house: &House, id: &str) -> Reply {

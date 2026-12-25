@@ -66,7 +66,7 @@
         "sources": [ { "title": "Matter, the specification", "url": "https://csa-iot.org/all-solutions/matter/" }, { "title": "Matter in Home Assistant", "url": "https://www.home-assistant.io/integrations/matter/" } ] } ] },
     { "id": 8, "title": "Notes on the new release", "who": ["adventure"], "cost": 2.61, "messages": [
       { "who": "me", "ago": 190, "text": "Try Nextcloud on a container and write down what it needs." },
-      { "who": "adventure", "ago": 130, "took": 61000, "state": "stopped", "model": "large", "cost": 2.61, "text": "It runs! Two gigabytes of memory, a database of its own and", "steps": [ ["Made the container DEG-LAB-07", 9000], ["Installed Nextcloud", 41000] ] } ] },
+      { "who": "adventure", "ago": 130, "took": 61000, "state": "writing", "model": "large", "cost": 2.61, "text": "It runs! Two gigabytes of memory, a database of its own and", "steps": [ ["Made the container DEG-LAB-07", 9000], ["Installed Nextcloud", 41000] ] } ] },
     { "id": 9, "title": "The rack from behind", "who": ["glados"], "cost": 0.11, "messages": [
       { "who": "me", "ago": 4400, "text": "Which cable is which?", "files": [[34, 1]] },
       { "who": "glados", "ago": 4399, "took": 900, "state": "failed", "error": "The model does not answer", "text": "" } ] },

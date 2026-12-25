@@ -16,9 +16,9 @@ fn much() -> String {
 }
 
 /// The question. "in ghostty and wev" says which programs; without it, it is the browser
-pub fn task(question: &str) -> Value {
+pub fn task(who: &str, question: &str) -> Value {
     let (question, beyond) = question.split_once(", then ").unwrap_or((question, ""));
-    let text = if question.contains("much") {
+    let writes = if question.contains("much") {
         much()
     } else {
         "Livio".into()
@@ -43,9 +43,23 @@ pub fn task(question: &str) -> Value {
             json!(named),
         )
     };
-    json!({ "title": goal, "verb": "Let GLaDOS do it", "client": true,
-        "text": "It touches these windows and no others. The yes is good for ten minutes at most.",
-        "calls": [{ "id": "t_0", "tool": "desktop_task", "input": { "goal": goal, "apps": apps, "beyond": beyond, "text": text }, "summary": goal }] })
+    let name = if who == "wheatley" {
+        "Wheatley"
+    } else {
+        "GLaDOS"
+    };
+    let text = format!(
+        "{name} clicks and types in {}, and nowhere else, for ten minutes at most. Stop it at any time with Super Shift Escape.",
+        apps.as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
+    let input = json!({ "goal": goal, "apps": apps, "beyond": beyond, "text": writes });
+    let call = call(0, "desktop_task", input, &goal, false);
+    json!({ "title": goal, "text": text, "verb": format!("Let {name} do it"), "client": true, "calls": [call] })
 }
 
 /// The address of the first window of these programs in what `desktop_look` said
@@ -58,23 +72,24 @@ fn window_of(look: &Value, apps: &[&str]) -> Option<Value> {
     window.map(|w| w["address"].clone())
 }
 
+pub fn call(n: usize, tool: &str, input: Value, summary: &str, granted: bool) -> Value {
+    json!({ "id": format!("t_{n}"), "tool": tool, "input": input, "summary": summary, "granted": granted })
+}
+
 fn round(n: usize, tool: &str, input: Value, summary: &str) -> Option<Value> {
-    Some(
-        json!({ "title": summary, "text": "", "verb": "", "client": true, "calls": [{ "id": format!("t_{n}"),
-        "tool": tool, "input": input, "summary": summary, "granted": true }] }),
-    )
+    // Looking needs no yes, not even within a task
+    Some(call(n, tool, input, summary, tool != "desktop_look"))
 }
 
 /// What comes after a call, from what the desktop gave for it; nothing when the task is over
-pub fn after(task: &Value, call: &Value, result: &Value) -> Option<Value> {
+pub fn after(task: &Value, call: &Value, result: &Value, worked: bool) -> Option<Value> {
     let n = call["id"]
         .as_str()
         .and_then(|i| i.strip_prefix("t_")?.parse::<usize>().ok())?;
     let input = &call["input"];
     let window = input["window"].clone();
     let beyond = task["input"]["beyond"].as_str().filter(|b| !b.is_empty());
-    let failed = result.as_str().is_some_and(|r| r.starts_with("error"));
-    if failed {
+    if !worked {
         // It gives up what it holds, and says why in its answer
         return (call["tool"] != "desktop_done")
             .then(|| round(n + 1, "desktop_done", json!({}), "Lets go"))?;

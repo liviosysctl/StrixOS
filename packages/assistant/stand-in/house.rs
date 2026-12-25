@@ -1,10 +1,14 @@
 //! What the stand-in knows: data.json made into the things of docs/talks.md, and who listens to
 //! the stream. Times in the data are minutes ago, so that it always looks like today.
 
-use crate::workplace::Workplaces;
+use crate::{
+    script::{self, Script},
+    workplace::Workplaces,
+    writer::Work,
+};
 use serde_json::{Value, json};
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet, VecDeque},
     sync::{
         Mutex, MutexGuard,
         mpsc::{Receiver, Sender, channel},
@@ -40,9 +44,15 @@ pub struct Things {
     /// What only the Strix app has: its messages, items and machines
     pub app: Value,
     pub workplaces: Workplaces,
-    /// The talks somebody writes in now, and those told to stop
-    pub busy: HashSet<String>,
+    /// The talks somebody writes in now, with what comes next there, and those told to stop
+    pub line: HashMap<String, VecDeque<Work>>,
     pub stopped: HashSet<String>,
+    /// The messages whose member paused: the talk, the member, and what it was about to write
+    pub paused: HashMap<i64, (String, String, Script)>,
+    /// The messages that wait for what the desktop says to a call
+    pub reports: HashMap<i64, Sender<Value>>,
+    /// The messages of Livio's that came with the desktop on offer
+    pub offered: HashSet<i64>,
     last: i64,
 }
 
@@ -68,14 +78,27 @@ impl Things {
         self.files.iter_mut().find(|f| f.id == id)
     }
 
+    /// Whether a member reached its limit of the day
+    pub fn is_paused(&self, who: &str) -> bool {
+        self.staff
+            .iter()
+            .any(|s| s["id"] == who && s["state"] == "paused")
+    }
+
     /// How many questions wait for a yes: of a member over all talks, and in a talk
     fn waiting(&self, of: impl Fn(&Value) -> bool) -> usize {
         self.messages
             .iter()
-            // What belongs to a task Livio said yes to does not wait for Livio
-            .filter(|m| m["asks"]["calls"][0]["granted"] != true)
-            .filter(|m| m["asks"].is_object() && m["decided"].is_null() && of(m))
+            // Without a title it is a call for the desktop, and no question
+            .filter(|m| m["asks"]["title"].as_str().is_some_and(|t| !t.is_empty()))
+            .filter(|m| m["decided"].is_null() && of(m))
             .count()
+    }
+
+    /// Whether something is being written, or about to be
+    fn working(&self, of: impl Fn(&Value) -> bool) -> bool {
+        let writes = |m: &&Value| m["state"] == "writing" || m["state"] == "queued";
+        self.messages.iter().filter(writes).any(of)
     }
 }
 
@@ -127,7 +150,7 @@ impl House {
     pub fn settle(&self, id: &str) {
         let (talk, staff) = {
             let mut t = self.things();
-            let busy = t.busy.contains(id);
+            let works = t.line.contains_key(id) || t.working(|m| m["talk"] == id);
             let waits = t.waiting(|m| m["talk"] == id) > 0;
             let cost: f64 = t
                 .messages
@@ -136,18 +159,18 @@ impl House {
                 .filter_map(|m| m["cost"].as_f64())
                 .sum();
             let Some(talk) = t.talk(id) else { return };
-            talk["state"] = json!(state(busy, waits));
-            talk["updated_at"] = json!(ago(0));
+            talk["state"] = json!(state(works, waits));
             talk["cost"] = json!((cost * 100.0).round() / 100.0);
             let talk = talk.clone();
             let who: Vec<Value> = talk["who"].as_array().cloned().unwrap_or_default();
             let mut staff = vec![];
             for w in &who {
                 let waiting = t.waiting(|m| m["who"] == *w);
+                let works = t.working(|m| m["who"] == *w);
                 if let Some(s) = t.member(w.as_str().unwrap_or("")) {
                     s["waiting"] = json!(waiting);
                     if s["state"] != "paused" {
-                        s["state"] = json!(state(busy, waiting > 0));
+                        s["state"] = json!(state(works, waiting > 0));
                     }
                     staff.push(s.clone());
                 }
@@ -161,10 +184,10 @@ impl House {
     }
 }
 
-fn state(busy: bool, waits: bool) -> &'static str {
-    match (waits, busy) {
-        (true, _) => "waiting",
-        (_, true) => "working",
+fn state(works: bool, waits: bool) -> &'static str {
+    match (works, waits) {
+        (true, _) => "working",
+        (_, true) => "waiting",
         _ => "idle",
     }
 }
@@ -203,7 +226,7 @@ pub fn message(id: i64, talk: &str, who: &str, text: &str) -> Value {
     json!({
         "id": id, "talk": talk, "at": ago(0), "who": who, "text": text, "passages": [], "files": [],
         "steps": [], "took": 0, "sources": [], "asks": null, "decided": null, "state": "done",
-        "error": null, "model": if who == "me" { "" } else { "small" }, "cost": 0.0
+        "error": null, "model": if who == "me" { Value::Null } else { json!("small") }, "cost": 0.0
     })
 }
 
@@ -232,8 +255,11 @@ fn things(data: &Value) -> Things {
         projects: vec![],
         app: json!({ "messages": data["messages"], "items": data["items"], "machines": data["machines"] }),
         workplaces: Workplaces::new(),
-        busy: HashSet::new(),
+        line: HashMap::new(),
         stopped: HashSet::new(),
+        paused: HashMap::new(),
+        reports: HashMap::new(),
+        offered: HashSet::new(),
         last: 10_000,
     };
     for s in list(&data["staff"]) {
@@ -326,11 +352,15 @@ fn add_talk(t: &mut Things, talk: &Value) {
         if let Some(o) = m.as_object_mut() {
             o.remove("ago");
         }
+        if m["state"] == "writing" {
+            let left = (id.clone(), who.to_string(), script::left(who));
+            t.paused.insert(m["id"].as_i64().unwrap_or(0), left);
+        }
         t.messages.push(m);
     }
     let newest = messages.last().and_then(|m| m["ago"].as_i64()).unwrap_or(0);
     one["updated_at"] = json!(ago(newest));
     let waits = t.waiting(|m| m["talk"] == *id) > 0;
-    one["state"] = json!(state(false, waits));
+    one["state"] = json!(state(t.working(|m| m["talk"] == *id), waits));
     t.talks.push(one);
 }

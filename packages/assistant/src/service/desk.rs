@@ -16,13 +16,11 @@ use std::{
     collections::{HashMap, HashSet},
     sync::{Arc, Mutex, MutexGuard},
     thread,
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 /// How often a running task looks whether it has to end: the lock, its time
 const WATCH: Duration = Duration::from_millis(500);
-/// Between a yes and the first word of the answer to it the talk may look as if nobody worked in it
-const BEGINNING: Duration = Duration::from_secs(3);
 /// The seconds before the service is told once more what the desktop did. It waits two minutes.
 const TELLING: [u64; 5] = [0, 1, 4, 15, 30];
 
@@ -30,7 +28,6 @@ const TELLING: [u64; 5] = [0, 1, 4, 15, 30];
 struct Task {
     /// The message that asked for it: the answer it belongs to comes after that one
     asked: i64,
-    since: Instant,
     grant: Arc<Grant>,
 }
 
@@ -135,14 +132,6 @@ impl Desk {
         }
     }
 
-    /// Nobody works in a talk any more
-    fn rests(&self, talk: &str) {
-        let begun = |t: &Task| t.since.elapsed() > BEGINNING;
-        if self.known().tasks.get(talk).is_some_and(begun) {
-            self.end(talk);
-        }
-    }
-
     /// Livio said yes to a task: from now on its calls run
     fn begin(&self, service: &Arc<Service>, m: &Value, call: &Value) -> Result<Value, String> {
         let grant = Arc::new(Grant::new(who(m), &call["input"])?);
@@ -151,7 +140,6 @@ impl Desk {
         let talk = talk_of(m).to_string();
         let task = Task {
             asked: m["id"].as_i64().unwrap_or(i64::MAX),
-            since: Instant::now(),
             grant: Arc::clone(&grant),
         };
         self.known().tasks.insert(talk.clone(), task);
@@ -183,8 +171,9 @@ impl Service {
     pub fn happened(self: &Arc<Self>, event: &str, mut data: Value) -> Value {
         match event {
             "message" => self.heard(&mut data),
+            // Nobody works in it any more
             "talk" if data["state"] == "idle" => {
-                self.desk.rests(data["id"].as_str().unwrap_or(""));
+                self.desk.end(data["id"].as_str().unwrap_or(""));
             }
             "gone" if data["message"].is_null() => {
                 let talk = data["talk"].as_str().unwrap_or("");
@@ -459,8 +448,7 @@ pub mod tests {
         ] {
             s.happened("message", asking("t", id, task()));
             decide(&s, "t", id, true).unwrap();
-            // Nobody works in the talk between the yes and the answer
-            s.happened("talk", json!({ "id": "t", "state": "idle" }));
+            s.happened("talk", json!({ "id": "t", "state": "working" }));
             // The question itself, now that it is decided, the answer, and what was said before
             says("glados", id, "done");
             says("glados", id + 1, "writing");
@@ -472,7 +460,6 @@ pub mod tests {
         }
         s.happened("message", asking("t", 40, task()));
         decide(&s, "t", 40, true).unwrap();
-        s.desk.known().tasks.get_mut("t").unwrap().since -= BEGINNING;
         s.happened("talk", json!({ "id": "t", "state": "idle" }));
         assert!(!runs(&s));
     }
