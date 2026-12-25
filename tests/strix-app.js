@@ -57,7 +57,8 @@ is("a link", line("see [the **plan**](doc:i/r/a.md)"), 'see <a href="doc:i/r/a.m
 is("code in a link", line("[`x`](https://a.b)"), '<a href="https://a.b"><span>x</span></a>')
 is("a bare address", line("at https://a.b/c."), 'at <a href="https://a.b/c">a.b/c</a>.')
 is("nothing of a page is markup", line("<script>x</script> & <b>"), "&lt;script&gt;x&lt;/script&gt; &amp; &lt;b&gt;")
-is("the first words", md.brief("## Where\n\n- in **the** hall\n- there\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\nAnd so on."), "in the hall there · And so on.")
+is("the first words", md.brief("## Where\n\n- in **the** hall\n- there\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\nAnd so on."), "in the hall, there. And so on.")
+is("the first words of sentences", md.brief("Less text.\n\nBeside the battery.\n\n1. one.\n2. two"), "Less text. Beside the battery. one, two")
 is("a list in a list", bare(md.list("- a\n  more\n  - b\n- [x] c\n\n  under", look)), "<ul><li>a more<ul><li>b</li></ul></li><li>\u2611 c<br>under</li></ul>")
 is("a list that counts", bare(md.list("3. a\n4. b", look)), '<ol start="3"><li>a</li><li>b</li></ol>')
 

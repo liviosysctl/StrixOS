@@ -204,10 +204,12 @@ function html(text, look) {
 function marks(s) {
     return s.replace(/(\*\*|__)(?=\S)([\s\S]*?\S)\1/g, "<b>$2</b>").replace(/(^|[\s(\u0002>"])([*_])(?=\S)([^*_]*?\S)\2(?=[\s).,;:!?"\u0001<]|$)/g, "$1<i>$3</i>").replace(/~~(?=\S)([\s\S]*?\S)~~/g, "<s>$1</s>")
 }
-/// The first words of a text, for a card: no heading, no table, no code
+/// The first words of a text in one line: no heading, no table, no code. The points of a list are
+/// set apart by commas, and what comes after it begins a new sentence
 function brief(source) {
     return blocks(source).filter(b => b.type === "text" || b.type === "list" || b.type === "quote").slice(0, 4)
-        .map(b => plain(b.text.replace(/^\s*([-*+]|\d+[.)])\s+/gm, "").replace(/^\s*>\s?/gm, ""))).join(" ").slice(0, 400)
+        .map(b => plain(b.text.replace(/[.,;]?\s*\n\s*([-*+]|\d+[.)])\s+/g, ", ").replace(/^\s*([-*+]|\d+[.)])\s+/gm, "").replace(/^\s*>\s?/gm, "")))
+        .filter(t => t !== "").reduce((all, t) => all + (all === "" ? "" : /[.!?:,;…]$/.test(all) ? " " : ". ") + t, "").slice(0, 400)
 }
 /// A list with its lists inside
 function list(text, look) {
