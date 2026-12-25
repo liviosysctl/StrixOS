@@ -1,8 +1,10 @@
 //! Every entry in memory, and the ranking.
 //!
 //! Ranking: the fuzzy score of the title (nucleo-matcher, the matcher of the Helix editor), an
-//! exact title counts extra; an entry found only by its place or extra words counts half. Then
-//! usage. Ties go to the kind order (action, app, setting, command, menu), then the shorter title.
+//! exact title counts extra, and so does one that begins with the text; an entry found only by its
+//! place or extra words counts half. What an app offers inside itself ("Store" in Steam) gets
+//! neither extra: that is no name of its own, and what has it as its name goes first. Then usage.
+//! Ties go to the kind order (action, app, setting, command, menu), then the shorter title.
 //! Results far below the best one are dropped, and so are titles that only have the letters somewhere
 //! ("st" in "Go to sleep by itself") once another title has a word that begins with them.
 
@@ -197,6 +199,12 @@ impl Index {
         scope_ok && kind_ok
     }
 
+    /// Whether this is what an app offers inside itself, an action of its desktop file.
+    fn inside_app(&self, e: &Entry) -> bool {
+        let parent = e.parent.as_deref().and_then(|p| self.get(p));
+        parent.is_some_and(|p| p.kind == Kind::App)
+    }
+
     /// The results for a text, best first. An empty text browses.
     pub fn query(&self, q: &Query, usage: &Usage, at: u64) -> Vec<Hit<'_>> {
         let text = q.text.trim();
@@ -213,9 +221,7 @@ impl Index {
                 })
                 .collect();
         }
-        let mut config = MatcherConfig::DEFAULT;
-        config.prefer_prefix = true;
-        let mut matcher = Matcher::new(config);
+        let mut matcher = Matcher::new(MatcherConfig::DEFAULT);
         let pattern = Pattern::parse(text, CaseMatching::Ignore, Normalization::Smart);
         let lower = text.to_lowercase();
         let mut buf = Vec::new();
@@ -223,13 +229,15 @@ impl Index {
         let mut hits: Vec<Hit> = Vec::new();
         for e in self.entries.iter().filter(|e| Index::in_scope(e, q)) {
             indices.clear();
+            let named = !self.inside_app(e);
+            matcher.config.prefer_prefix = named;
             let score = if let Some(s) = pattern.indices(
                 Utf32Str::new(&e.title, &mut buf),
                 &mut matcher,
                 &mut indices,
             ) {
                 f64::from(s)
-                    + if e.title.to_lowercase() == lower {
+                    + if named && e.title.to_lowercase() == lower {
                         EXACT
                     } else {
                         0.0

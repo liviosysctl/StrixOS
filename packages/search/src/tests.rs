@@ -345,6 +345,7 @@ fn the_real_files_pass_the_check() {
 }
 
 /// An update and the apps have a page in the Strix app; Enter goes there, whatever Settings has
+/// and whatever an app offers inside itself (games.desktop has a "Store" and "Settings")
 #[test]
 fn the_update_and_the_store_come_first() {
     let mut c = config();
@@ -364,6 +365,20 @@ fn the_update_and_the_store_come_first() {
             "{text}"
         );
     }
+    let own = first(&i, "settings", None);
+    assert_eq!((own.title.as_str(), own.kind), ("Settings", Kind::Menu));
+    // What the app offers is still found, by its own name and with that of the app
+    let all = |text: &str| {
+        let q = Query {
+            text: text.into(),
+            ..Query::default()
+        };
+        let hits = i.query(&q, &Usage::default(), 0);
+        hits.iter().map(|h| h.entry.id.clone()).collect::<Vec<_>>()
+    };
+    let offered = String::from("app:games.desktop:Store");
+    assert!(all("store").contains(&offered));
+    assert_eq!(all("games store")[0], offered);
 }
 
 #[test]

@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Games
+Exec=games
+Actions=Store;Settings;
+
+[Desktop Action Store]
+Name=Store
+Exec=games store
+
+[Desktop Action Settings]
+Name=Settings
+Exec=games settings
