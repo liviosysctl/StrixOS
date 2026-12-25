@@ -312,8 +312,15 @@ title = "Check for updates"
 group = "update"
 symbol = "refresh-cw"
 words = ["upgrade", "new", "version", "update"]
-run = ["{id}-update"]
-terminal = true
+run = ["{id}-app", "update"]
+
+[[action]]
+id = "apps"
+title = "Install or remove apps"
+group = "update"
+symbol = "package"
+words = ["store", "app", "install", "remove", "uninstall", "delete", "program", "package", "software", "download"]
+run = ["{id}-app", "store"]
 
 [[action]]
 id = "doctor"

@@ -340,7 +340,7 @@ fn the_real_files_pass_the_check() {
     assert!(i.check(false).is_empty(), "{:?}", i.check(false));
     assert_eq!(
         i.get("action:check-updates").unwrap().run,
-        Run::Terminal(vec!["strix-update".into()])
+        Run::Spawn(vec!["strix-app".into(), "update".into()])
     );
 }
 
