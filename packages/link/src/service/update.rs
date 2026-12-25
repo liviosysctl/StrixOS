@@ -121,6 +121,13 @@ fn generations(list: &str) -> Vec<Generation> {
     generations
 }
 
+/// Said while the job stands behind another one: a step the phone has no name for.
+const WAITING: &str = "Waiting for another rebuild";
+/// The update tool ends with this when the desktop did not come up and the system went back.
+const UNDONE: u8 = 7;
+/// ... and with this when it was stopped.
+const STOPPED: u8 = 130;
+
 /// Takes one line of the events file into `job`.
 fn apply(job: &mut Job, line: &str) {
     let Ok(event) = serde_json::from_str::<Value>(line) else {
@@ -135,7 +142,16 @@ fn apply(job: &mut Job, line: &str) {
             run.from = text("from");
             run.to = text("to");
         }
-        Some("stage") => run.stage = Some(text("stage")),
+        Some("stage") if event["stage"] == "wait" => {
+            run.stage = None;
+            run.line = WAITING.to_owned();
+        }
+        Some("stage") => {
+            run.stage = Some(text("stage"));
+            if run.line == WAITING {
+                run.line.clear();
+            }
+        }
         Some("progress") => {
             run.built = number("built");
             run.builds = number("builds");
@@ -155,13 +171,31 @@ fn apply(job: &mut Job, line: &str) {
         }
         Some("line") => run.line = text("text"),
         Some("end") => {
-            run.end = Some(UpdateEnd {
-                code: u8::try_from(number("code")).unwrap_or(1),
-                message: text("message"),
-            });
+            let code = u8::try_from(number("code")).unwrap_or(1);
+            let mut message = text("message");
+            if code == UNDONE && message.is_empty() {
+                message =
+                    "The desktop did not start with the new version. The one before it runs again."
+                        .to_owned();
+            }
+            run.end = Some(UpdateEnd { code, message });
             run.running.clear();
         }
         _ => {}
+    }
+}
+
+impl Ended {
+    /// The title of the notice about it.
+    pub fn title(&self) -> String {
+        match (&self.version, self.end.code) {
+            (None, 0) => "Update finished".to_owned(),
+            (None, UNDONE) => "Update undone".to_owned(),
+            (None, STOPPED) => "Update stopped".to_owned(),
+            (None, _) => "Update failed".to_owned(),
+            (Some(version), 0) => format!("Version {version} runs"),
+            (Some(version), _) => format!("The switch to version {version} failed"),
+        }
     }
 }
 
@@ -453,6 +487,63 @@ mod tests {
         std::fs::rename(dir.path().join("new"), &events).unwrap();
         assert!(watch.look().await.unwrap().state.run.is_some());
         assert!(watch.running());
+    }
+
+    /// The job after these lines of its events
+    fn after(lines: &[&str]) -> Job {
+        let mut job = Job::default();
+        for line in lines {
+            apply(&mut job, line);
+        }
+        job
+    }
+
+    #[test]
+    fn waiting_for_another_rebuild_is_a_line_and_no_step() {
+        let wait = r#"{"event": "stage", "stage": "wait"}"#;
+        let themes = r#"{"event": "stage", "stage": "themes"}"#;
+        let run = after(&[wait]).run;
+        assert_eq!((run.stage, run.line.as_str()), (None, WAITING));
+        // It is over with the first real step
+        let run = after(&[wait, themes]).run;
+        assert_eq!(
+            (run.stage.as_deref(), run.line.as_str()),
+            (Some("themes"), "")
+        );
+        // What the update itself printed stays over a step
+        let line = r#"{"event": "line", "text": "unpacking"}"#;
+        assert_eq!(after(&[wait, line, themes]).run.line, "unpacking");
+    }
+
+    #[test]
+    fn an_update_that_was_undone_or_stopped_did_not_fail() {
+        let ended = |version: Option<&str>, end: &str| {
+            let job = after(&[end]);
+            let version = version.map(str::to_owned);
+            let end = job.run.end.unwrap();
+            let ended = Ended { version, end };
+            (ended.title(), ended.end.message)
+        };
+        let undone = r#"{"event": "end", "code": 7, "message": ""}"#;
+        let (title, message) = ended(None, undone);
+        assert_eq!(title, "Update undone");
+        assert!(
+            message.ends_with("The one before it runs again."),
+            "{message}"
+        );
+        let stopped = r#"{"event": "end", "code": 130, "message": "It was stopped."}"#;
+        let told = ended(None, stopped);
+        assert_eq!(told, ("Update stopped".into(), "It was stopped.".into()));
+        let failed = r#"{"event": "end", "code": 3, "message": "The build failed"}"#;
+        assert_eq!(ended(None, failed).0, "Update failed");
+        assert_eq!(
+            ended(None, r#"{"event": "end", "code": 0}"#).0,
+            "Update finished"
+        );
+        assert_eq!(
+            ended(Some("41"), failed).0,
+            "The switch to version 41 failed"
+        );
     }
 
     #[tokio::test]
