@@ -1,7 +1,7 @@
 //! `glados`: the staff in the terminal, through the assistant of the session.
 //!
 //!   glados                    a conversation; an empty line or Ctrl-D ends it
-//!   glados was steht heute an  one question, in a new conversation
+//!   glados what is on today   one question, in a new conversation
 //!   glados @atlas <text>      the same with somebody else of the staff, or several
 //!   glados -c <text>          on in the last conversation
 //!   glados login | logout | status
@@ -44,11 +44,11 @@ fn last_file() -> std::path::PathBuf {
 fn login() -> Result<(), String> {
     let r = call("login", json!({}))?;
     if r["signed_in"] == true {
-        println!("Angemeldet als {}.", r["user"].as_str().unwrap_or("?"));
+        println!("Signed in as {}.", r["user"].as_str().unwrap_or("?"));
         return Ok(());
     }
     println!(
-        "Öffne {} und bestätige den Code {}.",
+        "Open {} and confirm the code {}.",
         r["url_complete"].as_str().unwrap_or(""),
         bold(r["code"].as_str().unwrap_or(""))
     );
@@ -61,21 +61,21 @@ fn login() -> Result<(), String> {
         thread::sleep(Duration::from_secs(3));
         let s = call("status", json!({}))?;
         if s["signed_in"] == true {
-            println!("Angemeldet als {}.", s["user"].as_str().unwrap_or("?"));
+            println!("Signed in as {}.", s["user"].as_str().unwrap_or("?"));
             return Ok(());
         }
         if s["login"].is_null() {
-            return Err("Die Anmeldung ist abgelaufen oder wurde abgelehnt.".into());
+            return Err("The sign-in ran out or was refused.".into());
         }
     }
-    Err("Keine Bestätigung bekommen.".into())
+    Err("Nobody confirmed the sign-in.".into())
 }
 
 fn ensure_signed_in() -> Result<(), String> {
     let s = call("status", json!({}))?;
     if s["configured"] != true {
         return Err(format!(
-            "{} fehlt oder ist unvollständig.",
+            "{} is missing or not complete.",
             s["config_file"].as_str().unwrap_or("assistant.toml")
         ));
     }
@@ -90,15 +90,15 @@ pub fn run(args: Vec<String>) -> Result<(), String> {
         Some("login") => return login(),
         Some("logout") => {
             call("logout", json!({}))?;
-            println!("Abgemeldet.");
+            println!("Signed out.");
             return Ok(());
         }
         Some("status") => {
             let s = call("status", json!({}))?;
             if s["signed_in"] == true {
-                println!("Angemeldet als {}.", s["user"].as_str().unwrap_or("?"));
+                println!("Signed in as {}.", s["user"].as_str().unwrap_or("?"));
             } else {
-                println!("Nicht angemeldet: glados login");
+                println!("Not signed in: glados login");
             }
             return Ok(());
         }

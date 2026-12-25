@@ -1,7 +1,7 @@
 //! The service of the session: one socket, `$XDG_RUNTIME_DIR/<id>/assistant.sock`, one JSON object
 //! per line, as every service of Strix (service/socket.rs).
 //!
-//! A call: `{"id": 7, "method": "say", "params": {"talk": "…", "text": "was steht heute an?"}}`.
+//! A call: `{"id": 7, "method": "say", "params": {"talk": "…", "text": "What is on today?"}}`.
 //! Its answer: `{"id": 7, "result": ...}` or `{"id": 7, "error": "..."}`. Beside them come the
 //! events of the staff service, `{"event": "delta", "data": {...}}` (service/stream.rs).
 //!

@@ -335,12 +335,12 @@ fn the_terminal() {
     // The talk goes on; a question is asked, and "no" is told
     let said = desktop.glados(&["-c", "delete them"], "n\n");
     assert!(said.contains("Delete 6 snapshots of DEG-DOC-01"), "{said}");
-    assert!(said.contains("Ausführen? [j/N]"), "{said}");
+    assert!(said.contains("Go ahead? [y/N]"), "{said}");
     assert!(said.ends_with("Then it stays as it is.\n"), "{said}");
     assert!(
         desktop
             .glados(&["@chell", "hi"], "")
-            .contains("So heisst niemand.")
+            .contains("Nobody is called that.")
     );
     assert!(desktop.glados(&["todo"], "").lines().count() > 1);
 }

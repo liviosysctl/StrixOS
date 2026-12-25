@@ -51,16 +51,16 @@ impl Live {
         match m["state"].as_str() {
             Some("failed") => {
                 let why = m["error"].as_str().unwrap_or("");
-                lines.push(bold(&format!("Es hat nicht geklappt. {why}")));
+                lines.push(bold(&format!("It did not work. {why}")));
             }
-            Some("stopped") => lines.push(dim("Angehalten.")),
+            Some("stopped") => lines.push(dim("Stopped.")),
             _ => {}
         }
         for f in m["files"].as_array().into_iter().flatten() {
-            lines.push(dim(&format!("Datei: {}", f["name"].as_str().unwrap_or(""))));
+            lines.push(dim(&format!("File: {}", f["name"].as_str().unwrap_or(""))));
         }
         for s in m["sources"].as_array().into_iter().flatten() {
-            lines.push(dim(&format!("Quelle: {}", s["url"].as_str().unwrap_or(""))));
+            lines.push(dim(&format!("Source: {}", s["url"].as_str().unwrap_or(""))));
         }
         if lines.len() == usize::from(name.is_some()) {
             lines.push(dim("…"));

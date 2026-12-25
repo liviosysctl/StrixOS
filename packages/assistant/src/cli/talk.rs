@@ -43,7 +43,7 @@ fn member(name: &str) -> Result<String, String> {
                 .iter()
                 .map(|(id, _)| format!("@{id}"))
                 .collect();
-            format!("So heisst niemand. Es gibt {}.", all.join(", "))
+            format!("Nobody is called that. There are {}.", all.join(", "))
         })
 }
 
@@ -60,11 +60,13 @@ impl Talk {
             who.push("glados".into());
         }
         if rest.is_empty() {
-            return Err("Es fehlt, was du sagen willst.".into());
+            return Err("There is nothing to say to them yet: glados @atlas <text>".into());
         }
         let mut line = Line::open()?;
         let talk = line.call("talk_new", json!({ "who": who }))?;
-        let id = talk["id"].as_str().ok_or("der Dienst gab kein Gespräch")?;
+        let id = talk["id"]
+            .as_str()
+            .ok_or("the staff service gave no talk")?;
         let id = id.to_string();
         Ok((Self { line, id, who }, rest.to_string()))
     }
@@ -171,7 +173,7 @@ fn ask(asks: &Value) -> Result<bool, String> {
     if let Some(text) = asks["text"].as_str().filter(|t| !t.is_empty()) {
         println!("{text}");
     }
-    print!("Ausführen? [j/N] ");
+    print!("Go ahead? [y/N] ");
     io::stdout().flush().ok();
     let mut line = String::new();
     io::stdin()
@@ -179,7 +181,7 @@ fn ask(asks: &Value) -> Result<bool, String> {
         .map_err(|e| e.to_string())?;
     Ok(matches!(
         line.trim().to_lowercase().as_str(),
-        "j" | "ja" | "y" | "yes"
+        "y" | "yes" | "j" | "ja"
     ))
 }
 
@@ -190,8 +192,8 @@ mod tests {
     #[test]
     fn who_is_meant() {
         assert_eq!(
-            named("@atlas was baust du?"),
-            (vec!["atlas"], "was baust du?")
+            named("@atlas what do you build?"),
+            (vec!["atlas"], "what do you build?")
         );
         assert_eq!(
             named("@Anger, @P-body: los"),
