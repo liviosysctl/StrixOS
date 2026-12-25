@@ -4,6 +4,7 @@
 
 const WEEK = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 const LONG = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 const YEAR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 /// The list with a thing in it: in the place of the one with its id, else at the end
@@ -32,6 +33,17 @@ function nested(talks) {
     return out
 }
 
+/// Makes the keys of a ListModel these, in this order, and leaves the rows that stay as they are:
+/// what is drawn, and the focus in it, stays too
+function sync(model, keys) {
+    for (let i = model.count - 1; i >= 0; i--) if (keys.indexOf(model.get(i).key) < 0) model.remove(i)
+    keys.forEach((key, i) => {
+        if (i < model.count && model.get(i).key === key) return
+        for (let k = i + 1; k < model.count; k++) if (model.get(k).key === key) { model.move(k, i, 1); return }
+        model.insert(i, { key: key })
+    })
+}
+
 function two(n) { return (n < 10 ? "0" : "") + n }
 function day(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()) }
 function daysAgo(d, now) { return Math.round((day(now) - day(d)) / 86400000) }
@@ -50,6 +62,10 @@ function moment(iso, now) {
     const short = when(iso, now)
     return short === "" || short === "now" || /:/.test(short) ? short : short + ", " + hour(new Date(iso))
 }
+
+function clock(iso) { const d = new Date(iso); return isNaN(d.getTime()) ? "" : hour(d) }
+/// "2026-12-24" as "24 December"
+function dayed(iso) { const d = new Date(iso + "T00:00"); return isNaN(d.getTime()) ? String(iso) : d.getDate() + " " + MONTHS[d.getMonth()] }
 
 function francs(n) { return "Fr. " + (Number(n) || 0).toFixed(2) }
 /// How long something took, from milliseconds: "0.4 s", "20 s", "2 min 5 s"
@@ -128,4 +144,4 @@ function gist(text) {
     return one.length > 90 ? one.slice(0, 88).replace(/\s+\S*$/, "") + "…" : one
 }
 
-if (typeof module !== "undefined") module.exports = { put, without, ordered, nested, when, moment, francs, took, size, count, listed, work, schedule, scheduled, spoken, dated, gist }
+if (typeof module !== "undefined") module.exports = { put, without, ordered, nested, sync, when, moment, clock, dayed, francs, took, size, count, listed, work, schedule, scheduled, spoken, dated, gist }

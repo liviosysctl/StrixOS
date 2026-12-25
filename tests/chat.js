@@ -24,6 +24,15 @@ is("pinned first, then the last written", ids(lists.ordered([{ id: "a", updated_
 is("a question on the side stands under its talk", ids(lists.nested([{ id: "a", updated_at: "1" }, { id: "s", updated_at: "3", parent: { talk: "a" } }, { id: "b", updated_at: "2" }])), ["b", "a", "s"])
 is("without its talk it stands by itself", ids(lists.nested([{ id: "s", updated_at: "3", parent: { talk: "gone" } }])), ["s"])
 
+// A ListModel, as far as it is used
+function rows(keys) {
+    const l = keys.map(k => ({ key: k })), moves = []
+    return { get count() { return l.length }, get: i => l[i], moves: moves, remove: i => { moves.push("-"); l.splice(i, 1) }, insert: (i, r) => { moves.push("+"); l.splice(i, 0, r) }, move: (a, b) => { moves.push("m"); l.splice(b, 0, l.splice(a, 1)[0]) }, keys: () => l.map(r => r.key).join("") }
+}
+const synced = (from, to) => { const m = rows(from.split("")); lists.sync(m, to.split("")); return [m.keys(), m.moves.join("")] }
+is("a list follows with the least that moves", [synced("abc", "abc"), synced("abc", "cab"), synced("abc", "ac"), synced("ac", "abc"), synced("", "ab"), synced("abc", "")],
+    [["abc", ""], ["cab", "m"], ["ac", "-"], ["abc", "+"], ["ab", "++"], ["", "---"]])
+
 const now = new Date(2026, 11, 25, 16, 30)
 const at = (...d) => new Date(...d).toISOString()
 is("times", [at(2026, 11, 25, 16, 29, 40), at(2026, 11, 25, 9, 14), at(2026, 11, 24, 23, 59), at(2026, 11, 18, 9, 0), at(2025, 11, 18, 9, 0), "", "nonsense"].map(t => lists.when(t, now)),
