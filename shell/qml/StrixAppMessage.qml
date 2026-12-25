@@ -34,8 +34,9 @@ Item {
         Label { visible: text !== ""; width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: root.brief ? 1 : 20; elide: Text.ElideRight; textStyle: "caption"; color: Theme.textMuted; text: root.message.detail || "" }
         Row {
             visible: !root.read
-            spacing: Theme.space2
-            Button { variant: "quiet"; text: "Got it"; onClicked: root.app.store.ack(root.message.id) }
+            // The words of the buttons under the words of the message
+            x: -Theme.space3
+            Button { variant: "quiet"; text: "Mark as read"; onClicked: root.app.store.ack(root.message.id) }
             Button { variant: "quiet"; text: "Answer"; onClicked: { root.app.go("glados"); root.app.answer(root.message) } }
         }
     }

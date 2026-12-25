@@ -41,7 +41,7 @@ Item {
 
     PageHead {
         id: head
-        anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space4 }
+        anchors { left: parent.left; right: parent.right; top: parent.top }
         reading: Qt.formatDate(root.view === 1 ? root.day : root.monday, width < 760 ? "MMM yyyy" : "MMMM yyyy")
         caption: root.view === 1 ? "" : Qt.formatDate(root.monday, "d MMM") + " to " + Qt.formatDate(root.plus(root.monday, 6), "d MMM")
         aside: Row {
@@ -49,26 +49,26 @@ Item {
             IconButton { iconName: "chevron-left"; Accessible.name: "Earlier"; onClicked: root.step(-1) }
             Button { text: "Today"; onClicked: root.day = new Date() }
             IconButton { iconName: "chevron-right"; Accessible.name: "Later"; onClicked: root.step(1) }
-            Segmented { model: ["Week", "Month", "List"]; currentIndex: root.view; onActivated: index => root.view = index }
+            Segmented { model: ["Week", "Month", "List"]; Binding on currentIndex { value: root.view; restoreMode: Binding.RestoreNone } onActivated: index => root.view = index }
         }
     }
     StrixAppAdd {
         id: field
         store: root.store
-        anchors { left: parent.left; right: parent.right; top: head.bottom; topMargin: Theme.space4 }
+        anchors { left: parent.left; top: head.bottom; topMargin: Theme.space5 }
+        width: Math.min(parent.width, widest)
         placeholderText: Qt.formatDate(root.day, "ddd d MMM") + ": 14:00-15:30 Physics"
         make: text => root.store.parseEvent(text, root.day)
     }
 
     // ------------------------------------------------------------------ The week
-    Surface {
+    Item {
         id: week
         visible: root.view === 0
         anchors { left: parent.left; right: parent.right; top: field.bottom; bottom: parent.bottom; topMargin: Theme.space3 }
-        elevation: "none"
         clip: true
         readonly property real gutter: 48
-        readonly property real dayWide: (width - gutter - Theme.space3) / 7
+        readonly property real dayWide: (width - gutter) / 7
         readonly property real hour: 46
         /// As many rows as the fullest day has things without an hour
         readonly property int flat: { let n = 0; for (let i = 0; i < 7; i++) n = Math.max(n, root.on(root.plus(root.monday, i), true).length); return Math.min(4, n) }
@@ -77,6 +77,12 @@ Item {
             id: names
             width: parent.width
             height: 46 + week.flat * 22 + (week.flat > 0 ? Theme.space2 : 0)
+            // One stop for the keyboard: Left and Right go through the days, the line above adds to
+            // the one that is picked
+            activeFocusOnTab: true
+            Keys.onLeftPressed: root.day = root.plus(root.day, -1)
+            Keys.onRightPressed: root.day = root.plus(root.day, 1)
+            Accessible.name: Qt.formatDate(root.day, "dddd, d MMMM")
             Repeater {
                 model: 7
                 Item {
@@ -88,8 +94,16 @@ Item {
                     x: week.gutter + index * week.dayWide
                     width: week.dayWide
                     height: names.height
-                    Rectangle { anchors { fill: parent; margins: 2 } radius: Theme.radiusMd; color: heading.picked ? Theme.alpha(Theme.surfaceRaised, 0.8) : "transparent" }
+                    Rectangle {
+                        anchors { fill: parent; margins: 2 }
+                        radius: Theme.radiusMd
+                        color: heading.picked ? Theme.alpha(Theme.surfaceRaised, 0.8) : "transparent"
+                        border { width: Theme.lineBold; color: heading.picked && names.activeFocus ? Theme.focus : "transparent" }
+                    }
                     TapHandler { onTapped: root.day = heading.date }
+                    Accessible.role: Accessible.Button
+                    Accessible.name: Qt.formatDate(heading.date, "dddd, d MMMM")
+                    Accessible.onPressAction: root.day = heading.date
                     HoverHandler { cursorShape: Qt.PointingHandCursor }
                     Row {
                         y: Theme.space3
@@ -139,6 +153,7 @@ Item {
                     height: hours.contentHeight
                     Rectangle { width: Theme.lineHair; height: parent.height; color: Theme.border; opacity: 0.6 }
                     // A press on a free hour writes it into the field
+                    // look: pointer because the field takes the hour from the keyboard as well
                     TapHandler { onTapped: point => { root.day = column.date; const h = Math.floor(point.position.y / week.hour * 2) / 2; field.text = Math.floor(h) + ":" + (h % 1 ? "30" : "00") + " "; field.field.forceActiveFocus() } }
                     Repeater {
                         model: column.laid
@@ -181,6 +196,7 @@ Item {
         close()
         return out
     }
+    // look: plate because an appointment takes the room of its hours, which a line cannot show
     component Mark: Rectangle {
         id: mark
         property var event
@@ -205,12 +221,19 @@ Item {
     }
 
     // ------------------------------------------------------------------ The month
-    Surface {
+    Item {
         id: month
         visible: root.view === 1
         anchors { left: parent.left; right: parent.right; top: field.bottom; bottom: parent.bottom; topMargin: Theme.space3 }
-        elevation: "none"
         clip: true
+        // One stop for the keyboard: the arrows go through the days, Return opens the week
+        activeFocusOnTab: true
+        Keys.onLeftPressed: root.day = root.plus(root.day, -1)
+        Keys.onRightPressed: root.day = root.plus(root.day, 1)
+        Keys.onUpPressed: root.day = root.plus(root.day, -7)
+        Keys.onDownPressed: root.day = root.plus(root.day, 7)
+        Keys.onReturnPressed: root.view = 0
+        Accessible.name: Qt.formatDate(root.day, "dddd, d MMMM")
         readonly property real cellW: width / 7
         readonly property real cellH: (height - 30) / 6
         Repeater { model: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]; Label { required property string modelData; required property int index; x: index * month.cellW + Theme.space2; y: Theme.space2; textStyle: "caption"; color: Theme.textMuted; text: modelData } }
@@ -228,10 +251,18 @@ Item {
                 width: month.cellW
                 height: month.cellH
                 opacity: date.getMonth() === root.day.getMonth() ? 1 : 0.45
-                Rectangle { anchors.fill: parent; color: root.store && root.store.same(cell.date, root.day) ? Theme.alpha(Theme.surfaceRaised, 0.7) : "transparent" }
+                readonly property bool picked: root.store && root.store.same(date, root.day)
+                Rectangle {
+                    anchors.fill: parent
+                    color: cell.picked ? Theme.alpha(Theme.surfaceRaised, 0.7) : "transparent"
+                    border { width: Theme.lineBold; color: cell.picked && month.activeFocus ? Theme.focus : "transparent" }
+                }
                 Rectangle { width: parent.width; height: Theme.lineHair; color: Theme.border }
                 Rectangle { visible: cell.index % 7 > 0; width: Theme.lineHair; height: parent.height; color: Theme.border }
                 TapHandler { onTapped: root.day = cell.date; onDoubleTapped: { root.day = cell.date; root.view = 0 } }
+                Accessible.role: Accessible.Button
+                Accessible.name: Qt.formatDate(cell.date, "dddd, d MMMM")
+                Accessible.onPressAction: root.day = cell.date
                 Label { x: Theme.space2; y: Theme.space1; textStyle: cell.now ? "label" : "body"; color: cell.now ? Theme.accentText : Theme.textMuted; text: cell.date.getDate() }
                 Column {
                     y: 26
@@ -245,30 +276,30 @@ Item {
     }
 
     // ------------------------------------------------------------------ The list
-    Surface {
+    Item {
         visible: root.view === 2
-        anchors { left: parent.left; right: parent.right; top: field.bottom; bottom: parent.bottom; topMargin: Theme.space3 }
-        elevation: "none"
+        anchors { left: parent.left; right: parent.right; top: field.bottom; bottom: parent.bottom; topMargin: Theme.space5 }
         Flickable {
-            anchors { fill: parent; margins: Theme.space4 }
+            anchors { fill: parent; leftMargin: -Theme.space2; rightMargin: -Theme.space2 }
             contentHeight: comes.implicitHeight
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             Agenda {
                 id: comes
                 width: Math.min(parent.width, 720)
-                now: root.store && root.store.same(root.monday, root.today) ? Qt.formatTime(new Date(), "hh:mm") : ""
+                // Its line stands in the first day of the list, so only where that is today
+                now: days.length > 0 && days[0].title === "Today" ? Qt.formatTime(clock.now, "hh:mm") : ""
                 days: {
                     const out = []
                     for (let i = 0; i < 28; i++) {
                         const d = root.plus(root.monday, i), things = root.on(d, true).concat(root.on(d, false))
-                        if (things.length > 0) out.push({ title: root.store.away(d) === 0 ? "Today" : Qt.formatDate(d, "dddd"), note: Qt.formatDate(d, "d MMMM"), events: things.map(e => ({ time: e.kind !== "event" || e.all_day ? "all day" : Qt.formatTime(new Date(e.starts_at), "hh:mm"), allDay: true, title: e.title, note: e.kind !== "event" ? "To-do" : (e.tags || []).join(", "), color: root.tone(e), past: new Date(e.ends_at || e.starts_at || e.due) < root.today, key: e.key })) })
+                        if (things.length > 0) out.push({ title: root.store.away(d) === 0 ? "Today" : Qt.formatDate(d, "dddd"), note: Qt.formatDate(d, "d MMMM"), events: things.map(e => ({ time: e.kind !== "event" || e.all_day ? "all day" : Qt.formatTime(new Date(e.starts_at), "hh:mm"), allDay: e.kind !== "event" || !!e.all_day, title: e.title, note: e.kind !== "event" ? "To-do" : (e.tags || []).join(", "), color: root.tone(e), past: new Date(e.ends_at || e.starts_at || e.due) < root.today, key: e.key })) })
                     }
                     return out
                 }
                 onActivated: event => root.app.show(event.key)
             }
-            Label { visible: comes.days.length === 0; color: Theme.textMuted; text: "Nothing in these four weeks." }
+            Label { visible: comes.days.length === 0; x: Theme.space2; color: Theme.textMuted; text: "Nothing is planned in these four weeks." }
         }
     }
 }

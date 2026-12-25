@@ -57,7 +57,7 @@ Item {
             width: root.width
             wrapMode: Text.WordWrap
             textStyle: ["", "title-lg", "title", "subtitle", "heading", "label", "label"][root.block.level]
-            color: root.block.level === 1 ? Theme.accentText : Theme.text
+            color: Theme.text
             text: Markdown.plain(root.block.text)
         }
     }
@@ -65,7 +65,7 @@ Item {
         id: quote
         Item {
             implicitHeight: said.implicitHeight
-            Rectangle { width: Theme.lineBold; height: parent.height; radius: width / 2; color: Theme.borderActive }
+            Rectangle { width: Theme.lineBold; height: parent.height; radius: width / 2; color: Theme.borderStrong }
             Words { id: said; x: Theme.space4; width: root.width - x; color: Theme.textMuted; text: root.text(root.block.text) }
         }
     }
@@ -77,6 +77,7 @@ Item {
     }
     Component {
         id: code
+        // look: plate because it shows where the lines begin and end that are copied whole
         Rectangle {
             implicitHeight: lines.implicitHeight + 2 * Theme.space3
             radius: Theme.radiusMd
@@ -98,7 +99,7 @@ Item {
                     color: Theme.text
                     selectionColor: Theme.accentSoft
                     selectedTextColor: Theme.text
-                    font { family: Theme.mono; pixelSize: 12 }
+                    font { family: Theme.mono; pixelSize: Theme.styles.code.pixelSize }
                     text: root.block.text
                 }
             }
@@ -131,11 +132,13 @@ Item {
                 while (open.length > 0) { level = rest / open.length; if (open[0] > level) break; rest -= open.shift() }
                 return wanted.map(w => Math.min(w, open.length > 0 ? level : w))
             }
+            /// Its lines end where its last column does
+            readonly property real whole: Math.min(root.width, grid.widths.reduce((a, w) => a + w + Theme.space4, -Theme.space4))
             component Line: Item {
                 id: line
                 property var cells: []
                 property bool headed: false
-                width: root.width
+                width: grid.whole
                 height: row.implicitHeight + 2 * Theme.space2
                 Row {
                     id: row
@@ -148,7 +151,7 @@ Item {
                             required property int index
                             width: grid.widths[index] || 60
                             horizontalAlignment: root.block.numeric[index] ? TextEdit.AlignRight : TextEdit.AlignLeft
-                            font { family: Theme.sans; pixelSize: line.headed ? 12 : 13; weight: line.headed ? Font.DemiBold : Font.Normal }
+                            font { family: Theme.sans; pixelSize: line.headed ? Theme.styles.caption.pixelSize : Theme.styles.body.pixelSize; weight: line.headed ? Font.DemiBold : Font.Normal }
                             color: line.headed ? Theme.textMuted : Theme.text
                             text: root.text(modelData)
                         }

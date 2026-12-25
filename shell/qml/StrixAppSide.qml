@@ -1,12 +1,14 @@
 // The left side of the Strix app: its name with the way back, the search, the parts with what waits
 // in each, and at the foot who is signed in and how fresh what one sees is. Narrow, only the
-// symbols show.
+// symbols show. A hair line parts it from the page.
 import QtQuick
 import Quickshell
 import Strix
 
-Surface {
+Item {
     id: root
+
+    readonly property int inset: Theme.space3
 
     required property var app
     readonly property var store: app.store
@@ -15,9 +17,8 @@ Surface {
     readonly property bool away: !!(root.store.trouble.items || root.store.trouble.homelab)
     signal searched()
 
-    width: narrow ? Theme.control + 2 * inset : 212
-    elevation: "none"
-    inset: Theme.space2
+    width: narrow ? Theme.control + 2 * inset : 220
+    Rectangle { anchors.right: parent.right; width: Theme.lineHair; height: parent.height; color: Theme.border }
 
     /// What waits in a part, in a figure; nothing where nothing does
     function count(id) {

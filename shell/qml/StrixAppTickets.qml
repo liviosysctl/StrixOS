@@ -17,72 +17,74 @@ Item {
 
     PageHead {
         id: head
-        anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space4 }
+        anchors { left: parent.left; right: parent.right; top: parent.top }
         reading: "Tickets"
         caption: {
             if (!root.store) return ""
             const open = root.store.tickets.filter(t => t.status !== "done").length, wrong = root.store.wrong.length
             return open + (open === 1 ? " ticket" : " tickets") + " in work, " + (wrong === 0 ? "no open incident" : wrong + (wrong === 1 ? " open incident" : " open incidents"))
         }
-        aside: Segmented { model: ["Tickets", "Incidents"]; currentIndex: root.broken ? 1 : 0; onActivated: index => root.app.go("tickets", index === 1 ? "incidents" : "") }
+        aside: Segmented { model: ["Tickets", "Incidents"]; Binding on currentIndex { value: root.broken ? 1 : 0; restoreMode: Binding.RestoreNone } onActivated: index => root.app.go("tickets", index === 1 ? "incidents" : "") }
     }
 
     // ------------------------------------------------------------------ The board
     Item {
         id: board
         visible: !root.broken
-        anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: parent.bottom; topMargin: Theme.space4 }
+        anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: parent.bottom; topMargin: Theme.space5 }
         StrixAppAdd {
             id: field
             store: root.store
-            width: parent.width
+            width: Math.min(parent.width, widest)
             placeholderText: "A new ticket"
             make: text => ({ kind: "ticket", title: text })
             onMade: thing => { if (thing && thing.key) root.app.show(thing.key) }
         }
         Row {
             id: columns
-            anchors { left: parent.left; right: parent.right; top: field.bottom; bottom: parent.bottom; topMargin: Theme.space3 }
-            spacing: Theme.space3
+            anchors { left: parent.left; right: parent.right; top: field.bottom; bottom: parent.bottom; topMargin: Theme.space5 }
+            spacing: Theme.space5
             Repeater {
                 id: lanes
                 model: root.store ? root.store.states.ticket : []
-                Surface {
+                Item {
                     id: lane
                     required property var modelData
                     readonly property var tickets: root.store.tickets.filter(t => t.status === modelData[0]).slice(0, modelData[0] === "done" ? 20 : 200)
                     property bool aimed: false
-                    width: (columns.width - 3 * Theme.space3) / 4
+                    width: (columns.width - 3 * columns.spacing) / 4
                     height: columns.height
-                    elevation: "none"
-                    borderColor: aimed ? Theme.accent : Theme.glassEdge
-                    Row {
-                        x: Theme.space3
-                        y: Theme.space3
-                        spacing: Theme.space2
-                        Label { id: name; textStyle: "heading"; text: lane.modelData[1] }
-                        Label { anchors.baseline: name.baseline; textStyle: "caption"; color: Theme.textFaint; text: lane.tickets.length || "" }
-                    }
+                    // Where a ticket that is carried would land
+                    Rectangle { anchors { fill: parent; topMargin: rule.y } color: lane.aimed ? Theme.alpha(Theme.surfaceRaised, 0.6) : "transparent"; Behavior on color { ColorAnimation { duration: Theme.durFast } } }
+                    Label { id: name; textStyle: "heading"; text: lane.modelData[1] }
+                    Label { anchors { right: parent.right; baseline: name.baseline } textStyle: "caption"; color: Theme.textMuted; text: lane.tickets.length || "" }
+                    Rectangle { id: rule; y: name.height + Theme.space2; width: parent.width; height: Theme.lineHair; color: lane.aimed ? Theme.accent : Theme.borderStrong }
                     Flickable {
-                        anchors { fill: parent; margins: Theme.space2; topMargin: Theme.space3 + 28 }
+                        // The light of a row reaches a little past its words
+                        anchors { fill: parent; topMargin: rule.y + Theme.lineHair; leftMargin: -Theme.space2; rightMargin: -Theme.space2 }
                         contentHeight: cards.implicitHeight
                         clip: !lane.carries
                         boundsBehavior: Flickable.StopAtBounds
                         Column {
                             id: cards
                             width: parent.width
-                            spacing: Theme.space2
                             Repeater {
                                 model: lane.tickets
-                                Rectangle {
+                                Item {
                                     id: card
                                     required property var modelData
                                     width: cards.width
                                     height: words.implicitHeight + 2 * Theme.space3
-                                    radius: Theme.radiusMd
                                     z: grip.active ? 10 : 0
-                                    color: grip.active || over.hovered || root.app.item === modelData.key ? Theme.surfaceRaised : Theme.surfaceSunken
-                                    border { width: Theme.lineHair; color: grip.active ? Theme.borderActive : Theme.border }
+                                    // Only the one under the hand has an edge: it is carried to another column
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        radius: Theme.radiusMd
+                                        color: grip.active || over.hovered || root.app.item === card.modelData.key ? Theme.surfaceRaised : "transparent"
+                                        border { width: grip.active ? Theme.lineHair : 0; color: Theme.borderActive }
+                                        Behavior on color { ColorAnimation { duration: Theme.durFast } }
+                                    }
+                                    Rectangle { visible: !grip.active; anchors.bottom: parent.bottom; x: Theme.space2; width: parent.width - 2 * x; height: Theme.lineHair; color: Theme.border }
                                     transform: Translate { x: grip.active ? grip.activeTranslation.x : 0; y: grip.active ? grip.activeTranslation.y : 0 }
                                     HoverHandler { id: over; cursorShape: grip.active ? Qt.ClosedHandCursor : Qt.PointingHandCursor }
                                     TapHandler { onTapped: root.app.show(card.modelData.key) }
@@ -91,7 +93,7 @@ Item {
                                         id: grip
                                         target: null
                                         /// The column the pointer is over
-                                        function under() { const x = columns.mapFromItem(null, centroid.scenePosition.x, 0).x; return Math.max(0, Math.min(3, Math.floor(x / (lane.width + Theme.space3)))) }
+                                        function under() { const x = columns.mapFromItem(null, centroid.scenePosition.x, 0).x; return Math.max(0, Math.min(3, Math.floor(x / (lane.width + columns.spacing)))) }
                                         onCentroidChanged: if (active) for (let i = 0; i < 4; i++) lanes.itemAt(i).aimed = i === under() && lanes.itemAt(i) !== lane
                                         property int aim: -1
                                         onActiveTranslationChanged: if (active) aim = under()
@@ -109,7 +111,7 @@ Item {
                                     }
                                     Column {
                                         id: words
-                                        x: Theme.space3
+                                        x: Theme.space2
                                         y: Theme.space3
                                         width: parent.width - 2 * x
                                         spacing: Theme.space1
@@ -127,22 +129,22 @@ Item {
                         }
                     }
                     property bool carries: false
-                    Label { visible: lane.tickets.length === 0; anchors.centerIn: parent; textStyle: "caption"; color: Theme.textFaint; text: ({ open: "Nothing waits to be started.", progress: "Nothing is in work.", waiting: "Nothing waits for anyone.", done: "Nothing done yet." })[lane.modelData[0]]; width: parent.width - 2 * Theme.space3; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap }
+                    Label { visible: lane.tickets.length === 0; y: rule.y + Theme.space3; color: Theme.textMuted; text: ({ open: "Nothing waits to be started.", progress: "Nothing is in work.", waiting: "Nothing waits for anyone.", done: "Nothing is done yet." })[lane.modelData[0]]; width: parent.width; wrapMode: Text.WordWrap }
                 }
             }
         }
     }
 
     // ------------------------------------------------------------------ The incidents
-    Surface {
+    Item {
         visible: root.broken
         anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: parent.bottom; topMargin: Theme.space4 }
-        elevation: "none"
-        EmptyState { visible: !!root.store && root.store.incidents.length === 0; anchors.centerIn: parent; width: Math.min(parent.width - 2 * Theme.space5, 440); title: "Nothing has broken yet."; text: "Every alarm of the homelab becomes an incident here, with what it was and what fixed it." }
+        EmptyState { visible: !!root.store && root.store.incidents.length === 0; anchors.centerIn: parent; width: Math.min(parent.width - 2 * Theme.space5, 440); title: "There are no incidents."; text: "Every alarm of the homelab becomes an incident here, with what it was and what fixed it." }
         Table {
             id: faults
             visible: !!root.store && root.store.incidents.length > 0
-            anchors { fill: parent; margins: Theme.space3 }
+            height: parent.height
+            width: Math.min(parent.width, 1100)
             columns: [{ title: "Key", role: "key", mono: true, width: 80 }, { title: "What", role: "title", fill: true }, { title: "State", role: "state", width: 100 },
                 { title: "Times", role: "times", numeric: true, width: 70 }, { title: "Last seen", role: "last", sort: "at", width: 150 }]
             model: !root.store ? [] : root.store.incidents.map(i => ({ key: i.key, title: i.title, state: root.store.state("incident", i.status), times: (i.data || {}).occurrences || 1, at: (i.data || {}).last_seen || i.updated_at, last: root.store.when((i.data || {}).last_seen || i.updated_at, true) }))

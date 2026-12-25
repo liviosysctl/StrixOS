@@ -11,6 +11,8 @@ TextField {
     /// The thing the words make; null when they make none
     property var make: text => null
     property bool busy: false
+    /// A line of a thing is no longer than this, however wide the page is
+    readonly property int widest: 420
     signal made(var thing)
 
     onTextChanged: root.error = ""
