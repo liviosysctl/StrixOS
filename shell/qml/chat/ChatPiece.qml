@@ -34,7 +34,11 @@ Item {
         return root.over.type === "heading" ? Theme.space2 : Theme.space3
     }
     readonly property var look: ({ link: String(Theme.text), code: String(Theme.surfaceRaised), mono: Theme.mono })
-    function dressed(text) { return "<div style=\"line-height:22px\">" + Markdown.html(text, root.look).replace(/text-decoration:none/g, "text-decoration:underline") + "</div>" }
+    // Bold as a weight the typeface has: for <b> Qt would only smear the letters
+    function dressed(text) {
+        return "<div style=\"line-height:22px\">" + Markdown.html(text, root.look).replace(/text-decoration:none/g, "text-decoration:underline")
+            .replace(/<b>/g, "<span style=\"font-weight:600\">").replace(/<\/b>/g, "</span>") + "</div>"
+    }
 
     implicitHeight: root.gap + (body.item ? body.item.implicitHeight : 0)
 

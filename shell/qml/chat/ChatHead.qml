@@ -60,6 +60,8 @@ Item {
             Label { text: "Private"; textStyle: "label" }
         }
         Label {
+            // The faces say it too: names that do not fit are left out, a title is only cut short
+            visible: !root.several || implicitWidth <= root.room
             width: Math.min(implicitWidth, root.room - (secret.visible ? secret.width + Theme.space3 : 0))
             elide: Text.ElideRight
             color: Theme.textMuted

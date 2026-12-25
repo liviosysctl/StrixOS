@@ -24,20 +24,21 @@ FocusScope {
     function type(letters) { field.type(letters) }
     onKeyChanged: root.load()
     Component.onCompleted: root.load()
+    ChatCall { id: line; store: root.store }
     function load() {
         const key = root.key
         root.trouble = ""
         if (!root.project || root.project.id !== key) root.project = null
-        root.store.link.ask("project", { id: key }, r => {
+        line.ask("project", { id: key }, r => {
             if (root.key !== key) return
             root.project = r
             if (root.session.talk === "" && (r.staff || []).length > 0) root.session.who = r.staff.slice(0, 1)
         }, why => root.trouble = why)
     }
     function put(patch) {
-        const was = root.project
+        const was = root.project, store = root.store
         root.project = Object.assign({}, was, patch)
-        root.store.link.ask("project_put", Object.assign({ id: root.key }, patch), () => root.store.link.ask("projects", {}, r => root.store.projects = r || []), why => { root.project = was; root.store.complain(why) })
+        store.link.ask("project_put", Object.assign({ id: root.key }, patch), () => store.read("projects"), why => { store.complain(why); if (root) root.project = was })
     }
     function toggleOne(id) { const s = root.project.staff || []; root.put({ staff: s.indexOf(id) >= 0 ? s.filter(w => w !== id) : s.concat([id]) }) }
 

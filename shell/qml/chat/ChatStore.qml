@@ -54,8 +54,9 @@ Item {
     /// Does it as soon as the lists are there
     property var waiting: []
     function once(done) { if (root.fresh) done(); else root.waiting.push(done) }
+    /// One of the lists that the service gives whole: talks, projects, commands
+    function read(list) { root.link.ask(list, {}, r => root[list] = r || [], root.complain) }
     function reload() {
-        const ask = (method, key) => root.link.ask(method, {}, r => root[key] = r || [], root.complain)
         root.link.ask("staff", {}, r => {
             root.staff = r || []
             root.fresh = true
@@ -63,9 +64,7 @@ Item {
             root.waiting = []
             for (const done of waiting) done()
         }, root.complain)
-        ask("talks", "talks")
-        ask("projects", "projects")
-        ask("commands", "commands")
+        for (const list of ["talks", "projects", "commands"]) root.read(list)
         root.link.ask("workplace", {}, r => root.workplace = r || null)
         for (const id in root.sessions) if (root.sessions[id].loaded || root.sessions[id].trouble !== "") root.sessions[id].load()
     }

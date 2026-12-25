@@ -19,11 +19,13 @@ Surface {
     readonly property var hit: Complete.typing(root.words.text, root.words.cursorPosition)
     readonly property var things: {
         if (!root.hit) return []
-        if (root.hit.kind === "name") return Complete.fitting(root.hit.word, root.store.staff.filter(s => root.who.length < 2 || root.who.indexOf(s.id) >= 0).map(s => ({ word: Complete.handle(Staff.name(s.id)), text: s.job, id: s.id })))
-        return Complete.fitting(root.hit.word, root.store.commands.map(c => ({ word: c.name, text: c.about, id: "" })))
+        if (root.hit.kind === "name") return Complete.fitting(root.hit.word, root.store.staff.filter(s => root.who.length < 2 || root.who.indexOf(s.id) >= 0).map(s => ({ word: Complete.handle(Staff.name(s.id)), text: s.job, id: s.id }))).slice(0, 8)
+        return Complete.fitting(root.hit.word, root.store.commands.map(c => ({ word: c.name, text: c.about, id: "" }))).slice(0, 8)
     }
     readonly property bool shown: root.words.activeFocus && !root.dismissed && root.hit !== null && (root.things.length > 0 || root.hit.kind === "command")
+    /// Which one is chosen; after the commands stands the way to change them
     property int at: 0
+    readonly property int last: root.things.length - (root.hit && root.hit.kind === "command" ? 0 : 1)
     onHitChanged: { root.at = 0; if (!root.hit) root.dismissed = false }
 
     function take(i) {
@@ -36,7 +38,7 @@ Surface {
     /// True when the key was for the list
     function key(event) {
         if (!root.shown) return false
-        if (event.key === Qt.Key_Down) root.at = Math.min(root.things.length - 1, root.at + 1)
+        if (event.key === Qt.Key_Down) root.at = Math.min(root.last, root.at + 1)
         else if (event.key === Qt.Key_Up) root.at = Math.max(0, root.at - 1)
         else if (event.key === Qt.Key_Tab || (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && event.modifiers === Qt.NoModifier && root.things.length > 0) root.take()
         else if (event.key === Qt.Key_Escape) root.dismissed = true
@@ -55,7 +57,7 @@ Surface {
         y: root.inset
         width: parent.width - 2 * x
         Repeater {
-            model: root.things.slice(0, 8)
+            model: root.things
             ListRow {
                 id: row
                 required property var modelData
@@ -75,6 +77,7 @@ Surface {
             visible: root.hit !== null && root.hit.kind === "command"
             width: list.width
             focusPolicy: Qt.NoFocus
+            highlighted: root.at === root.things.length
             iconName: "sliders-horizontal"
             text: root.store.commands.length > 0 ? "Change the commands" : "Make the first command"
             onClicked: root.manage()

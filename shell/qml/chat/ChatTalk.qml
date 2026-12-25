@@ -147,7 +147,7 @@ FocusScope {
         most: root.height * 0.36
         app: root.app
         session: root.session
-        hint: root.session.several ? "Write to all " + ["", "", "both", "three", "four", "five"][Math.min(5, root.session.who.length)].replace("both", "two") + ", or to one with @"
+        hint: root.session.several ? (root.session.who.length === 2 ? "Write to both" : "Write to all") + ", or to one with @"
             : root.session.busy ? "Write in between, it is read after this step" : root.session.origin ? "Ask on the side" : "Write to " + root.names
         listed: !root.wide
         writing: root.writing

@@ -11,6 +11,7 @@ ChatPanel {
     /// docs/workplace.md
     required property var place
     readonly property var link: root.app.store.link
+    ChatCall { id: line; store: root.app.store }
     readonly property bool looking: root.app.shown && root.place.state === "ready" && root.place.screen !== false
     property int frame: 0
     property string picture: ""
@@ -25,7 +26,7 @@ ChatPanel {
     function look() {
         if (!root.looking || root.asking) return
         root.asking = true
-        root.link.ask("workplace_frame", { id: root.place.id, after: root.frame, width: 1280 }, r => {
+        line.ask("workplace_frame", { id: root.place.id, after: root.frame, width: 1280 }, r => {
             root.asking = false
             if (r && r.path) { root.frame = r.frame; root.picture = "file://" + r.path + "?" + r.frame }
             root.look()
@@ -35,7 +36,7 @@ ChatPanel {
     Timer { id: again; interval: 3000; onTriggered: root.look() }
     function read() {
         const last = root.log.length > 0 ? root.log[0].n : 0
-        root.link.ask("workplace_log", { id: root.place.id, after: last }, r => root.log = (r || []).filter(e => e.n > last).sort((a, b) => b.n - a.n).concat(root.log).slice(0, 200))
+        line.ask("workplace_log", { id: root.place.id, after: last }, r => root.log = (r || []).filter(e => e.n > last).sort((a, b) => b.n - a.n).concat(root.log).slice(0, 200))
     }
 
     Rectangle {
@@ -55,14 +56,14 @@ ChatPanel {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         model: root.log
-        header: Label { width: ListView.view.width; visible: root.step !== ""; height: visible ? 28 : 0; elide: Text.ElideRight; text: root.step }
+        header: Label { width: ListView.view.width; visible: root.step !== "" && (root.log.length === 0 || root.log[0].text !== root.step); height: visible ? 28 : 0; elide: Text.ElideRight; text: root.step }
         delegate: Item {
-            id: line
+            id: done
             required property var modelData
             width: ListView.view.width
             height: 24
-            Label { id: at; anchors.verticalCenter: parent.verticalCenter; width: 48; textStyle: "caption"; color: Theme.textFaint; text: Lists.clock(line.modelData.at) }
-            Label { anchors { left: at.right; right: parent.right; verticalCenter: parent.verticalCenter } elide: Text.ElideRight; color: line.modelData.ok === false ? Theme.error : Theme.textMuted; text: line.modelData.text }
+            Label { id: at; anchors.verticalCenter: parent.verticalCenter; width: 48; textStyle: "caption"; color: Theme.textFaint; text: Lists.clock(done.modelData.at) }
+            Label { anchors { left: at.right; right: parent.right; verticalCenter: parent.verticalCenter } elide: Text.ElideRight; color: done.modelData.ok === false ? Theme.error : done.modelData === root.log[0] ? Theme.text : Theme.textMuted; text: done.modelData.text }
         }
     }
 }

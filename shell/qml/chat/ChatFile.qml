@@ -29,6 +29,7 @@ ChatPanel {
     property var before: null
     property bool editing: false
 
+    ChatCall { id: line; store: root.store }
     title: root.file.name
     onFileChanged: root.load()
     Component.onCompleted: root.load()
@@ -36,10 +37,10 @@ ChatPanel {
         root.held = null; root.before = null; root.trouble = ""; root.versions = []; root.version = 0; root.editing = false
         const file = root.file, mine = () => root.file === file
         if (root.inProject) {
-            root.store.link.ask("project_file", { id: file.project, name: file.name }, r => { if (mine()) root.held = r }, why => { if (mine()) root.trouble = why })
+            line.ask("project_file", { id: file.project, name: file.name }, r => { if (mine()) root.held = r }, why => { if (mine()) root.trouble = why })
             return
         }
-        root.store.link.ask("file_versions", { id: file.id }, list => {
+        line.ask("file_versions", { id: file.id }, list => {
             if (!mine()) return
             root.versions = list || []
             root.turn(file.version || root.versions.length || 1)
@@ -49,14 +50,20 @@ ChatPanel {
         root.version = version
         root.before = null
         const file = root.file
-        root.store.link.ask("file_get", { id: file.id, version: version }, r => { if (root.file === file && root.version === version) root.held = r }, why => { if (root.file === file) root.trouble = why })
+        line.ask("file_get", { id: file.id, version: version }, r => { if (root.file === file && root.version === version) root.held = r }, why => { if (root.file === file) root.trouble = why })
     }
     function compare() {
         if (root.before !== null) { root.before = null; return }
-        root.store.link.ask("file_get", { id: root.file.id, version: root.version - 1 }, r => root.before = r.text || "", root.store.complain)
+        line.ask("file_get", { id: root.file.id, version: root.version - 1 }, r => root.before = r.text || "", root.store.complain)
     }
     function keep(words) {
-        root.store.link.ask("file_change", { id: root.file.id, text: words }, r => { root.editing = false; if (root.app.session) root.app.session.renew(r); root.app.show(Object.assign({}, root.file, r)) }, root.store.complain)
+        const app = root.app, file = root.file
+        app.store.link.ask("file_change", { id: file.id, text: words }, r => {
+            if (app.session) app.session.renew(r)
+            if (!root || root.file !== file) return
+            root.editing = false
+            app.show(Object.assign({}, file, r))
+        }, app.store.complain)
     }
     /// The passage that is marked gets a remark, written in the field
     function remark() {
@@ -77,7 +84,8 @@ ChatPanel {
     ]
     function save() {
         if (root.inProject) { Quickshell.execDetached(["xdg-open", root.held.path]); return }
-        root.store.link.ask("file_save", { id: root.file.id, version: root.version }, r => root.store.tell("The file is in the downloads.", r.path), root.store.complain)
+        const store = root.store
+        store.link.ask("file_save", { id: root.file.id, version: root.version }, r => store.tell("The file is in the downloads.", r.path), store.complain)
     }
     ChatPop {
         id: places

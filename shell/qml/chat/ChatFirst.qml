@@ -56,7 +56,7 @@ FocusScope {
             app: root.app
             session: root.session
             listed: true
-            hint: root.who.length > 1 ? "Write to all of them, or to one with @" : (root.session.secret ? "Write in private to " : "Write to ") + (root.who.length > 0 ? Staff.name(root.who[0]).replace(/^(\w+ Core|Turrets)$/, "the $1") : "them")
+            hint: root.who.length > 1 ? (root.who.length === 2 ? "Write to both" : "Write to all") + ", or to one with @" : (root.session.secret ? "Write in private to " : "Write to ") + (root.who.length > 0 ? Staff.name(root.who[0]).replace(/^(\w+ Core|Turrets)$/, "the $1") : "them")
         }
         // Whether it is remembered is settled before the first word
         Item {

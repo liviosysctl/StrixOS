@@ -157,7 +157,7 @@ Item {
         const to = root.target
         if (root.listening) {
             root.listening = false
-            root.store.link.ask("dictate_stop", {}, r => { const words = String(r && r.text || "").trim(); if (words !== "") to.typed = to.typed + (to.typed === "" || /\s$/.test(to.typed) ? "" : " ") + words; else root.store.tell("Nothing was heard.") }, root.store.complain)
+            root.store.link.ask("dictate_stop", {}, r => { const words = String(r && r.text || "").trim(); if (words !== "") to.typed = to.typed + (to.typed === "" || /\s$/.test(to.typed) ? "" : " ") + words; else root.store.complain("Nothing was heard.") }, root.store.complain)
         } else root.store.link.ask("dictate_start", {}, () => root.listening = true, root.store.complain)
     }
     onShownChanged: if (!root.shown && root.listening) root.dictate()

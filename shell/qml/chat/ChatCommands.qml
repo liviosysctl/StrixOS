@@ -1,4 +1,4 @@
-// The commands of Livio: a word after a slash and the text that goes out for it. {{input}} in it is
+// The commands of Livio: a word after a slash and the text that goes out for it. {} in it is
 // what he typed after the word.
 import QtQuick
 import Strix
@@ -15,18 +15,21 @@ ChatPanel {
     acts: [ChatAct { visible: root.form === null; iconName: "plus"; says: "New command"; onClicked: root.form = {} }]
     Component.onCompleted: if (root.store.commands.length === 0) root.form = {}
 
-    function read() { root.store.link.ask("commands", {}, r => root.store.commands = r || [], root.store.complain) }
     function keep(command) {
-        const was = root.form.name
-        root.store.link.ask("command_put", command, () => {
-            root.form = null
-            if (was && was !== command.name) root.store.link.ask("command_drop", { name: was }, root.read, root.store.complain)
-            else root.read()
-        }, root.store.complain)
+        const was = root.form.name, store = root.store
+        store.link.ask("command_put", command, () => {
+            if (root) root.form = null
+            if (was && was !== command.name) store.link.ask("command_drop", { name: was }, () => store.read("commands"), store.complain)
+            else store.read("commands")
+        }, store.complain)
     }
     function drop(command) {
         root.leaving = command.name
-        undo.offer("Deleted /" + command.name, () => root.leaving = "", () => root.store.link.ask("command_drop", { name: command.name }, () => { root.leaving = ""; root.read() }, why => { root.leaving = ""; root.store.complain(why) }))
+        undo.offer("Deleted /" + command.name, () => root.leaving = "", () => root.gone(command.name))
+    }
+    function gone(name) {
+        const store = root.store
+        store.link.ask("command_drop", { name: name }, () => { store.read("commands"); if (root) root.leaving = "" }, why => { store.complain(why); if (root) root.leaving = "" })
     }
 
     Flickable {

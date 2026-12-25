@@ -13,12 +13,14 @@ Column {
     property int writing: -1
     signal done()
     signal taken()
-    visible: files.visible || remarks.visible
+    // Not over the visibility of the two parts: that is false as long as this is
+    readonly property int listing: root.listed ? root.session.remarks.count : root.session.loose
+    visible: root.listing > 0 || root.session.attached.length > 0
     spacing: Theme.space2
 
     Column {
         id: remarks
-        visible: root.listed ? root.session.remarks.count > 0 : root.session.loose > 0
+        visible: root.listing > 0
         width: parent.width
         spacing: Theme.space2
         Repeater {

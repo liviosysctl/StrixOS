@@ -18,7 +18,8 @@ T.AbstractButton {
     focusPolicy: Qt.StrongFocus
     Accessible.name: root.file.name
     HoverHandler { cursorShape: Qt.PointingHandCursor }
-    Component.onCompleted: root.store.link.ask("file_get", { id: root.file.id }, r => root.source = r.path ? "file://" + r.path : "")
+    ChatCall { id: line; store: root.store }
+    Component.onCompleted: line.ask("file_get", { id: root.file.id }, r => root.source = r.path ? "file://" + r.path : "")
 
     background: Item { FocusRing { target: root } }
     contentItem: ClippingRectangle {

@@ -9,6 +9,7 @@ Item {
 
     required property var app
     required property string who
+    ChatCall { id: line; store: root.app.store }
     readonly property var one: root.app.store.one(root.who)
     /// [{ day, cost }], oldest first
     property var days: null
@@ -23,7 +24,7 @@ Item {
     function load() {
         const who = root.who
         root.trouble = ""
-        root.app.store.link.ask("staff_one", { id: who }, r => { if (root.who === who) root.days = r.days || [] }, why => root.trouble = why)
+        line.ask("staff_one", { id: who }, r => { if (root.who === who) root.days = r.days || [] }, why => root.trouble = why)
     }
 
     ChatWait { anchors.fill: parent; visible: root.days === null; trouble: root.trouble; text: "It is being read"; onAgain: root.load() }

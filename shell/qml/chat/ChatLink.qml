@@ -24,7 +24,8 @@ Backend {
     }
     /// The words of an error without where in the program it happened
     function plain(message) {
-        const m = String(message)
+        const words = String(message).trim()
+        const m = words.charAt(0).toUpperCase() + words.slice(1) + (/[.?]$/.test(words) || words === "" ? "" : ".")
         return /not connected/.test(m) ? "The assistant of this computer does not answer."
             : /unknown method/.test(m) ? "This needs a newer assistant: update Strix."
             : /(timed? ?out|connect|dns|unreachable)/i.test(m) ? "The homelab does not answer." : m

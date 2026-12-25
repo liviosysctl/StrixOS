@@ -16,9 +16,11 @@ FocusScope {
     function make() {
         if (!root.good || root.busy) return
         root.busy = true
-        root.app.store.link.ask("project_put", { name: name.text.trim(), staff: root.who, instructions: told.text.trim() }, r => {
-            root.app.store.link.ask("projects", {}, list => { root.app.store.projects = list || []; root.app.openProject(r.id) }, root.app.store.complain)
-        }, why => { root.busy = false; name.error = why })
+        const app = root.app
+        app.store.link.ask("project_put", { name: name.text.trim(), staff: root.who, instructions: told.text.trim() }, r => {
+            app.store.read("projects")
+            if (root) app.openProject(r.id)
+        }, why => { if (root) { root.busy = false; name.error = why } else app.store.complain(why) })
     }
 
     Column {

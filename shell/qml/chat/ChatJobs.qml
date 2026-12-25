@@ -11,6 +11,7 @@ Item {
     required property var app
     required property string who
     readonly property var link: root.app.store.link
+    ChatCall { id: line; store: root.app.store }
     /// null while they are read
     property var jobs: null
     property string trouble: ""
@@ -23,14 +24,19 @@ Item {
     function load() {
         root.trouble = ""
         const who = root.who
-        root.link.ask("jobs", {}, r => { if (root.who === who) root.jobs = (r || []).filter(j => j.who === who) }, why => root.trouble = why)
+        line.ask("jobs", {}, r => { if (root.who === who) root.jobs = (r || []).filter(j => j.who === who) }, why => root.trouble = why)
     }
     function put(job) {
-        root.link.ask("job_put", job, () => { root.form = null; root.load() }, why => { root.app.store.complain(why); root.load() })
+        line.ask("job_put", job, () => { root.form = null; root.load() }, why => { root.app.store.complain(why); root.load() })
     }
     function drop(job) {
         root.leaving = job.id
-        undo.offer("Deleted " + undo.title(job.text), () => root.leaving = 0, () => root.link.ask("job_drop", { id: job.id }, root.load, why => { root.leaving = 0; root.app.store.complain(why) }))
+        undo.offer("Deleted " + undo.title(job.text), () => root.leaving = 0, () => root.gone(job.id))
+    }
+    /// Also when the panel closes, so it goes over the link itself
+    function gone(id) {
+        const store = root.app.store
+        root.link.ask("job_drop", { id: id }, () => { if (root) root.load() }, why => { store.complain(why); if (root) root.leaving = 0 })
     }
 
     ChatWait { anchors.fill: list; visible: root.jobs === null; trouble: root.trouble; text: "It is being read"; onAgain: root.load() }

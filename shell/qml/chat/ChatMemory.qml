@@ -11,6 +11,7 @@ Item {
     required property var app
     required property string who
     readonly property var link: root.app.store.link
+    ChatCall { id: line; store: root.app.store }
     /// null while it is read
     property var entries: null
     property string trouble: ""
@@ -22,22 +23,27 @@ Item {
     function load() {
         root.trouble = ""
         const who = root.who
-        root.link.ask("memory", { id: who }, r => { if (root.who === who) root.entries = (r || []).slice().sort((a, b) => String(b.at).localeCompare(String(a.at))) }, why => root.trouble = why)
+        line.ask("memory", { id: who }, r => { if (root.who === who) root.entries = (r || []).slice().sort((a, b) => String(b.at).localeCompare(String(a.at))) }, why => root.trouble = why)
     }
     function add() {
         const words = fresh.text.trim()
         if (words === "") return
-        root.link.ask("memory_add", { id: root.who, text: words }, () => { fresh.text = ""; root.load() }, why => fresh.error = why)
+        line.ask("memory_add", { id: root.who, text: words }, () => { fresh.text = ""; root.load() }, why => fresh.error = why)
     }
     function change(entry, words) {
         root.changing = 0
         if (words === "" || words === entry.text) return
         root.entries = root.entries.map(e => e.id === entry.id ? Object.assign({}, e, { text: words }) : e)
-        root.link.ask("memory_change", { memory: entry.id, text: words }, null, why => { root.app.store.complain(why); root.load() })
+        line.ask("memory_change", { memory: entry.id, text: words }, null, why => { root.app.store.complain(why); root.load() })
+    }
+    /// Also when the panel closes, so it goes over the link itself
+    function drop(id) {
+        const store = root.app.store
+        root.link.ask("memory_drop", { memory: id }, () => { if (root) root.load() }, why => { store.complain(why); if (root) root.leaving = 0 })
     }
     function forget(entry) {
         root.leaving = entry.id
-        undo.offer("Forgot " + undo.title(entry.text), () => root.leaving = 0, () => root.link.ask("memory_drop", { memory: entry.id }, root.load, why => { root.leaving = 0; root.app.store.complain(why) }))
+        undo.offer("Forgot " + undo.title(entry.text), () => root.leaving = 0, () => root.drop(entry.id))
     }
 
     TextField { id: fresh; width: parent.width; placeholderText: "Something it should remember"; onTextChanged: error = ""; onAccepted: root.add() }
