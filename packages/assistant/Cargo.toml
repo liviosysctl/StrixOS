@@ -12,6 +12,15 @@ publish = false
 name = "assistant"
 path = "src/main.rs"
 
+# A stand-in for the lab, to run the shell and the tests against (stand-in/main.rs); not installed
+[[bin]]
+name = "stand-in"
+path = "stand-in/main.rs"
+required-features = ["stand-in"]
+
+[features]
+stand-in = []
+
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

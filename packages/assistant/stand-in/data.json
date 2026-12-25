@@ -1,0 +1,109 @@
+{
+  "staff": [
+    { "id": "glados", "name": "GLaDOS", "job": "Runs the house. Knows the to-dos, the calendar, the notes and the lab, and hands work to the others.", "cost": 1.84,
+      "tools": ["item_list", "item_create", "calendar_read", "memory_search", "homelab_status", "web_search", "file_write", "!item_delete", "!desktop_open"],
+      "memory": ["Livio drinks no coffee after two in the afternoon.", "Changes to the servers go through StrixLAB, never by hand.", "Bills are paid on the 25th."] },
+    { "id": "wheatley", "name": "Wheatley", "job": "Does what takes many clicks: slides, documents, the browser. Talks while he works.", "cost": 2.90, "state": "idle",
+      "tools": ["workplace_open", "workplace_click", "workplace_type", "file_write", "!homelab_delete"], "memory": ["The slides of the course use the dark layout with one picture per slide."] },
+    { "id": "anxiety", "name": "Anxiety Core", "job": "Watches the dates: bills, contracts, what runs out. Says it early.", "cost": 0.12, "tools": ["item_list", "calendar_read", "document_search"], "memory": ["The lease can be ended on 31 March and 30 September, three months ahead."] },
+    { "id": "anger", "name": "Anger Core", "job": "Looks after what is broken: alarms, logs, machines that do not answer.", "cost": 0.61, "tools": ["homelab_status", "log_read", "!homelab_restart"], "memory": ["DEG-CI-01 has a disk of 20 GB and fills it about every six weeks."] },
+    { "id": "morality", "name": "Morality Core", "job": "Reads along where it is about people, money or things that cannot be taken back, and objects.", "cost": 0.08, "tools": ["memory_search"], "memory": [] },
+    { "id": "curiosity", "name": "Curiosity Core", "job": "Finds things out: on the web, in the documents, in the notes.", "cost": 0.47, "tools": ["web_search", "web_read", "document_search"], "memory": ["Livio wants the sources with every answer."] },
+    { "id": "space", "name": "Space Core", "job": "Looks after storage: the pools of both hosts, the backups, what grows and why.", "cost": 0.33, "tools": ["homelab_status", "storage_read", "!storage_delete"], "memory": ["A backup counts only after it was restored once."] },
+    { "id": "adventure", "name": "Adventure Core", "job": "Tries new things out on a machine of its own and says what they are good for.", "cost": 7.05, "state": "paused", "left": "Writing down what Nextcloud needs on a container of its own", "tools": ["workplace_open", "homelab_status", "!homelab_create"], "memory": [] },
+    { "id": "turrets", "name": "Turrets", "job": "Guard the edge: sign-ins, open ports, certificates that run out.", "cost": 0.05, "tools": ["log_read", "homelab_status"], "memory": [] },
+    { "id": "atlas", "name": "Atlas", "job": "Writes code: small programs, fixes, the Nix of the lab. Every change is a branch.", "cost": 3.42, "tools": ["repo_read", "repo_write", "file_write", "!repo_merge"], "memory": ["Commits are English, in the imperative, with a scope."] },
+    { "id": "pbody", "name": "P-body", "job": "Tests what Atlas writes and what the lab promises: restores, updates, the way back.", "cost": 1.10, "tools": ["repo_read", "homelab_status", "!homelab_restore"], "memory": ["The restore of DEG-DB-01 took 26 minutes on 17 December."] }
+  ],
+  "projects": [
+    { "id": "backup", "name": "Backup", "staff": ["glados", "space", "pbody"], "repositories": ["infra/StrixLAB"], "done": false, "ago": 95,
+      "readme": "# Backup\n\nA second copy of everything that cannot be built again, outside the house.",
+      "instructions": "Nothing leaves the house unencrypted. A backup counts only after it was restored once. Costs are named per month, in francs. Changes to the servers go through StrixLAB, never by hand.",
+      "files": [ { "name": "backup-plan.md", "ago": 95, "who": "glados", "text": "# Second copy of DEG-HV-02\n\nThe logs of the last 30 days and the search index, every night at 03:30.\n" }, { "name": "sizes.csv", "ago": 97, "who": "space", "text": "what,size_gb,per_month_chf\nlogs,21,0.90\nsearch index,17,0.70\n" }, { "name": "restore-log.md", "ago": 11500, "who": "pbody", "text": "# Restores\n\n- 17 December, DEG-DB-01: 26 minutes, every table there\n" } ] },
+    { "id": "course", "name": "Course", "staff": ["wheatley", "curiosity"], "repositories": [], "done": false, "ago": 260, "readme": "# Course\n\nThe slides and notes of the network course.", "instructions": "Slides are in German, ten at most, one picture each.", "files": [ { "name": "notes.md", "ago": 1500, "who": "me", "text": "# Notes\n\n1. What a network is\n2. Addresses\n3. Why names\n" } ] },
+    { "id": "chat-app", "name": "Chat app", "staff": ["atlas", "pbody"], "repositories": ["liviosysctl/StrixOS", "infra/StrixApp"], "done": false, "ago": 60, "readme": "# Chat app\n\nA window in which Livio writes with every one of the staff.", "instructions": "", "files": [] },
+    { "id": "moving-flat", "name": "Moving flat", "staff": ["anxiety"], "repositories": [], "done": true, "ago": 60000, "readme": "# Moving flat\n\nDone in November.", "instructions": "", "files": [] }
+  ],
+  "files": [
+    { "id": 31, "name": "backup-plan.md", "type": "text/markdown", "talk": 1, "versions": [
+      { "who": "glados", "ago": 118, "note": "First version", "text": "# Second copy of DEG-HV-02\n\n## What is copied\n\nThe logs and the search index, every night at 03:30. The Nix store and the build cache stay out: both are built again from Git.\n\n## Costs\n\nFr. 2.00 per month.\n" },
+      { "who": "glados", "ago": 95, "note": "The costs moved to the top, the logs stop at 30 days", "text": "# Second copy of DEG-HV-02\n\n| What | Size | Per month |\n|---|---|---|\n| Logs, 30 days | 21 GB | Fr. 0.90 |\n| Search index | 17 GB | Fr. 0.70 |\n| **Together** | **38 GB** | **Fr. 1.60** |\n\n## What is copied\n\nThe logs of the last 30 days and the search index, every night at 03:30. The Nix store and the build cache stay out: both are built again from Git.\n\n## How it leaves the house\n\nEach copy is encrypted on DEG-HV-02. The key lies in Proton Pass and on paper, never beside the copy.\n\n## The way back\n\n1. Install DEG-HV-02 from the stick\n2. Fetch the last copy and unpack it\n3. Deploy from StrixLAB\n\nPlanned time: two hours. It counts once it was done for real.\n" } ] },
+    { "id": 32, "name": "backup-copy.nix", "type": "text/x-nix", "talk": 4, "versions": [
+      { "who": "atlas", "ago": 1480, "note": "First version", "text": "{ config, pkgs, ... }:\n\n{\n  systemd.services.backup-copy = {\n    description = \"The second copy of this host, encrypted\";\n    serviceConfig.Type = \"oneshot\";\n    script = ''\n      ${pkgs.restic}/bin/restic backup /srv/logs /srv/index\n      ${pkgs.restic}/bin/restic forget --keep-daily 30 --prune\n    '';\n  };\n  systemd.timers.backup-copy = {\n    wantedBy = [ \"timers.target\" ];\n    timerConfig.OnCalendar = \"03:30\";\n  };\n}\n" } ] },
+    { "id": 33, "name": "pool.svg", "type": "image/svg+xml", "talk": 5, "versions": [
+      { "who": "space", "ago": 10200, "note": "First version", "text": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"640\" height=\"200\" viewBox=\"0 0 640 200\"><rect width=\"640\" height=\"200\" fill=\"#15181c\"/><rect x=\"40\" y=\"80\" width=\"300\" height=\"40\" fill=\"#8fa3b8\"/><rect x=\"344\" y=\"80\" width=\"120\" height=\"40\" fill=\"#c9b48a\"/><rect x=\"468\" y=\"80\" width=\"132\" height=\"40\" fill=\"#2a3038\"/><g fill=\"#d5dbe2\" font-family=\"sans-serif\" font-size=\"15\"><text x=\"40\" y=\"64\">Containers 412 GB</text><text x=\"344\" y=\"64\">Snapshots 164 GB</text><text x=\"468\" y=\"64\">Free 181 GB</text></g></svg>\n" } ] },
+    { "id": 34, "name": "rack.png", "type": "image/png", "talk": 9, "versions": [ { "who": "me", "ago": 4400, "note": "", "picture": true } ] }
+  ],
+  "talks": [
+    { "id": 1, "title": "A second copy of DEG-HV-02", "who": ["glados"], "project": "backup", "pinned": true, "cost": 1.80, "messages": [
+      { "who": "me", "ago": 121, "text": "DEG-HV-02 has no copy outside the house. Write me a plan, two pages at most, with what it costs per month." },
+      { "who": "glados", "ago": 118, "took": 20400, "model": "large", "cost": 0.84, "text": "Nothing on DEG-HV-02 exists twice. I had assumed that was one of your experiments.\n\nWhat is worth a second copy comes to 38 GB. The rest can be built again from Git.\n\n- **Every night:** the logs of DEG-LOG-01 and the index of DEG-IDX-01\n- **Never:** the Nix store and the build cache of DEG-CI-01\n\nIt is encrypted on the machine before it leaves, and goes to the storage DEG-HV-01 already uses. Getting everything back takes about two hours. You asked for two pages at most. It is one and a half.",
+        "steps": [ ["Read the disks of DEG-HV-02 in StrixLAB", 2100], ["Asked Beszel for the sizes", 3200], ["Looked up what DEG-HV-01 sends out", 4000], ["Wrote backup-plan.md", 11000] ], "files": [[31, 1]] },
+      { "who": "me", "ago": 97, "text": "And put the costs at the top.", "passages": [ { "message": 102, "quote": "the logs of DEG-LOG-01", "note": "30 days are enough" }, { "message": 102, "quote": "about two hours", "note": "Can we try that once, before I rely on it?" } ] },
+      { "who": "glados", "ago": 95, "took": 9100, "model": "large", "cost": 0.51, "text": "Done. The logs stop at 30 days, which saves you 40 centimes. Spend them wisely.\n\nP-body can try the way back on an empty container this evening. It needs no yes from you, only patience.", "steps": [ ["Read backup-plan.md", 700], ["Changed backup-plan.md", 6400] ], "files": [[31, 2]] } ] },
+    { "id": 2, "title": "DEG-CI-01 is down", "who": ["anger", "wheatley"], "cost": 0.94, "messages": [
+      { "who": "me", "ago": 24, "text": "@Anger what happened? @Wheatley can you get it going again?" },
+      { "who": "anger", "ago": 23, "took": 2300, "cost": 0.21, "text": "The disk is full! 20 of 20 GB! Since 09:02! Old build results. Nobody cleans up here. Delete them!", "steps": [ ["Read the log of DEG-CI-01", 1900] ] },
+      { "who": "wheatley", "ago": 22, "took": 5200, "cost": 0.33, "text": "Right, okay, found them. Fourteen gigabytes, all of it old. I can delete that. Well, I can once you say so, that is how it works, apparently.", "steps": [ ["Looked for old build results", 2100], ["Counted them", 2700] ],
+        "asks": { "title": "Delete 14.2 GB of old build results on DEG-CI-01", "text": "The newest three of every repository stay. The builds that wait start again afterwards.", "verb": "Delete them", "client": false, "calls": [] } } ] },
+    { "id": 3, "title": "Windows for writing", "who": ["glados"], "cost": 0.19, "messages": [
+      { "who": "me", "ago": 41, "text": "Put the terminal on its own workspace, I want to write." },
+      { "who": "glados", "ago": 40, "took": 1800, "text": "I can see the desktop. It looks the way you think.", "steps": [ ["Looked at the desktop", 300] ],
+        "asks": { "title": "Go to workspace 4 and open a terminal there", "text": "Nothing is closed.", "verb": "Do it", "client": true, "calls": [ { "id": "call_1", "tool": "desktop_workspace", "input": { "number": 4 }, "summary": "Go to workspace 4" }, { "id": "call_2", "tool": "desktop_open", "input": { "command": "ghostty" }, "summary": "Open a terminal" } ] } } ] },
+    { "id": 4, "title": "A timer for the second copy", "who": ["atlas", "pbody"], "project": "backup", "unread": true, "cost": 1.22, "messages": [
+      { "who": "me", "ago": 1500, "text": "Write the timer for StrixLAB. P-body, look at it afterwards." },
+      { "who": "atlas", "ago": 1480, "took": 31800, "model": "large", "cost": 0.74, "text": "The timer is on the branch `feat/backup-copy`.\n\n```nix\nsystemd.timers.backup-copy = {\n  wantedBy = [ \"timers.target\" ];\n  timerConfig.OnCalendar = \"03:30\";\n};\n```\n\nIt keeps 30 days and removes the rest in the same run.", "steps": [ ["Read modules/backup.nix", 900], ["Wrote backup-copy.nix", 14200], ["Ran nix flake check", 15300] ], "files": [[32, 1]] },
+      { "who": "pbody", "ago": 1476, "took": 12400, "cost": 0.31, "text": "Two things.\n\n1. `restic` has no password file there. The first run would fail.\n2. A timer at 03:30 meets the snapshot of the pool. 04:10 is free.\n\nThe rest does what it says.", "steps": [ ["Read the branch feat/backup-copy", 1400], ["Built it for DEG-HV-02", 9900] ] } ] },
+    { "id": 5, "title": "What fills the pool", "who": ["space"], "project": "backup", "cost": 0.41, "messages": [
+      { "who": "me", "ago": 10210, "text": "What fills the pool of DEG-HV-01?" },
+      { "who": "space", "ago": 10200, "took": 7300, "text": "Snapshots! 164 GB of snapshots! They stay for 90 days and nobody ever went back further than two weeks.\n\n| What | Size |\n|---|---|\n| Containers | 412 GB |\n| Snapshots | 164 GB |\n| Free | 181 GB |", "steps": [ ["Read the pool of DEG-HV-01", 3100] ], "files": [[33, 1]] } ] },
+    { "id": 6, "title": "Can the way back be tried without risk?", "who": ["pbody"], "project": "backup", "parent": { "talk": 1, "message": 104 }, "cost": 0.09, "messages": [
+      { "who": "me", "ago": 88, "text": "Does the test touch the real DEG-HV-02?" },
+      { "who": "pbody", "ago": 87, "took": 2600, "text": "No. It runs in an empty container on DEG-HV-01 without a way to the network of the servers. It is deleted afterwards." } ] },
+    { "id": 7, "title": "What is Matter?", "who": ["curiosity"], "cost": 0.28, "messages": [
+      { "who": "me", "ago": 2900, "text": "What is Matter, and do the lamps need it?" },
+      { "who": "curiosity", "ago": 2898, "took": 14100, "text": "Matter is a common language for devices at home. Lamps, switches and sensors of different makers speak it over the local network, without the cloud of the maker.\n\nYour lamps do not need it. They speak Zigbee, and Home Assistant already understands that.", "steps": [ ["Searched the web for \"Matter smart home standard\"", 1900], ["Read three pages", 6100], ["Looked at the lamps in Home Assistant", 1200] ],
+        "sources": [ { "title": "Matter, the specification", "url": "https://csa-iot.org/all-solutions/matter/" }, { "title": "Matter in Home Assistant", "url": "https://www.home-assistant.io/integrations/matter/" } ] } ] },
+    { "id": 8, "title": "Notes on the new release", "who": ["adventure"], "cost": 2.61, "messages": [
+      { "who": "me", "ago": 190, "text": "Try Nextcloud on a container and write down what it needs." },
+      { "who": "adventure", "ago": 130, "took": 61000, "state": "stopped", "model": "large", "cost": 2.61, "text": "It runs! Two gigabytes of memory, a database of its own and", "steps": [ ["Made the container DEG-LAB-07", 9000], ["Installed Nextcloud", 41000] ] } ] },
+    { "id": 9, "title": "The rack from behind", "who": ["glados"], "cost": 0.11, "messages": [
+      { "who": "me", "ago": 4400, "text": "Which cable is which?", "files": [[34, 1]] },
+      { "who": "glados", "ago": 4399, "took": 900, "state": "failed", "error": "The model does not answer", "text": "" } ] },
+    { "id": 10, "title": "Bills until New Year", "who": ["anxiety"], "cost": 0.12, "messages": [
+      { "who": "me", "ago": 1380, "text": "Which bills are due before New Year?" },
+      { "who": "anxiety", "ago": 1379, "took": 3100, "text": "Two. I have checked three times.\n\n- **Electricity**, Fr. 84.20, due on 29 December\n- **Health insurance**, Fr. 312.45, due on 31 December\n\nPlease pay them on Monday. Banks are slow in that week.", "steps": [ ["Searched the documents for open bills", 2200] ] } ] },
+    { "id": 11, "title": "A present", "who": ["glados"], "private": true, "cost": 0.06, "messages": [
+      { "who": "me", "ago": 5800, "text": "An idea for somebody who has everything?" },
+      { "who": "glados", "ago": 5799, "took": 2100, "text": "An evening on which nobody has to do anything. It costs nothing and is rare." } ] },
+    { "id": 12, "title": "Slides for the course", "who": ["wheatley"], "project": "course", "cost": 2.32, "messages": [
+      { "who": "me", "ago": 262, "text": "Make ten slides out of the notes. Look like the ones from last time." },
+      { "who": "wheatley", "ago": 240, "took": 412000, "cost": 2.32, "text": "Brilliant, ten slides, I can count to ten. They are in the project. Slide seven has a picture of a cable that I am quite proud of.", "steps": [ ["Read notes.md", 800], ["Opened the slides of last time", 5200], ["Made ten slides", 398000] ] } ] },
+    { "id": 13, "title": "Read the lease", "who": ["anxiety", "morality"], "archived": true, "cost": 0.22, "messages": [
+      { "who": "me", "ago": 20000, "text": "When can I end the lease?" },
+      { "who": "anxiety", "ago": 19999, "took": 4100, "text": "On 31 March and on 30 September, three months ahead, by registered letter." },
+      { "who": "morality", "ago": 19998, "took": 2200, "text": "Tell the landlord before the letter arrives. It costs nothing." } ] }
+  ],
+  "commands": [
+    { "name": "short", "about": "The same in three sentences", "text": "Say this in three sentences: {}" },
+    { "name": "translate", "about": "Into German", "text": "Translate into German, keep the Markdown: {}" }
+  ],
+  "jobs": [
+    { "who": "anxiety", "text": "Look for bills that are due in the next seven days", "when": "daily 07:30", "project": null, "on": true, "last": 540, "next": 900, "fixed": true },
+    { "who": "space", "text": "Say what grew in the pools this week", "when": "mon 08:00", "project": "backup", "on": true, "last": 6200, "next": 3880 },
+    { "who": "pbody", "text": "Restore one container as a test", "when": "monthly 1 08:00", "project": "backup", "on": false, "last": null, "next": null }
+  ],
+  "messages": [
+    { "id": 5, "channel": "wheatley", "ago": 700, "text": "Right, good news: the backup of DEG-DOC-01 ran through. 3.1 GiB, in four minutes. I watched.", "talk": 12 },
+    { "id": 6, "channel": "anger", "ago": 26, "text": "DEG-CI-01 does not answer the hub! Fix it!", "talk": 2 },
+    { "id": 7, "channel": "curiosity", "ago": 18, "text": "Two new documents came in the mail. They are filed now.", "talk": null }
+  ],
+  "items": [
+    { "key": "TODO-21", "kind": "todo", "title": "Order the new fan for the G6", "status": "open", "due_in": 180 },
+    { "key": "TODO-22", "kind": "todo", "title": "Renew the library card", "status": "open" },
+    { "key": "TODO-23", "kind": "todo", "title": "Write the watchdog for the heartbeat", "status": "open", "due_in": -90 },
+    { "key": "INC-4", "kind": "incident", "title": "DEG-CI-01 is down", "status": "open", "ago": 26 },
+    { "key": "EVT-8", "kind": "event", "title": "Dinner with Mara", "status": "open", "starts_in": 210, "minutes": 90 }
+  ],
+  "machines": [ "HV-01 management", "HV-02 management", "PC-01 clients", "PRX-01 core", "IDP-01 core", "GIT-01 development", "CI-01 development", "BOT-01 aperture", "APP-01 aperture", "MCP-01 dmz", "MON-01 monitoring", "LOG-01 monitoring", "DOC-01 media", "DB-01 core" ]
+}
