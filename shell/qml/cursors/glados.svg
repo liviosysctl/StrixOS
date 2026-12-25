@@ -1,0 +1,32 @@
+<!-- The pointer GLaDOS works with on the desktop (StaffCursor.qml): her head in the shape
+     of a pointer, drawn as the slides of Aperture draw their products: smooth shells in two tones, dark
+     mechanics between them, a fine white line around it. Our own drawing, nothing of the game is in it.
+     It is drawn upright with its tip at 0,-46 and then turned; the tip ends at 6,6 of 96. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+  <defs>
+    <linearGradient id="plate" gradientUnits="userSpaceOnUse" x1="-10" y1="-30" x2="8" y2="26"><stop offset="0" stop-color="#fbfcfd"/><stop offset="1" stop-color="#d9dee3"/></linearGradient>
+    <linearGradient id="shade" gradientUnits="userSpaceOnUse" x1="4" y1="-30" x2="10" y2="26"><stop offset="0" stop-color="#c3cad1"/><stop offset="1" stop-color="#98a2ac"/></linearGradient>
+    <linearGradient id="inside" gradientUnits="userSpaceOnUse" x1="-20" y1="0" x2="24" y2="30"><stop offset="0" stop-color="#3a3f46"/><stop offset="1" stop-color="#1d2024"/></linearGradient>
+  </defs>
+  <g transform="translate(6 6) rotate(-20.5) translate(0 46)">
+    <path d="M0 -46 C4 -30 19 6 29 31 C30.5 35 27 37.5 23.5 35.5 C15 30.5 8 28.5 0 28.5 C-8 28.5 -15 30.5 -23.5 35.5 C-27 37.5 -30.5 35 -29 31 C-19 6 -4 -30 0 -46 Z" fill="none" stroke="#0b0d10" stroke-opacity="0.3" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M0 -46 C4 -30 19 6 29 31 C30.5 35 27 37.5 23.5 35.5 C15 30.5 8 28.5 0 28.5 C-8 28.5 -15 30.5 -23.5 35.5 C-27 37.5 -30.5 35 -29 31 C-19 6 -4 -30 0 -46 Z" fill="url(#inside)" stroke="#f6f8f9" stroke-width="2.3" stroke-linejoin="round"/>
+    <!-- the mechanics beside her face: the ring of the ear, struts and cables -->
+    <circle cx="19" cy="22.5" r="4.6" fill="#7f8993"/>
+    <circle cx="19" cy="22.5" r="2.1" fill="#26292e"/>
+    <path d="M-14.5 9.5 L-18 8.4 M-16.6 15.5 L-20.3 14.2" stroke="#c9d0d6" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+    <path d="M-15.5 21 C-18.5 24.5 -21.5 28 -24.5 32 M-11 25.5 C-15 26.8 -19 29 -22.5 32.5" stroke="#8b95a0" stroke-width="1.3" stroke-linecap="round" fill="none"/>
+    <!-- the plate of her face, its shaded side, the band around her head -->
+    <path d="M0 -42 C3.5 -28 13 -7 13.5 8 C14 19.5 8 26 0 26 C-8 26 -14 19.5 -13.5 8 C-13 -7 -3.5 -28 0 -42 Z" fill="url(#plate)"/>
+    <path d="M0 -42 C3.5 -28 13 -7 13.5 8 C14 19.5 8 26 0 26 C7 22.5 10.3 16 9.8 7 C9 -8 2.8 -25 0 -42 Z" fill="url(#shade)"/>
+    <path d="M-5.5 -23.5 Q0 -20.7 5.5 -23.5 L7 -19.5 Q0 -16.3 -7 -19.5 Z" fill="#33383e"/>
+    <path d="M-8 -12 Q-7 -11.6 -6.5 -11.2" stroke="#8b95a0" stroke-width="1" stroke-linecap="round" fill="none"/>
+    <!-- her eye in its housing -->
+    <rect x="-7" y="-7.5" width="14" height="28.5" rx="7" fill="#17191c"/>
+    <path d="M-4.3 -1.5 C-3.5 -5.5 3.5 -5.5 4.3 -1.5" stroke="#565e67" stroke-width="1.4" stroke-linecap="round" fill="none"/>
+    <circle cx="0" cy="12.5" r="6.1" fill="#5b3f12"/>
+    <circle cx="0" cy="12.5" r="5" fill="#ff9d00"/>
+    <circle cx="0" cy="12.5" r="3.3" fill="#ffc53d"/>
+    <circle cx="0" cy="12.5" r="1.5" fill="#fff3cf"/>
+  </g>
+</svg>

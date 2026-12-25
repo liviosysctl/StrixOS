@@ -1,6 +1,6 @@
 // The staff on this desktop: when one of them points at something, or works here after Livio said
-// yes, its own pointer goes there in its colour (StaffCursor), and while it works a bar at the
-// lower edge says who does what, with the button that stops it (StaffBar).
+// yes, its own pointer goes there (StaffCursor), and while it works a bar at the lower edge says
+// who does what, with the button that stops it (StaffBar).
 //
 // strix-assistant writes where they are to $XDG_RUNTIME_DIR/strix/cursors.json
 // (packages/assistant/src/desktop/cursors.rs), in the layout pixels of Hyprland. The pointers never

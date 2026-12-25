@@ -20,9 +20,10 @@ Singleton {
         adventure: "Adventure Core", turrets: "Turrets", atlas: "Atlas", pbody: "P-body"
     })
     function name(who) { return names[who] || who }
-    /// The colour of the pointer of those who may work on this desktop
-    readonly property var colours: ({ glados: "#ffb000", wheatley: "#3a9dff" })
-    function colour(who) { return colours[who] || Theme.accent }
+    /// The pointers of those who may work on this desktop: drawings of our own, with the tip at a
+    /// sixteenth from the left and the top
+    readonly property var pointers: ({ glados: "cursors/glados.svg", wheatley: "cursors/wheatley.svg" })
+    function pointer(who) { return pointers[who] ? Qt.resolvedUrl(pointers[who]) : "" }
     /// How each of them looks when nothing says otherwise: as on Aperture's sheet (ApModel)
     function mood(who) {
         return ["anger", "turrets", "anxiety"].indexOf(who) >= 0 ? "alert"
