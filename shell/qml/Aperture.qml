@@ -48,6 +48,7 @@ Scope {
     }
     // Settings › Sound switches the voice off
     Binding { target: ApVoice; property: "enabled"; value: Desktop.voice }
+    Binding { target: ApStyle; property: "calm"; value: !Desktop.motion }
     // Nothing of the voices is loaded here: ApStage does it when a line is near (ApVoice.warm). The
     // figures go as soon as the sheet leaves
     Component.onCompleted: ApStage.wave = 0
@@ -103,12 +104,12 @@ Scope {
     }
 
     // ================================================================== The sheet
-    Presence { id: presence; open: root.open; duration: 450; leaveDuration: Theme.durBase }
+    Presence { id: presence; open: root.open; duration: ApStyle.ms(450); leaveDuration: Theme.durBase }
     /// How far the sheet has come down: on the curve of the figures' hydraulics (ApStyle.lowering)
     property real drop: root.open ? 1 : 0
     Behavior on drop {
         NumberAnimation {
-            duration: root.open ? 450 : Theme.durBase
+            duration: ApStyle.ms(root.open ? 450 : Theme.durBase)
             easing.type: root.open ? Easing.BezierSpline : Easing.InCubic
             easing.bezierCurve: ApStyle.lowering
         }

@@ -29,7 +29,7 @@ ApMachineBase {
         property alias lead: words.lead
         property alias said: words.said
         opacity: picture.stands ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 240 } }
+        Behavior on opacity { NumberAnimation { duration: ApStyle.ms(240) } }
         readonly property real gap: Math.min(ApStyle.px(150), slide.width * 0.07)
         readonly property real wide: Math.min(ApStyle.px(360), (slide.width - picture.width) / 2 - gap)
         ApNote {

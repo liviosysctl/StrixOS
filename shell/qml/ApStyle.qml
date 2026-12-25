@@ -29,6 +29,11 @@ Singleton {
         return m === "alert" || m === "bad" || m === "warn" ? orange : blue
     }
     function px(n) { return Math.round(n * u) }
+    /// Less motion (Settings › Display, bound in Aperture.qml): what moves is there at once, what goes round and round
+    /// stands still, and so do the figures. What is written stays as long as it takes to read
+    property bool calm: false
+    /// How long a move of `n` milliseconds takes
+    function ms(n) { return calm ? 1 : n }
     /// A text in which the name of a machine or an incident (DEG-CI-01, INC-4) is never broken
     /// at its hyphens: a word joiner, which draws nothing, follows each hyphen inside such a
     /// name, so a line breaks before the name instead

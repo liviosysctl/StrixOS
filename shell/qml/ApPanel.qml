@@ -25,7 +25,7 @@ Item {
     readonly property bool open: name !== ""
     /// 0 while the slide of the house is there, 1 while this one covers it
     property real value: open ? 1 : 0
-    Behavior on value { NumberAnimation { duration: panel.open ? 420 : 280; easing.type: panel.open ? Easing.OutCubic : Easing.InCubic } }
+    Behavior on value { NumberAnimation { duration: ApStyle.ms(panel.open ? 420 : 280); easing.type: panel.open ? Easing.OutCubic : Easing.InCubic } }
     visible: value > 0
     /// What it shows stays while it fades
     property string shown: ""
@@ -90,7 +90,7 @@ Item {
     /// Other lines, the first of them chosen; of a question the one that does nothing, so that a
     /// key pressed twice does not answer it
     function turn(to) { page = to; at = to === "ask" ? 1 : 0; fresh.restart() }
-    NumberAnimation { id: fresh; target: list; property: "come"; from: 0; to: 1; duration: 200; easing.type: Easing.OutQuad }
+    NumberAnimation { id: fresh; target: list; property: "come"; from: 0; to: 1; duration: ApStyle.ms(200); easing.type: Easing.OutQuad }
 
     function choose(e) {
         if (!e || e.off) { ApStage.sound("menu-invalid"); return }
@@ -193,7 +193,7 @@ Item {
         x: panel.scene.x + (panel.field.x - panel.scene.x) * panel.value
         y: panel.scene.y + (panel.middle.y + panel.wide * 0.16 - panel.scene.height * part / 2 - panel.scene.y) * panel.value
         opacity: panel.page === "log" ? 1 - 0.85 * panel.value : 1
-        Behavior on opacity { NumberAnimation { duration: 160 } }
+        Behavior on opacity { NumberAnimation { duration: ApStyle.ms(160) } }
         MouseArea {
             anchors.fill: parent
             hoverEnabled: true
@@ -211,7 +211,7 @@ Item {
         anchors.fill: parent
         visible: opacity > 0.01
         opacity: panel.page === "log" ? 0 : Math.min(1, panel.value * 1.6)
-        Behavior on opacity { enabled: panel.value === 1; NumberAnimation { duration: 160 } }
+        Behavior on opacity { enabled: panel.value === 1; NumberAnimation { duration: ApStyle.ms(160) } }
         /// How far it has opened
         readonly property real grown: Math.max(0, (panel.value - 0.25) / 0.75)
         readonly property var seat: panel.shown !== "" ? panel.scene.seatOf(panel.shown) : null
@@ -301,7 +301,7 @@ Item {
         property alias said: words.said
         visible: words.said !== ""
         opacity: picture.stands ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 240 } }
+        Behavior on opacity { NumberAnimation { duration: ApStyle.ms(240) } }
         ApNote { id: words; x: panel.middle.x + panel.wide / 2 + panel.gap; y: reading.to.y - ApStyle.px(17); width: panel.notes; leadSize: 28; size: 21 }
         ApWire { across: true; from: Qt.point(words.x - ApStyle.px(12), reading.to.y); to: reading.to }
     }
@@ -312,7 +312,7 @@ Item {
         readonly property bool on: panel.page === "log"
         visible: opacity > 0.01
         opacity: on ? panel.value : 0
-        Behavior on opacity { enabled: panel.value === 1; NumberAnimation { duration: 160 } }
+        Behavior on opacity { enabled: panel.value === 1; NumberAnimation { duration: ApStyle.ms(160) } }
         x: panel.field.x
         y: panel.field.y
         width: panel.field.width

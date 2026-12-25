@@ -156,7 +156,7 @@ Item {
             required property var modelData
             y: picture.y
             opacity: picture.stands ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: 240 } }
+            Behavior on opacity { NumberAnimation { duration: ApStyle.ms(240) } }
             ApWire {
                 from: Qt.point(named.modelData.at.x, named.modelData.y + rail.lineHigh)
                 to: named.modelData.at

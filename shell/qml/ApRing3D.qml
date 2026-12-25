@@ -20,11 +20,13 @@ ApMesh3D {
     property int after: 0
     property bool running: false
     property real grow: 0
+    /// It stands as it begins where nothing is to move
+    readonly property real grown: ApStyle.calm ? 0 : grow
 
-    visible: running && grow > 0 && grow < 1
+    visible: running && (ApStyle.calm || grow > 0 && grow < 1)
     parts: [{ ring: [0, 0, 0], r: 1, wide: 0.05 }]
     position: Qt.vector3d(u * s, 0.012 * s, v * s)
-    readonly property real size: from + grow * by
+    readonly property real size: from + grown * by
     scale: Qt.vector3d(size, 1, size)
     castsShadows: false
     receivesShadows: false
@@ -32,10 +34,10 @@ ApMesh3D {
         lighting: PrincipledMaterial.NoLighting
         alphaMode: PrincipledMaterial.Blend
         baseColor: ring.tint
-        opacity: (1 - ring.grow) * 0.9
+        opacity: (1 - ring.grown) * 0.9
     }
     SequentialAnimation on grow {
-        running: ring.running
+        running: ring.running && !ApStyle.calm
         loops: Animation.Infinite
         PauseAnimation { duration: ring.before }
         NumberAnimation { from: 0; to: 1; duration: ring.spread; easing.type: Easing.OutCubic }

@@ -43,7 +43,8 @@ Singleton {
     // ------------------------------------------------------------------ What is to be seen
     /// Who speaks and what: { who, text, mood }; `typed` is how many letters stand already
     property var caption: null
-    property real typed: 0
+    readonly property real typed: ApStyle.calm && written > 0 && caption ? caption.text.length : written
+    property real written: 0
     /// While the voice is heard, or the line is being written
     readonly property bool speaking: caption !== null && (ApVoice.speaking === true || typing.running === true)
     /// { machine, note, tone }
@@ -200,7 +201,7 @@ Singleton {
     function say(c) {
         const before = stage.caption
         leave.stop()
-        stage.typed = 0
+        stage.written = 0
         // The gong rings before anyone moves: it is rung before the line says who speaks
         const gong = !stage.rung
         stage.closed = false
@@ -255,7 +256,7 @@ Singleton {
     NumberAnimation {
         id: typing
         target: stage
-        property: "typed"
+        property: "written"
         from: 0
         onFinished: stage.saidWhen()
     }
@@ -343,6 +344,6 @@ Singleton {
         }
     }
     /// How far a card is built: the one in the making follows `built`
-    function builtOf(card) { return card.id === building.card ? stage.built : card.built }
+    function builtOf(card) { return card.id !== building.card ? card.built : ApStyle.calm && stage.built > 0 ? 1 : stage.built }
     function removeCard(id) { stage.cards = stage.cards.filter(k => k.id !== id) }
 }

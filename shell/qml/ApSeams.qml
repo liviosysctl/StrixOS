@@ -21,7 +21,7 @@ Item {
     property real open: sheet.ap.editing ? 1 : 0
     Behavior on open {
         NumberAnimation {
-            duration: marks.sheet.ap.editing ? 320 : 240
+            duration: ApStyle.ms(marks.sheet.ap.editing ? 320 : 240)
             easing.type: marks.sheet.ap.editing ? Easing.OutCubic : Easing.InCubic
         }
     }
@@ -79,8 +79,8 @@ Item {
             sy: index < 2 ? 1 : -1
             across: marks.arm * 1.6
             down: marks.arm * 1.6
-            Behavior on x { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
-            Behavior on y { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+            Behavior on x { NumberAnimation { duration: ApStyle.ms(110); easing.type: Easing.OutCubic } }
+            Behavior on y { NumberAnimation { duration: ApStyle.ms(110); easing.type: Easing.OutCubic } }
         }
     }
     // What has landed: its corners light and go out
@@ -95,8 +95,8 @@ Item {
             color: ApStyle.alpha(ApStyle.blue, 1 - t)
             SequentialAnimation {
                 running: true
-                PauseAnimation { duration: one.delay }
-                NumberAnimation { target: one; property: "t"; from: 0; to: 1; duration: 900; easing.type: Easing.OutCubic }
+                PauseAnimation { duration: ApStyle.ms(one.delay) }
+                NumberAnimation { target: one; property: "t"; from: 0; to: 1; duration: ApStyle.ms(900); easing.type: Easing.OutCubic }
                 ScriptAction { script: one.destroy() }
             }
         }

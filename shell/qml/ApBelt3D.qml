@@ -30,7 +30,9 @@ Node {
     readonly property real a1: len + 1.1
     readonly property real half: 0.24
     readonly property rect hole: Qt.rect(0.1 + a0 - 0.01, z0 - half - 0.01, a1 - a0 + 0.02, 2 * half + 0.02)
-    readonly property bool runs: scene.busy || rider.on || carried > 0
+    /// Crates are sent while something loads
+    readonly property bool sends: scene.busy && !ApStyle.calm
+    readonly property bool runs: sends || rider.on || carried > 0
     /// The turret that rides past: whether it is seen, and how far along the belt it is
     readonly property bool riding: rider.visible
     readonly property real rides: rider.at[0]
@@ -132,7 +134,7 @@ Node {
     // Every frame the belt runs: send the next crate, take back the ones that are gone, and keep
     // the hatch open while anything is less than four seconds from the end or still falling
     function tend() {
-        if (scene.busy && run - sent >= 1.9 && (isNaN(rider.from) || Math.abs(rider.at[0] - crateStart) >= 1.9)) {
+        if (sends && run - sent >= 1.9 && (isNaN(rider.from) || Math.abs(rider.at[0] - crateStart) >= 1.9)) {
             for (let i = 0; i < crates.count; i++) {
                 const c = crates.objectAt(i)
                 if (c && isNaN(c.from)) {
@@ -212,17 +214,17 @@ Node {
             NumberAnimation { id: drop; target: hatch; property: "open"; to: 90; easing.type: Easing.InQuad }
             // Heard when the leaves meet the walls of the shaft
             ScriptAction { script: ApStage.sound("hatch") }
-            NumberAnimation { target: hatch; property: "open"; to: 82; duration: 150; easing.type: Easing.OutQuad }
-            NumberAnimation { target: hatch; property: "open"; to: 90; duration: 150; easing.type: Easing.InQuad }
+            NumberAnimation { target: hatch; property: "open"; to: 82; duration: ApStyle.ms(150); easing.type: Easing.OutQuad }
+            NumberAnimation { target: hatch; property: "open"; to: 90; duration: ApStyle.ms(150); easing.type: Easing.InQuad }
         }
         SequentialAnimation {
             id: shutting
             NumberAnimation { id: push; target: hatch; property: "open"; to: 0; easing.type: Easing.InQuad }
             ScriptAction { script: ApStage.sound("hatch") }
-            NumberAnimation { target: hatch; property: "open"; to: 6; duration: 80; easing.type: Easing.OutQuad }
-            NumberAnimation { target: hatch; property: "open"; to: 0; duration: 80; easing.type: Easing.InQuad }
-            NumberAnimation { target: hatch; property: "open"; to: 1.5; duration: 50; easing.type: Easing.OutQuad }
-            NumberAnimation { target: hatch; property: "open"; to: 0; duration: 50; easing.type: Easing.InQuad }
+            NumberAnimation { target: hatch; property: "open"; to: 6; duration: ApStyle.ms(80); easing.type: Easing.OutQuad }
+            NumberAnimation { target: hatch; property: "open"; to: 0; duration: ApStyle.ms(80); easing.type: Easing.InQuad }
+            NumberAnimation { target: hatch; property: "open"; to: 1.5; duration: ApStyle.ms(50); easing.type: Easing.OutQuad }
+            NumberAnimation { target: hatch; property: "open"; to: 0; duration: ApStyle.ms(50); easing.type: Easing.InQuad }
         }
         Repeater3D {
             model: [-1, 1]
@@ -292,7 +294,7 @@ Node {
         readonly property real look: 26 * Math.sin(secs * 2.1) * calm
         readonly property real nod: 7 * Math.sin(secs * 1.3 + 1.2) * calm
         property real wings: !isNaN(from) && Math.abs(secs - reach / belt.speed / 2) < 1.4 ? 1 : 0
-        Behavior on wings { NumberAnimation { duration: 520; easing.type: Easing.OutBack; easing.overshoot: 1.4 } }
+        Behavior on wings { NumberAnimation { duration: ApStyle.ms(520); easing.type: Easing.OutBack; easing.overshoot: 1.4 } }
         readonly property var pose: [look, nod, wings]
         onPoseChanged: {
             const r = turret.rest

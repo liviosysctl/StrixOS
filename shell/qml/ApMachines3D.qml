@@ -123,7 +123,7 @@ Node {
         onSeatChanged: if (seat) { u = seat.u + 0.5; v = seat.v + 0.5 }
         // (not while the machine is on its way through the floor: there is nothing to light up)
         property real on: seat && !machines.away[seat.short] ? 1 : 0
-        Behavior on on { NumberAnimation { duration: 140; easing.type: Easing.OutQuad } }
+        Behavior on on { NumberAnimation { duration: ApStyle.ms(140); easing.type: Easing.OutQuad } }
         visible: on > 0.01
         position: Qt.vector3d(u * machines.s, 0, v * machines.s)
         opacity: on
@@ -147,8 +147,8 @@ Node {
             required property int index
             readonly property var m: machines.list[index] || null
             readonly property bool restarting: !!m && m.again
-            onRestartingChanged: if (restarting && !through.running && machines.live) through.start()
-            Component.onCompleted: if (restarting && machines.live) through.start()
+            onRestartingChanged: if (restarting && !through.running && machines.live && !ApStyle.calm) through.start()
+            Component.onCompleted: if (restarting && machines.live && !ApStyle.calm) through.start()
             /// How far it is below (or over) where it stands, and how far it has turned over
             property real drop: 0
             property real flip: 0
@@ -160,7 +160,7 @@ Node {
             property bool orange: false
             SequentialAnimation {
                 id: through
-                onFinished: if (machine.restarting && machines.live) through.start()
+                onFinished: if (machine.restarting && machines.live && !ApStyle.calm) through.start()
                     else { machines.gone(machine.name, false); landed.restart() }
                 ScriptAction { script: { landed.stop(); machine.away = true; machine.blue = true; machines.scene.sounded("open") } }
                 // It stands twice in the same place for a moment, so that it is never not there

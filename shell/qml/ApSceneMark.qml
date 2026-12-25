@@ -22,10 +22,10 @@ Item {
     readonly property color tint: ApStyle.mood(last ? last.tone : "info")
     readonly property point foot: seat ? scene.at(seat.u + 0.5, seat.v + 0.5, 0) : Qt.point(0, 0)
     property real typed: 0
-    NumberAnimation { id: written; target: mark; property: "typed"; from: 0; to: 1; duration: 500 + (mark.last ? mark.last.note.length * 30 : 0) }
+    NumberAnimation { id: written; target: mark; property: "typed"; from: 0; to: 1; duration: ApStyle.ms(500 + (mark.last ? mark.last.note.length * 30 : 0)) }
     opacity: cue !== null && seat && !scene.quiet ? 1 : 0
     visible: opacity > 0.01
-    Behavior on opacity { NumberAnimation { duration: 260 } }
+    Behavior on opacity { NumberAnimation { duration: ApStyle.ms(260) } }
 
     // The rings on the floor, where the building is drawn: a circle there is this ellipse in
     // the picture. In three dimensions they lie on the floor themselves (ApScene3D)
@@ -47,7 +47,7 @@ Item {
             opacity: (1 - grow) * 0.9
             SequentialAnimation on grow {
                 loops: Animation.Infinite
-                running: mark.visible
+                running: mark.visible && !ApStyle.calm
                 PauseAnimation { duration: ring.index * 520 }
                 NumberAnimation { from: 0; to: 1; duration: 1560; easing.type: Easing.OutCubic }
                 PauseAnimation { duration: (2 - ring.index) * 520 }
@@ -81,11 +81,11 @@ Item {
         y: place.spot.y
         width: place.wide
         height: place.high
-        Behavior on x { enabled: mark.visible; NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
-        Behavior on y { enabled: mark.visible; NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+        Behavior on x { enabled: mark.visible; NumberAnimation { duration: ApStyle.ms(240); easing.type: Easing.OutCubic } }
+        Behavior on y { enabled: mark.visible; NumberAnimation { duration: ApStyle.ms(240); easing.type: Easing.OutCubic } }
         scale: mark.cue ? 1 : 0.9
         transformOrigin: Item.BottomLeft
-        Behavior on scale { NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
+        Behavior on scale { NumberAnimation { duration: ApStyle.ms(260); easing.type: Easing.OutBack } }
         // It stands on the card of the slides' "FACT:" notes, pale glass with a light inner
         // edge; what it is about is said by the rings around the machine. Over the building the
         // glass is nearly closed: the names of the machines behind would run through its words

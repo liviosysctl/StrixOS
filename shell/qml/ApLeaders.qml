@@ -120,7 +120,7 @@ Item {
             readonly property real first: Math.abs(r.c.x - r.a.x) + Math.abs(r.c.y - r.a.y)
             readonly property real second: Math.abs(r.b.x - r.c.x) + Math.abs(r.b.y - r.c.y)
             property real grown: 0
-            NumberAnimation on grown { from: 0; to: 1; duration: 500 }
+            NumberAnimation on grown { from: 0; to: 1; duration: ApStyle.ms(500) }
             readonly property real drawn: (first + second) * Math.min(lines.reach, grown)
             component Run: Rectangle {
                 property var from

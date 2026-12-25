@@ -153,7 +153,8 @@ Node {
     function tick(dt) {
         if (!step) { begin(); if (!step) return }
         const s = step
-        t += dt
+        // Under less motion it is there at once; a wait stays a wait
+        t += ApStyle.calm && s.hold === undefined ? 1e6 : dt
         if (s.pose) {
             const f = ease(s.ease, Math.min(1, t * 1000 / (s.ms || 400)))
             for (const key in s.pose) man[key] = from[key] + (s.pose[key] - from[key]) * f

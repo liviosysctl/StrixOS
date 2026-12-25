@@ -76,8 +76,8 @@ Item {
         visible: glados.figure
         opacity: status === Loader.Ready ? 1 : 0
         scale: status === Loader.Ready ? 1 : 0.94
-        Behavior on opacity { NumberAnimation { duration: 380; easing.type: Easing.OutCubic } }
-        Behavior on scale { NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: ApStyle.ms(380); easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: ApStyle.ms(420); easing.type: Easing.OutCubic } }
         // Qt Quick 3D may be missing: then this fails and the lens stays
         source: active ? Qt.resolvedUrl("ApGlados.qml") : ""
         onLoaded: item.model = glados.model
@@ -97,13 +97,13 @@ Item {
         // While her figure is still coming its ghost stands there instead
         visible: !glados.figure && (glados.model === "" || three.status === Loader.Error)
         opacity: glados.away ? 0 : 1
-        Behavior on opacity { NumberAnimation { duration: 200 } }
+        Behavior on opacity { NumberAnimation { duration: ApStyle.ms(200) } }
         property real atX: glados.look.x * ApStyle.px(7)
         property real atY: (glados.look.y - 0.3) * ApStyle.px(7)
         property real nod: 0
         // Not a spring: one stands still for as long as its goal moves in every frame
-        Behavior on atX { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-        Behavior on atY { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        Behavior on atX { NumberAnimation { duration: ApStyle.ms(220); easing.type: Easing.OutCubic } }
+        Behavior on atY { NumberAnimation { duration: ApStyle.ms(220); easing.type: Easing.OutCubic } }
         x: atX
         y: atY + nod
         width: glados.size
@@ -111,8 +111,8 @@ Item {
         rotation: atX * 0.9
         SequentialAnimation {
             id: nodding
-            NumberAnimation { target: lens; property: "nod"; to: ApStyle.px(7); duration: 110; easing.type: Easing.OutQuad }
-            NumberAnimation { target: lens; property: "nod"; to: 0; duration: 280; easing.type: Easing.OutBack }
+            NumberAnimation { target: lens; property: "nod"; to: ApStyle.px(7); duration: ApStyle.ms(110); easing.type: Easing.OutQuad }
+            NumberAnimation { target: lens; property: "nod"; to: 0; duration: ApStyle.ms(280); easing.type: Easing.OutBack }
         }
         Core {
             persona: "glados"

@@ -52,7 +52,8 @@ Item {
     /// It is where `here` says at once, without walking: for a picture
     property bool instant: false
     /// Nothing moves by itself: for a picture of one pose
-    property bool still: false
+    property bool still: ApStyle.calm
+    onStillChanged: if (bot.still) { bot.start() }
     /// More room around the item, in pixels, where the figure is drawn too: what reaches out
     /// beyond the item (an arm, the head on the way in) is not cut off. Below, by default, down
     /// to the lower edge of the window

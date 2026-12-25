@@ -15,7 +15,7 @@ Item {
         anchors { right: parent.right; bottom: parent.top; bottomMargin: ApStyle.px(3) }
         visible: opacity > 0
         opacity: rule.opens ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 120 } }
+        Behavior on opacity { NumberAnimation { duration: ApStyle.ms(120) } }
         kind: "label"
         elide: Text.ElideNone
         text: "Open"

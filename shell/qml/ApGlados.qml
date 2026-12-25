@@ -31,7 +31,7 @@ Item {
     readonly property real aimY: front ? 0 : lookY
     /// How far her face is turned to him for that, on top of what her own moves do
     property real facing: front ? 1 : 0
-    Behavior on facing { NumberAnimation { duration: 700; easing.type: Easing.InOutQuad } }
+    Behavior on facing { NumberAnimation { duration: ApStyle.ms(700); easing.type: Easing.InOutQuad } }
     /// She is down in the room; else drawn up out of sight
     property bool down: true
     /// idle, thinking, speaking or listening
@@ -39,7 +39,8 @@ Item {
     /// How loud her voice is right now, 0 to 1, where that is known
     property real level: -1
     /// Nothing moves by itself: for a picture of one pose (call a move, then `settle`)
-    property bool still: false
+    property bool still: ApStyle.calm
+    onStillChanged: if (g.still) { g.settle(); g.stand() }
     readonly property bool ready: loader.status === Loader3D.Ready
     /// arm-s, arm-m, arm-l or shutter; size 0 to 1
     signal moved(string kind, real size)
@@ -290,11 +291,11 @@ Item {
     property real nodBy: 0
     SequentialAnimation {
         id: nodding
-        NumberAnimation { target: g; property: "nodBy"; to: 1; duration: 130; easing.type: Easing.OutQuad }
-        NumberAnimation { target: g; property: "nodBy"; to: 0; duration: 420; easing.type: Easing.OutBack }
+        NumberAnimation { target: g; property: "nodBy"; to: 1; duration: ApStyle.ms(130); easing.type: Easing.OutQuad }
+        NumberAnimation { target: g; property: "nodBy"; to: 0; duration: ApStyle.ms(420); easing.type: Easing.OutBack }
     }
     property real askew: mode === "thinking" ? 1 : 0
-    Behavior on askew { NumberAnimation { duration: 500; easing.type: Easing.InOutQuad } }
+    Behavior on askew { NumberAnimation { duration: ApStyle.ms(500); easing.type: Easing.InOutQuad } }
 
     /// More room to both sides of her item and under it, in pixels. She is drawn there too, at
     /// the same place and size as without it: what she turns or leans over, she covers

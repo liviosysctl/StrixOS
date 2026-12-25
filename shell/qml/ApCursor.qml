@@ -32,8 +32,8 @@ Item {
     // Across at one pace and down at another: the way bends, as a hand moves
     ParallelAnimation {
         id: travel
-        NumberAnimation { id: travelX; target: hand; property: "tipX"; duration: hand.span; easing.type: Easing.OutCubic }
-        NumberAnimation { id: travelY; target: hand; property: "tipY"; duration: hand.span; easing.type: Easing.InOutQuad }
+        NumberAnimation { id: travelX; target: hand; property: "tipX"; duration: ApStyle.ms(hand.span); easing.type: Easing.OutCubic }
+        NumberAnimation { id: travelY; target: hand; property: "tipY"; duration: ApStyle.ms(hand.span); easing.type: Easing.InOutQuad }
     }
     function press() { click.restart() }
     /// A measure of the sheet, not rounded: the arrowhead keeps its shape at any size
@@ -42,13 +42,13 @@ Item {
     anchors.fill: parent
     opacity: wanted || moving ? 1 : 0
     visible: opacity > 0.01
-    Behavior on opacity { NumberAnimation { duration: 260 } }
+    Behavior on opacity { NumberAnimation { duration: ApStyle.ms(260) } }
 
     // The line back to her: a hairline, and only while it travels
     Shape {
         anchors.fill: parent
         opacity: hand.moving ? 0.55 : 0
-        Behavior on opacity { NumberAnimation { duration: 420 } }
+        Behavior on opacity { NumberAnimation { duration: ApStyle.ms(420) } }
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
             strokeColor: ApStyle.rule
@@ -82,12 +82,12 @@ Item {
         ParallelAnimation {
             SequentialAnimation {
                 PropertyAction { target: body; property: "lit"; value: true }
-                NumberAnimation { target: body; property: "dip"; to: 0.88; duration: 70; easing.type: Easing.OutQuad }
-                NumberAnimation { target: body; property: "dip"; to: 1; duration: 160; easing.type: Easing.OutBack; easing.overshoot: 1.4 }
+                NumberAnimation { target: body; property: "dip"; to: 0.88; duration: ApStyle.ms(70); easing.type: Easing.OutQuad }
+                NumberAnimation { target: body; property: "dip"; to: 1; duration: ApStyle.ms(160); easing.type: Easing.OutBack; easing.overshoot: 1.4 }
                 PropertyAction { target: body; property: "lit"; value: false }
             }
             SequentialAnimation {
-                NumberAnimation { target: ring; property: "grow"; from: 0.01; to: 1; duration: 300; easing.type: Easing.OutCubic }
+                NumberAnimation { target: ring; property: "grow"; from: 0.01; to: 1; duration: ApStyle.ms(300); easing.type: Easing.OutCubic }
                 PropertyAction { target: ring; property: "grow"; value: 0 }
             }
         }

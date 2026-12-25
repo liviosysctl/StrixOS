@@ -155,9 +155,9 @@ Item {
     /// It glides while the notes are arranged, and for a moment when tidying or GLaDOS moved them
     readonly property bool houseGlides: sheet.ap.editing || houseGlide.running
     Timer { id: houseGlide; interval: 400 }
-    Behavior on seenK { enabled: sheet.houseGlides; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-    Behavior on seenX { enabled: sheet.houseGlides; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-    Behavior on seenY { enabled: sheet.houseGlides; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+    Behavior on seenK { enabled: sheet.houseGlides; NumberAnimation { duration: ApStyle.ms(260); easing.type: Easing.OutCubic } }
+    Behavior on seenX { enabled: sheet.houseGlides; NumberAnimation { duration: ApStyle.ms(260); easing.type: Easing.OutCubic } }
+    Behavior on seenY { enabled: sheet.houseGlides; NumberAnimation { duration: ApStyle.ms(260); easing.type: Easing.OutCubic } }
 
     // ------------------------------------------------------------------ Who takes which place
     /// The rectangle of a note on the slide as it stands now, or null
@@ -356,7 +356,7 @@ Item {
             // It gives way to what she answers
             opacity: answer.shows ? 0 : 1
             visible: opacity > 0
-            Behavior on opacity { NumberAnimation { duration: 160 } }
+            Behavior on opacity { NumberAnimation { duration: ApStyle.ms(160) } }
         }
         // The leader from her note, or what opens in its place, up to her
         Item {
@@ -456,8 +456,8 @@ Item {
         y: home.y + (up ? 0 : ApStyle.px(60))
         opacity: up ? 1 : 0
         visible: opacity > 0.01
-        Behavior on y { NumberAnimation { duration: 420; easing.type: Easing.OutQuad } }
-        Behavior on opacity { NumberAnimation { duration: 220 } }
+        Behavior on y { NumberAnimation { duration: ApStyle.ms(420); easing.type: Easing.OutQuad } }
+        Behavior on opacity { NumberAnimation { duration: ApStyle.ms(220) } }
         who: kept ? (sheet.ap.names[kept.who] || kept.who) : ""
         tint: ApStyle.eye(kept ? kept.who : "glados")
         text: kept ? kept.text : ""

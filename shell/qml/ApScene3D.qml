@@ -169,7 +169,7 @@ View3D {
         live: view.live && view.scene.chamber !== null
         toCamera: 45
         facing: Qt.vector3d(-35.264, 45, 0)
-        kind: !wanted || (wanted.kind === "restart" && view.scene.find(wanted.machine || "")) ? "" : (wanted.kind || "start")
+        kind: !wanted || ApStyle.calm || (wanted.kind === "restart" && view.scene.find(wanted.machine || "")) ? "" : (wanted.kind || "start")
         onSounded: name => view.scene.sounded(name)
         onMoved: (kind, size) => view.scene.moved(kind, size)
         ApPropModel3D {
@@ -197,9 +197,9 @@ View3D {
             pose: ({ button: -0.0394 * pressed })
             SequentialAnimation {
                 id: press
-                NumberAnimation { target: pedestal; property: "pressed"; to: 1; duration: 110; easing.type: Easing.OutCubic }
-                PauseAnimation { duration: 160 }
-                NumberAnimation { target: pedestal; property: "pressed"; to: 0; duration: 340; easing.type: Easing.InOutCubic }
+                NumberAnimation { target: pedestal; property: "pressed"; to: 1; duration: ApStyle.ms(110); easing.type: Easing.OutCubic }
+                PauseAnimation { duration: ApStyle.ms(160) }
+                NumberAnimation { target: pedestal; property: "pressed"; to: 0; duration: ApStyle.ms(340); easing.type: Easing.InOutCubic }
             }
         }
         onWantedChanged: if (wanted && view.live) { press.restart(); view.scene.sounded("press") }

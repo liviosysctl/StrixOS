@@ -109,7 +109,7 @@ Node {
             readonly property real target: way.lastBox - 37 * (way.boxes - 1 - index)
             property real along: target
             onTargetChanged: if (wanted) along = target
-            Behavior on along { enabled: crate.fall < 0.5; NumberAnimation { duration: 700; easing.type: Easing.InOutCubic } }
+            Behavior on along { enabled: crate.fall < 0.5; NumberAnimation { duration: ApStyle.ms(700); easing.type: Easing.InOutCubic } }
             position: Qt.vector3d(along, fall * 90, -21)
             visible: wanted || lift.running
             readonly property bool live: way.picture.live
@@ -122,10 +122,10 @@ Node {
             Component.onCompleted: if (live && wanted) drop.restart()
             SequentialAnimation {
                 id: drop
-                PauseAnimation { duration: 250 + crate.index * 110 }
-                NumberAnimation { target: crate; property: "fall"; to: 0; duration: 420; easing.type: Easing.OutBounce }
+                PauseAnimation { duration: ApStyle.ms(250 + crate.index * 110) }
+                NumberAnimation { target: crate; property: "fall"; to: 0; duration: ApStyle.ms(420); easing.type: Easing.OutBounce }
             }
-            NumberAnimation { id: lift; target: crate; property: "fall"; to: 2.4; duration: 650; easing.type: Easing.InQuad }
+            NumberAnimation { id: lift; target: crate; property: "fall"; to: 2.4; duration: ApStyle.ms(650); easing.type: Easing.InQuad }
             ApBlocks3D {
                 look: numbered
                 parts: {
@@ -172,7 +172,7 @@ Node {
         }
         // Between two looks nothing asks for a frame: the wait is a timer's, not a step's
         Timer {
-            running: walker.live && !walker.busy && walker.mood === "wait"
+            running: walker.live && !ApStyle.calm && !walker.busy && walker.mood === "wait"
             interval: 5000 + Math.random() * 5000
             onTriggered: {
                 interval = 5000 + Math.random() * 5000

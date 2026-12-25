@@ -31,8 +31,8 @@ Item {
         asynchronous: true
         opacity: slot.ready ? 1 : 0
         scale: slot.ready ? 1 : 0.94
-        Behavior on opacity { NumberAnimation { duration: 380; easing.type: Easing.OutCubic } }
-        Behavior on scale { NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: ApStyle.ms(380); easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: ApStyle.ms(420); easing.type: Easing.OutCubic } }
     }
     ApGhost { anchors.fill: parent; waiting: slot.fits && !slot.ready }
 }

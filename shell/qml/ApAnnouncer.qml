@@ -82,8 +82,8 @@ Scope {
     // GLaDOS takes her own time to go up (ApGlados); a core follows `down`
     // and both go fast when the sheet takes over
     // A walker needs the time to walk out before the next comes
-    NumberAnimation { id: hoist; target: root; property: "down"; to: 0; duration: Desks.apertureOpen ? 300 : root.walker ? 1800 : root.her ? 820 : 600; easing.type: Easing.InCubic; onFinished: root.arrive() }
-    NumberAnimation { id: letDown; target: root; property: "down"; to: 1; duration: 900; easing.type: Easing.BezierSpline; easing.bezierCurve: ApStyle.lowering }
+    NumberAnimation { id: hoist; target: root; property: "down"; to: 0; duration: ApStyle.ms(Desks.apertureOpen ? 300 : root.walker ? 1800 : root.her ? 820 : 600); easing.type: Easing.InCubic; onFinished: root.arrive() }
+    NumberAnimation { id: letDown; target: root; property: "down"; to: 1; duration: ApStyle.ms(900); easing.type: Easing.BezierSpline; easing.bezierCurve: ApStyle.lowering }
 
     PanelWindow {
         id: win
@@ -131,7 +131,7 @@ Scope {
         Item {
             id: reveal
             property real open: (root.lowered && root.hung >= 0.9) || (!root.lowered && root.hung > 0.3) ? 1 : 0
-            Behavior on open { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+            Behavior on open { NumberAnimation { duration: ApStyle.ms(260); easing.type: Easing.OutCubic } }
             x: figure.x + figure.width - win.unit * 6
             y: win.unit * (root.her ? 150 : root.carried ? 170 : 96)
             width: (win.width - x - win.unit * 30) * open
@@ -208,7 +208,7 @@ Scope {
         Item {
             id: floorLine
             property real open: walker.item && (walker.item.arrived || walker.item.broken) && root.walker && root.kept === floor.who ? 1 : 0
-            Behavior on open { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+            Behavior on open { NumberAnimation { duration: ApStyle.ms(260); easing.type: Easing.OutCubic } }
             x: walker.x + walker.width
             y: walker.y + walker.height * 0.08
             width: (floor.width - x - floor.unit * 30) * open
