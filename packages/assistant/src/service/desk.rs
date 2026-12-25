@@ -1,6 +1,7 @@
 //! What the staff ask of this desktop (desktop.rs runs it): `decide`, `cursors_stop`, and what
 //! needs no yes any more because it only looks, or because Livio said yes to the task it belongs
-//! to. That runs as soon as the stream brings it, and the chat does not show it as a question.
+//! to. The service sends that without a title: it is no question, runs as soon as the stream
+//! brings it, and the chat does not hear of it.
 //!
 //! It only runs for talks Livio wrote in here: with two computers signed in, the other one leaves
 //! them alone.
@@ -15,11 +16,23 @@ use std::{
     collections::{HashMap, HashSet},
     sync::{Arc, Mutex, MutexGuard},
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 /// How often a running task looks whether it has to end: the lock, its time
 const WATCH: Duration = Duration::from_millis(500);
+/// Between a yes and the first word of the answer to it the talk may look as if nobody worked in it
+const BEGINNING: Duration = Duration::from_secs(3);
+/// The seconds before the service is told once more what the desktop did. It waits two minutes.
+const TELLING: [u64; 5] = [0, 1, 4, 15, 30];
+
+/// A task Livio said yes to
+struct Task {
+    /// The message that asked for it: the answer it belongs to comes after that one
+    asked: i64,
+    since: Instant,
+    grant: Arc<Grant>,
+}
 
 #[derive(Default)]
 struct Known {
@@ -34,7 +47,7 @@ struct Known {
     /// Those that are being answered: pressed twice, a thing is still done once
     busy: HashSet<String>,
     /// The tasks Livio said yes to, by their talk
-    grants: HashMap<String, Arc<Grant>>,
+    tasks: HashMap<String, Task>,
 }
 
 #[derive(Default)]
@@ -71,13 +84,9 @@ fn asks_the_desktop(m: &Value) -> bool {
     m["asks"]["client"] == true && m["decided"].is_null() && !calls(m).is_empty()
 }
 
-/// Nothing in it is Livio's to decide
+/// It has no title, so it is no question: Livio is neither asked nor told
 fn by_itself(m: &Value) -> bool {
-    calls(m).iter().all(|c| match desktop::needs(name(c)) {
-        Some(Needs::Nothing) => true,
-        Some(Needs::Grant) => c["granted"] == true,
-        _ => false,
-    })
+    m["asks"]["title"].as_str().is_none_or(str::is_empty)
 }
 
 /// A question by its calls: the same message may ask again
@@ -105,10 +114,32 @@ impl Desk {
 
     /// The task of a talk is over
     pub fn end(&self, talk: &str) {
-        let grant = self.known().grants.remove(talk);
-        if let Some(g) = grant {
-            g.end();
-            cursors::leave(&g.who);
+        let task = self.known().tasks.remove(talk);
+        if let Some(t) = task {
+            t.grant.end();
+            cursors::leave(&t.grant.who);
+        }
+    }
+
+    /// A task ends with the answer it belongs to, and when Livio writes in between
+    fn end_with(&self, m: &Value) {
+        let over = self.known().tasks.get(talk_of(m)).is_some_and(|t| {
+            let ended = match m["who"].as_str() {
+                Some("me") => m["state"] == "queued",
+                who => who == Some(&t.grant.who) && m["state"] != "writing",
+            };
+            ended && m["id"].as_i64() > Some(t.asked)
+        });
+        if over {
+            self.end(talk_of(m));
+        }
+    }
+
+    /// Nobody works in a talk any more
+    fn rests(&self, talk: &str) {
+        let begun = |t: &Task| t.since.elapsed() > BEGINNING;
+        if self.known().tasks.get(talk).is_some_and(begun) {
+            self.end(talk);
         }
     }
 
@@ -118,7 +149,12 @@ impl Desk {
         self.end(talk_of(m));
         cursors::acts(&grant.who, &grant.goal);
         let talk = talk_of(m).to_string();
-        self.known().grants.insert(talk.clone(), Arc::clone(&grant));
+        let task = Task {
+            asked: m["id"].as_i64().unwrap_or(i64::MAX),
+            since: Instant::now(),
+            grant: Arc::clone(&grant),
+        };
+        self.known().tasks.insert(talk.clone(), task);
         let service = Arc::clone(service);
         thread::spawn(move || {
             while !grant.ended() && !hyprland::locked() {
@@ -127,11 +163,11 @@ impl Desk {
             let mut known = service.desk.known();
             // Another task may run in this talk by now
             if known
-                .grants
+                .tasks
                 .get(&talk)
-                .is_some_and(|g| Arc::ptr_eq(g, &grant))
+                .is_some_and(|t| Arc::ptr_eq(&t.grant, &grant))
             {
-                known.grants.remove(&talk);
+                known.tasks.remove(&talk);
                 grant.end();
                 cursors::leave(&grant.who);
             }
@@ -147,9 +183,8 @@ impl Service {
     pub fn happened(self: &Arc<Self>, event: &str, mut data: Value) -> Value {
         match event {
             "message" => self.heard(&mut data),
-            // The answer has ended, and the task with it
             "talk" if data["state"] == "idle" => {
-                self.desk.end(data["id"].as_str().unwrap_or(""));
+                self.desk.rests(data["id"].as_str().unwrap_or(""));
             }
             "gone" if data["message"].is_null() => {
                 let talk = data["talk"].as_str().unwrap_or("");
@@ -165,6 +200,7 @@ impl Service {
 
     fn heard(self: &Arc<Self>, m: &mut Value) {
         let Some(id) = m["id"].as_i64() else { return };
+        self.desk.end_with(m);
         if !asks_the_desktop(m) {
             // Decided here or on the phone
             let was = self.desk.known().asking.remove(&id);
@@ -190,23 +226,22 @@ impl Service {
         self.unasked(m);
     }
 
-    /// What runs without Livio is not shown as a question
+    /// What runs without Livio is not shown, on whichever computer it runs
     pub fn unasked(&self, m: &mut Value) {
-        let here = |talk: &str| self.desk.known().here.contains(talk);
-        if asks_the_desktop(m) && by_itself(m) && here(talk_of(m)) {
+        if asks_the_desktop(m) && by_itself(m) {
             m["asks"] = Value::Null;
         }
     }
 
-    fn do_by_itself(self: &Arc<Self>, mut m: Value) {
+    fn do_by_itself(self: &Arc<Self>, m: Value) {
         let mut last = String::new();
-        for wait in [0, 1, 4] {
+        for wait in TELLING {
             thread::sleep(Duration::from_secs(wait));
             match self.answer(&m, true) {
                 Ok(_) => return,
                 Err(e) => last = e,
             }
-            // Livio stopped the talk meanwhile: nobody waits for it any more
+            // Livio stopped it, or it took too long: nobody waits for it any more
             let mut known = self.desk.known();
             let asked = m["id"].as_i64().and_then(|id| known.asking.get(&id));
             if asked.map(key) != Some(key(&m)) {
@@ -214,11 +249,8 @@ impl Service {
                 return;
             }
         }
+        self.desk.known().ran.remove(&key(&m));
         eprintln!("{} could not be told what the desktop did: {last}", who(&m));
-        // Nobody would press for it: the chat shows it after all, and Livio can
-        m["asks"]["title"] = json!(label(&m));
-        self.desk.known().here.remove(talk_of(&m));
-        self.clients.tell("message", &m);
     }
 
     fn decide(self: &Arc<Self>, p: &Params) -> Res {
@@ -296,12 +328,16 @@ impl Service {
         let (tool, input) = (name(call), &call["input"]);
         let label = call["summary"].as_str().unwrap_or("");
         Some(match desktop::needs(tool) {
-            Some(Needs::Nothing) => desktop::look(who(m), tool, input, label),
             _ if !yes => return None,
             None => Err(format!("this desktop does not know {tool}")),
+            Some(Needs::Nothing) => desktop::look(who(m), tool, input, label),
+            // The yes has to be Livio's, to a question that was put to them
+            Some(Needs::Yes) if by_itself(m) => Err("Livio was not asked about this task".into()),
             Some(Needs::Yes) => self.desk.begin(self, m, call),
             Some(Needs::Grant) => {
-                let grant = self.desk.known().grants.get(talk_of(m)).cloned();
+                let known = self.desk.known();
+                let grant = known.tasks.get(talk_of(m)).map(|t| Arc::clone(&t.grant));
+                drop(known);
                 match grant.filter(|g| g.who == who(m) && call["granted"] == true) {
                     None => {
                         Err("Livio said yes to no such task here; ask with desktop_task".into())
@@ -318,22 +354,22 @@ impl Service {
 
     /// Everything the staff do on this desktop ends, between two strokes
     fn stop_cursors(&self) -> Res {
-        let grants: Vec<String> = self.desk.known().grants.keys().cloned().collect();
-        for talk in &grants {
+        let talks: Vec<String> = self.desk.known().tasks.keys().cloned().collect();
+        for talk in &talks {
             self.desk.end(talk);
         }
         cursors::clear();
-        for talk in &grants {
+        for talk in &talks {
             let path = format!("/talks/{}/stop", piece(talk));
             self.staff(&Call::new("POST", &path))?;
         }
-        Ok(json!({ "stopped": grants }))
+        Ok(json!({ "stopped": talks }))
     }
 }
 
 #[cfg(test)]
 pub mod tests {
-    use super::super::tests::{LATER, asking, http, server, service};
+    use super::super::tests::{LATER, asking, calling, http, server, service};
     use super::*;
 
     pub fn decide(s: &Arc<Service>, talk: &str, message: i64, yes: bool) -> Res {
@@ -354,70 +390,121 @@ pub mod tests {
         told.recv().unwrap()["results"].clone()
     }
 
-    #[test]
-    fn nothing_acts_without_the_yes_of_this_desktop() {
-        let answers = (0..6).map(|_| http("202 X", "null")).collect();
-        let (url, told) = server(answers);
-        let s = service(&url, None, LATER);
-        let none = "error: Livio said yes to no such task here; ask with desktop_task";
-        let focus = |granted: bool| json!({ "id": "a", "tool": "desktop_focus", "granted": granted, "input": { "window": "0xa1" } });
-        // Whatever the service marks, and even with a yes to this one call
-        for granted in [true, false] {
-            let got = answered(&s, &told, asking("t", 1, focus(granted)), true);
-            assert_eq!(got["a"], none);
-        }
-        // No to the task is no grant, and nothing is told as if it had run
-        let task = || json!({ "id": "t", "tool": "desktop_task", "input": { "goal": "Look at it", "apps": ["zen"] } });
-        assert_eq!(
-            answered(&s, &told, asking("t", 2, task()), false),
-            json!({})
-        );
-        // This talk is known to be Livio's by now: a marked call is answered without a press
-        s.happened("message", asking("t", 3, focus(true)));
-        assert_eq!(told.recv().unwrap()["results"]["a"], none);
-        answered(&s, &told, asking("t", 4, task()), true);
-        assert!(s.desk.known().grants.contains_key("t"));
-        // Without the mark it is refused with a grant as well
-        assert_eq!(
-            answered(&s, &told, asking("t", 5, focus(false)), true)["a"],
-            none
-        );
-        // The answer ends, and with it the task
-        s.happened("talk", json!({ "id": "t", "state": "idle" }));
-        assert!(!s.desk.known().grants.contains_key("t"));
+    const NONE: &str = "error: Livio said yes to no such task here; ask with desktop_task";
+
+    fn focus(granted: bool) -> Value {
+        json!({ "id": "a", "tool": "desktop_focus", "granted": granted, "input": { "window": "0xa1" } })
+    }
+
+    fn task() -> Value {
+        json!({ "id": "t", "tool": "desktop_task", "input": { "goal": "Look at it", "apps": ["zen"] } })
+    }
+
+    fn runs(s: &Service) -> bool {
+        s.desk.known().tasks.contains_key("t")
     }
 
     #[test]
-    fn what_was_stopped_is_not_asked_again() {
+    fn nothing_acts_without_the_yes_of_this_desktop() {
+        let answers = (0..7).map(|_| http("204 X", "")).collect();
+        let (url, told) = server(answers);
+        let s = service(&url, None, LATER);
+        // Whatever the service marks, and even with a yes to this one call
+        for granted in [true, false] {
+            let got = answered(&s, &told, asking("t", 1, focus(granted)), true);
+            assert_eq!(got["a"], NONE);
+        }
+        // No to the task is no grant, and nothing is told as if it had run
+        let got = answered(&s, &told, asking("t", 2, task()), false);
+        assert_eq!(got, json!({}));
+        // This talk is known to be Livio's by now: a call is answered without a press. A task that
+        // comes this way was put to nobody, and pressing for it makes it no question either
+        let ask = |m: Value| {
+            s.happened("message", m);
+            told.recv().unwrap()["results"].clone()
+        };
+        assert_eq!(ask(calling("t", 3, focus(true)))["a"], NONE);
+        let nobody = "error: Livio was not asked about this task";
+        assert_eq!(ask(calling("t", 3, task()))["t"], nobody);
+        assert!(!runs(&s));
+        answered(&s, &told, asking("t", 4, task()), true);
+        assert!(runs(&s));
+        // Without the mark it is refused with a grant as well
+        assert_eq!(ask(calling("t", 5, focus(false)))["a"], NONE);
+        assert!(runs(&s));
+    }
+
+    #[test]
+    fn a_no_looks_at_nothing() {
+        let (url, told) = server(vec![http("204 X", "")]);
+        let s = service(&url, None, LATER);
+        let look = json!({ "id": "a", "tool": "desktop_look", "input": {} });
+        assert_eq!(answered(&s, &told, asking("t", 1, look), false), json!({}));
+    }
+
+    #[test]
+    fn a_task_ends_with_its_answer() {
+        let (url, _told) = server((0..4).map(|_| http("204 X", "")).collect());
+        let s = service(&url, None, LATER);
+        let says = |who: &str, id: i64, state: &str| {
+            s.happened(
+                "message",
+                json!({ "id": id, "talk": "t", "who": who, "state": state }),
+            );
+        };
+        for (id, who, state) in [
+            (10, "glados", "done"),
+            (20, "glados", "stopped"),
+            (30, "me", "queued"),
+        ] {
+            s.happened("message", asking("t", id, task()));
+            decide(&s, "t", id, true).unwrap();
+            // Nobody works in the talk between the yes and the answer
+            s.happened("talk", json!({ "id": "t", "state": "idle" }));
+            // The question itself, now that it is decided, the answer, and what was said before
+            says("glados", id, "done");
+            says("glados", id + 1, "writing");
+            says("me", id - 1, "queued");
+            says("wheatley", id + 1, "done");
+            assert!(runs(&s));
+            says(who, id + 2, state);
+            assert!(!runs(&s), "{who} {state}");
+        }
+        s.happened("message", asking("t", 40, task()));
+        decide(&s, "t", 40, true).unwrap();
+        s.desk.known().tasks.get_mut("t").unwrap().since -= BEGINNING;
+        s.happened("talk", json!({ "id": "t", "state": "idle" }));
+        assert!(!runs(&s));
+    }
+
+    #[test]
+    fn what_was_stopped_is_not_told_again() {
         let (url, told) = server(vec![http(
             "404 Not Found",
-            "{\"error\": \"nothing waits\"}",
+            "{\"error\": \"nothing waits there\"}",
         )]);
         let s = service(&url, None, LATER);
-        s.desk.here("t");
-        let look = json!({ "id": "a", "tool": "desktop_focus", "granted": true, "input": {} });
-        let m = asking("t", 1, look);
-        s.desk.known().asking.insert(
-            1,
-            asking("t", 1, json!({ "id": "b", "tool": "desktop_done" })),
-        );
-        s.do_by_itself(m);
+        let done = json!({ "id": "b", "tool": "desktop_done", "granted": true });
+        s.desk.known().asking.insert(1, calling("t", 1, done));
+        s.do_by_itself(calling("t", 1, focus(true)));
         told.recv().unwrap();
-        // Given up for good: it is neither kept nor put before Livio as a question
         assert!(s.desk.known().ran.is_empty());
-        assert!(s.desk.known().here.contains("t"));
     }
 
     #[test]
     fn only_questions_for_livio_are_shown() {
+        // Nothing listens there: nothing is told, whatever comes
         let s = service("http://127.0.0.1:9", None, LATER);
         let look = json!({ "id": "a", "tool": "desktop_look", "input": {} });
-        // Written on another computer: that one answers, and this one leaves it as it is
-        let shown = s.happened("message", asking("t", 1, look.clone()));
-        assert!(shown["asks"].is_object());
+        // Written on another computer, which answers it. Here it is not taken up, and not shown
+        let shown = s.happened("message", calling("t", 1, look.clone()));
+        assert!(shown["asks"].is_null());
+        assert!(s.desk.known().taken.is_empty());
+        // The service may ask about anything, if that is how Livio set it
         s.desk.here("t");
-        assert!(s.happened("message", asking("t", 2, look))["asks"].is_null());
-        let task = json!({ "id": "b", "tool": "desktop_task", "input": {} });
-        assert!(s.happened("message", asking("t", 3, task))["asks"].is_object());
+        for call in [look, focus(true), task()] {
+            assert!(s.happened("message", asking("t", 2, call))["asks"].is_object());
+        }
+        assert!(s.desk.known().taken.is_empty());
     }
 }

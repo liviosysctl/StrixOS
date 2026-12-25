@@ -32,7 +32,7 @@ pub fn handle(service: &Arc<Service>, p: &Params) -> Option<Res> {
 /// The next picture of the screen, or `{}` when nothing changed
 fn frame(service: &Service, p: &Params, id: &str) -> Res {
     let path = format!("/workplace/{id}/frame");
-    let mut call = Call::new("GET", &path).query(p.query(&["after", "width"]));
+    let mut call = Call::new("GET", &path).query(p.query(&["after"]));
     call.limit = LOOKING;
     let answer = service.send(Server::Staff, &call)?;
     if answer.status() == 204 {

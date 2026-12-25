@@ -132,8 +132,14 @@ fn what_ran_is_told_again_and_not_done_twice() {
     assert!(first["results"]["a"].as_str().unwrap().contains("yes"));
 }
 
-/// A message that waits for this desktop
+/// A question about something on this desktop: the answer ends with it, and Livio decides
 pub fn asking(talk: &str, id: i64, call: Value) -> Value {
-    json!({ "id": id, "talk": talk, "who": "glados", "decided": null,
+    json!({ "id": id, "talk": talk, "who": "glados", "decided": null, "state": "done",
+        "asks": { "title": "Do it", "text": "", "verb": "", "client": true, "calls": [call] } })
+}
+
+/// A call in the middle of an answer that is no question
+pub fn calling(talk: &str, id: i64, call: Value) -> Value {
+    json!({ "id": id, "talk": talk, "who": "glados", "decided": null, "state": "writing",
         "asks": { "title": "", "text": "", "verb": "", "client": true, "calls": [call] } })
 }
