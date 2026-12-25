@@ -52,14 +52,14 @@ Item {
             // No wider than its figures need, or they stand far from the names
             width: Math.min(parent.width, 940)
             readonly property bool full: width > 760
-            columns: [{ title: "Machine", role: "name", mono: true, width: 130 }, { title: "State", role: "state", width: 100 }, { title: "Network", role: "net", fill: true }]
+            columns: [{ title: "Machine", role: "name", mono: true, width: 130 }, { title: "State", role: "state", tone: "tone", width: 100 }, { title: "Network", role: "net", fill: true }]
                 .concat(full ? [{ title: "Address", role: "address", mono: true, width: 120 }] : [])
                 .concat([{ title: "CPU", role: "cpu", sort: "cpuN", numeric: true, width: 64 }, { title: "Memory", role: "mem", sort: "memN", numeric: true, width: 76 }, { title: "Disk", role: "disk", sort: "diskN", numeric: true, width: 64 }])
                 .concat(full ? [{ title: "Up for", role: "up", sort: "upN", numeric: true, width: 90 }] : [])
             sortRole: "name"
             model: !root.store ? [] : root.store.machines.map(m => {
                 const w = m.monitoring || {}, pc = v => v === null || v === undefined ? "" : Math.round(v) + " %", d = Math.floor((w.uptime || 0) / 86400)
-                return { key: m.key, name: (m.data || {}).name || m.title, state: root.store.health(m), net: (m.data || {}).vlan || "", address: (m.data || {}).address || "",
+                return { key: m.key, name: (m.data || {}).name || m.title, state: root.store.health(m), tone: root.store.health(m) === "down" ? "error" : "", net: (m.data || {}).vlan || "", address: (m.data || {}).address || "",
                     cpu: pc(w.cpu), cpuN: w.cpu || 0, mem: pc(w.memory), memN: w.memory || 0, disk: pc(w.disk), diskN: w.disk || 0, up: !w.uptime ? "" : d > 0 ? d + " d" : Math.round(w.uptime / 3600) + " h", upN: w.uptime || 0 }
             })
             activeFocusOnTab: true
