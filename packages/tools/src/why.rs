@@ -9,6 +9,8 @@ pub struct Why {
     refused: Option<&'static str>,
     /// The first build that failed; the ones after it only lacked it
     broke: Option<String>,
+    /// Nix complained of something none of these is
+    error: bool,
 }
 
 /// `foo-1.2` of the first `/nix/store/<hash>-foo-1.2.drv` in the line
@@ -21,6 +23,7 @@ fn derivation(line: &str) -> Option<String> {
 impl Why {
     pub fn read(&mut self, line: &str) {
         let error = line.trim_start().starts_with("error:");
+        self.error |= error;
         self.disk |= line.contains("No space left on device");
         self.network |= line.contains("Could not resolve host")
             || line.contains("Network is unreachable")
@@ -56,9 +59,10 @@ impl Why {
             Some("The network did not answer.".into())
         } else if let Some(words) = self.refused {
             Some(words.into())
-        } else {
-            let name = self.broke.as_ref()?;
+        } else if let Some(name) = &self.broke {
             Some(format!("{name} could not be built."))
+        } else {
+            self.error.then(|| "Nix ended with an error.".into())
         }
     }
 }
@@ -103,6 +107,17 @@ mod tests {
         assert_eq!(
             why(&["warning: unable to download 'https://x': HTTP 404"]),
             None
+        );
+    }
+
+    #[test]
+    fn an_error_nobody_knows_is_still_one() {
+        let error = "error: could not find a flake.nix file";
+        assert_eq!(why(&[error]).as_deref(), Some("Nix ended with an error."));
+        let broke = "error: Cannot build '/nix/store/88h1p4y89nh3p8jvs9sz7prpw4a7zjms-bar-3.drv'.";
+        assert_eq!(
+            why(&[error, broke]).as_deref(),
+            Some("bar-3 could not be built.")
         );
     }
 

@@ -160,6 +160,12 @@ fn change(worker: &mut Worker, kind: Kind, attr: &str) -> Outcome {
     Ok(0)
 }
 
+/// Whether Nix failed because there is no such package, and not for want of a network or over
+/// a mistake in /etc/nixos
+fn lacks(said: &str) -> bool {
+    said.contains("does not provide attribute")
+}
+
 /// Asks Nix whether `attr` is a package of this machine. For an unfree one: the name to allow.
 fn unfree_name(worker: &mut Worker, attr: &str) -> Result<Option<String>, Failure> {
     let package = worker.machine.system(&format!(".pkgs.{attr}"));
@@ -168,13 +174,15 @@ fn unfree_name(worker: &mut Worker, attr: &str) -> Result<Option<String>, Failur
         .output()
         .map_err(|e| Failure::new(1, format!("nix: {e}")))?;
     if !output.status.success() {
-        for line in String::from_utf8_lossy(&output.stderr).lines() {
+        let said = String::from_utf8_lossy(&output.stderr);
+        for line in said.lines() {
             worker.say(line);
         }
-        return Err(Failure::new(
-            2,
-            worker.because(&format!("Nixpkgs has no app named {attr}.")),
-        ));
+        return Err(if lacks(&said) {
+            Failure::new(2, format!("Nixpkgs has no app named {attr}."))
+        } else {
+            Failure::new(3, worker.because("Nothing was changed."))
+        });
     }
     let about: Value = serde_json::from_slice(&output.stdout).map_err(|e| e.to_string())?;
     let name = about["pname"].as_str().map(str::to_string);
@@ -218,6 +226,15 @@ mod tests {
         let apps = removed(apps, "b");
         assert!(present(&apps, "a") && !present(&apps, "b"));
         assert_eq!(packages(&removed(apps, "a")).len(), 0);
+    }
+
+    #[test]
+    fn only_what_nix_does_not_find_is_not_there() {
+        assert!(lacks(
+            "error: flake 'path:/etc/nixos' does not provide attribute 'packages.x.pkgs.nosuch'"
+        ));
+        assert!(!lacks("error: could not find a flake.nix file"));
+        assert!(!lacks("error: syntax error, unexpected '}'"));
     }
 
     #[test]
