@@ -64,6 +64,7 @@ FocusScope {
     }
     /// What is marked now, as a passage: { quote, nth }
     function passage() {
+        picker.widen()
         const quote = picker.text(false).trim()
         return quote === "" ? null : { quote: quote, nth: Reading.which(root.texts(), quote, picker.first.piece, picker.first.at) }
     }

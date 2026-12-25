@@ -23,13 +23,8 @@ FocusScope {
     property var making: null
 
     function toField() { field.take() }
-    // Letters typed while something else has the focus are meant for the field
-    Keys.onPressed: event => {
-        if (event.matches(StandardKey.Copy)) root.copy()
-        else if (field.typing || event.text === "" || event.text < " " || event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) return
-        else field.type(event.text)
-        event.accepted = true
-    }
+    function type(letters) { field.type(letters) }
+    Keys.onPressed: event => { if (event.matches(StandardKey.Copy)) { root.copy(); event.accepted = true } }
     function make(message, kind) { root.making = { number: message.number, kind: kind } }
     function takeBack(message) { const text = message.text; root.session.drop(message); if (root.session.typed === "") root.session.typed = text; root.toField() }
     onSessionChanged: { root.making = null; mark.of = null; roll.held = -1; roll.toEnd(); Qt.callLater(root.toField) }
@@ -126,7 +121,7 @@ FocusScope {
         color: Theme.surfaceRaised
         border { width: Theme.lineHair; color: Theme.borderStrong }
         Button { id: go; x: 1; y: 1; variant: "quiet"; focusPolicy: Qt.NoFocus; iconName: "message-square"; text: "Remark"; onClicked: root.remark(); Hint { of: go; text: "Say something about it"; keys: "Ctrl M" } }
-        Connections { target: roll.flick; function onContentYChanged() { mark.place() } }
+        Connections { target: roll.flick; function onContentYChanged() { mark.place() } function onContentHeightChanged() { Qt.callLater(mark.place) } }
     }
 
     // The way back to the end, when one has gone up
@@ -160,5 +155,6 @@ FocusScope {
         onSaid: roll.toEnd()
         onLast: root.changeLast()
         onCopied: root.copy()
+        onFar: way => way > 0 ? roll.toEnd() : roll.toStart()
     }
 }

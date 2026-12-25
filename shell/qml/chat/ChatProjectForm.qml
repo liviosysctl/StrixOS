@@ -31,7 +31,7 @@ FocusScope {
             width: parent.width
             spacing: Theme.space2
             Label { textStyle: "label"; text: "Who works on it" }
-            ChatFaces { width: 280; staff: root.app.store.staff; chosen: root.who; onChose: id => root.who = root.who.indexOf(id) >= 0 ? root.who.filter(w => w !== id) : root.who.concat([id]) }
+            ChatFaces { plain: true; width: 280; staff: root.app.store.staff; chosen: root.who; onChose: id => root.who = root.who.indexOf(id) >= 0 ? root.who.filter(w => w !== id) : root.who.concat([id]) }
         }
         Column {
             width: parent.width

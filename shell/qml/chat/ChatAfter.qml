@@ -17,7 +17,7 @@ Row {
     ChatAct { iconName: "file"; says: "Keep it as a note"; onClicked: root.pane.make(root.message, "note") }
     ChatAct { visible: !root.pane.session.origin; iconName: "message-square"; says: "Ask something on the side"; onClicked: root.pane.app.aside(root.pane.session, root.message.number) }
 
-    Menu {
+    ChatPop {
         id: models
         MenuItem { text: "Again, as before"; onTriggered: root.pane.session.again(root.message.number, "") }
         MenuItem { text: "With the small model"; onTriggered: root.pane.session.again(root.message.number, "small") }

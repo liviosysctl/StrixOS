@@ -27,8 +27,8 @@ Item {
             { keys: "Shift Arrows", text: "Mark a passage" },
             { keys: "Ctrl M", text: "Say something about it", run: () => root.window.remark() },
             { keys: "Ctrl C", text: "Copy it" },
-            { keys: "Page Up", text: "Further up", run: () => root.pane && root.pane.turn(-1) },
-            { keys: "Page Down", text: "Further down", run: () => root.pane && root.pane.turn(1) },
+            { keys: "PageUp", text: "Further up", run: () => root.pane && root.pane.turn(-1) },
+            { keys: "PageDown", text: "Further down", run: () => root.pane && root.pane.turn(1) },
             { keys: "Ctrl Home", text: "To the beginning", run: () => root.pane && root.pane.toStart() },
             { keys: "Ctrl End", text: "To the end", run: () => root.pane && root.pane.toEnd() },
             { keys: "Ctrl S", text: "Keep what was changed in a file" }] },
@@ -50,7 +50,7 @@ Item {
             { keys: "Ctrl ?", text: "These keys", run: () => root.window.keys = !root.window.keys }] }
     ]
     // How Qt calls them; the question mark is on another key in every layout
-    function sequence(keys) { return keys === "Ctrl ?" ? ["Ctrl+?", "Ctrl+Shift+?", "Ctrl+/", "F1"] : keys === "Page Up" ? ["PgUp"] : keys === "Page Down" ? ["PgDown"] : [keys.replace(/ /g, "+")] }
+    function sequence(keys) { return keys === "Ctrl ?" ? ["Ctrl+?", "Ctrl+Shift+?", "Ctrl+/", "F1"] : keys === "PageUp" ? ["PgUp"] : keys === "PageDown" ? ["PgDown"] : [keys.replace(/ /g, "+")] }
 
     // Each in an item: a shortcut finds its window through the item it stands in
     Repeater {

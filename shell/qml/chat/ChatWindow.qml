@@ -38,10 +38,18 @@ Stage {
     property string into: ""
     function choose(project) { root.into = project; files.active = true; files.item.open() }
 
-    // Escape goes one step back; a button that has the focus answers to Return as it does to Space
-    Shortcut { sequence: "Escape"; enabled: !root.keys; onActivated: if (!(root.pane && root.pane.unpick()) && !left.leave()) root.app.back() }
+    // Escape goes one step back, once nothing inside wanted it; a button that has the focus answers to
+    // Return as it does to Space
+    Keys.onEscapePressed: if (!(root.pane && root.pane.unpick()) && !left.leave()) root.app.back()
     Keys.onReturnPressed: event => { const i = root.Window.activeFocusItem; if (i && typeof i.click === "function") i.click(); else event.accepted = false }
     Keys.onEnterPressed: event => { const i = root.Window.activeFocusItem; if (i && typeof i.click === "function") i.click(); else event.accepted = false }
+    // Letters typed while a button or a text has the focus are meant for the field
+    Keys.onPressed: event => {
+        const view = root.app.besideKind === "side" ? root.pane : centre.item
+        if (event.text === "" || event.text <= " " || event.text === "\u007f" || event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier) || !view || !view.type) return
+        view.type(event.text)
+        event.accepted = true
+    }
     ChatKeymap { id: keymap; app: root.app; window: root }
 
     ChatGate { anchors.fill: parent; visible: root.gated; app: root.app }

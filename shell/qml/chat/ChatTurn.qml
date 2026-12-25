@@ -25,6 +25,9 @@ Item {
     Component.onCompleted: root.gather()
     Connections { target: root.pane.session.remarks; function onCountChanged() { root.gather() } }
 
+    /// The words of an answer, for the keys; and Livio's own are changed
+    readonly property Item text: body.item && !root.message.mine ? body.item.text : null
+    function change() { if (root.message.mine && body.item) body.item.change() }
     implicitHeight: body.implicitHeight + (root.last ? 0 : Theme.space6)
 
     Loader {

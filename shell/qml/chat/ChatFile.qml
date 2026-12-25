@@ -56,7 +56,7 @@ ChatPanel {
         root.store.link.ask("file_get", { id: root.file.id, version: root.version - 1 }, r => root.before = r.text || "", root.store.complain)
     }
     function keep(words) {
-        root.store.link.ask("file_change", { id: root.file.id, text: words }, r => { root.editing = false; root.app.show(Object.assign({}, root.file, r)) }, root.store.complain)
+        root.store.link.ask("file_change", { id: root.file.id, text: words }, r => { root.editing = false; if (root.app.session) root.app.session.renew(r); root.app.show(Object.assign({}, root.file, r)) }, root.store.complain)
     }
     /// The passage that is marked gets a remark, written in the field
     function remark() {
@@ -67,10 +67,10 @@ ChatPanel {
     }
 
     acts: [
-        ChatAct { visible: root.versions.length > 1; width: 24; iconName: "chevron-left"; says: "The version before"; enabled: root.version > 1; onClicked: root.turn(root.version - 1) },
+        ChatAct { visible: root.versions.length > 1; width: 24; iconName: "chevron-left"; says: "The version before"; enabled: root.version > 1 && !root.editing; onClicked: root.turn(root.version - 1) },
         Label { visible: root.versions.length > 1; height: Theme.control; color: Theme.textMuted; text: root.version + " of " + root.versions.length },
         ChatAct { visible: root.versions.length > 1; width: 24; iconName: "chevron-right"; says: "The version after"; enabled: !root.newest; onClicked: root.turn(root.version + 1) },
-        ChatAct { visible: root.text && !root.inProject && !root.editing; iconName: "pencil"; says: root.newest ? "Change it here" : "Only the newest version can be changed"; enabled: root.newest; onClicked: root.editing = true },
+        ChatAct { visible: root.text && !root.inProject; iconName: "pencil"; says: root.newest ? "Change it here" : "Only the newest version can be changed"; enabled: root.newest; checked: root.editing; onClicked: root.editing = !root.editing },
         ChatAct { visible: root.text; iconName: "copy"; says: "Copy all of it"; onClicked: { Quickshell.execDetached(["wl-copy", "--", root.held.text]); Sounds.play("copy") } },
         ChatAct { visible: !root.inProject && root.store.projects.length > 0; id: into; iconName: "folder"; says: "Keep it in a project"; onClicked: places.popup(into, 0, into.height) },
         ChatAct { iconName: "download"; says: "Save it to the downloads"; onClicked: root.save() }
@@ -79,7 +79,7 @@ ChatPanel {
         if (root.inProject) { Quickshell.execDetached(["xdg-open", root.held.path]); return }
         root.store.link.ask("file_save", { id: root.file.id, version: root.version }, r => root.store.tell("The file is in the downloads.", r.path), root.store.complain)
     }
-    Menu {
+    ChatPop {
         id: places
         Instantiator {
             model: root.store.projects

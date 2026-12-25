@@ -18,7 +18,7 @@ Column {
 
     Column {
         id: remarks
-        visible: implicitHeight > 0
+        visible: root.listed ? root.session.remarks.count > 0 : root.session.loose > 0
         width: parent.width
         spacing: Theme.space2
         Repeater {

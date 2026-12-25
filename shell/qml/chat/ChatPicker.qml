@@ -1,6 +1,7 @@
 // Marks text over the pieces of one answer (ChatText), with the pointer or with the keys: where the
 // mark began, where it is now, and the letters between. Qt marks inside one TextEdit only.
 import QtQuick
+import "ChatReading.js" as Reading
 
 QtObject {
     id: root
@@ -18,6 +19,14 @@ QtObject {
     function words(i) { const p = root.pieces.itemAt(i); return p ? p.words : null }
     function set(from, to) { root.from = from; root.to = to; root.show() }
     function clear() { if (root.some) root.set(root.to, root.to) }
+    /// To whole words at both ends
+    function widen() {
+        const a = root.first, b = root.last, first = root.words(a.piece), last = root.words(b.piece)
+        if (!root.some || !first || !last) return
+        const from = Reading.words(first.getText(0, first.length), a.at, a.piece === b.piece ? b.at : first.length)[0]
+        const to = Reading.words(last.getText(0, last.length), a.piece === b.piece ? a.at : 0, b.at)[1]
+        root.set({ piece: a.piece, at: from }, { piece: b.piece, at: to })
+    }
     function show() {
         for (let i = 0; i < root.pieces.count; i++) {
             const piece = root.pieces.itemAt(i)

@@ -114,6 +114,7 @@ Item {
             Label {
                 visible: root.piece.done === null
                 x: parent.indent
+                y: 1
                 width: 18
                 height: 22
                 horizontalAlignment: root.piece.mark === "•" ? Text.AlignLeft : Text.AlignRight

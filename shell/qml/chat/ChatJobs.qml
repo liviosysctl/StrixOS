@@ -58,7 +58,7 @@ Item {
                         HoverHandler { id: over }
                         Label { id: words; y: Theme.space3; width: parent.width - turn.width - Theme.space4; wrapMode: Text.WordWrap; color: job.modelData.on ? Theme.text : Theme.textMuted; text: job.modelData.text }
                         Label { id: at; anchors { left: parent.left; top: words.bottom; topMargin: 2; right: acts.left; rightMargin: Theme.space2 } elide: Text.ElideRight; textStyle: "caption"; color: Theme.textFaint; text: Lists.spoken(job.modelData.when) + (!job.modelData.on ? "" : job.modelData.next ? ", next " + Lists.moment(job.modelData.next) : "") }
-                        Switch { id: turn; anchors { right: parent.right; top: parent.top; topMargin: 6 } checked: job.modelData.on === true; Accessible.name: job.modelData.text; onToggled: root.put({ id: job.modelData.id, on: checked }) }
+                        Switch { id: turn; anchors { right: parent.right; verticalCenter: words.top; verticalCenterOffset: 10 } checked: job.modelData.on === true; Accessible.name: job.modelData.text; onToggled: root.put({ id: job.modelData.id, on: checked }) }
                         Row {
                             id: acts
                             visible: !job.modelData.fixed && (over.hovered || pen.activeFocus || bin.activeFocus)

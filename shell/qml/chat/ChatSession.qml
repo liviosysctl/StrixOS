@@ -36,6 +36,8 @@ QtObject {
     property var attached: []
     readonly property bool uploading: root.attached.some(f => f.busy === true)
     readonly property bool ready: !root.uploading && (root.typed.trim() !== "" || root.remarks.count > 0 || root.attached.length > 0)
+    /// Remarks that belong to no message: to a file, or to a message of the staff
+    readonly property int loose: { let n = 0; for (let i = 0; i < root.remarks.count; i++) if (root.remarks.get(i).message === 0) n++; return n }
     property int keys: 0
 
     /// Marks a passage; gives the key its note is written under
@@ -81,7 +83,9 @@ QtObject {
             const m = root.turns.get(i).message
             if (m.number > 0 && !there[m.number]) root.remove(i)
         }
-        for (const m of list) root.put(m)
+        if (root.turns.count > 0) { for (const m of list) root.put(m); return }
+        // All at once: a long talk is then there at once
+        root.turns.append(list.map(m => { const made = maker.createObject(root); made.take(m); return { message: made } }))
     }
     function put(m) {
         let at = root.find(m.id)
@@ -193,6 +197,13 @@ QtObject {
             root.attached = root.attached.filter(f => f.key !== waits.key)
             root.store.complain(why)
         })
+    }
+    /// A file of this talk has a new version
+    function renew(file) {
+        for (let i = 0; i < root.turns.count; i++) {
+            const m = root.turns.get(i).message
+            if (m.files.some(f => f.id === file.id)) m.files = m.files.map(f => f.id === file.id ? Object.assign({}, f, { version: file.version, size: file.size || f.size }) : f)
+        }
     }
     function detach(key) { root.attached = root.attached.filter(f => f.key !== key) }
 }

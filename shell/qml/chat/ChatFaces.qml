@@ -8,6 +8,8 @@ Grid {
 
     property var staff: []
     property var chosen: []
+    /// Only who they are, without what they do right now: where one chooses among them
+    property bool plain: false
     /// What stands after the last face
     default property alias more: tail.data
     signal chose(string id)
@@ -23,7 +25,7 @@ Grid {
         model: root.staff.map(s => s.id)
         ChatFace {
             required property string modelData
-            one: root.staff.find(s => s.id === modelData) || ({ id: modelData })
+            one: !root.plain && root.staff.find(s => s.id === modelData) || ({ id: modelData })
             chosen: root.chosen.indexOf(modelData) >= 0
             onClicked: root.chose(modelData)
         }

@@ -21,6 +21,7 @@ FocusScope {
     property bool peopling: false
 
     function toField() { field.take() }
+    function type(letters) { field.type(letters) }
     onKeyChanged: root.load()
     Component.onCompleted: root.load()
     function load() {
@@ -70,7 +71,7 @@ FocusScope {
                     ChatAct { iconName: root.peopling ? "check" : "pencil"; says: root.peopling ? "These it is" : "Who works on it"; onClicked: root.peopling = !root.peopling }
                 }
             }
-            ChatFaces { visible: root.peopling; width: Math.min(parent.width, 280); staff: root.store.staff; chosen: root.project ? root.project.staff || [] : []; onChose: id => root.toggleOne(id) }
+            ChatFaces { plain: true; visible: root.peopling; width: Math.min(parent.width, 280); staff: root.store.staff; chosen: root.project ? root.project.staff || [] : []; onChose: id => root.toggleOne(id) }
             ChatField { id: field; width: parent.width; focus: true; app: root.app; session: root.session; listed: true; hint: "Begin a chat in this project"; onSaid: root.app.view = "talk" }
 
             Grid {

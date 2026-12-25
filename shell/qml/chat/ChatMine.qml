@@ -106,7 +106,7 @@ Item {
                 Item {
                     width: parent.width
                     height: Theme.control
-                    Label { anchors { left: parent.left; right: acts.left; rightMargin: Theme.space3; verticalCenter: parent.verticalCenter } elide: Text.ElideRight; textStyle: "caption"; color: Theme.textMuted; text: "What came after it goes." }
+                    Label { anchors { left: parent.left; right: acts.left; rightMargin: Theme.space3; verticalCenter: parent.verticalCenter } elide: Text.ElideRight; textStyle: "caption"; color: Theme.textMuted; text: "What was said after it is replaced." }
                     Row {
                         id: acts
                         anchors.right: parent.right

@@ -105,7 +105,7 @@ Surface {
                 id: faces
                 width: parent.width
                 staff: root.store.staff
-                chosen: root.app.view === "project" ? [] : root.app.session ? root.app.session.who : []
+                chosen: root.app.view === "talk" && root.app.session ? root.app.session.who : []
                 onChose: id => root.app.face(id)
                 onPast: root.step(1)
                 ChatSeveral { visible: root.store.staff.length > 0; on: root.app.choosing; onClicked: root.app.several() }

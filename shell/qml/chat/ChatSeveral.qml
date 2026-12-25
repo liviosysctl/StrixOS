@@ -23,7 +23,9 @@ T.AbstractButton {
             radius: Theme.radiusSm
             color: root.hovered ? Theme.surfaceRaised : "transparent"
             border { width: root.on ? Theme.lineBold : Theme.lineHair; color: root.on ? Theme.accent : Theme.borderStrong }
-            Icon { anchors.centerIn: parent; name: root.on ? "check" : "plus"; hovered: root.hovered }
+            // Two, since the plus turns under the pointer and the check would keep the turn
+            Icon { visible: !root.on; anchors.centerIn: parent; name: "plus"; hovered: root.hovered }
+            Icon { visible: root.on; anchors.centerIn: parent; name: "check"; color: Theme.text }
         }
         Label { anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom } textStyle: "micro"; color: root.hovered || root.on ? Theme.text : Theme.textMuted; text: "Several" }
     }

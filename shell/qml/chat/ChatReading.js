@@ -92,4 +92,12 @@ function guess(text, width) {
     return Math.round(lines * 22 + 8)
 }
 
-if (typeof module !== "undefined") module.exports = { items, pieces, kept, places, locate, which, guess }
+/// Widens what was marked to whole words: nobody means half of one
+function words(text, from, to) {
+    const letter = i => i >= 0 && i < text.length && /[A-Za-z0-9_\u00c0-\u024f]/.test(text[i])
+    while (from < to && letter(from) && letter(from - 1)) from--
+    while (to > from && letter(to - 1) && letter(to)) to++
+    return [from, to]
+}
+
+if (typeof module !== "undefined") module.exports = { items, pieces, kept, places, locate, which, guess, words }

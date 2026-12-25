@@ -48,7 +48,7 @@ Surface {
     elevation: "pop"
     inset: Theme.space1
     height: list.implicitHeight + 2 * root.inset
-    Rectangle { anchors.fill: parent; z: -1; radius: root.radius; color: Theme.surface }
+    Rectangle { anchors.fill: parent; z: -1; radius: root.radius; color: Theme.surfaceRaised; border { width: Theme.lineHair; color: Theme.borderStrong } }
     Column {
         id: list
         x: root.inset

@@ -4,23 +4,24 @@
 import QtQuick
 import Strix
 
-Menu {
+ChatPop {
     id: root
 
     required property var app
     readonly property var store: root.app.store
     /// A talk of the list (docs/talks.md)
     property var talk: null
-    delegate: MenuItem { iconName: subMenu ? "folder" : "" }
+    implicitWidth: 236
+    delegate: MenuItem { iconName: subMenu ? "folder" : ""; shortcut: subMenu ? "›" : "" }
     function of(talk, item, x, y) { root.talk = talk; root.popup(item, x, y) }
 
     MenuItem { iconName: "pencil"; text: "Rename"; shortcut: "F2"; onTriggered: root.app.rename(root.talk.id) }
     MenuItem { iconName: "pin"; text: root.talk && root.talk.pinned ? "Unpin" : "Pin"; shortcut: "Ctrl P"; onTriggered: root.store.change(root.talk.id, { pinned: !root.talk.pinned }) }
-    Menu {
+    ChatPop {
         id: places
         title: "Put into a project"
         enabled: root.store.projects.length > 0
-        MenuItem { text: "None"; onTriggered: root.store.change(root.talk.id, { project: null }) }
+        MenuItem { leftPadding: 2 * Theme.space2 + Theme.icon; text: "None"; onTriggered: root.store.change(root.talk.id, { project: null }) }
         Instantiator {
             model: root.store.projects
             delegate: MenuItem { required property var modelData; iconName: "folder"; text: modelData.name; onTriggered: root.store.change(root.talk.id, { project: modelData.id }) }

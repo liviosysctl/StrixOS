@@ -24,6 +24,8 @@ is("pinned first, then the last written", ids(lists.ordered([{ id: "a", updated_
 is("a question on the side stands under its talk", ids(lists.nested([{ id: "a", updated_at: "1" }, { id: "s", updated_at: "3", parent: { talk: "a" } }, { id: "b", updated_at: "2" }])), ["b", "a", "s"])
 is("without its talk it stands by itself", ids(lists.nested([{ id: "s", updated_at: "3", parent: { talk: "gone" } }])), ["s"])
 
+is("a mark takes whole words", [reading.words("Nothing exists twice.", 9, 17), reading.words("Größe ändern", 1, 3), reading.words("a, b", 1, 2)], [[8, 20], [0, 5], [1, 2]])
+
 // A ListModel, as far as it is used
 function rows(keys) {
     const l = keys.map(k => ({ key: k })), moves = []

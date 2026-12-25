@@ -73,8 +73,10 @@ Item {
         const row = root.rowAt(flick.contentY), s = seats.itemAt(row)
         root.anchorRow = row
         root.anchorAbove = s ? flick.contentY - s.y : 0
-        root.from = root.rowAt(flick.contentY - flick.height * 0.7)
-        root.to = root.rowAt(flick.contentY + flick.height * 1.7)
+        const from = root.rowAt(flick.contentY - flick.height * 0.7), to = root.rowAt(flick.contentY + flick.height * 1.7)
+        // The far end moves first: between the two never more rows are made than there have to be
+        if (from < root.from) { root.to = to; root.from = from }
+        else { root.from = from; root.to = to }
     }
 
     Flickable {

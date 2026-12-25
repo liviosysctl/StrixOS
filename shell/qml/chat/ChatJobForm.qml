@@ -43,7 +43,7 @@ Column {
         TextField { id: day; visible: root.every === "monthly" || root.every === "once"; width: root.every === "once" ? 110 : 48; placeholderText: root.every === "once" ? "24.12." : "1"; field.Accessible.name: root.every === "once" ? "Which day" : "Which day of the month"; onAccepted: root.keep() }
         TextField { id: hour; width: 68; placeholderText: "08:00"; field.Accessible.name: "At what hour"; onAccepted: root.keep() }
     }
-    Menu {
+    ChatPop {
         id: kinds
         Instantiator {
             model: root.kinds

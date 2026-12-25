@@ -28,6 +28,8 @@ FocusScope {
     /// Copy, with nothing marked in the field
     signal copied()
     signal remarked()
+    /// To the beginning (-1) or the end (1) of the talk, when the cursor is there in the field already
+    signal far(int way)
 
     onSessionChanged: Qt.callLater(() => words.cursorPosition = words.length)
 
@@ -59,7 +61,8 @@ FocusScope {
                 width: parent.width - 2 * x
                 spacing: Theme.space2
 
-                ChatAttached { width: parent.width; session: root.session; listed: root.listed; writing: root.writing; onTaken: root.remarked(); onDone: root.take() }
+                ChatAttached { id: attached; width: parent.width; session: root.session; listed: root.listed; writing: root.writing; onTaken: root.remarked(); onDone: root.take() }
+                Rectangle { visible: attached.visible; x: Theme.space2; width: parent.width - 2 * x; height: Theme.lineHair; color: Theme.border }
                 Flickable {
                     id: scroll
                     x: Theme.space2
@@ -85,6 +88,8 @@ FocusScope {
                         first: event => {
                             if (offer.key(event)) return true
                             if (event.key === Qt.Key_Up && words.length === 0 && event.modifiers === Qt.NoModifier) { root.last(); return true }
+                            if (event.matches(StandardKey.MoveToStartOfDocument) && words.cursorPosition === 0) { root.far(-1); return true }
+                            if (event.matches(StandardKey.MoveToEndOfDocument) && words.cursorPosition === words.length) { root.far(1); return true }
                             if (event.matches(StandardKey.Copy) && words.selectedText === "") { root.copied(); return true }
                             if (event.matches(StandardKey.Paste)) { kinds.running = true; return true }
                             return false
@@ -140,7 +145,7 @@ FocusScope {
         leftPadding: on ? Theme.space2 : 2 * Theme.space2 + Theme.icon
         onTriggered: root.app.setModel(root.session, model)
     }
-    Menu {
+    ChatPop {
         id: models
         Model { model: "auto"; text: "Automatic" }
         Model { model: "small"; text: "Small" }

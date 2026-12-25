@@ -15,6 +15,7 @@ FocusScope {
     readonly property var before: root.who.length === 1 ? root.app.store.shownTalks.filter(t => t.who.length === 1 && t.who[0] === root.who[0] && !t.parent).slice(0, Math.max(0, Math.min(5, Math.floor((height - 420) / Theme.control)))) : []
 
     function toField() { field.take() }
+    function type(letters) { field.type(letters) }
     Component.onCompleted: Qt.callLater(root.toField)
 
     ChatAct { visible: root.app.narrow; x: Theme.space4; y: Theme.space3; iconName: "message-square"; says: "Chats"; keys: "Ctrl F"; onClicked: root.app.aired = true }
