@@ -4,7 +4,8 @@
 //!
 //!   /etc/nixos/flake.lock                  the commit the desktop runs
 //!   $XDG_RUNTIME_DIR/<id>/update.json      whether there is a newer one (<id>-update-check)
-//!   /run/<id>/update.events                how an update goes, one JSON object per line
+//!   /run/<id>/update.events                how an update goes, one JSON object per line; going
+//!                                          back at the desktop is told there too and left out
 //!   /nix/var/nix/profiles/system           the version that is switched to
 //!   <id>-generations list                  the versions still installed
 
@@ -61,6 +62,8 @@ pub struct Watch {
     /// is a new update.
     read: u64,
     inode: u64,
+    /// What this file tells about is no update.
+    other: bool,
     looked: bool,
 }
 
@@ -102,6 +105,12 @@ fn generations(list: &str) -> Vec<Generation> {
     generations.sort_by_key(|g| std::cmp::Reverse(g.number));
     generations.truncate(MAX_GENERATIONS);
     generations
+}
+
+/// Whether the line starts something that is no update: going back to an installed version.
+fn starts_another(line: &str) -> bool {
+    let event: Value = serde_json::from_str(line).unwrap_or(Value::Null);
+    event["event"] == "start" && event["kind"].as_str().is_some_and(|kind| kind != "update")
 }
 
 /// Takes one line of the events file into `run`.
@@ -156,6 +165,7 @@ impl Watch {
             profile_seen: None,
             read: 0,
             inode: 0,
+            other: false,
             looked: false,
         }
     }
@@ -235,20 +245,23 @@ impl Watch {
         if inode != self.inode {
             self.inode = inode;
             self.read = 0;
+            self.other = false;
             self.state.run = Some(UpdateRun::default());
         }
         if file.seek(SeekFrom::Start(self.read)).is_err() {
             return;
         }
-        let run = self.state.run.get_or_insert_with(UpdateRun::default);
+        let mut run = self.state.run.take().unwrap_or_default();
         let mut reader = BufReader::new(file);
         let mut line = String::new();
         // a line still being written has no end yet: it is read with the next look
         while matches!(reader.read_line(&mut line), Ok(n) if n > 0) && line.ends_with('\n') {
             self.read += line.len() as u64;
-            apply(run, &line);
+            self.other |= starts_another(&line);
+            apply(&mut run, &line);
             line.clear();
         }
+        self.state.run = (!self.other).then_some(run);
     }
 
     async fn read_generations(&mut self) {
@@ -387,6 +400,36 @@ mod tests {
         assert_eq!(change.ended.unwrap().code, 3);
         assert!(!watch.running());
         assert!(watch.look().await.is_none());
+    }
+
+    #[tokio::test]
+    async fn going_back_is_told_in_the_same_file_and_is_no_update() {
+        let dir = tempfile::tempdir().unwrap();
+        let sources = sources(dir.path());
+        let events = sources.events.clone();
+        let mut watch = Watch::new(sources);
+        watch.look().await.unwrap();
+        std::fs::write(
+            &events,
+            "{\"event\": \"start\", \"kind\": \"back\"}\n{\"event\": \"stage\", \"stage\": \"switch\"}\n",
+        )
+        .unwrap();
+        assert!(watch.look().await.is_none());
+        assert!(!watch.running());
+        let mut file = std::fs::File::options().append(true).open(&events).unwrap();
+        writeln!(file, r#"{{"event": "end", "code": 0, "message": ""}}"#).unwrap();
+        assert!(watch.look().await.is_none());
+
+        // The next file is an update again
+        std::fs::remove_file(&events).unwrap();
+        std::fs::write(
+            dir.path().join("new"),
+            "{\"event\": \"start\", \"kind\": \"update\"}\n",
+        )
+        .unwrap();
+        std::fs::rename(dir.path().join("new"), &events).unwrap();
+        assert!(watch.look().await.unwrap().state.run.is_some());
+        assert!(watch.running());
     }
 
     #[tokio::test]
