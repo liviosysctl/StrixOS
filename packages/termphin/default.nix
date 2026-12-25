@@ -11,6 +11,7 @@
 {
   lib,
   flutter,
+  runCommand,
   rustPlatform,
   gzip,
   fetchFromGitHub,
@@ -44,7 +45,7 @@ let
     meta.license = lib.licenses.mit;
   };
 in
-flutter.buildFlutterApplication {
+flutter.buildFlutterApplication (finalAttrs: {
   pname = "termphin";
   inherit version;
 
@@ -124,7 +125,23 @@ flutter.buildFlutterApplication {
     install -Dm644 assets/icons/termphin_icon.png $out/share/icons/hicolor/1024x1024/apps/termphin.png
   '';
 
-  passthru = { inherit agent; };
+  passthru = {
+    inherit agent;
+
+    # Not part of the build: the import of the app itself takes a server list (StrixLAB's
+    # termphin-servers.json) as it is. nix build --impure --expr with the list as the argument.
+    serversImportCheck =
+      servers:
+      finalAttrs.finalPackage.overrideAttrs (old: {
+        pname = "termphin-servers-import-check";
+        doCheck = true;
+        checkPhase = ''
+          mkdir -p test/services/backup
+          cp ${./servers-import-test.dart} test/services/backup/servers_import_test.dart
+          flutter test --dart-define=SERVERS=${servers} test/services/backup/servers_import_test.dart
+        '';
+      });
+  };
 
   meta = {
     description = "SSH client whose sessions survive a dropped connection";
@@ -133,4 +150,4 @@ flutter.buildFlutterApplication {
     platforms = [ "x86_64-linux" ];
     mainProgram = "termphin";
   };
-}
+})
