@@ -102,6 +102,9 @@ Surface {
                     radius: Theme.radiusMd
                     color: modelData.hex
                     border { width: Theme.lineHair; color: Theme.border }
+                    Accessible.role: Accessible.Button
+                    Accessible.name: "Copy " + modelData.hex
+                    Accessible.onPressAction: Captures.copyColour(modelData[Captures.format])
                     Rectangle {
                         visible: swatch.marked
                         anchors { fill: parent; margins: -2 }

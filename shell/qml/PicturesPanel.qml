@@ -58,6 +58,7 @@ Surface {
         }
         Repeater {
             model: root.all
+            // look: plate because a picture of any shape needs a ground to be seen on
             Rectangle {
                 id: cell
                 required property var modelData
@@ -83,6 +84,9 @@ Surface {
                     Drag.supportedActions: Qt.CopyAction
                     Drag.mimeData: ({ "text/uri-list": "file://" + encodeURI(cell.modelData.path) })
                     Drag.active: carry.active
+                    Accessible.role: Accessible.Button
+                    Accessible.name: "Open the picture of " + Captures.when(cell.modelData.at)
+                    Accessible.onPressAction: Captures.show(cell.modelData.path)
                     DragHandler { id: carry; target: null }
                     TapHandler { onTapped: { Captures.show(cell.modelData.path); Popups.close() } }
                 }

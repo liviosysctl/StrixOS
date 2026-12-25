@@ -63,6 +63,7 @@ QuickPanel {
             anchors { right: parent.right; rightMargin: Theme.space2; verticalCenter: parent.verticalCenter }
             // The row is the stop for Tab and the arrows
             focusPolicy: Qt.NoFocus
+            Accessible.name: toggle.text
             checked: toggle.on
             onToggled: {
                 toggle.clicked()
@@ -93,6 +94,7 @@ QuickPanel {
             width: parent.width - 2 * Theme.space2
             anchors.verticalCenter: parent.verticalCenter
             iconName: "sun"
+            Accessible.name: "Brightness"
             from: 0.05
             to: 1
             value: root.brightness

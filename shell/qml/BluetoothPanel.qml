@@ -30,8 +30,9 @@ QuickPanel {
     unit: root.on && root.linked.length > 1 ? "devices" : ""
     caption: "Bluetooth"
     aside: Switch {
-        enabled: root.adapter !== null
+        visible: root.adapter !== null
         checked: root.on
+        Accessible.name: "Bluetooth"
         onToggled: { Sounds.switched(checked); root.adapter.enabled = checked }
     }
 
@@ -39,9 +40,8 @@ QuickPanel {
     StepBack { when: root.active && root.searching; onTaken: root.adapter.discovering = false }
 
     QuickHint {
-        visible: !root.on || (root.devices.length === 0 && !root.searching)
-        text: root.adapter === null ? "No Bluetooth on this machine"
-            : !root.on ? "Bluetooth is off" : "No paired devices"
+        visible: root.on && root.devices.length === 0 && !root.searching
+        text: "No paired devices"
     }
     Repeater {
         model: root.on ? root.devices : []
@@ -51,7 +51,7 @@ QuickPanel {
             iconName: "bluetooth"
             text: modelData.name || modelData.address
             selected: modelData.connected
-            detail: !modelData.connected ? "Paired"
+            detail: !modelData.connected ? ""
                 : modelData.batteryAvailable ? Math.round(modelData.battery * (modelData.battery > 1 ? 1 : 100)) + "%" : "Connected"
             onClicked: modelData.connected ? modelData.disconnect() : modelData.connect()
         }
@@ -66,7 +66,7 @@ QuickPanel {
     }
     QuickHint {
         visible: root.searching && root.found.length === 0
-        text: "Searching; put the device into pairing mode"
+        text: "Searching. Put the device into pairing mode."
     }
     Repeater {
         model: root.found

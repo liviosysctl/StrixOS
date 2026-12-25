@@ -92,12 +92,12 @@ PanelWindow {
                 color: key.on ? Theme.accentText : key.faint ? Theme.textFaint : key.hovered || key.open ? Theme.text : Theme.textMuted
                 hovered: key.hovered
             }
-            Text {
+            Label {
                 visible: key.figure !== ""
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: key.figure
+                textStyle: "micro"
                 color: Theme.textMuted
-                font { family: Theme.mono; pixelSize: 9 }
+                text: key.figure
             }
         }
     }
@@ -170,6 +170,9 @@ PanelWindow {
                                     height: parent.height
                                     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
                                     TapHandler { onTapped: Desks.go(desk.number) }
+                                    Accessible.role: Accessible.Button
+                                    Accessible.name: "Workspace " + desk.number
+                                    Accessible.onPressAction: Desks.go(desk.number)
                                 }
                             }
                         }
@@ -190,13 +193,14 @@ PanelWindow {
                 openFill: Theme.accentSoft
                 open: Popups.shows("calendar", rail.screenName)
                 onClicked: Popups.toggle("calendar", rail.screenName)
-                Text {
+                Label {
                     text: Qt.formatDateTime(clock.date, "HH") + "\n" + Qt.formatDateTime(clock.date, "mm")
+                    textStyle: "code"
                     color: Theme.text
                     horizontalAlignment: Text.AlignHCenter
                     lineHeight: 14
                     lineHeightMode: Text.FixedHeight
-                    font { family: Theme.mono; pixelSize: 12; weight: Font.Medium }
+                    font.weight: Font.Medium
                 }
             }
         }

@@ -45,9 +45,8 @@ QuickPanel {
     StepBack { when: root.visible && root.pairing !== null; onTaken: PhoneLink.stopPairing() }
 
     QuickHint {
-        visible: root.phone === null
-        text: !PhoneLink.running ? "The link service is not running"
-            : PhoneLink.devices.length === 0 ? "No phone is paired" : "The phone is not connected"
+        visible: root.phone === null && (!PhoneLink.running || PhoneLink.devices.length === 0)
+        text: PhoneLink.running ? "No phone is paired" : "The link service is not running"
     }
     // Pairing, when no phone is there
     ListRow {
@@ -71,7 +70,7 @@ QuickPanel {
     }
     QuickHint {
         visible: root.pairing !== null
-        text: "Scan it with the Strix app; it is valid for five minutes"
+        text: "Scan it with the Strix app within five minutes"
     }
     ListRow {
         visible: root.phone !== null
@@ -79,7 +78,6 @@ QuickPanel {
         iconName: "smartphone"
         text: root.phone ? root.phone.name : ""
         detail: root.phone ? (root.phone.via === "tailnet" ? "Over Tailscale" : "On this network") : ""
-        selected: true
     }
     // Live as long as the phone sends; it is ended on the phone
     ListRow {
@@ -148,6 +146,7 @@ QuickPanel {
                 width: Theme.control
                 height: Theme.control
                 iconName: "x"
+                Accessible.name: "Remove " + entry.modelData.text
                 onClicked: {
                     const id = entry.modelData.id
                     root.remove([id], "Removed " + undo.title(entry.modelData.text), () => PhoneLink.inboxRemove(id))

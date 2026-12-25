@@ -86,17 +86,18 @@ QuickPanel {
     reading: root.joined ? root.joined.name : root.wired ? "Wired"
         : root.wifi === null ? "None" : !Networking.wifiEnabled ? "Off" : "Offline"
     caption: root.wired && !root.joined ? "Connected with a cable" : "Wi-Fi"
+    // Without Wi-Fi in the machine there is nothing to switch
     aside: Switch {
+        visible: root.wifi !== null
         checked: Networking.wifiEnabled
-        enabled: Networking.wifiHardwareEnabled && root.wifi !== null
+        enabled: Networking.wifiHardwareEnabled
+        Accessible.name: "Wi-Fi"
         onToggled: { Sounds.switched(checked); Networking.wifiEnabled = checked }
     }
 
     QuickHint {
-        visible: !(root.wired && root.wifi === null) && (root.wifi === null || !Networking.wifiEnabled || root.networks.length === 0)
-        text: root.wifi === null ? "No Wi-Fi on this machine"
-            : !Networking.wifiHardwareEnabled ? "Switched off by a key or the airplane mode"
-            : !Networking.wifiEnabled ? "Wi-Fi is off" : "Looking for networks"
+        visible: root.wifi !== null && (!Networking.wifiHardwareEnabled || Networking.wifiEnabled && root.networks.length === 0)
+        text: Networking.wifiHardwareEnabled ? "Looking for networks" : "Switched off by a key or the airplane mode"
     }
     // The pinned network and its password: not a row of the list, so the list may change under it
     Column {
@@ -188,6 +189,7 @@ QuickPanel {
     }
     QuickHint {
         visible: root.failed !== ""
+        color: Theme.error
         text: root.failed
     }
 

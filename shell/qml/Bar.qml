@@ -355,6 +355,7 @@ Scope {
                         NamedChip {
                             name: "Next keyboard layout"
                             visible: root.layout !== ""
+                            // look: capitals because a layout is known by its code, as on the caps of the keys
                             text: root.layout.slice(0, 2).toUpperCase()
                             onClicked: Quickshell.execDetached(["hyprctl", "switchxkblayout", "all", "next"])
                         }
