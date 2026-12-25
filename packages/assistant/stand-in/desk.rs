@@ -1,11 +1,28 @@
 //! A task on Livio's desktop, as one of the staff would do it (docs/desktop.md): one question for
 //! the whole of it, then a call after the other, each answered by the desktop before the next
-//! comes. What it touches is named in the question: "click in ghostty".
+//! comes. What it touches is named in the question: "click in ghostty". "click in wev, then foot"
+//! reaches for a second window that is not in the task, which the desktop refuses. "write much in
+//! foot" writes for a while, long enough to be stopped.
 
 use serde_json::{Value, json};
 
+/// What it writes when there is to be much of it: 4000 letters, the most there can be
+fn much() -> String {
+    "There is a lot to say about backups. "
+        .chars()
+        .cycle()
+        .take(4000)
+        .collect()
+}
+
 /// The question. "in ghostty and wev" says which programs; without it, it is the browser
 pub fn task(question: &str) -> Value {
+    let (question, beyond) = question.split_once(", then ").unwrap_or((question, ""));
+    let text = if question.contains("much") {
+        much()
+    } else {
+        "Livio".into()
+    };
     let named: Vec<&str> = question
         .rsplit_once(" in ")
         .map(|(_, rest)| {
@@ -28,7 +45,17 @@ pub fn task(question: &str) -> Value {
     };
     json!({ "title": goal, "verb": "Let GLaDOS do it", "client": true,
         "text": "It touches these windows and no others. The yes is good for ten minutes at most.",
-        "calls": [{ "id": "t_0", "tool": "desktop_task", "input": { "goal": goal, "apps": apps }, "summary": goal }] })
+        "calls": [{ "id": "t_0", "tool": "desktop_task", "input": { "goal": goal, "apps": apps, "beyond": beyond, "text": text }, "summary": goal }] })
+}
+
+/// The address of the first window of these programs in what `desktop_look` said
+fn window_of(look: &Value, apps: &[&str]) -> Option<Value> {
+    let seen: Value = serde_json::from_str(look.as_str()?).ok()?;
+    let window = seen["windows"].as_array()?.iter().find(|w| {
+        let class = w["class"].as_str().unwrap_or("").to_lowercase();
+        apps.iter().any(|a| class.ends_with(a))
+    });
+    window.map(|w| w["address"].clone())
 }
 
 fn round(n: usize, tool: &str, input: Value, summary: &str) -> Option<Value> {
@@ -45,6 +72,7 @@ pub fn after(task: &Value, call: &Value, result: &Value) -> Option<Value> {
         .and_then(|i| i.strip_prefix("t_")?.parse::<usize>().ok())?;
     let input = &call["input"];
     let window = input["window"].clone();
+    let beyond = task["input"]["beyond"].as_str().filter(|b| !b.is_empty());
     let failed = result.as_str().is_some_and(|r| r.starts_with("error"));
     if failed {
         // It gives up what it holds, and says why in its answer
@@ -69,17 +97,16 @@ pub fn after(task: &Value, call: &Value, result: &Value) -> Option<Value> {
             "Looks where the window is",
         ),
         "desktop_look" => {
-            let seen: Value = serde_json::from_str(result.as_str()?).ok()?;
             let apps = task["input"]["apps"].as_array()?;
-            let window = seen["windows"].as_array()?.iter().find(|w| {
-                let class = w["class"].as_str().unwrap_or("").to_lowercase();
-                apps.iter()
-                    .filter_map(Value::as_str)
-                    .any(|a| class.ends_with(a))
-            });
-            match window {
+            let apps: Vec<&str> = apps.iter().filter_map(Value::as_str).collect();
+            let second = beyond.filter(|_| n > 1);
+            match window_of(result, second.as_ref().map_or(&apps, std::slice::from_ref)) {
+                Some(w) if second.is_some() => {
+                    let input = json!({ "window": w, "x": 120, "y": 90 });
+                    round(n + 1, "desktop_click", input, "Clicks into another window")
+                }
                 Some(w) => {
-                    let input = json!({ "window": w["address"] });
+                    let input = json!({ "window": w });
                     round(n + 1, "desktop_see", input, "Looks at the window")
                 }
                 None => round(n + 1, "desktop_done", json!({}), "Finds no window for it"),
@@ -90,7 +117,7 @@ pub fn after(task: &Value, call: &Value, result: &Value) -> Option<Value> {
             round(n + 1, "desktop_click", input, "Clicks into the first field")
         }
         "desktop_click" => {
-            let input = json!({ "window": window, "text": "Livio" });
+            let input = json!({ "window": window, "text": task["input"]["text"] });
             round(n + 1, "desktop_type", input, "Writes the name")
         }
         "desktop_type" => {
@@ -101,6 +128,12 @@ pub fn after(task: &Value, call: &Value, result: &Value) -> Option<Value> {
             let input = json!({ "window": window, "x": 120, "y": 90, "down": 3 });
             round(n + 1, "desktop_scroll", input, "Looks further down")
         }
+        "desktop_scroll" if beyond.is_some() => round(
+            n + 1,
+            "desktop_look",
+            json!({}),
+            "Looks for the other window",
+        ),
         "desktop_scroll" | "desktop_open" => round(n + 1, "desktop_done", json!({}), "Is done"),
         _ => None,
     }

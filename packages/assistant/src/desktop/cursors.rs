@@ -51,7 +51,7 @@ fn entry<'a>(all: &'a mut Map<String, Value>, who: &str) -> &'a mut Value {
     one
 }
 
-/// Nothing of the time before this service
+/// Nobody is on this desktop any more
 pub fn clear() {
     change(Map::clear);
 }

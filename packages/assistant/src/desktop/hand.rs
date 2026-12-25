@@ -122,6 +122,11 @@ fn reaches(all: &[Window], layers: &[Layer], w: &Window, at: (i64, i64)) -> Resu
         .iter()
         .find(|l| l.holds(at) && !THROUGH.contains(&l.name.as_str()))
     {
+        Some(l) if l.name == "strix-staff-bar" => Err(
+            "the bar with Livio's Stop button lies over that point and stays; scroll the window \
+             until what you want is elsewhere"
+                .into(),
+        ),
         Some(_) => {
             Err("something of Strix lies over that point; try again in a few seconds".into())
         }

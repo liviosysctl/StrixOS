@@ -29,7 +29,10 @@ mod tests;
 mod window;
 mod workplace;
 
-use crate::config::{self, Config};
+use crate::{
+    config::{self, Config},
+    desktop::cursors,
+};
 use account::Account;
 use params::Params;
 use serde_json::Value;
@@ -84,6 +87,8 @@ pub fn serve() -> Result<(), String> {
             config::file().display()
         );
     }
+    // A task of a service that ended in the middle of it is over
+    cursors::clear();
     let service = Arc::new(Service::new(cfg, Account::load()));
     let listening = Arc::clone(&service);
     thread::spawn(move || stream::keep(&listening));

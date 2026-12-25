@@ -46,7 +46,7 @@ pub fn answer(who: &str, question: &str) -> Script {
             )
         };
     }
-    if has(&["click", "desktop"]) {
+    if has(&["click", "desktop", "write much"]) {
         return Script {
             asks: Some(desk::task(question)),
             ..say(

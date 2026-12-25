@@ -206,6 +206,13 @@ impl Service {
                 Ok(_) => return,
                 Err(e) => last = e,
             }
+            // Livio stopped the talk meanwhile: nobody waits for it any more
+            let mut known = self.desk.known();
+            let asked = m["id"].as_i64().and_then(|id| known.asking.get(&id));
+            if asked.map(key) != Some(key(&m)) {
+                known.ran.remove(&key(&m));
+                return;
+            }
         }
         eprintln!("{} could not be told what the desktop did: {last}", who(&m));
         // Nobody would press for it: the chat shows it after all, and Livio can
@@ -378,6 +385,27 @@ pub mod tests {
         // The answer ends, and with it the task
         s.happened("talk", json!({ "id": "t", "state": "idle" }));
         assert!(!s.desk.known().grants.contains_key("t"));
+    }
+
+    #[test]
+    fn what_was_stopped_is_not_asked_again() {
+        let (url, told) = server(vec![http(
+            "404 Not Found",
+            "{\"error\": \"nothing waits\"}",
+        )]);
+        let s = service(&url, None, LATER);
+        s.desk.here("t");
+        let look = json!({ "id": "a", "tool": "desktop_focus", "granted": true, "input": {} });
+        let m = asking("t", 1, look);
+        s.desk.known().asking.insert(
+            1,
+            asking("t", 1, json!({ "id": "b", "tool": "desktop_done" })),
+        );
+        s.do_by_itself(m);
+        told.recv().unwrap();
+        // Given up for good: it is neither kept nor put before Livio as a question
+        assert!(s.desk.known().ran.is_empty());
+        assert!(s.desk.known().here.contains("t"));
     }
 
     #[test]

@@ -149,7 +149,7 @@ fn recognise(sound: &[u8]) -> Result<String, String> {
         // Half of what there is: the other half of a laptop's are the same cores once more
         .args(["--threads", &(cores / 2).clamp(2, 8).to_string()])
         .stderr(Stdio::null());
-    let (ok, said) = fed(&mut cmd, Some(wav(sound)), PATIENCE)?;
+    let (ok, said) = fed(&mut cmd, wav(sound), PATIENCE)?;
     if !ok {
         return Err("the recognition did not work".into());
     }

@@ -10,14 +10,24 @@ use std::{
 
 /// Runs a program to its end and gives what it wrote; one that takes longer than `limit` is ended
 pub fn within(cmd: &mut Command, limit: Duration) -> Result<(bool, Vec<u8>), String> {
-    fed(cmd, None, limit)
+    run(cmd, None, limit, &|| false)
 }
 
 /// The same, with something for it to read
-pub fn fed(
+pub fn fed(cmd: &mut Command, input: Vec<u8>, limit: Duration) -> Result<(bool, Vec<u8>), String> {
+    run(cmd, Some(input), limit, &|| false)
+}
+
+/// Runs a program that is ended in the middle of it as soon as `stop` says so
+pub fn unless(cmd: &mut Command, limit: Duration, stop: &dyn Fn() -> bool) -> Result<bool, String> {
+    run(cmd, None, limit, stop).map(|(ok, _)| ok)
+}
+
+fn run(
     cmd: &mut Command,
     input: Option<Vec<u8>>,
     limit: Duration,
+    stop: &dyn Fn() -> bool,
 ) -> Result<(bool, Vec<u8>), String> {
     let name = cmd.get_program().to_string_lossy().into_owned();
     let stdin = if input.is_some() {
@@ -47,11 +57,17 @@ pub fn fed(
                 let said = reader.join().unwrap_or_default();
                 return Ok((status.success(), said));
             }
-            Ok(None) if Instant::now() < until => thread::sleep(Duration::from_millis(5)),
+            Ok(None) if Instant::now() < until && !stop() => {
+                thread::sleep(Duration::from_millis(5));
+            }
             Ok(None) => {
                 let _ = child.kill();
                 let _ = child.wait();
-                return Err(format!("{name} did not answer"));
+                return Err(if stop() {
+                    format!("{name} was stopped")
+                } else {
+                    format!("{name} did not answer")
+                });
             }
             Err(e) => return Err(format!("{name}: {e}")),
         }
@@ -72,11 +88,24 @@ mod tests {
     }
 
     #[test]
+    fn a_program_ends_when_it_is_told_to() {
+        let since = Instant::now();
+        let stop = || since.elapsed() > Duration::from_millis(100);
+        let stopped = unless(
+            Command::new("sleep").arg("30"),
+            Duration::from_secs(20),
+            &stop,
+        );
+        assert_eq!(stopped.unwrap_err(), "sleep was stopped");
+        assert!(since.elapsed() < Duration::from_secs(5));
+    }
+
+    #[test]
     fn more_than_a_pipe_holds_comes_through() {
         let much = vec![7; 300_000];
         let (ok, said) = fed(
             &mut Command::new("cat"),
-            Some(much.clone()),
+            much.clone(),
             Duration::from_secs(5),
         )
         .unwrap();

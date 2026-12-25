@@ -324,15 +324,22 @@ fn go_on(house: &House, talk: &str, who: &str, asked: &Value, results: &Value) -
         return false;
     }
     let id = asked["id"].as_i64().unwrap_or(0);
-    let took = json!({ "text": call["summary"], "took": 300, "ok": true });
+    let refused = |r: &Value| r.as_str().is_some_and(|r| r.starts_with("error"));
+    let took = json!({ "text": call["summary"], "took": 300, "ok": !refused(result) });
     let Some(next) = desk::after(&task, call, result) else {
+        let mut whole = true;
         change(house, id, |m| {
             if let Some(steps) = m["steps"].as_array_mut() {
                 steps.push(took);
+                whole = steps.iter().all(|s| s["ok"] == true);
             }
             m["state"] = json!("done");
         });
-        let text = "That was all of it. Sending it is yours.".into();
+        let text = if whole {
+            "That was all of it. Sending it is yours.".into()
+        } else {
+            "Your desktop did not let me finish it, so I stopped there.".into()
+        };
         let sources = json!([]);
         write(
             house,

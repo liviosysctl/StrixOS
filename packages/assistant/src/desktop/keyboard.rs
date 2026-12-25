@@ -8,7 +8,7 @@ use super::{
     hyprland::{self, Window},
     pointer,
 };
-use crate::run::within;
+use crate::run::unless;
 use serde_json::Value;
 use std::{
     process::Command,
@@ -49,8 +49,15 @@ pub fn write(grant: &Grant, window: &Window, tool: &str, input: &Value) -> Resul
     let home = hyprland::pointer();
     hyprland::focus(&window.address)?;
     let typed = lent(window).and_then(|()| {
-        let (ok, _) = within(Command::new("wtype").args(&args), TYPING)?;
-        ok.then_some(()).ok_or_else(|| "typing did not work".into())
+        // A text that is being written ends with the task, wherever it is
+        let mut wtype = Command::new("wtype");
+        let done = unless(wtype.args(&args), TYPING, &|| grant.ended());
+        if grant.ended() {
+            return Err(pointer::STOPPED.into());
+        }
+        done?
+            .then_some(())
+            .ok_or_else(|| "typing did not work".into())
     });
     // Back to Livio whatever came of it. Giving a window the keyboard takes the pointer there too
     if let Some(b) = before.filter(|b| *b != window.address) {
