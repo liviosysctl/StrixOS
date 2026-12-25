@@ -1,19 +1,26 @@
-// What can be done with an answer, under the last one and under the one the pointer is on.
+// What can be done with an answer: under the last one always, under the others while the pointer or
+// the focus is there.
 import QtQuick
 import Strix
+import ".."
 
 Row {
     id: root
-    component Act: IconButton {
-        id: act
-        property string says
-        Accessible.name: says
-        ToolTip { text: act.says; visible: act.hovered }
+
+    required property var message
+    required property var pane
+
+    CopyButton { copies: root.message.text; near: true }
+    ChatAct { iconName: "refresh-cw"; says: "Answer again"; keys: "Ctrl R"; onClicked: models.popup(this, 0, height) }
+    ChatAct { iconName: "check"; says: "Make a to-do of it"; onClicked: root.pane.make(root.message, "todo") }
+    ChatAct { iconName: "calendar"; says: "Make an event of it"; onClicked: root.pane.make(root.message, "event") }
+    ChatAct { iconName: "file"; says: "Keep it as a note"; onClicked: root.pane.make(root.message, "note") }
+    ChatAct { visible: !root.pane.session.origin; iconName: "message-square"; says: "Ask something on the side"; onClicked: root.pane.app.aside(root.pane.session, root.message.number) }
+
+    Menu {
+        id: models
+        MenuItem { text: "Again, as before"; onTriggered: root.pane.session.again(root.message.number, "") }
+        MenuItem { text: "With the small model"; onTriggered: root.pane.session.again(root.message.number, "small") }
+        MenuItem { text: "With the large model"; onTriggered: root.pane.session.again(root.message.number, "large") }
     }
-    Act { iconName: "copy"; says: "Copy" }
-    Act { iconName: "refresh-cw"; says: "Answer again" }
-    Act { iconName: "check"; says: "Make a to-do of it" }
-    Act { iconName: "calendar"; says: "Make an event of it" }
-    Act { iconName: "file"; says: "Keep it as a note" }
-    Act { iconName: "message-square"; says: "Ask something on the side" }
 }

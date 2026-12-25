@@ -6,28 +6,46 @@ import Strix
 Item {
     id: root
 
-    /// { quote, note, writing }
-    required property var modelData
-    /// Where the passage stands
+    required property var session
+    /// Of ChatSession.remarks
+    required property int key
+    required property string note
+    /// Where the passage stands, from here, and how far the line reaches to the left
     property real at: 0
-    implicitHeight: words.implicitHeight + 2
+    property real reach: Theme.space4
+    /// It has just been made: the focus comes here
+    property bool writing: false
+    signal taken()
+    onWritingChanged: root.wanted()
+    Component.onCompleted: root.wanted()
+    function wanted() { if (root.writing) Qt.callLater(() => { words.forceActiveFocus(); root.taken() }) }
+    readonly property bool lit: words.activeFocus || over.hovered
+    /// It was written; the focus goes back to the field
+    signal done()
 
-    Rectangle { x: -Theme.space5 + 2; y: 10 + root.at - root.y; width: Theme.space5 - Theme.space2; height: Theme.lineHair; color: Theme.accentText }
-    Rectangle { visible: root.at < root.y; x: -Theme.space2 + 2; y: 10 + root.at - root.y; width: Theme.lineHair; height: root.y - root.at + 1; color: Theme.accentText }
-    TextEdit {
+    implicitHeight: Math.max(20, words.implicitHeight) + 2
+
+    Rectangle { x: -root.reach - Theme.space2; y: 11 + root.at; width: root.reach; height: Theme.lineHair; color: Theme.accentText }
+    Rectangle { visible: root.at < 0; x: -Theme.space2; y: 11 + root.at; width: Theme.lineHair; height: 1 - root.at; color: Theme.accentText }
+    ChatWords {
         id: words
         width: parent.width - drop.width
-        wrapMode: TextEdit.Wrap
-        color: Theme.text
-        selectionColor: Theme.accentSoft
-        selectedTextColor: Theme.text
-        font { family: Theme.sans; pixelSize: 13 }
-        text: root.modelData.note
-        focus: root.modelData.writing === true
-        cursorVisible: root.modelData.writing === true
-        cursorDelegate: Rectangle { width: 1; color: Theme.accent; visible: root.modelData.writing === true }
-        Component.onCompleted: cursorPosition = length
+        text: root.note
+        hint: "What about it?"
+        font.pixelSize: 13
+        onTextChanged: root.session.note(root.key, text)
+        onSent: root.done()
+        Accessible.name: "Remark"
+        Keys.onEscapePressed: { if (text.trim() === "") root.session.unmark(root.key); root.done() }
     }
     HoverHandler { id: over }
-    IconButton { id: drop; y: -6; anchors.right: parent.right; opacity: over.hovered || root.modelData.writing ? 1 : 0; iconName: "x"; Accessible.name: "Remove this remark" }
+    IconButton {
+        id: drop
+        y: -5
+        anchors.right: parent.right
+        opacity: root.lit || activeFocus ? 1 : 0
+        iconName: "x"
+        Accessible.name: "Remove this remark"
+        onClicked: root.session.unmark(root.key)
+    }
 }
