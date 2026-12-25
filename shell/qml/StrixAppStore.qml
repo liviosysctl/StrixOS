@@ -36,12 +36,19 @@ Item {
     }
     // The keys go along to the page of an app and come back to the row it was opened from
     property Item before: null
+    property int reason: Qt.OtherFocusReason
+    function show(attr, keys) {
+        root.before = keys ? root.Window.activeFocusItem : null
+        root.reason = keys ? Qt.TabFocusReason : Qt.OtherFocusReason
+        root.app.go("store", attr)
+    }
     onAttrChanged: {
-        if (root.attr !== "") {
-            const at = root.Window.activeFocusItem
-            root.before = at && at.visualFocus || at === field.field ? at : null
-            Qt.callLater(() => { if (page.item) page.item.land(root.before ? Qt.TabFocusReason : Qt.OtherFocusReason) })
-        } else if (root.app.part === "store") (root.before || list).forceActiveFocus(Qt.BacktabFocusReason)
+        if (root.attr !== "") Qt.callLater(() => {
+            if (page.item) page.item.land(root.reason)
+            root.reason = Qt.OtherFocusReason
+        })
+        else if (root.app.part === "store") (root.before || list).forceActiveFocus(root.before ? Qt.BacktabFocusReason : Qt.OtherFocusReason)
+        if (root.attr === "") root.before = null
     }
     /// Escape: from the page of an app to the list
     function back() {
@@ -68,7 +75,7 @@ Item {
                 id: field
                 width: Math.min(parent.width, 420)
                 placeholderText: "Name of an app, or what it does"
-                onAccepted: if (root.shelf.hits.length > 0 && root.answered) root.app.go("store", root.shelf.hits[0].attr)
+                onAccepted: if (root.shelf.hits.length > 0 && root.answered) root.show(root.shelf.hits[0].attr, true)
             }
             Label {
                 id: what
@@ -94,7 +101,7 @@ Item {
                     width: ListView.view.width
                     app: modelData
                     installed: root.shelf.answered === ""
-                    onOpened: root.app.go("store", modelData.attr)
+                    onOpened: keys => root.show(modelData.attr, keys)
                 }
             }
             EmptyState {

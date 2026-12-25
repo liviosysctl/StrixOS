@@ -14,6 +14,12 @@ function size(bytes) {
 /// One of two or more: many(1, "change") is "1 change"
 function many(n, word) { return n + " " + word + (n === 1 ? "" : "s") }
 
+/// A list in one line, each once and no longer than one reads: "MIT, BSD, Apache and 9 more"
+function few(names, most) {
+    const each = Array.from(new Set(names || []))
+    return each.length <= most + 1 ? each.join(", ") : each.slice(0, most).join(", ") + " and " + (each.length - most) + " more"
+}
+
 /// Seconds as one says them: "40 seconds", "12 minutes", "1 hour 5 minutes"
 function span(seconds) {
     const s = Math.max(0, Math.round(seconds))
@@ -69,7 +75,7 @@ function farewell(job, name) {
     if (!job || !job.end || job.end.code === 130) return null
     const well = job.end.code === 0, why = job.end.message || ""
     const restart = (job.restart || []).length > 0 ? "Restart the computer when it suits you." : ""
-    if (job.kind === "install") return well ? { title: name + " is installed", text: "It is in Search now." } : { title: name + " was not installed", text: why }
+    if (job.kind === "install") return well ? { title: name + " is installed", text: "It is ready to use." } : { title: name + " was not installed", text: why }
     if (job.kind === "remove") return well ? { title: name + " was removed", text: "" } : { title: name + " was not removed", text: why }
     if (job.kind === "back") return well ? { title: "Version " + job.subject + " runs", text: restart || "The one from before stays on this computer." } : { title: "Going back did not work", text: why, urgent: true }
     if (job.end.code === 7) return { title: "The update was undone", text: "The desktop did not start with the new version. The one before it runs again.", urgent: true }
@@ -77,4 +83,4 @@ function farewell(job, name) {
     return job.from !== "" && job.from === job.to ? { title: "Strix is up to date", text: restart } : { title: "Strix is updated", text: restart || "See what is new." }
 }
 
-if (typeof module !== "undefined") module.exports = { size, many, span, step, share, figures, stoppable, brief, farewell }
+if (typeof module !== "undefined") module.exports = { size, many, few, span, step, share, figures, stoppable, brief, farewell }

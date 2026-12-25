@@ -37,6 +37,8 @@ Flickable {
         const s = known.size
         if (!s) return !root.facts || root.facts.works ? "Working it out" : ""
         if (s.there !== undefined) return s.there > 0 ? Words.size(s.there) + " with everything it needs, some of it shared with other apps" : ""
+        // It is here in another make than that of the list, as Steam with its parts
+        if (root.app.state !== "") return ""
         if (s.unpacked === undefined) return "Unknown"
         return s.download > 0 ? Words.size(s.download) + " to download, " + Words.size(s.unpacked) + " on the disk" : "Nothing to download, everything it needs is here"
     }
@@ -125,11 +127,11 @@ Flickable {
                 model: [
                     { label: "Version", value: root.facts ? root.facts.version : root.app.version },
                     { label: "Size", value: root.size },
-                    { label: "Licence", value: !root.facts ? "" : root.facts.unfree ? "Not free software" : root.facts.licences.join(", ") },
+                    { label: "Licence", value: !root.facts ? "" : root.facts.unfree ? "Not free software" : Words.few(root.facts.licences, 3) },
                     { label: "In nixpkgs", value: root.attr, mono: true }
                 ].filter(p => p.value !== "")
             }
-            Label { visible: !!root.known.size && root.known.size.builds > 0; width: parent.width; wrapMode: Text.WordWrap; color: Theme.textMuted; text: "Part of it is built on this computer, which can take longer." }
+            Label { visible: root.app.state === "" && !!root.known.size && root.known.size.builds > 0; width: parent.width; wrapMode: Text.WordWrap; color: Theme.textMuted; text: "Part of it is built on this computer, which can take longer." }
             Row {
                 spacing: Theme.space2
                 x: -Theme.space3

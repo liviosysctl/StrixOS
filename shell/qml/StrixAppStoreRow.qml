@@ -11,7 +11,8 @@ Item {
     /// The list says already that these are the installed ones
     property bool installed: false
     readonly property bool at: StrixAppStoreShelf.at === app.attr
-    signal opened()
+    /// By the keyboard, or by the pointer
+    signal opened(bool keys)
 
     height: 52
 
@@ -22,7 +23,7 @@ Item {
         Behavior on color { ColorAnimation { duration: Theme.durFast } }
     }
     HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
-    TapHandler { onTapped: root.opened() }
+    TapHandler { onTapped: root.opened(false) }
 
     StrixAppStoreIcon { id: icon; x: Theme.space3; anchors.verticalCenter: parent.verticalCenter; app: root.app }
     Column {
@@ -30,7 +31,7 @@ Item {
         Label { width: parent.width; elide: Text.ElideRight; textStyle: "label"; text: StrixAppStoreShelf.title(root.app) }
         Label { visible: text !== ""; width: parent.width; elide: Text.ElideRight; textStyle: "caption"; color: Theme.textMuted; text: root.app.text }
     }
-    StrixAppFocus { name: StrixAppStoreShelf.title(root.app) + ", " + root.app.text; onPressed: root.opened() }
+    StrixAppFocus { name: StrixAppStoreShelf.title(root.app) + ", " + root.app.text; onPressed: root.opened(true) }
 
     Item {
         id: side
