@@ -79,6 +79,8 @@ Item {
 
     function opened() {
         root.settled = false
+        root.heard = root.keyed
+        root.held = false
         if (root.floats) Front.entered(root)
         else Sounds.play("open")
     }
@@ -123,6 +125,11 @@ Item {
     property bool loose: false
     property int grabs: 0
     property bool heard: false
+    /// It has had the keys for a moment since it opened. Until then Hyprland may move them about by
+    /// itself: a grab that is let go and tried again gives them to the window under the pointer in
+    /// between, which is nobody's wish to go there (Popups)
+    property bool held: false
+    Timer { interval: 250; running: root.open && root.heard && !root.held; onTriggered: root.held = true }
     onDeafChanged: {
         root.grabs = 0
         if (!root.deaf) root.heard = root.open

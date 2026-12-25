@@ -72,13 +72,15 @@ Singleton {
 
     // What a hotkey without Super, a gesture or an app does: another workspace, a new window,
     // another window in front. Taking the focus for the popup itself reports no window, which is
-    // not a change.
+    // not a change, and neither is the window under the pointer that has them for a moment before
+    // the popup does (WayOut).
     property string window: ""
     Connections {
         target: Hyprland
         function onRawEvent(event) {
             if (event.name === "activewindowv2") {
                 if (event.data === "") return
+                if (root.open && Front.top && !Front.top.held) return
                 if (root.window !== "" && root.window !== event.data) root.close()
                 root.window = event.data
             } else if (["workspace", "activespecial", "openwindow", "fullscreen"].indexOf(event.name) >= 0) {
