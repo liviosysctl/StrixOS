@@ -7,23 +7,24 @@
 //!   size REV    how much an update to REV downloads. Nix evaluates the whole system for that,
 //!               which takes a while: asked once per commit.
 
-use crate::history::{self, Commits};
+use crate::history::{self, Commit, Commits};
 use crate::job::{now, write_whole};
 use crate::machine::{Machine, setting};
 use crate::source::{Source, pinned};
 use crate::update::Files;
 use crate::{Failure, Outcome, dry, generations, news, restart};
 use serde_json::{Value, json};
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// update.json from what the history says; `at` is when the branch answered
-fn told(source: &Source, commits: &Commits, at: u64) -> Value {
+/// update.json from what the history says, with the scopes it had until now; `at` is when the
+/// branch answered
+fn told(source: &Source, commits: &Commits, scopes: &HashSet<String>, at: u64) -> Value {
     let newest = commits
         .new
         .first()
         .filter(|commit| commit.rev != source.rev);
-    let known = !commits.old.is_empty();
     let mut state = json!({
         "available": newest.is_some(),
         "offline": commits.offline,
@@ -32,13 +33,16 @@ fn told(source: &Source, commits: &Commits, at: u64) -> Value {
         "rev": newest.map(|commit| commit.rev.as_str()).unwrap_or_default(),
     });
     // From another branch or a fork there is no way to say what changed
-    let changed = if known { commits.new.as_slice() } else { &[] };
-    let sentences: Vec<String> = changed
-        .iter()
-        .filter_map(|commit| Some(news::categorize(&commit.subject)?.1))
-        .collect();
-    state["changes"] = json!(sentences);
-    if let (Some(state), Value::Object(groups)) = (state.as_object_mut(), news::groups(changed)) {
+    let changed: &[Commit] = if commits.old.is_empty() {
+        &[]
+    } else {
+        &commits.new
+    };
+    let groups = news::groups(changed, scopes);
+    // The phone reads them in one list
+    let lists = ["added", "changed", "fixed"].map(|group| groups[group].as_array());
+    state["changes"] = lists.into_iter().flatten().flatten().cloned().collect();
+    if let (Some(state), Value::Object(groups)) = (state.as_object_mut(), groups) {
         state.extend(groups);
     }
     state
@@ -70,7 +74,8 @@ pub fn check(id: &str) -> Outcome {
     } else {
         now()
     };
-    let state = told(&source, &commits, at);
+    let scopes = history::scopes(&copy, &source.rev);
+    let state = told(&source, &commits, &scopes, at);
     write_whole(&file, &format!("{state}\n"))?;
     Ok(if commits.offline { 5 } else { 0 })
 }
@@ -135,7 +140,6 @@ pub fn size(id: &str, rev: &str) -> Outcome {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::history::Commit;
     use crate::scratch::Scratch;
 
     fn commit(rev: &str, subject: &str) -> Commit {
@@ -161,16 +165,18 @@ mod tests {
     fn what_is_new_is_told_in_words() {
         let commits = Commits {
             new: vec![
-                commit("ccc", "fix(shell): keep the window"),
+                commit("ddd", "fix(shell): keep the window"),
+                commit("ccc", "feat(shell): add a window"),
                 commit("bbb", "chore: tidy"),
             ],
-            old: vec![commit("aaa", "feat: one")],
+            old: vec![commit("aaa", "feat(shell): one")],
             offline: false,
         };
-        let state = told(&source(), &commits, 7);
+        let scopes = HashSet::from(["shell".to_string()]);
+        let state = told(&source(), &commits, &scopes, 7);
         assert_eq!(state["available"], true);
-        assert_eq!(state["rev"], "ccc");
-        assert_eq!(state["changes"], json!(["Keep the window"]));
+        assert_eq!(state["rev"], "ddd");
+        assert_eq!(state["changes"], json!(["Add a window", "Keep the window"]));
         assert_eq!(state["fixed"], json!(["Keep the window"]));
         assert_eq!(state["inside"], 1);
         assert_eq!(state["checked"], 7);
@@ -194,7 +200,7 @@ mod tests {
             old: vec![commit("aaa", "feat: one")],
             offline: true,
         };
-        let state = told(&source(), &commits, 7);
+        let state = told(&source(), &commits, &HashSet::new(), 7);
         assert_eq!(state["available"], false);
         assert_eq!(state["offline"], true);
 
@@ -204,7 +210,7 @@ mod tests {
             old: Vec::new(),
             offline: false,
         };
-        let state = told(&source(), &commits, 7);
+        let state = told(&source(), &commits, &HashSet::new(), 7);
         assert_eq!(state["available"], true);
         assert_eq!(state["changes"], json!([]));
     }
