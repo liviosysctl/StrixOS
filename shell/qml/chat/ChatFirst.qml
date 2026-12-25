@@ -73,7 +73,7 @@ FocusScope {
             width: parent.width + 2 * Theme.space2
             Repeater {
                 model: root.before
-                ChatRow { required property var modelData; width: parent.width; plain: true; talk: modelData; onClicked: root.app.open(modelData.id); onMenued: (x, y) => root.app.menuOf(modelData, this, x, y) }
+                ChatRow { required property var modelData; width: parent.width; plain: true; app: root.app; talk: modelData }
             }
         }
     }

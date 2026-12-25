@@ -73,11 +73,9 @@ Item {
         delegate: ChatRow {
             required property var modelData
             width: ListView.view.width - 2 * root.ring
+            app: root.app
             talk: modelData
             sought: find.text
-            selected: root.app.isOpen(modelData.id)
-            onClicked: root.app.open(modelData.id)
-            onMenued: (x, y) => root.app.menuOf(modelData, this, x, y)
         }
         Label { visible: root.hits !== null && found.count === 0; width: parent.width - 2 * root.ring; topPadding: Theme.space3; leftPadding: Theme.space2; wrapMode: Text.WordWrap; color: Theme.textMuted; text: "Nothing was said about that." }
     }
@@ -115,9 +113,7 @@ Item {
             required property string key
             width: ListView.view.width - 2 * root.ring
             talk: root.shown.find(t => t.id === key) || ({ id: key, who: [], title: "" })
-            selected: root.app.isOpen(key)
-            onClicked: root.app.open(key)
-            onMenued: (x, y) => root.app.menuOf(talk, this, x, y)
+            app: root.app
         }
         header: Column {
             id: head
@@ -151,7 +147,7 @@ Item {
             ListRow { width: parent.width; iconName: root.old ? "chevron-down" : "chevron-right"; text: "Archive"; onClicked: if (root.old) root.old = null; else root.archived() }
             Repeater {
                 model: root.old || []
-                ChatRow { required property var modelData; width: parent.width; talk: modelData; selected: root.app.isOpen(modelData.id); onClicked: root.app.open(modelData.id); onMenued: (x, y) => root.app.menuOf(modelData, this, x, y) }
+                ChatRow { required property var modelData; width: parent.width; app: root.app; talk: modelData }
             }
             Label { visible: root.old !== null && root.old.length === 0; leftPadding: Theme.space2; height: Theme.control; color: Theme.textMuted; text: "Nothing is archived." }
         }

@@ -87,7 +87,7 @@ FocusScope {
                     ChatTitle { width: parent.width; text: "Chats" }
                     Repeater {
                         model: root.talks
-                        ChatRow { required property var modelData; x: -Theme.space2; width: chats.width + 2 * Theme.space2; talk: modelData; onClicked: root.app.open(modelData.id); onMenued: (x, y) => root.app.menuOf(modelData, this, x, y) }
+                        ChatRow { required property var modelData; x: -Theme.space2; width: chats.width + 2 * Theme.space2; app: root.app; talk: modelData }
                     }
                     Label { visible: root.talks.length === 0; height: Theme.control; color: Theme.textMuted; text: "Nothing was said here yet." }
                 }
