@@ -132,8 +132,8 @@ in
   config = lib.mkIf cfg.enable {
     environment.etc."xdg/quickshell/${id}".source = ../../shell/qml;
 
-    # The search service behind Search and the cheat sheet, and the assistant behind glados and
-    # the field of Super A
+    # The search service behind Search and the cheat sheet, and the assistant behind the chat
+    # (Super A) and glados
     ${id} = {
       search.enable = true;
       assistant.enable = true;

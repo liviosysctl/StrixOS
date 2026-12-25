@@ -235,7 +235,7 @@ pkgs.testers.runNixOSTest {
             raise
         targets = as_alice("qs -c ${id} ipc show")
         print(targets)
-        for target in ["bar", "lock", "search", "cheatsheet", "notifications", "assistant", "app"]:
+        for target in ["bar", "lock", "search", "cheatsheet", "notifications", "chat", "app"]:
             assert f"target {target}" in targets, target
         machine.wait_for_unit("${id}-search.service", "alice")
         machine.sleep(10)
@@ -255,13 +255,13 @@ pkgs.testers.runNixOSTest {
         # The terminal's settings are the person's own, no link into /etc
         machine.succeed("runuser -u alice -- test -w /home/alice/.config/ghostty/config")
 
-    with subtest("the field that asks GLaDOS and the Strix window open"):
-        press("assistant")
-        alice_until("qs -c ${id} ipc call assistant isOpen | grep -qx true", timeout=60)
+    with subtest("the chat and the Strix window open"):
+        press("chat")
+        alice_until("qs -c ${id} ipc call chat isOpen | grep -qx true", timeout=60)
         machine.sleep(3)
-        machine.screenshot("assistant")
-        machine.send_key("esc")
-        alice_until("qs -c ${id} ipc call assistant isOpen | grep -qx false", timeout=60)
+        machine.screenshot("chat")
+        press("close-window")
+        alice_until("qs -c ${id} ipc call chat isOpen | grep -qx false", timeout=60)
         as_alice("${id}-app")
         alice_until("qs -c ${id} ipc call app isOpen | grep -qx true", timeout=60)
         machine.sleep(3)
@@ -415,7 +415,7 @@ pkgs.testers.runNixOSTest {
         # The shell names them itself (Front), so a new one is tried without being written here
         surfaces = shell("front", "surfaces").splitlines()
         print("what opens:", surfaces)
-        for name in ["search", "assistant", "clipboard", "notifications", "sound", "session", "overview", "theme picker"]:
+        for name in ["search", "clipboard", "notifications", "sound", "session", "overview", "theme picker"]:
             assert name in surfaces, f"{name} is not among {surfaces}"
         stuck = []
         for name in surfaces:

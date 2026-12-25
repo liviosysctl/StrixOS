@@ -158,7 +158,7 @@ hl.layer_rule({
     -- clear, so the bar is still only its buttons on the picture (blur.proportional, above).
     name = "shell-glass",
     match = {
-        namespace = "^strix-(bar|rail|dock|search|notifications|osd|clipboard|cheatsheet|switcher|theme-picker|authenticate|overview|assistant|welcome|news)$",
+        namespace = "^strix-(bar|rail|dock|search|notifications|osd|clipboard|cheatsheet|switcher|theme-picker|authenticate|overview|welcome|news)$",
     },
     blur = true,
     blur_popups = true,
