@@ -39,7 +39,7 @@ Item {
             took: root.message.took
             open: root.message.unfolded
             running: root.writing
-            onToggled: root.message.unfolded = !root.message.unfolded
+            onToggled: { root.pane.stay(); root.message.unfolded = !root.message.unfolded }
         }
         ChatText {
             id: words

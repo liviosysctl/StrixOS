@@ -45,7 +45,7 @@ FocusScope {
                 radius: Theme.radiusMd
                 color: Theme.alpha(Theme.surfaceSunken, 0.5)
                 border { width: Theme.lineHair; color: told.activeFocus ? Theme.focus : Theme.alpha(Theme.text, 0.28) }
-                ChatWords { id: told; x: Theme.space2; y: Theme.space2; width: parent.width - 2 * x; font.pixelSize: 13; hint: "What always counts here. It can wait."; onSent: root.make(); Keys.onTabPressed: nextItemInFocusChain(true).forceActiveFocus(Qt.TabFocusReason) }
+                ChatWords { id: told; x: Theme.space2; y: Theme.space2; width: parent.width - 2 * x; height: parent.height - 2 * y; font.pixelSize: 13; hint: "What always counts here. It can wait."; onSent: root.make(); Keys.onTabPressed: nextItemInFocusChain(true).forceActiveFocus(Qt.TabFocusReason) }
             }
         }
         Row {

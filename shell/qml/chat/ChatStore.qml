@@ -54,8 +54,10 @@ Item {
     /// Does it as soon as the lists are there
     property var waiting: []
     function once(done) { if (root.fresh) done(); else root.waiting.push(done) }
-    /// One of the lists that the service gives whole: talks, projects, commands
-    function read(list) { root.link.ask(list, {}, r => root[list] = r || [], root.complain) }
+    /// One of the lists that the service gives whole: talks, projects, commands (these by their word)
+    function read(list) {
+        root.link.ask(list, {}, r => root[list] = list === "commands" ? (r || []).sort((a, b) => a.name.localeCompare(b.name)) : r || [], root.complain)
+    }
     function reload() {
         root.link.ask("staff", {}, r => {
             root.staff = r || []

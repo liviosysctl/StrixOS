@@ -91,6 +91,6 @@ Item {
         ChatAct { iconName: "book-open"; says: root.several ? "What they remember" : "What " + called.text + " remembers"; keys: "Ctrl I"; checked: root.app.besideKind === "one"; onClicked: root.app.toggle({ kind: "one", who: root.first, part: 0 }) }
         ChatAct { visible: root.app.works(root.session) !== null; iconName: "monitor"; says: "Watch the screen"; checked: root.app.besideKind === "screen"; onClicked: root.app.toggle({ kind: "screen" }) }
         ChatAct { iconName: "folder"; says: "Files of this chat"; keys: "Ctrl L"; enabled: root.session.talk !== ""; checked: root.app.besideKind === "files"; onClicked: root.app.toggle({ kind: "files" }) }
-        ChatAct { id: more; iconName: "sliders-horizontal"; says: "Rename, pin, archive, export"; enabled: root.session.talk !== ""; onClicked: root.app.menu(root.session.talk, more, 0, more.height) }
+        ChatAct { id: more; iconName: "sliders-horizontal"; says: "Rename, pin, archive, export"; open: root.app.window !== null && root.app.window.menu.visible; enabled: root.session.talk !== ""; onClicked: root.app.menu(root.session.talk, more, 0, more.height) }
     }
 }

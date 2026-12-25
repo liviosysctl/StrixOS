@@ -16,6 +16,7 @@ Item {
     property var jobs: null
     property string trouble: ""
     property int leaving: 0
+    readonly property var shownJobs: (root.jobs || []).filter(j => j.id !== root.leaving)
     /// The job that is changed, {} for a new one, null for none
     property var form: null
 
@@ -51,7 +52,7 @@ Item {
             id: all
             width: parent.width
             Repeater {
-                model: (root.jobs || []).filter(j => j.id !== root.leaving)
+                model: root.shownJobs
                 Column {
                     id: job
                     required property var modelData
@@ -77,7 +78,7 @@ Item {
                     Rectangle { width: parent.width; height: Theme.lineHair; color: Theme.border }
                 }
             }
-            Label { visible: root.jobs !== null && root.jobs.length === 0 && root.form === null; width: parent.width; bottomPadding: Theme.space2; wrapMode: Text.WordWrap; color: Theme.textMuted; text: "Nothing yet. A job begins a chat of its own at its hour." }
+            Label { visible: root.jobs !== null && root.shownJobs.length === 0 && root.form === null; width: parent.width; bottomPadding: Theme.space2; wrapMode: Text.WordWrap; color: Theme.textMuted; text: "Nothing yet. A job begins a chat of its own at its hour." }
             Loader { active: root.form !== null && root.form.id === undefined; visible: active; width: parent.width; sourceComponent: form }
             Item { width: 1; height: Theme.space3 }
             Button { visible: root.form === null; iconName: "plus"; text: "New job"; onClicked: root.form = {} }

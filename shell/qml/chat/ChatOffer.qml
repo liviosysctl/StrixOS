@@ -38,8 +38,8 @@ Surface {
     /// True when the key was for the list
     function key(event) {
         if (!root.shown) return false
-        if (event.key === Qt.Key_Down) root.at = Math.min(root.last, root.at + 1)
-        else if (event.key === Qt.Key_Up) root.at = Math.max(0, root.at - 1)
+        if (event.key === Qt.Key_Down) root.at = (root.at + 1) % (root.last + 1)
+        else if (event.key === Qt.Key_Up) root.at = (root.at + root.last) % (root.last + 1)
         else if (event.key === Qt.Key_Tab || (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && event.modifiers === Qt.NoModifier && root.things.length > 0) root.take()
         else if (event.key === Qt.Key_Escape) root.dismissed = true
         else return false

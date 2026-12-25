@@ -9,7 +9,7 @@ Column {
     property string text
     property bool changing: false
     signal kept(string words)
-    spacing: Theme.space2
+    spacing: 6
 
     function begin() { root.changing = true; words.text = root.text; words.forceActiveFocus() }
     function keep() { root.changing = false; if (words.text.trim() !== root.text.trim()) root.kept(words.text.trim()) }

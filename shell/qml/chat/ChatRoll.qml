@@ -29,6 +29,9 @@ Item {
     function made(i) { const s = seats.itemAt(i); return s ? s.item : null }
     function toEnd() { root.following = true; root.settle() }
     function toStart() { root.following = false; root.go(0) }
+    /// Something in the text is about to be unfolded or folded: the line that was pressed stays where it is
+    function stay() { root.following = false; root.staying = true }
+    property bool staying: false
     function turn(pages) { root.scroll(pages * flick.height * 0.85) }
     function scroll(by) {
         const y = Math.max(0, Math.min(flick.contentHeight - flick.height, flick.contentY + by))
@@ -70,6 +73,7 @@ Item {
         else {
             const s = seats.itemAt(root.anchorRow)
             if (s) root.go(Math.max(0, Math.min(s.y + root.anchorAbove, Math.max(0, flick.contentHeight - flick.height))))
+            if (root.staying) { root.staying = false; root.following = root.atEnd }
         }
     }
     /// The row that stands at a height, found by halving

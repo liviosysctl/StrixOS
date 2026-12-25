@@ -70,6 +70,6 @@ ChatPanel {
             }
         }
     }
-    Component { id: form; ChatCommandForm { command: root.form; onShut: root.form = null; onKept: command => root.keep(command) } }
+    Component { id: form; ChatCommandForm { command: root.form; taken: root.store.commands.map(c => c.name).filter(n => n !== root.form.name); onShut: root.form = null; onKept: command => root.keep(command) } }
     UndoLine { id: undo; anchors { left: parent.left; right: parent.right; bottom: parent.bottom; rightMargin: root.inset; bottomMargin: Theme.space3 } active: root.app.shown }
 }

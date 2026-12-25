@@ -89,6 +89,7 @@ FocusScope {
     function again() { for (let i = root.session.turns.count - 1; i >= 0; i--) { const m = root.session.turns.get(i).message; if (!m.mine) { root.session.again(m.number, ""); return } } }
     function turn(pages) { roll.turn(pages) }
     function toEnd() { roll.toEnd() }
+    function stay() { roll.stay() }
     function toStart() { roll.toStart() }
     function rename() { head.rename() }
 

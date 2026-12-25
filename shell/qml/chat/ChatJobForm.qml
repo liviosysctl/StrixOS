@@ -25,6 +25,7 @@ Column {
         hour.text = s.at
         day.text = s.on
         words.forceActiveFocus()
+        words.cursorPosition = words.length
     }
     Keys.onEscapePressed: root.shut()
     function keep() { if (root.good) root.kept({ text: words.text.trim(), when: root.when }) }
@@ -35,7 +36,7 @@ Column {
         radius: Theme.radiusMd
         color: Theme.alpha(Theme.surfaceSunken, 0.5)
         border { width: Theme.lineHair; color: words.activeFocus ? Theme.focus : Theme.alpha(Theme.text, 0.28) }
-        ChatWords { id: words; x: Theme.space2; y: Theme.space2; width: parent.width - 2 * x; font.pixelSize: 13; hint: "What should be done"; onSent: root.keep(); Keys.onTabPressed: kind.forceActiveFocus(Qt.TabFocusReason) }
+        ChatWords { id: words; x: Theme.space2; y: Theme.space2; width: parent.width - 2 * x; height: parent.height - 2 * y; font.pixelSize: 13; hint: "What should be done"; onSent: root.keep(); Keys.onTabPressed: kind.forceActiveFocus(Qt.TabFocusReason) }
     }
     Row {
         spacing: Theme.space2

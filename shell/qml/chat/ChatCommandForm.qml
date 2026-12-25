@@ -7,10 +7,13 @@ Column {
 
     /// { name, about, text } of the one that is changed, or {}
     required property var command
+    /// The words that are taken by the other commands
+    property var taken: []
     signal kept(var command)
     signal shut()
     readonly property string word: name.text.trim().replace(/^\//, "").toLowerCase()
-    readonly property bool good: /^[a-z0-9][a-z0-9-]*$/.test(root.word) && words.text.trim() !== ""
+    readonly property bool double: root.taken.indexOf(root.word) >= 0
+    readonly property bool good: /^[a-z0-9][a-z0-9-]*$/.test(root.word) && !root.double && words.text.trim() !== ""
     topPadding: Theme.space3
     bottomPadding: Theme.space3
     spacing: Theme.space3
@@ -21,7 +24,7 @@ Column {
     Row {
         width: parent.width
         spacing: Theme.space2
-        TextField { id: name; width: 130; placeholderText: "/word"; field.Accessible.name: "The word after the slash"; field.font.family: Theme.mono; onAccepted: root.keep() }
+        TextField { id: name; width: 130; placeholderText: "/word"; field.Accessible.name: "The word after the slash"; field.font.family: Theme.mono; error: root.double ? "Is there already" : ""; onAccepted: root.keep() }
         TextField { id: about; width: parent.width - name.width - parent.spacing; placeholderText: "What it is for"; field.Accessible.name: "What it is for"; onAccepted: root.keep() }
     }
     Rectangle {
@@ -30,7 +33,7 @@ Column {
         radius: Theme.radiusMd
         color: Theme.alpha(Theme.surfaceSunken, 0.5)
         border { width: Theme.lineHair; color: words.activeFocus ? Theme.focus : Theme.alpha(Theme.text, 0.28) }
-        ChatWords { id: words; x: Theme.space2; y: Theme.space2; width: parent.width - 2 * x; font.pixelSize: 13; hint: "What is sent. {} stands for what you type after the word."; onSent: root.keep() }
+        ChatWords { id: words; x: Theme.space2; y: Theme.space2; width: parent.width - 2 * x; height: parent.height - 2 * y; font.pixelSize: 13; hint: "What is sent. {} stands for what you type after the word."; onSent: root.keep() }
     }
     Row {
         spacing: Theme.space1

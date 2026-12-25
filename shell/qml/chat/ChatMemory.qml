@@ -30,8 +30,10 @@ Item {
         if (words === "") return
         line.ask("memory_add", { id: root.who, text: words }, () => { fresh.text = ""; root.load() }, why => fresh.error = why)
     }
+    /// The entry is read again, and the keys go back to the field above the list
+    function rest() { fresh.field.forceActiveFocus(); root.changing = 0 }
     function change(entry, words) {
-        root.changing = 0
+        root.rest()
         if (words === "" || words === entry.text) return
         root.entries = root.entries.map(e => e.id === entry.id ? Object.assign({}, e, { text: words }) : e)
         line.ask("memory_change", { memory: entry.id, text: words }, null, why => { root.app.store.complain(why); root.load() })
@@ -42,6 +44,7 @@ Item {
         root.link.ask("memory_drop", { memory: id }, () => { if (root) root.load() }, why => { store.complain(why); if (root) root.leaving = 0 })
     }
     function forget(entry) {
+        root.rest()
         root.leaving = entry.id
         undo.offer("Forgot " + undo.title(entry.text), () => root.leaving = 0, () => root.drop(entry.id))
     }
@@ -70,7 +73,7 @@ Item {
                 font.pixelSize: 13
                 text: entry.modelData.text
                 onSent: root.change(entry.modelData, text.trim())
-                Keys.onEscapePressed: { text = entry.modelData.text; root.changing = 0 }
+                Keys.onEscapePressed: { text = entry.modelData.text; root.rest() }
             }
             Item {
                 id: side
