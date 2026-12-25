@@ -3,10 +3,11 @@
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
-use link::{Message, Notice, NoticeKind, Session, UpdateControl};
+use link::{Fingerprint, Message, Notice, NoticeKind, Session, UpdateControl};
 use serde_json::Value;
+use tokio::sync::mpsc;
 
 use super::Daemon;
 use crate::{paths, system, update};
@@ -17,6 +18,29 @@ const LOOK_IDLE: Duration = Duration::from_secs(5);
 /// A notice is a line or two on a phone, not a log.
 const MAX_TITLE: usize = 120;
 const MAX_BODY: usize = 600;
+/// How long a caller waits to hear that a phone has the notice; the program on the command line
+/// waits 5 seconds for its answer.
+const PATIENCE: Duration = Duration::from_secs(4);
+
+/// A notice on its way; it goes there whether or not somebody waits for it.
+pub(super) struct Told(Option<mpsc::Receiver<()>>);
+
+impl Told {
+    /// Whether a phone has it by now. If not, it may still get it later.
+    async fn heard(self) -> bool {
+        let Some(mut told) = self.0 else {
+            return false;
+        };
+        let heard = tokio::time::timeout(PATIENCE, told.recv()).await;
+        heard.is_ok_and(|told| told.is_some())
+    }
+}
+
+/// Seconds since 1970.
+pub(super) fn now() -> u64 {
+    let since = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH);
+    since.map_or(0, |since| since.as_secs())
+}
 
 /// `text` cut to `max` characters, with a mark where it was cut.
 fn cut(text: &str, max: usize) -> String {
@@ -30,7 +54,7 @@ fn cut(text: &str, max: usize) -> String {
 }
 
 /// 75 as "1 min 15 s", 3700 as "1 h 1 min".
-fn took(seconds: u64) -> String {
+pub(super) fn took(seconds: u64) -> String {
     match seconds {
         0..60 => format!("{seconds} s"),
         60..3600 => format!("{} min {} s", seconds / 60, seconds % 60),
@@ -52,23 +76,15 @@ impl Daemon {
             .unwrap_or_default()
     }
 
-    /// Sends a notice to every phone that shows its kind; whether there was one. Warnings came
-    /// with the monitor: a phone that shows notices but knows no monitor could not read one. A
-    /// kind the owner switched off in Settings › Phone goes to none.
-    pub(super) async fn tell(
-        &self,
-        kind: NoticeKind,
-        title: &str,
-        body: &str,
-        source: &str,
-    ) -> bool {
-        if !self.choices.lock().is_ok_and(|c| c.allows(kind)) {
-            return false;
-        }
-        let sessions = self.sessions(match kind {
-            NoticeKind::Warning => "monitor",
-            _ => "notices",
-        });
+    /// Tells every paired phone something. What a phone does not get now waits until it is there
+    /// again (waiting.rs). A kind the owner switched off in Settings › Phone goes to none.
+    pub(super) fn tell(&self, kind: NoticeKind, title: &str, body: &str, source: &str) -> Told {
+        let phones: Vec<Fingerprint> = match (self.choices.lock(), self.store.lock()) {
+            (Ok(choices), Ok(store)) if choices.allows(kind) => {
+                store.devices().iter().map(|d| d.fingerprint).collect()
+            }
+            _ => Vec::new(),
+        };
         let notice = Notice {
             id: self.notices.fetch_add(1, Ordering::Relaxed),
             kind,
@@ -76,11 +92,39 @@ impl Daemon {
             body: cut(body, MAX_BODY),
             source: cut(source, MAX_TITLE),
         };
-        let message = Message::Notice(notice);
-        for session in &sessions {
-            let _ = session.send(&message).await;
+        let told = self
+            .waiting
+            .lock()
+            .map(|mut waiting| waiting.add(phones, &notice));
+        self.noted.send_replace(());
+        Told(told.ok())
+    }
+
+    /// Hands a phone the notices that wait for it, one after the other, while it is connected.
+    pub(super) async fn hand_over(self: Arc<Self>, phone: Fingerprint, session: Arc<Session>) {
+        let mut noted = self.noted.subscribe();
+        let next = || self.waiting.lock().ok()?.next(&phone);
+        loop {
+            while let Some(notice) = next() {
+                // Warnings came with the monitor: a phone that shows notices but knows no
+                // monitor could not read one
+                let shows = session.peer.supports(match notice.kind {
+                    NoticeKind::Warning => "monitor",
+                    _ => "notices",
+                });
+                let id = notice.id;
+                if shows && session.deliver(&Message::Notice(notice)).await.is_err() {
+                    return;
+                }
+                if let Ok(mut waiting) = self.waiting.lock() {
+                    waiting.done(&phone, id, shows);
+                }
+            }
+            tokio::select! {
+                _ = noted.changed() => {}
+                _ = session.closed() => return,
+            }
         }
-        !sessions.is_empty()
     }
 
     /// `<id>-link done`: a command that ran for a while has ended. The phone hears of it unless
@@ -98,6 +142,7 @@ impl Daemon {
             _ => format!("Failed with exit code {status} after {seconds}"),
         };
         self.tell(NoticeKind::Command, command, &body, &self.hello.name)
+            .heard()
             .await
     }
 
@@ -113,7 +158,9 @@ impl Daemon {
         if summary.is_empty() && body.is_empty() {
             return false;
         }
-        self.tell(NoticeKind::Desktop, summary, body, app).await
+        self.tell(NoticeKind::Desktop, summary, body, app)
+            .heard()
+            .await
     }
 
     /// `<id>-link ssh-login`, called by sshd when a session opens.
@@ -126,6 +173,7 @@ impl Daemon {
             None => format!("{user} logged in"),
         };
         self.tell(NoticeKind::Login, &title, &body, host.unwrap_or_default())
+            .heard()
             .await
     }
 
@@ -155,8 +203,7 @@ impl Daemon {
                         (Some(version), 0) => format!("Version {version} runs"),
                         (Some(version), _) => format!("The switch to version {version} failed"),
                     };
-                    self.tell(NoticeKind::Update, &title, &end.message, &self.hello.name)
-                        .await;
+                    self.tell(NoticeKind::Update, &title, &end.message, &self.hello.name);
                 }
             }
             let pause = if watch.running() {
@@ -187,8 +234,7 @@ impl Daemon {
         };
         if let Err(reason) = update::start(&unit, user).await {
             let title = format!("{what} did not start");
-            self.tell(NoticeKind::Update, &title, &reason, &self.hello.name)
-                .await;
+            self.tell(NoticeKind::Update, &title, &reason, &self.hello.name);
         }
         self.arrived.notify_one();
     }

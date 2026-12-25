@@ -1,5 +1,5 @@
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::sync::{Mutex, mpsc};
@@ -10,6 +10,9 @@ use crate::{Error, FileHeader, Fingerprint, Hello, Message, Result, Sound, wire}
 
 const HANDSHAKE: Duration = Duration::from_secs(8);
 const CHUNK: usize = 256 * 1024;
+/// However fast the network is, QUIC takes a few milliseconds to call a packet lost; and when the
+/// answer took long, as with a phone that slept, it knows at once.
+const LOSS: (Duration, Duration) = (Duration::from_millis(10), Duration::from_secs(2));
 
 /// What the desktop decides about a device that knocks.
 pub enum Verdict {
@@ -153,6 +156,8 @@ fn start(
     peer: Hello,
     fingerprint: Fingerprint,
 ) -> (Session, Events) {
+    // Messages go ahead of files and of the question `deliver` asks
+    let _ = send.set_priority(1);
     // Frames are read in a task of their own: a half-read frame must never be dropped because
     // a file stream arrived at the same moment.
     let (tx, messages) = mpsc::channel(64);
@@ -186,6 +191,56 @@ impl Session {
     pub async fn send(&self, message: &Message) -> Result<()> {
         let mut control = self.control.lock().await;
         wire::write(&mut *control, message).await
+    }
+
+    /// Sends a message and returns once the other end has it. After an error the connection is
+    /// gone, and nobody can say whether the message still got there.
+    ///
+    /// A message has no answer, and QUIC tells that all of a stream arrived only at its end,
+    /// which the message stream reaches with the connection. So a stream of its own follows the
+    /// message and asks. The message left before it: when the answer is here, the message is
+    /// there too, or QUIC finds within about a round trip that it was lost, sends it again, and
+    /// so the question is asked again.
+    pub async fn deliver(&self, message: &Message) -> Result<()> {
+        let lost = || self.conn.stats().path.lost_packets;
+        let mut before = lost();
+        self.send(message).await?;
+        if !self.peer.supports("mic") {
+            // An older phone would take the question for a broken file and hang up
+            return Ok(());
+        }
+        loop {
+            let asked = Instant::now();
+            self.ask().await?;
+            let round = self.rtt().max(asked.elapsed()).mul_f32(1.25);
+            tokio::time::sleep(LOSS.0 + round.min(LOSS.1)).await;
+            if let Some(reason) = self.conn.close_reason() {
+                return Err(reason.into());
+            }
+            let now = lost();
+            if now == before {
+                return Ok(());
+            }
+            before = now;
+        }
+    }
+
+    /// Whether the other end is there: a stream for sound without a sample, which a phone takes
+    /// and lets go of, as the desktop has no sound for it. Returns once all of it arrived.
+    async fn ask(&self) -> Result<()> {
+        let silence = Sound {
+            rate: 48_000,
+            channels: 1,
+        };
+        let mut out = self.open_sound(silence).await?;
+        out.stream.finish()?;
+        out.stream.stopped().await?;
+        Ok(())
+    }
+
+    /// Returns when the connection is gone, with the reason.
+    pub async fn closed(&self) -> Error {
+        self.conn.closed().await.into()
     }
 
     /// Sends a file of `size` bytes read from `reader`; `progress` hears the bytes sent so far.

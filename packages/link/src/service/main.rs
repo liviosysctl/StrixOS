@@ -30,6 +30,7 @@ mod sound;
 mod store;
 mod system;
 mod update;
+mod waiting;
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::net::UnixStream;
@@ -106,7 +107,8 @@ fn main() -> ExitCode {
 
 /// Tells the link of every user that somebody logged in over SSH. sshd runs this as root when
 /// a session opens (PAM_TYPE, PAM_USER and PAM_RHOST come from pam_exec); a link only listens
-/// to its own user, so each is called as that user. Nothing here fails or holds up the login.
+/// to its own user, so each is called as that user. Nothing here fails or holds up the login:
+/// whether the phone has heard of it is not waited for.
 fn ssh_login() {
     if std::env::var("PAM_TYPE").as_deref() != Ok("open_session") {
         return;
@@ -121,7 +123,7 @@ fn ssh_login() {
         if root && unsafe { libc::seteuid(uid) } != 0 {
             continue;
         }
-        let _ = call_at(&socket, "notice.login", params.clone());
+        let _ = ask(&socket, "notice.login", params.clone());
         if root {
             unsafe { libc::seteuid(0) };
         }
@@ -130,11 +132,11 @@ fn ssh_login() {
 
 /// One call to the running service of this user.
 fn call(method: &str, params: Value) -> Result<Value, String> {
-    call_at(&paths::socket(), method, params)
+    answer(ask(&paths::socket(), method, params)?)
 }
 
-/// One call to the service behind `path`; it gives up after a few seconds without an answer.
-fn call_at(path: &Path, method: &str, params: Value) -> Result<Value, String> {
+/// Asks the service behind `path`.
+fn ask(path: &Path, method: &str, params: Value) -> Result<UnixStream, String> {
     let mut stream = UnixStream::connect(path)
         .map_err(|_| format!("the link service is not running ({})", path.display()))?;
     let patience = Some(Duration::from_secs(5));
@@ -144,6 +146,11 @@ fn call_at(path: &Path, method: &str, params: Value) -> Result<Value, String> {
     stream
         .write_all(format!("{request}\n").as_bytes())
         .map_err(|e| e.to_string())?;
+    Ok(stream)
+}
+
+/// What it answers; it gives up after a few seconds without one.
+fn answer(stream: UnixStream) -> Result<Value, String> {
     for line in BufReader::new(stream).lines() {
         let line = line.map_err(|e| e.to_string())?;
         let Ok(answer) = serde_json::from_str::<Value>(&line) else {

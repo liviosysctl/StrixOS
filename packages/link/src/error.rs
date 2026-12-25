@@ -20,6 +20,8 @@ pub enum Error {
     Read(#[from] quinn::ReadExactError),
     #[error("stream closed: {0}")]
     Closed(#[from] quinn::ClosedStream),
+    #[error("no answer: {0}")]
+    Stopped(#[from] quinn::StoppedError),
     #[error("message: {0}")]
     Json(#[from] serde_json::Error),
     #[error("discovery: {0}")]
@@ -30,6 +32,15 @@ pub enum Error {
     Protocol(String),
     #[error("timed out")]
     Timeout,
+}
+
+impl Error {
+    /// The other end let go of the connection before it stood. A phone tries every address of
+    /// the desktop at once, keeps the first that answers and lets go of the others.
+    pub fn let_go(&self) -> bool {
+        matches!(self, Self::Connection(quinn::ConnectionError::ConnectionClosed(close))
+            if close.error_code == quinn::TransportErrorCode::APPLICATION_ERROR)
+    }
 }
 
 impl From<tokio::time::error::Elapsed> for Error {

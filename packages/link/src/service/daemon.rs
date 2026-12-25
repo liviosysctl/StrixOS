@@ -23,10 +23,13 @@ use crate::input::{Action, Input};
 use crate::macros::{self, Book};
 use crate::notices::Choices;
 use crate::store::Store;
+use crate::waiting::Waiting;
 use crate::{media, net, paths, system};
 
 /// How long a pairing code on the screen stays valid.
 const INVITE_TTL: Duration = Duration::from_secs(300);
+/// A phone that lets go of an address so soon has reached the desktop at another one.
+const RACE: Duration = Duration::from_secs(3);
 
 struct Phone {
     session: Arc<Session>,
@@ -54,7 +57,11 @@ pub struct Daemon {
     /// The lock screen is up, as the shell says.
     locked: AtomicBool,
     update: Mutex<Option<UpdateState>>,
+    /// The number of the next notice. They rise over a restart too.
     notices: AtomicU64,
+    /// The notices no phone has yet, and a signal for when one is added (tell.rs)
+    waiting: Mutex<Waiting>,
+    noted: tokio::sync::watch::Sender<()>,
     /// Rung when a phone connects or asks for the update: what follows the update looks again.
     arrived: Notify,
     /// Rung when a phone begins to watch the monitor, or the desks or macro keys.
@@ -118,7 +125,9 @@ pub async fn run() -> ExitCode {
         transfers: AtomicU64::new(1),
         locked: AtomicBool::new(false),
         update: Mutex::new(None),
-        notices: AtomicU64::new(1),
+        notices: AtomicU64::new(1000 * tell::now()),
+        waiting: Mutex::new(Waiting::default()),
+        noted: tokio::sync::watch::Sender::new(()),
         arrived: Notify::new(),
         watched_monitor: Notify::new(),
         watched_desks: Notify::new(),
@@ -180,9 +189,15 @@ impl Daemon {
     }
 
     async fn connection(self: Arc<Self>, incoming: Incoming) {
+        let (mut from, began) = (incoming.remote_address(), Instant::now());
+        from.set_ip(from.ip().to_canonical());
         let (conn, fingerprint) = match Endpoint::accept(incoming).await {
             Ok(accepted) => accepted,
-            Err(e) => return eprintln!("a connection failed: {e}"),
+            Err(e) if e.let_go() && began.elapsed() < RACE => return,
+            Err(e) => {
+                let after = tell::took(began.elapsed().as_secs());
+                return eprintln!("no connection with {from} after {after}: {e}");
+            }
         };
         let known = self
             .store
@@ -249,14 +264,20 @@ impl Daemon {
             old.session.close("replaced");
         }
         self.emit_status();
+        eprintln!("{name} connected from {from}");
         // the touchpad first: it must not wait for what greeting the phone takes
         if session.peer.supports("touch") {
             tokio::spawn(self.clone().touch_in(session.clone()));
         }
+        tokio::spawn(self.clone().hand_over(fingerprint, session.clone()));
         self.greet(&session).await;
         self.arrived.notify_one();
 
-        while let Ok(event) = events.next().await {
+        let reason = loop {
+            let event = match events.next().await {
+                Ok(event) => event,
+                Err(reason) => break reason,
+            };
             match event {
                 Event::Message(message) => self.message(&session, fingerprint, message).await,
                 Event::File(file) => {
@@ -276,7 +297,9 @@ impl Daemon {
                     tokio::spawn(async move { daemon.sound_in(session, sound).await });
                 }
             }
-        }
+        };
+        let after = tell::took(began.elapsed().as_secs());
+        eprintln!("{name} left {from} after {after}: {reason}");
         if let Ok(mut phones) = self.phones.lock()
             && phones
                 .get(&fingerprint)
@@ -664,6 +687,9 @@ impl control::Handler for Daemon {
                     .and_then(|mut p| p.remove(&fingerprint));
                 if let Some(phone) = live {
                     phone.session.close("forgotten");
+                }
+                if let Ok(mut waiting) = self.waiting.lock() {
+                    waiting.forget(&fingerprint);
                 }
                 self.emit_status();
                 Ok(json!(removed))
