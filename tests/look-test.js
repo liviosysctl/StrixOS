@@ -89,6 +89,7 @@ stands("for the keyboard too", 'Rectangle { TapHandler { onTapped: root.go() } S
 stands("the way back of a mouse", "Item { MouseArea { acceptedButtons: Qt.BackButton; onClicked: root.back() } }")
 breaks("a focus nobody sees", "T.Button { text: name }", "focus")
 breaks("a stop nobody sees", 'Item { activeFocusOnTab: true; Accessible.name: "List" }', "focus")
+is("a line beside it that answers", of(page("Item { id: sheet; activeFocusOnTab: true }\nRectangle { color: sheet.activeFocus ? Theme.focus : Theme.border }")), [])
 stands("a ring", "T.Button { text: name; FocusRing { } }")
 stands("an answer to the focus", "T.Button { text: name; background: Rectangle { border.color: parent.visualFocus ? Theme.focus : Theme.border } }")
 

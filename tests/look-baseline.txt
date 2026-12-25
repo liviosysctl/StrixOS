@@ -1,41 +1,10 @@
 # What stood when the check of the look came (tests/look.js): rule, file, what. It may only get shorter:
 # node tests/look.js --shorten takes out what is gone.
 plate  shell/qml/Assistant.qml  Approval on the Surface of Assistant.qml
-plate  shell/qml/StrixAppBlock.qml  Rectangle on the Surface of StrixAppDocs.qml
-size  shell/qml/StrixAppBlock.qml  font.pixelSize: 12
-plate  shell/qml/StrixAppCalendar.qml  Surface on the FloatingWindow of StrixApp.qml
-pointer  shell/qml/StrixAppCalendar.qml  TapHandler on Item: root.day = heading.date
-pointer  shell/qml/StrixAppCalendar.qml  TapHandler on Item: point => { root.day = column.date; const h = Math.floor(point.position.y / week.
-plate  shell/qml/StrixAppCalendar.qml  Rectangle on the Surface of StrixAppCalendar.qml
-plate  shell/qml/StrixAppCalendar.qml  Surface on the FloatingWindow of StrixApp.qml
-pointer  shell/qml/StrixAppCalendar.qml  TapHandler on Item: root.day = cell.date
-plate  shell/qml/StrixAppCalendar.qml  Surface on the FloatingWindow of StrixApp.qml
 plate  shell/qml/StrixAppChat.qml  Surface on the FloatingWindow of StrixApp.qml
 plate  shell/qml/StrixAppChat.qml  Surface on the FloatingWindow of StrixApp.qml
 plate  shell/qml/StrixAppChat.qml  Rectangle on the Surface of StrixAppChat.qml
 plate  shell/qml/StrixAppChat.qml  Approval on the Surface of StrixAppChat.qml
-plate  shell/qml/StrixAppDocs.qml  Surface on the FloatingWindow of StrixApp.qml
-plate  shell/qml/StrixAppDocs.qml  Surface on the FloatingWindow of StrixApp.qml
-focus  shell/qml/StrixAppDocs.qml  ListView
-plate  shell/qml/StrixAppHomelab.qml  Surface on the FloatingWindow of StrixApp.qml
-plate  shell/qml/StrixAppHomelab.qml  Surface on the FloatingWindow of StrixApp.qml
-plate  shell/qml/StrixAppHomelab.qml  Surface on the FloatingWindow of StrixApp.qml
-plate  shell/qml/StrixAppHomelab.qml  Surface on the FloatingWindow of StrixApp.qml
-plate  shell/qml/StrixAppItem.qml  Surface on the FloatingWindow of StrixApp.qml
-font  shell/qml/StrixAppItem.qml  font.family: root.kind === "asset" ? Theme.mono : Theme.serif
-plate  shell/qml/StrixAppItem.qml  Rectangle on the Surface of StrixAppItem.qml
-size  shell/qml/StrixAppItem.qml  font.pixelSize: 13
-dot  shell/qml/StrixAppMarkdown.js  ·
-sparkle  shell/qml/StrixAppMarkdown.js  ☑
-plate  shell/qml/StrixAppNotes.qml  Surface on the FloatingWindow of StrixApp.qml
-pointer  shell/qml/StrixAppSearch.qml  MouseArea on Item: root.hide()
-plate  shell/qml/StrixAppSearch.qml  Surface on the FloatingWindow of StrixApp.qml
-plate  shell/qml/StrixAppSide.qml  Surface on the FloatingWindow of StrixApp.qml
-plate  shell/qml/StrixAppTickets.qml  Surface on the FloatingWindow of StrixApp.qml
-plate  shell/qml/StrixAppTickets.qml  Rectangle on the Surface of StrixAppTickets.qml
-plate  shell/qml/StrixAppTickets.qml  Surface on the FloatingWindow of StrixApp.qml
-plate  shell/qml/StrixAppToday.qml  Surface on the FloatingWindow of StrixApp.qml
-plate  shell/qml/StrixAppTodos.qml  Surface on the FloatingWindow of StrixApp.qml
 gradient  shell/greeter/shell.qml  Gradient
 plate  shell/greeter/shell.qml  Surface on the FloatingWindow of shell.qml
 colour  shell/greeter/shell.qml  color: black

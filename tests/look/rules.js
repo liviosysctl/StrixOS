@@ -168,6 +168,9 @@ function* unseen(node, type) {
     // Its own stop is no answer to the focus
     const prop = node.props.get("activeFocusOnTab"), stops = prop && !/^false$/.test(prop.src)
     if (!templates.test(node.type) && !stops || /Qt.NoFocus$/.test((node.props.get("focusPolicy") || { src: "" }).src)) return
+    // Or something beside it answers: the line over a page, by its id
+    const seen = t => t.text === node.id, asked = (p, i) => (p.tokens[i + 1] || {}).text === "." && sees.test((p.tokens[i + 2] || {}).text || "")
+    if (node.id) for (const n of walk(top(node))) for (const p of n.props.values()) if (p.tokens.some((t, i) => seen(t) && asked(p, i))) return
     for (const n of walk(node)) {
         if (sees.test(n.type)) return
         for (const [key, p] of n.props) if (key !== "activeFocusOnTab" && (sees.test(key) || p.tokens.some(t => sees.test(t.text)))) return
