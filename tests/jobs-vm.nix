@@ -77,6 +77,8 @@ pkgs.testers.runNixOSTest {
         return state
 
     machine.wait_for_unit("multi-user.target")
+    # The shell watches this folder from its start, long before the first job
+    machine.succeed("test -d /run/${id}")
     machine.succeed("mkdir -p /etc/nixos")
     machine.succeed("""echo '{"packages": [{"attr": "gimp-with-plugins"}]}' > /etc/nixos/apps.json""")
 

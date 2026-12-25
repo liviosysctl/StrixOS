@@ -320,6 +320,8 @@ in
 
     systemd.tmpfiles.rules = lib.mkIf config.${branding.id}.tools.enable [
       "d /var/cache/${branding.id}/store 0755 root root -"
+      # There before the first job: the shell only notices a new file in a folder it has seen
+      "d /run/${branding.id} 0755 root root -"
     ];
     # Reachable for tests: nix build .#nixosConfigurations.<name>.config.system.build.distroTools.apps
     system.build.distroTools = {
