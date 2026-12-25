@@ -1,7 +1,7 @@
 // GLaDOS on Aperture's slide (ApSheet). With her figure (ApGlados: the model import.sh of
 // ApertureAssets made) she hangs from above in three dimensions, comes down when the sheet opens,
-// goes up while a detail lies over it, follows the pointer with body and head, looks to the field
-// while you write and to one of the staff who speaks. She hangs before the slide: before the
+// goes up while a detail lies over it, follows the pointer with body and head and looks to one of
+// the staff who speaks. A press on her opens the chat. She hangs before the slide: before the
 // notes, the building, the cards and who hangs in the other corner. Her place on the grid is hers
 // alone, but the picture of her has room far beyond it, so where she turns and leans she covers
 // what stands there, and no edge cuts her off. Without the figure she is the lens of the design
@@ -22,12 +22,6 @@ Item {
     property var watched: null
     /// One of the staff has the word: she looks up to where it hangs
     property bool listens: false
-    /// The line to ask her has the keyboard
-    property bool written: false
-    /// She has something on her card
-    property bool answers: false
-    /// Something has to be decided
-    property bool asks: false
     /// A detail lies over the slide: she is up and out of the picture
     property bool away: false
     signal tapped()
@@ -49,7 +43,7 @@ Item {
     readonly property point look: {
         if (glados.listens) return Qt.point(1, 0.04)
         if (glados.watched) return glados.toward(glados.watched)
-        if (!glados.pointerThere) return glados.written ? Qt.point(0.45, 0.25) : Qt.point(0, 0.3)
+        if (!glados.pointerThere) return Qt.point(0, 0.3)
         return glados.toward(glados.pointerAt)
     }
     /// (never lower than `deepest`: the deeper she looks the lower her head hangs, and it would
@@ -85,7 +79,7 @@ Item {
     Binding { target: three.item; property: "lookX"; value: glados.look.x; when: three.status === Loader.Ready }
     Binding { target: three.item; property: "lookY"; value: glados.look.y; when: three.status === Loader.Ready }
     Binding { target: three.item; property: "down"; value: glados.there; when: three.status === Loader.Ready }
-    Binding { target: three.item; property: "mode"; value: glados.sheet.ap.thinking ? "thinking" : glados.answers || glados.speaks ? "speaking" : glados.listens ? "listening" : "idle"; when: three.status === Loader.Ready }
+    Binding { target: three.item; property: "mode"; value: glados.sheet.ap.thinking ? "thinking" : glados.speaks ? "speaking" : glados.listens ? "listening" : "idle"; when: three.status === Loader.Ready }
     Binding { target: three.item; property: "roomLeft"; value: glados.x; when: three.status === Loader.Ready }
     Binding { target: three.item; property: "roomRight"; value: glados.sheet.cells(0, 0, 6, 1).width - glados.width; when: three.status === Loader.Ready }
     Binding { target: three.item; property: "roomBottom"; value: glados.sheet.height - glados.height; when: three.status === Loader.Ready }
@@ -117,8 +111,7 @@ Item {
         Core {
             persona: "glados"
             size: glados.size
-            mode: glados.sheet.ap.thinking ? "loading" : glados.answers || glados.speaks ? "speaking" : "idle"
-            face: glados.asks ? "sceptical" : ""
+            mode: glados.sheet.ap.thinking ? "loading" : glados.speaks ? "speaking" : "idle"
             closed: !glados.sheet.ap.open
         }
     }

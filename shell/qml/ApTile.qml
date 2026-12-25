@@ -22,8 +22,6 @@ Item {
     /// upper left corner
     required property var grid
     property bool editing: false
-    /// What something that lies over its upper part leaves it: it moves down by this and shows less
-    property real pushed: 0
     /// Its number, in reading order: for the caption and for Super Alt and a digit
     property int number: 0
 
@@ -49,9 +47,9 @@ Item {
     property real startW: 0
     property real startH: 0
     x: home.x - grid.left
-    y: home.y - grid.top + pushed
+    y: home.y - grid.top
     width: home.width
-    height: home.height - pushed
+    height: home.height
     z: held ? 10 : 0
 
     // From cell to cell: quick while it is held, a glide when the layout changes

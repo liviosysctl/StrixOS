@@ -2,10 +2,10 @@
 // down from the top over the whole screen in front, and takes it back up; Escape does too. It
 // changes no theme and no workspace: everything underneath stays.
 //
-// What it shows is one slide (ApSheet, in the look of ApStyle): GLaDOS with the line to ask her,
-// the house as a building cut open, and notes with live data on a grid: the to-dos, the day, this
-// machine, the facility, the staff, and the plates GLaDOS puts there herself (board_put). What it
-// knows and where the notes stand is ApModel's.
+// What it shows is one slide (ApSheet, in the look of ApStyle): GLaDOS, the house as a building cut
+// open, and notes with live data on a grid: the to-dos, the day, this machine, the facility, the
+// staff, and the plates GLaDOS puts there herself (board_put). What it knows and where the notes
+// stand is ApModel's. The staff speak here; Livio answers in the chat.
 //
 // The keys of Aperture (Super Alt and a key, menu.toml) work while it is down: Hyprland is in its
 // submap then (Desks).
@@ -81,24 +81,25 @@ Scope {
 
     // ================================================================== The keys of Aperture
     // One the assistant added is told of at the foot of the sheet, with the way back
-    Connections { target: model; function onKeyUndone(key) { Desks.undo(key) } }
+    Connections {
+        target: model
+        function onKeyUndone(key) { Desks.undo(key) }
+        // The chat stands on the desktop under it
+        function onAnswering() { Desks.apertureOpen = false }
+    }
     Connections {
         target: Desks
         function onAdded(key) { model.addedKey = key }
         function onPressed(key) {
             if (!root.open) return
             const arg = key.arg || ""
-            if (key.act === "ask") {
-                sheet.ask()
-                if (arg !== "") model.say(arg)
-            } else if (key.act === "open") {
+            if (key.act === "open") {
                 const order = model.shown.slice().sort((a, b) => a.y - b.y || a.x - b.x)
                 const t = order[parseInt(arg) - 1]
                 if (t) model.expanded = t.id
             } else if (key.act === "back") {
                 if (!sheet.back()) Desks.apertureOpen = false
-            } else if (key.act === "question") { if (model.pending.length > 0) model.decide(true) }
-            else if (key.act === "replay") model.load()
+            } else if (key.act === "replay") model.load()
         }
     }
 
@@ -171,11 +172,6 @@ Scope {
             turretModel: turretFigure.text() !== "" ? "file://" + turretFigure.path : ""
             clawModel: clawFigure.text() !== "" ? "file://" + clawFigure.path : ""
             onCloseRequested: Desks.apertureOpen = false
-        }
-        // The line to ask GLaDOS has the keyboard when the sheet is down: what is typed goes to her
-        Connections {
-            target: root
-            function onOpenChanged() { if (root.open) sheet.ask() }
         }
     }
     FileView { id: hostname; path: "/etc/hostname"; printErrors: false }

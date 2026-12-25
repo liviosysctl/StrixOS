@@ -1,6 +1,6 @@
 // The staff on Aperture's slide (ApContent): who wrote last and when, under the rule what they
 // wrote, beside it their face, and in the small print who spoke before. While the stage reads a
-// line aloud, its face speaks.
+// line aloud, its face speaks. A press on what was written opens the talk about it.
 import QtQuick
 
 ApStaffBase {
@@ -32,6 +32,7 @@ ApStaffBase {
         wrapMode: Text.WordWrap
         maximumLineCount: Math.max(1, Math.floor((crew.height - y - (stamp.visible ? stamp.height + ApStyle.px(6) : 0)) / ApStyle.px(25)))
         text: crew.first ? ApStyle.unwidowed(crew.first.text || "") : ""
+        ApTalk { ap: crew.ap; message: crew.first }
     }
     ApText {
         id: stamp
@@ -57,5 +58,6 @@ ApStaffBase {
         said: crew.saidNow(crew.first)
         visible: crew.first !== null || crew.signedIn
         opacity: crew.first ? 1 : 0.45
+        ApTalk { ap: crew.ap; message: crew.first }
     }
 }
