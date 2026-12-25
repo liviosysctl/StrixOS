@@ -3,8 +3,9 @@
 //! session (check.rs) and for what an update brought (news.rs).
 
 use crate::machine::setting;
-use crate::run;
 use crate::source::Source;
+use crate::{news, run};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -107,6 +108,13 @@ pub fn fetch(dir: &Path, urls: &[String], branch: &str) -> bool {
 pub fn between(dir: &Path, from: &str, to: &str) -> Vec<Commit> {
     let range = format!("{from}..{to}");
     parse(&read(git(dir, &["log", FORMAT, DATE, &range])))
+}
+
+/// The scopes of all commits up to `rev`: the parts of the distribution there were by then
+pub fn scopes(dir: &Path, rev: &str) -> HashSet<String> {
+    let subjects = read(git(dir, &["log", "--format=%s", rev]));
+    let scopes = subjects.lines().map(news::scope);
+    scopes.map(String::from).collect()
 }
 
 /// The commit `name` (a branch, a commit) stands at and the newest `count - 1` before it

@@ -4,8 +4,9 @@
 //!
 //!   /etc/nixos/flake.lock                  the commit the desktop runs
 //!   $XDG_RUNTIME_DIR/<id>/update.json      whether there is a newer one (<id>-update-check)
-//!   /run/<id>/update.events                how an update goes, one JSON object per line; going
-//!                                          back at the desktop is told there too and left out
+//!   /run/<id>/update.events                how an update goes, one JSON object per line, or the
+//!                                          switch to another installed version: the phone shows
+//!                                          the first as it goes and hears how both end
 //!   /nix/var/nix/profiles/system           the version that is switched to
 //!   <id>-generations list                  the versions still installed
 
@@ -48,8 +49,22 @@ impl Sources {
 /// What a look at the sources found.
 pub struct Change {
     pub state: UpdateState,
-    /// An update ended since the look before.
-    pub ended: Option<UpdateEnd>,
+    /// A job ended since the look before.
+    pub ended: Option<Ended>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Ended {
+    /// The version it switched to; an update has none.
+    pub version: Option<String>,
+    pub end: UpdateEnd,
+}
+
+/// What the events file tells about.
+#[derive(Default)]
+struct Job {
+    version: Option<String>,
+    run: UpdateRun,
 }
 
 pub struct Watch {
@@ -62,8 +77,7 @@ pub struct Watch {
     /// is a new update.
     read: u64,
     inode: u64,
-    /// What this file tells about is no update.
-    other: bool,
+    job: Option<Job>,
     looked: bool,
 }
 
@@ -107,25 +121,37 @@ fn generations(list: &str) -> Vec<Generation> {
     generations
 }
 
-/// Whether the line starts something that is no update: going back to an installed version.
-fn starts_another(line: &str) -> bool {
-    let event: Value = serde_json::from_str(line).unwrap_or(Value::Null);
-    event["event"] == "start" && event["kind"].as_str().is_some_and(|kind| kind != "update")
-}
+/// Said while the job stands behind another one: a step the phone has no name for.
+const WAITING: &str = "Waiting for another rebuild";
+/// The update tool ends with this when the desktop did not come up and the system went back.
+const UNDONE: u8 = 7;
+/// ... and with this when it was stopped.
+const STOPPED: u8 = 130;
 
-/// Takes one line of the events file into `run`.
-fn apply(run: &mut UpdateRun, line: &str) {
+/// Takes one line of the events file into `job`.
+fn apply(job: &mut Job, line: &str) {
     let Ok(event) = serde_json::from_str::<Value>(line) else {
         return;
     };
     let text = |name: &str| event[name].as_str().unwrap_or_default().to_owned();
     let number = |name: &str| event[name].as_u64().unwrap_or_default();
+    let run = &mut job.run;
     match event["event"].as_str() {
+        Some("start") => job.version = (event["kind"] == "back").then(|| text("subject")),
         Some("target") => {
             run.from = text("from");
             run.to = text("to");
         }
-        Some("stage") => run.stage = Some(text("stage")),
+        Some("stage") if event["stage"] == "wait" => {
+            run.stage = None;
+            run.line = WAITING.to_owned();
+        }
+        Some("stage") => {
+            run.stage = Some(text("stage"));
+            if run.line == WAITING {
+                run.line.clear();
+            }
+        }
         Some("progress") => {
             run.built = number("built");
             run.builds = number("builds");
@@ -145,13 +171,31 @@ fn apply(run: &mut UpdateRun, line: &str) {
         }
         Some("line") => run.line = text("text"),
         Some("end") => {
-            run.end = Some(UpdateEnd {
-                code: u8::try_from(number("code")).unwrap_or(1),
-                message: text("message"),
-            });
+            let code = u8::try_from(number("code")).unwrap_or(1);
+            let mut message = text("message");
+            if code == UNDONE && message.is_empty() {
+                message =
+                    "The desktop did not start with the new version. The one before it runs again."
+                        .to_owned();
+            }
+            run.end = Some(UpdateEnd { code, message });
             run.running.clear();
         }
         _ => {}
+    }
+}
+
+impl Ended {
+    /// The title of the notice about it.
+    pub fn title(&self) -> String {
+        match (&self.version, self.end.code) {
+            (None, 0) => "Update finished".to_owned(),
+            (None, UNDONE) => "Update undone".to_owned(),
+            (None, STOPPED) => "Update stopped".to_owned(),
+            (None, _) => "Update failed".to_owned(),
+            (Some(version), 0) => format!("Version {version} runs"),
+            (Some(version), _) => format!("The switch to version {version} failed"),
+        }
     }
 }
 
@@ -165,18 +209,18 @@ impl Watch {
             profile_seen: None,
             read: 0,
             inode: 0,
-            other: false,
+            job: None,
             looked: false,
         }
     }
 
-    /// An update runs right now: worth looking again soon.
+    /// A job runs right now: worth looking again soon.
     pub fn running(&self) -> bool {
-        self.state.run.as_ref().is_some_and(|run| run.end.is_none())
+        self.job.as_ref().is_some_and(|job| job.run.end.is_none())
     }
 
-    /// Looks at the sources; `None` when nothing changed since the look before. An update that
-    /// had ended before the first look is part of the state, but not news.
+    /// Looks at the sources; `None` when nothing changed since the look before. A job that had
+    /// ended before the first look is part of the state, but not news.
     pub async fn look(&mut self) -> Option<Change> {
         let before = self.state.clone();
         let (was_running, file) = (self.running(), self.inode);
@@ -185,16 +229,20 @@ impl Watch {
         self.read_events();
         self.read_generations().await;
         let first = !std::mem::replace(&mut self.looked, true);
-        if !first && self.state == before {
-            return None;
-        }
         // news when it ran at the look before, or began and ended since
         let ended = self
-            .state
-            .run
+            .job
             .as_ref()
-            .and_then(|run| run.end.clone())
-            .filter(|_| !first && (was_running || file != self.inode));
+            .filter(|_| !first && (was_running || file != self.inode))
+            .and_then(|job| {
+                Some(Ended {
+                    version: job.version.clone(),
+                    end: job.run.end.clone()?,
+                })
+            });
+        if !first && ended.is_none() && self.state == before {
+            return None;
+        }
         Some(Change {
             state: self.state.clone(),
             ended,
@@ -245,23 +293,22 @@ impl Watch {
         if inode != self.inode {
             self.inode = inode;
             self.read = 0;
-            self.other = false;
-            self.state.run = Some(UpdateRun::default());
+            self.job = None;
         }
         if file.seek(SeekFrom::Start(self.read)).is_err() {
             return;
         }
-        let mut run = self.state.run.take().unwrap_or_default();
+        let job = self.job.get_or_insert_default();
         let mut reader = BufReader::new(file);
         let mut line = String::new();
         // a line still being written has no end yet: it is read with the next look
         while matches!(reader.read_line(&mut line), Ok(n) if n > 0) && line.ends_with('\n') {
             self.read += line.len() as u64;
-            self.other |= starts_another(&line);
-            apply(&mut run, &line);
+            apply(job, &line);
             line.clear();
         }
-        self.state.run = (!self.other).then_some(run);
+        // The phone's page of the update knows no other job
+        self.state.run = job.version.is_none().then(|| job.run.clone());
     }
 
     async fn read_generations(&mut self) {
@@ -397,13 +444,14 @@ mod tests {
         .unwrap();
         let change = watch.look().await.unwrap();
         assert_eq!(change.state.run.unwrap().line, "half a line");
-        assert_eq!(change.ended.unwrap().code, 3);
+        let ended = change.ended.unwrap();
+        assert_eq!((ended.version, ended.end.code), (None, 3));
         assert!(!watch.running());
         assert!(watch.look().await.is_none());
     }
 
     #[tokio::test]
-    async fn going_back_is_told_in_the_same_file_and_is_no_update() {
+    async fn a_switch_to_another_version_is_no_update_and_its_end_is_news() {
         let dir = tempfile::tempdir().unwrap();
         let sources = sources(dir.path());
         let events = sources.events.clone();
@@ -411,13 +459,22 @@ mod tests {
         watch.look().await.unwrap();
         std::fs::write(
             &events,
-            "{\"event\": \"start\", \"kind\": \"back\"}\n{\"event\": \"stage\", \"stage\": \"switch\"}\n",
+            "{\"event\": \"start\", \"kind\": \"back\", \"subject\": \"41\"}\n{\"event\": \"stage\", \"stage\": \"switch\"}\n",
         )
         .unwrap();
         assert!(watch.look().await.is_none());
-        assert!(!watch.running());
+        assert!(watch.running());
         let mut file = std::fs::File::options().append(true).open(&events).unwrap();
-        writeln!(file, r#"{{"event": "end", "code": 0, "message": ""}}"#).unwrap();
+        writeln!(
+            file,
+            r#"{{"event": "end", "code": 3, "message": "It failed"}}"#
+        )
+        .unwrap();
+        let change = watch.look().await.unwrap();
+        assert!(change.state.run.is_none());
+        let ended = change.ended.unwrap();
+        assert_eq!(ended.version.as_deref(), Some("41"));
+        assert_eq!(ended.end.code, 3);
         assert!(watch.look().await.is_none());
 
         // The next file is an update again
@@ -430,6 +487,63 @@ mod tests {
         std::fs::rename(dir.path().join("new"), &events).unwrap();
         assert!(watch.look().await.unwrap().state.run.is_some());
         assert!(watch.running());
+    }
+
+    /// The job after these lines of its events
+    fn after(lines: &[&str]) -> Job {
+        let mut job = Job::default();
+        for line in lines {
+            apply(&mut job, line);
+        }
+        job
+    }
+
+    #[test]
+    fn waiting_for_another_rebuild_is_a_line_and_no_step() {
+        let wait = r#"{"event": "stage", "stage": "wait"}"#;
+        let themes = r#"{"event": "stage", "stage": "themes"}"#;
+        let run = after(&[wait]).run;
+        assert_eq!((run.stage, run.line.as_str()), (None, WAITING));
+        // It is over with the first real step
+        let run = after(&[wait, themes]).run;
+        assert_eq!(
+            (run.stage.as_deref(), run.line.as_str()),
+            (Some("themes"), "")
+        );
+        // What the update itself printed stays over a step
+        let line = r#"{"event": "line", "text": "unpacking"}"#;
+        assert_eq!(after(&[wait, line, themes]).run.line, "unpacking");
+    }
+
+    #[test]
+    fn an_update_that_was_undone_or_stopped_did_not_fail() {
+        let ended = |version: Option<&str>, end: &str| {
+            let job = after(&[end]);
+            let version = version.map(str::to_owned);
+            let end = job.run.end.unwrap();
+            let ended = Ended { version, end };
+            (ended.title(), ended.end.message)
+        };
+        let undone = r#"{"event": "end", "code": 7, "message": ""}"#;
+        let (title, message) = ended(None, undone);
+        assert_eq!(title, "Update undone");
+        assert!(
+            message.ends_with("The one before it runs again."),
+            "{message}"
+        );
+        let stopped = r#"{"event": "end", "code": 130, "message": "It was stopped."}"#;
+        let told = ended(None, stopped);
+        assert_eq!(told, ("Update stopped".into(), "It was stopped.".into()));
+        let failed = r#"{"event": "end", "code": 3, "message": "The build failed"}"#;
+        assert_eq!(ended(None, failed).0, "Update failed");
+        assert_eq!(
+            ended(None, r#"{"event": "end", "code": 0}"#).0,
+            "Update finished"
+        );
+        assert_eq!(
+            ended(Some("41"), failed).0,
+            "The switch to version 41 failed"
+        );
     }
 
     #[tokio::test]

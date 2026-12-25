@@ -1,5 +1,6 @@
-// What a version brings, in the groups of the changelog: { added, changed, fixed, inside }, the
-// sentences of packages/tools (news.rs). Each group shows its first lines and the rest on demand.
+// What a version brings, by the parts of the desktop: { parts, inside }, the sentences of
+// packages/tools (news.rs). Each part shows its first lines, the new things before the fixed ones,
+// and the rest on demand.
 import QtQuick
 import Strix
 import "StrixAppUpdateWords.js" as Words
@@ -8,12 +9,8 @@ Column {
     id: root
 
     property var changes: null
-    property int most: 6
-    readonly property var groups: !changes ? [] : [
-        { title: "New", lines: changes.added || [] },
-        { title: "Changed", lines: changes.changed || [] },
-        { title: "Fixed", lines: changes.fixed || [] }
-    ].filter(g => g.lines.length > 0)
+    property int most: 4
+    readonly property var groups: Words.parts(changes)
     readonly property int inside: changes ? changes.inside || 0 : 0
 
     width: parent ? parent.width : 0

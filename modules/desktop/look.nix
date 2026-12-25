@@ -100,8 +100,8 @@ in
       ]
       ++ lib.optionals (!cfg.live) [ bibata-cursors ];
 
-    # Qt apps take the look from qt6ct and qt5ct: the palette of the session's theme (below) and
-    # the symbols of GTK
+    # Qt apps, the shell among them, take the look from qt6ct and qt5ct: the palette of the
+    # session's theme (below), the symbols of GTK, and the desktop's own dialog to choose a file
     qt = lib.mkIf (!cfg.live) {
       enable = true;
       platformTheme = "qt5ct";
@@ -123,6 +123,7 @@ in
           "f %h/.config/qt${version}ct/qt${version}ct.conf 0644 - - - "
           + "[Appearance]\\ncolor_scheme_path=%t/${id}/theme/qt${version}.conf\\n"
           + "custom_palette=true\\nicon_theme=Papirus-Dark\\nstyle=Fusion\\n"
+          + "standard_dialogs=xdgdesktopportal\\n"
           + "[Fonts]\\ngeneral=\"Hanken Grotesk,${font}\"\\nfixed=\"IBM Plex Mono,${font}\"\\n"
         )
         {

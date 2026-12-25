@@ -5,7 +5,8 @@
 #
 # A group:  id, title, symbol (a Lucide name), words, parent (another group or action)
 # An action: id, title, group, symbol, words, keys, run (a command line), terminal (run it in
-# the terminal, kept open). An action with entries inside and no run opens inside Search.
+# the terminal, kept open), ends (it ends the session or the machine: found only by the beginning
+# of a word of its title or its words). An action with entries inside and no run opens inside Search.
 #
 # `qs -c {id} ipc call <target> <function>` reaches the shell (Quickshell IpcHandler, the config in
 # /etc/xdg/quickshell/{id}); those targets come
@@ -405,8 +406,9 @@ id = "log-out"
 title = "Log out"
 group = "system"
 symbol = "log-out"
-words = ["sign", "out", "session", "exit"]
-run = ["hyprctl", "dispatch", "hl.dsp.exit()"]
+words = ["logout", "sign", "out", "session", "exit"]
+ends = true
+run = ["qs", "-c", "{id}", "ipc", "call", "bar", "ask", "log-out"]
 
 [[action]]
 id = "suspend"
@@ -430,15 +432,17 @@ title = "Restart"
 group = "system"
 symbol = "rotate-cw"
 words = ["reboot"]
-run = ["systemctl", "reboot"]
+ends = true
+run = ["qs", "-c", "{id}", "ipc", "call", "bar", "ask", "restart"]
 
 [[action]]
 id = "shut-down"
 title = "Shut down"
 group = "system"
 symbol = "power"
-words = ["power", "off", "poweroff", "halt"]
-run = ["systemctl", "poweroff"]
+words = ["shutdown", "power", "off", "poweroff", "halt"]
+ends = true
+run = ["qs", "-c", "{id}", "ipc", "call", "bar", "ask", "shut-down"]
 
 [[action]]
 id = "notifications"

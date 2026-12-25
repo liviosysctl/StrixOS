@@ -227,7 +227,16 @@ fn the_commands_of_the_distro_are_not_in_the_search() {
     assert!(i.query(&q, &Usage::default(), 0).is_empty());
 }
 
-/// Letters that stand somewhere in a title count only while no title has a word that begins so
+fn titles(index: &Index, text: &str) -> Vec<String> {
+    let q = Query {
+        text: text.into(),
+        ..Query::default()
+    };
+    let hits = index.query(&q, &Usage::default(), 0);
+    hits.iter().map(|h| h.entry.title.clone()).collect()
+}
+
+/// The first letters of words count only while no title has a word that begins so
 #[test]
 fn scattered_letters_give_way_to_words() {
     let i = index();
@@ -253,6 +262,93 @@ fn scattered_letters_give_way_to_words() {
     assert!(titles("rs").contains(&"region screenshot".to_string()));
     // A part of a word, long enough to be meant
     assert!(titles("shot").contains(&"region screenshot".to_string()));
+}
+
+/// What a person types, with letters left out or swapped, and what it was meant to find
+#[test]
+fn typed_words_find_what_was_meant() {
+    let i = index();
+    for (text, title) in [
+        ("night light", "Night light"),
+        ("nightlight", "Night light"),
+        ("nigt light", "Night light"),
+        ("night ligth", "Night light"),
+        ("wallpapr", "Next wallpaper"),
+        ("wallpaepr", "Next wallpaper"),
+        ("screnshot", "Region screenshot"),
+        ("screenshto", "Region screenshot"),
+        ("setings", "Settings"),
+        ("settigns", "Settings"),
+        ("wifi", "Network"),
+        ("wi-fi", "Network"),
+        ("volume", "Sound"),
+        ("shutdown", "Shut down"),
+        ("logout", "Log out"),
+        ("sign out", "Log out"),
+        ("reboot", "Restart"),
+    ] {
+        let found = titles(&i, text);
+        assert!(found.iter().any(|t| t == title), "{text}: {found:?}");
+    }
+}
+
+/// Letters in the right order somewhere in an entry are no hit: Search offers the web instead
+#[test]
+fn scattered_letters_find_nothing() {
+    let i = index();
+    for text in [
+        "hello",
+        "reset",
+        "asdf",
+        "less motion",
+        "whatsapp",
+        "discord",
+        "!",
+        "- -",
+        "----",
+    ] {
+        let found = titles(&i, text);
+        assert!(found.is_empty(), "{text}: {found:?}");
+    }
+}
+
+/// What ends the session or the machine answers only to the beginning of its own words, not to a
+/// guess, a part of a word or the name of its place
+#[test]
+fn what_ends_the_session_is_only_found_by_its_words() {
+    let i = index();
+    let ends = ["Log out", "Restart", "Shut down"];
+    for text in [
+        "less motion",
+        "stem",
+        "own",
+        "tart",
+        "restrat",
+        "shutdonw",
+        "lgout",
+        "system",
+        "logs",
+    ] {
+        let found = titles(&i, text);
+        assert!(
+            !found.iter().any(|t| ends.contains(&t.as_str())),
+            "{text}: {found:?}"
+        );
+    }
+    for (text, title) in [
+        ("log", "Log out"),
+        ("rest", "Restart"),
+        ("power off", "Shut down"),
+    ] {
+        assert_eq!(titles(&i, text)[0], title);
+    }
+    let marked: Vec<&str> = i
+        .entries
+        .iter()
+        .filter(|e| e.ends)
+        .map(|e| e.title.as_str())
+        .collect();
+    assert_eq!(marked, ends);
 }
 
 #[test]
@@ -345,6 +441,7 @@ fn the_real_files_pass_the_check() {
 }
 
 /// An update and the apps have a page in the Strix app; Enter goes there, whatever Settings has
+/// and whatever an app offers inside itself (games.desktop has a "Store" and "Settings")
 #[test]
 fn the_update_and_the_store_come_first() {
     let mut c = config();
@@ -364,6 +461,20 @@ fn the_update_and_the_store_come_first() {
             "{text}"
         );
     }
+    let own = first(&i, "settings", None);
+    assert_eq!((own.title.as_str(), own.kind), ("Settings", Kind::Menu));
+    // What the app offers is still found, by its own name and with that of the app
+    let all = |text: &str| {
+        let q = Query {
+            text: text.into(),
+            ..Query::default()
+        };
+        let hits = i.query(&q, &Usage::default(), 0);
+        hits.iter().map(|h| h.entry.id.clone()).collect::<Vec<_>>()
+    };
+    let offered = String::from("app:games.desktop:Store");
+    assert!(all("store").contains(&offered));
+    assert_eq!(all("games store")[0], offered);
 }
 
 #[test]
@@ -442,7 +553,18 @@ fn calls_over_the_socket() {
     let r = ask(
         json!({"id": 2, "method": "activate", "params": {"id": "action:shut-down", "dry_run": true}}),
     );
-    assert_eq!(r["result"]["ran"], json!(["systemctl", "poweroff"]));
+    // It leads to the question of the session panel, not to the end itself
+    let asks = [
+        "qs",
+        "-c",
+        "strix",
+        "ipc",
+        "call",
+        "bar",
+        "ask",
+        "shut-down",
+    ];
+    assert_eq!(r["result"]["ran"], json!(asks));
     let r = ask(json!({"id": 3, "method": "activate", "params": {"id": "menu:style"}}));
     assert_eq!(r["result"]["enter"], true);
     // an app with actions starts; with `inside` (Tab) its actions open

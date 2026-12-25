@@ -6,7 +6,8 @@
 # The phone also hears of the desktop: a command in a terminal that ran for a minute or longer
 # and ended while nobody looked (zsh tells the link), a notification that came while the screen
 # was locked (the shell tells it), a login over SSH (sshd tells it), and the update of the
-# distribution, which the phone follows and, with `update`, starts.
+# distribution and the way to another installed version, which the phone follows and, with
+# `update`, starts.
 #
 # While one of its views is open, the phone watches how busy the desktop is, its desks with their
 # windows, and the macro keys for the window in front (/etc/xdg/<id>/macros.toml, or the owner's
@@ -25,19 +26,7 @@ let
   desktop = config.${id}.desktop;
   link = pkgs.callPackage ../../packages/link { };
   tools = config.system.build.distroTools;
-
-  # What the phone may start without the password at the desktop; it asks for the fingerprint
-  # of its owner first. As <id>-update.service and <id>-generations do it, only under names of
-  # their own, so the rule of polkit below lets in nothing else.
-  phoneUnit = description: command: {
-    inherit description;
-    restartIfChanged = false;
-    environment = config.nix.envVars // config.networking.proxy.envVars // { HOME = "/root"; };
-    serviceConfig = {
-      Type = "oneshot";
-      ExecStart = command;
-    };
-  };
+  job = import ../../lib/job.nix { inherit config lib; };
 in
 {
   options.${id}.link = {
@@ -95,11 +84,16 @@ in
       };
     };
 
+    # What the phone may start without the password at the desktop; it asks for the fingerprint
+    # of its owner first. The same jobs as <id>-update and <id>-generation@, only under names of
+    # their own, so the rule of polkit below lets in nothing else.
     systemd.services = lib.mkIf cfg.update {
       "${id}-link-update" =
-        phoneUnit "Update ${branding.name}, started from the phone" "${lib.getExe tools.update} --service";
+        job "Update ${branding.name}, started from the phone" tools.update
+          "--service";
       "${id}-link-generation@" =
-        phoneUnit "Switch to another version of ${branding.name}, started from the phone" "${lib.getExe tools.generations} switch %i";
+        job "Go to version %i of ${branding.name}, started from the phone" tools.generations
+          "switch --service %i";
     };
 
     security.polkit.extraConfig = lib.mkIf cfg.update ''

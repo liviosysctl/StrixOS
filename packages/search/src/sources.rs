@@ -175,6 +175,9 @@ struct MenuAction {
     run: Option<Vec<String>>,
     #[serde(default)]
     terminal: bool,
+    /// It ends the session or the machine: found only by the beginning of one of its words
+    #[serde(default)]
+    ends: bool,
     /// The keys only work inside one view, e.g. "picker"; no global binding
     #[allow(dead_code)]
     scope: Option<String>,
@@ -222,6 +225,7 @@ pub fn menu(path: &Path, distro: &str) -> Result<Vec<Entry>, String> {
         e.icon = a.symbol.clone();
         e.words = a.words.join(" ");
         e.keys = a.keys.clone();
+        e.ends = a.ends;
         e.parent = Some(resolve(&a.group, &format!("action {}", a.id))?);
         e.run = match &a.run {
             Some(argv) if a.terminal => Run::Terminal(fill(argv)),

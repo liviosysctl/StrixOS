@@ -64,7 +64,7 @@ Singleton {
     StrixAppUpdateJob {
         id: work
         name: "update"
-        units: ["strix-update.service", "strix-update@*.service"]
+        units: ["strix-update.service", "strix-update@*.service", "strix-link-update.service"]
         onOpened: root.wanted()
         onOver: state => {
             const words = Words.farewell(state, "")

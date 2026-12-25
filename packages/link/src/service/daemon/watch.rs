@@ -194,8 +194,7 @@ impl Daemon {
                 continue;
             }
             for (title, body) in tokio::task::block_in_place(|| watchdog.look()) {
-                self.tell(NoticeKind::Warning, &title, &body, &self.hello.name)
-                    .await;
+                self.tell(NoticeKind::Warning, &title, &body, &self.hello.name);
             }
         }
     }

@@ -71,6 +71,9 @@ pub struct Entry {
     pub ancestors: Vec<String>,
     #[serde(skip)]
     pub run: Run,
+    /// It ends the session or the machine.
+    #[serde(skip)]
+    pub ends: bool,
 }
 
 impl Entry {
@@ -89,6 +92,7 @@ impl Entry {
             parent: None,
             ancestors: Vec::new(),
             run: Run::None,
+            ends: false,
         }
     }
 }

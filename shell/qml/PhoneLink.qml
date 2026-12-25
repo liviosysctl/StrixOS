@@ -47,9 +47,9 @@ Singleton {
     function inboxRemove(id) { backend.call("inbox.remove", { id: id }) }
     function inboxClear() { backend.call("inbox.clear", {}) }
     function inboxSeen() { if (root.inbox.unread > 0) backend.call("inbox.seen", {}) }
-    /// A notification that came; only worth a call while a phone is there to hear of it
+    /// A notification that came; the service keeps it for a paired phone that is not there now
     function notified(app, summary, body) {
-        if (root.locked && root.phone) backend.call("notice.desktop", { app: app, summary: summary, body: body })
+        if (root.locked && root.devices.length > 0) backend.call("notice.desktop", { app: app, summary: summary, body: body })
     }
 
     function tellPresence() { if (backend.connected) backend.call("presence", { locked: root.locked }) }

@@ -1,7 +1,7 @@
 // The power symbol's quick panel: lock, sleep, log out, restart and shut down, the same actions
 // as the System group of Search (shell/menu.toml). What ends the session or the machine asks once
 // more in its own row, for a few seconds: the second click or Enter does it, Escape goes back.
-// Found in Search they ask here as well (Popups.ask).
+// Found in Search or started by a key they ask here as well (Popups.ask, bar ask in the menu).
 import QtQuick
 import Quickshell
 import Strix

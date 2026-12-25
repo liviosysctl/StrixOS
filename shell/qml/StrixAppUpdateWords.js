@@ -20,6 +20,14 @@ function few(names, most) {
     return each.length <= most + 1 ? each.join(", ") : each.slice(0, most).join(", ") + " and " + (each.length - most) + " more"
 }
 
+/// What a version brings, by the parts of the desktop: [{ title, lines }]. What a version before
+/// this one wrote knows no parts, and has the groups of the changelog instead.
+function parts(news) {
+    if (!news) return []
+    if (Array.isArray(news.parts)) return news.parts.map(p => ({ title: p.part, lines: p.lines }))
+    return [["New", news.added], ["Changed", news.changed], ["Fixed", news.fixed]].filter(g => (g[1] || []).length > 0).map(g => ({ title: g[0], lines: g[1] }))
+}
+
 /// Seconds as one says them: "40 seconds", "12 minutes", "1 hour 5 minutes"
 function span(seconds) {
     const s = Math.max(0, Math.round(seconds))
@@ -83,4 +91,4 @@ function farewell(job, name) {
     return job.from !== "" && job.from === job.to ? { title: "Strix is up to date", text: restart } : { title: "Strix is updated", text: restart || "See what is new." }
 }
 
-if (typeof module !== "undefined") module.exports = { size, many, few, span, step, share, figures, stoppable, brief, farewell }
+if (typeof module !== "undefined") module.exports = { size, many, few, parts, span, step, share, figures, stoppable, brief, farewell }
