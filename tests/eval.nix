@@ -264,6 +264,12 @@ in
     touch $out
   '';
 
+  # The chat: its lists and times, the passages one marks in an answer, what the field offers
+  chat = pkgs.runCommand "check-chat" { nativeBuildInputs = [ pkgs.nodejs ]; } ''
+    node ${./chat.js} ${../shell/qml/chat} ${../shell/qml/StrixAppMarkdown.js}
+    touch $out
+  '';
+
   aperture-grid = pkgs.runCommand "check-aperture-grid" { nativeBuildInputs = [ pkgs.nodejs ]; } ''
     node ${./aperture-grid.js} ${../shell/qml/ApGrid.js}
     touch $out
