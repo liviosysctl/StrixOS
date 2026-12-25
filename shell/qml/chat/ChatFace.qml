@@ -20,7 +20,7 @@ T.AbstractButton {
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
     Accessible.role: Accessible.Button
-    Accessible.name: Staff.name(root.one.id) + (root.waiting > 0 ? ", waits for you" : root.working ? ", working" : root.paused ? ", paused" : "")
+    Accessible.name: root.one.name + (root.waiting > 0 ? ", waits for you" : root.working ? ", working" : root.paused ? ", paused" : "")
     HoverHandler { cursorShape: Qt.PointingHandCursor }
 
     contentItem: Item {
@@ -60,7 +60,7 @@ T.AbstractButton {
             textStyle: "micro"
             font.weight: root.chosen ? Font.DemiBold : Font.Medium
             color: root.chosen || root.hovered ? Theme.text : Theme.textMuted
-            text: Staff.name(root.one.id).split(" ")[0]
+            text: root.one.name.split(" ")[0]
         }
     }
     background: Item { FocusRing { target: root; anchors.margins: -1 } }

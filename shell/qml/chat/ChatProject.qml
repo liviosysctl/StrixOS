@@ -21,6 +21,7 @@ FocusScope {
 
     function toField() { field.take() }
     function type(letters) { field.type(letters) }
+    function paste() { field.paste() }
     onKeyChanged: root.load()
     Component.onCompleted: root.load()
     ChatCall { id: line; store: root.store }

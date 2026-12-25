@@ -167,10 +167,13 @@ QtObject {
             const at = r ? root.find(r.id) : -1
             if (at >= 0 && root.turns.get(at).message !== m) root.drop(m)
             else if (r) m.take(r)
+            root.declined()
         }, lost)
         if (root.talk === "") root.store.begin(root, go, lost)
         else go()
     }
+    /// Who writes on instead of answering a question has said no to it
+    function declined() { for (let i = 0; i < root.turns.count; i++) { const m = root.turns.get(i).message; if (m.asks && m.decided === "") m.decided = "no" } }
     /// Takes away what did not arrive
     function drop(m) { for (let i = 0; i < root.turns.count; i++) if (root.turns.get(i).message === m) { root.remove(i); return } }
 

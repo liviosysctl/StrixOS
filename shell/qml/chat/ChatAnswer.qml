@@ -15,6 +15,8 @@ Item {
     property var marks: []
     readonly property bool several: root.pane.session.several
     readonly property bool writing: root.message.state === "writing"
+    /// It has reached what it may cost today; the message is written further once it goes on
+    readonly property bool paused: root.writing && root.pane.app.store.one(root.message.who).state === "paused"
     readonly property bool broken: root.message.state === "failed" || root.message.state === "stopped"
     readonly property Item text: words
     signal placed()
@@ -31,14 +33,14 @@ Item {
         spacing: Theme.space3
         onPositioningComplete: root.placed()
 
-        Label { visible: root.several; height: 22; textStyle: "label"; text: Staff.name(root.message.who) }
+        Label { visible: root.several; height: 22; textStyle: "label"; text: root.pane.app.store.name(root.message.who) }
         ChatSteps {
-            visible: root.message.steps.length > 0 || root.writing && root.message.text === ""
+            visible: root.message.steps.length > 0 || root.writing && !root.paused && root.message.text === ""
             width: parent.width
             steps: root.message.steps
             took: root.message.took
             open: root.message.unfolded
-            running: root.writing
+            running: root.writing && !root.paused
             onToggled: { root.pane.stay(); root.message.unfolded = !root.message.unfolded }
         }
         ChatText {

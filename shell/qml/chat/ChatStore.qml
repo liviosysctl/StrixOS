@@ -115,7 +115,8 @@ Item {
     /// A talk is gone for good
     signal lost(string id)
 
-    function one(id) { return root.staff.find(s => s.id === id) || { id: id, name: Staff.name(id), job: "", state: "idle", waiting: 0, cost: 0 } }
+    function one(id) { return root.staff.find(s => s.id === id) || { id: id, name: id, job: "", state: "idle", waiting: 0, cost: 0 } }
+    function name(id) { return root.one(id).name }
 
     // ------------------------------------------------------------------ the talks that are open
     /// A talk is opened for the first time since the shell runs

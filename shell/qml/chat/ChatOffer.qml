@@ -19,7 +19,7 @@ Surface {
     readonly property var hit: Complete.typing(root.words.text, root.words.cursorPosition)
     readonly property var things: {
         if (!root.hit) return []
-        if (root.hit.kind === "name") return Complete.fitting(root.hit.word, root.store.staff.filter(s => root.who.length < 2 || root.who.indexOf(s.id) >= 0).map(s => ({ word: Complete.handle(Staff.name(s.id)), text: s.job, id: s.id }))).slice(0, 8)
+        if (root.hit.kind === "name") return Complete.fitting(root.hit.word, root.store.staff.filter(s => root.who.length < 2 || root.who.indexOf(s.id) >= 0).map(s => ({ word: Complete.handle(s.name), text: s.job, id: s.id }))).slice(0, 8)
         return Complete.fitting(root.hit.word, root.store.commands.map(c => ({ word: c.name, text: c.about, id: "" }))).slice(0, 8)
     }
     readonly property bool shown: root.words.activeFocus && !root.dismissed && root.hit !== null && (root.things.length > 0 || root.hit.kind === "command")

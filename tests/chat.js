@@ -24,6 +24,9 @@ is("pinned first, then the last written", ids(lists.ordered([{ id: "a", updated_
 is("a question on the side stands under its talk", ids(lists.nested([{ id: "a", updated_at: "1" }, { id: "s", updated_at: "3", parent: { talk: "a" } }, { id: "b", updated_at: "2" }])), ["b", "a", "s"])
 is("without its talk it stands by itself", ids(lists.nested([{ id: "s", updated_at: "3", parent: { talk: "gone" } }])), ["s"])
 
+const steps = lists.logged([], [{ n: 1, ok: true }, { n: 2, ok: null }])
+is("a step that still runs is asked for again", [lists.finished([]), lists.finished(steps), lists.finished(lists.logged(steps, [{ n: 2, ok: false }, { n: 3, ok: true }]))], [0, 1, 3])
+is("the steps stand with the newest first, each once", lists.logged(steps, [{ n: 2, ok: false }, { n: 3, ok: true }]).map(s => [s.n, s.ok]), [[3, true], [2, false], [1, true]])
 is("a mark takes whole names", [reading.words("On DEG-HV-02 nothing", 7, 14), reading.words("See backup-plan.md.", 4, 6), reading.words("So - no", 0, 1), reading.words("Yes. No", 0, 2)], [[3, 20], [4, 18], [0, 2], [0, 3]])
 is("a mark takes whole words", [reading.words("Nothing exists twice.", 9, 17), reading.words("Größe ändern", 1, 3), reading.words("a, b", 1, 2)], [[8, 20], [0, 5], [1, 2]])
 

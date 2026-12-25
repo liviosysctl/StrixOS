@@ -24,6 +24,7 @@ FocusScope {
 
     function toField() { field.take() }
     function type(letters) { field.type(letters) }
+    function paste() { field.paste() }
     Keys.onPressed: event => { if (event.matches(StandardKey.Copy)) { root.copy(); event.accepted = true } }
     function make(message, kind) { root.making = { number: message.number, kind: kind }; Qt.callLater(() => Qt.callLater(roll.show, root.session.find(message.number))) }
     function takeBack(message) { const text = message.text; root.session.drop(message); if (root.session.typed === "") root.session.typed = text; root.toField() }
@@ -140,7 +141,7 @@ FocusScope {
 
     /// It could not be read, and nothing is known of it: then there is nobody to write to
     readonly property bool gone: root.session.trouble !== "" && root.session.who.length === 0
-    readonly property string names: root.session.who.map(w => Staff.name(w)).join(", ")
+    readonly property string names: root.session.who.map(w => root.app.store.name(w)).join(", ")
     ChatField {
         id: field
         visible: !root.gone
@@ -152,7 +153,7 @@ FocusScope {
         app: root.app
         session: root.session
         hint: root.session.several ? (root.session.who.length === 2 ? "Write to both" : "Write to all") + ", or to one with @"
-            : root.session.busy ? "Write in between, it is read after this step" : root.session.origin ? "Ask on the side" : "Write to " + root.names
+            : root.session.busy ? (root.app.store.one(root.session.who[0] || "").state === "paused" ? "It is read once " + root.names + " goes on" : "Write in between, it is read after this step") : root.session.origin ? "Ask on the side" : "Write to " + root.names
         listed: !root.wide
         writing: root.writing
         onRemarked: root.writing = -1

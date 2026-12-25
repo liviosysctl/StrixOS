@@ -16,7 +16,7 @@ FocusScope {
 
     function toField() { field.take() }
     function type(letters) { field.type(letters) }
-    Component.onCompleted: Qt.callLater(root.toField)
+    function paste() { field.paste() }
 
     ChatAct { visible: root.app.narrow; x: Theme.space4; y: Theme.space3; iconName: "message-square"; says: "Chats"; keys: "Ctrl F"; onClicked: root.app.aired = true }
     Column {
@@ -33,7 +33,7 @@ FocusScope {
                 anchors.verticalCenter: parent.verticalCenter
                 width: all.width - face.width - Theme.space5
                 spacing: Theme.space1
-                Label { textStyle: "title-lg"; font.pixelSize: 38; lineHeight: 42; text: Staff.name(root.first.id) }
+                Label { textStyle: "title-lg"; font.pixelSize: 38; lineHeight: 42; text: root.app.store.name(root.first.id) }
                 Label { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 14; lineHeight: 20; color: Theme.textMuted; text: root.first.job || "" }
             }
         }
@@ -46,7 +46,7 @@ FocusScope {
                 spacing: Theme.space2
                 Repeater { model: root.who; StaffMark { required property string modelData; who: modelData; size: 64 } }
             }
-            Label { width: parent.width; wrapMode: Text.WordWrap; textStyle: "title"; text: root.who.length === 0 ? "Choose who takes part, at the left" : Lists.listed(root.who.map(w => Staff.name(w))) }
+            Label { width: parent.width; wrapMode: Text.WordWrap; textStyle: "title"; text: root.who.length === 0 ? "Choose who takes part, at the left" : Lists.listed(root.who.map(w => root.app.store.name(w))) }
         }
         ChatField {
             id: field
@@ -56,7 +56,7 @@ FocusScope {
             app: root.app
             session: root.session
             listed: true
-            hint: root.who.length > 1 ? (root.who.length === 2 ? "Write to both" : "Write to all") + ", or to one with @" : (root.session.secret ? "Write in private to " : "Write to ") + (root.who.length > 0 ? Staff.name(root.who[0]).replace(/^(\w+ Core|Turrets)$/, "the $1") : "them")
+            hint: root.who.length > 1 ? (root.who.length === 2 ? "Write to both" : "Write to all") + ", or to one with @" : (root.session.secret ? "Write in private to " : "Write to ") + (root.who.length > 0 ? root.app.store.name(root.who[0]).replace(/^(\w+ Core|Turrets)$/, "the $1") : "them")
         }
         // Whether it is remembered is settled before the first word
         Item {
@@ -64,7 +64,8 @@ FocusScope {
             width: parent.width
             height: Theme.control
             Switch { id: secret; anchors.verticalCenter: parent.verticalCenter; checked: root.session.secret; text: "Private"; onToggled: root.app.keepSecret(checked) }
-            Label { anchors { left: secret.right; leftMargin: Theme.space3; right: parent.right; verticalCenter: parent.verticalCenter } elide: Text.ElideRight; color: Theme.textMuted; text: root.session.secret ? "Nobody remembers it, and the others cannot find it." : "" }
+            Label { anchors { left: secret.right; leftMargin: Theme.space3; right: watch.visible ? watch.left : parent.right; verticalCenter: parent.verticalCenter } elide: Text.ElideRight; color: Theme.textMuted; text: root.session.secret ? "Nobody remembers it, and the others cannot find it." : "" }
+            Button { id: watch; visible: root.app.works(root.session) !== null; anchors { right: parent.right; verticalCenter: parent.verticalCenter } iconName: "monitor"; text: "Watch the work"; onClicked: root.app.toggle({ kind: "screen" }) }
         }
         Column {
             visible: root.before.length > 0

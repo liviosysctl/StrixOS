@@ -28,6 +28,9 @@ Item {
     }
     onSessionChanged: Qt.callLater(root.tidy)
     onBesideChanged: Qt.callLater(root.tidy)
+    /// The computer that was watched is gone
+    readonly property bool blind: root.besideKind === "screen" && root.works(root.session) === null
+    onBlindChanged: if (root.blind) Qt.callLater(() => { if (root.blind) root.beside = null })
     function tidy() { root.store.tidy([root.session, root.besideKind === "side" ? root.beside.session : null]) }
     /// ChatWindow while there is one
     property var window: null
@@ -107,6 +110,7 @@ Item {
         root.go("project")
         root.project = id
         root.session = root.unborn("project:" + id, { who: ["glados"], project: id })
+        Qt.callLater(root.toField)
     }
     function newProject() { root.go("newproject") }
     /// About a message of the staff: its talk, else a new one that begins with its words
@@ -115,7 +119,9 @@ Item {
             const m = (list || []).find(e => String(e.id) === String(id))
             if (!m) { root.store.complain("This message is not there any more."); return }
             root.store.link.ask("ack", { id: m.id })
-            if (m.talk) { root.open(m.talk); return }
+            // What a job found is a talk of its own
+            const at = /^talk:(.+)$/.exec(m.subject || "")
+            if (at || m.talk) { root.open(at ? at[1] : m.talk); return }
             root.begin([m.channel])
             if (root.session.remarks.count === 0) root.session.mark({ quote: m.text })
         }, root.store.complain))

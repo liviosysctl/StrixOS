@@ -21,7 +21,8 @@ QtObject {
     property var files: []
     property var steps: []
     property var sources: []
-    /// { title, text, verb }, or null
+    /// { title, text, verb }, or null: also when what is asked has no title, then the PC does it by
+    /// itself and there is nothing to decide
     property var asks: null
 
     readonly property bool mine: root.who === "me"
@@ -38,7 +39,7 @@ QtObject {
         for (const key of ["who", "at", "text", "state", "error", "model", "decided"]) root[key] = m[key] || ""
         for (const key of ["took", "cost"]) root[key] = m[key] || 0
         for (const key of ["passages", "files", "steps", "sources"]) root.part(key, m[key] || [])
-        root.part("asks", m.asks || null)
+        root.part("asks", m.asks && m.asks.title ? m.asks : null)
     }
     function part(key, value) { if (JSON.stringify(root[key]) !== JSON.stringify(value)) root[key] = value }
 }

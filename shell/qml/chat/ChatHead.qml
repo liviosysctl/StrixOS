@@ -42,7 +42,7 @@ Item {
             width: Math.min(implicitWidth, root.width - acts.width - x - Theme.space3)
             elide: Text.ElideRight
             textStyle: "subtitle"
-            text: root.several ? root.session.title || Lists.listed(root.session.who.map(w => Staff.name(w))) : Staff.name(root.first)
+            text: root.several ? root.session.title || Lists.listed(root.session.who.map(w => root.app.store.name(w))) : root.app.store.name(root.first)
         }
     }
     /// What is left between the name and the symbols
@@ -65,7 +65,7 @@ Item {
             width: Math.min(implicitWidth, root.room - (secret.visible ? secret.width + Theme.space3 : 0))
             elide: Text.ElideRight
             color: Theme.textMuted
-            text: root.several ? (root.session.title === "" ? "" : root.session.who.map(w => Staff.name(w)).join(", ")) : root.session.title
+            text: root.several ? (root.session.title === "" ? "" : root.session.who.map(w => root.app.store.name(w)).join(", ")) : root.session.title
             TapHandler { onDoubleTapped: root.rename() }
         }
     }

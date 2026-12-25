@@ -20,12 +20,13 @@ Grid {
     rowSpacing: Theme.space1
     columnSpacing: (width - columns * 56) / (columns - 1)
 
+    function face(id) { const one = root.staff.find(s => s.id === id) || { id: id, name: id }; return root.plain ? { id: id, name: one.name } : one }
     Repeater {
         id: faces
         model: root.staff.map(s => s.id)
         ChatFace {
             required property string modelData
-            one: !root.plain && root.staff.find(s => s.id === modelData) || ({ id: modelData })
+            one: root.face(modelData)
             chosen: root.chosen.indexOf(modelData) >= 0
             onClicked: root.chose(modelData)
         }

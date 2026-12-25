@@ -16,6 +16,7 @@ Stage {
     readonly property var pane: root.app.besideKind === "side" && right.item ? right.item.pane : centre.item && centre.item.remark ? centre.item : null
     readonly property bool gated: !root.store.fresh || root.store.place === "out"
 
+    onGatedChanged: if (!root.gated) Qt.callLater(root.toField)
     Binding { target: root.app; property: "window"; value: root }
     Binding { target: root.app; property: "narrow"; value: root.width < 860 }
     Component.onDestruction: root.app.window = null
@@ -46,6 +47,7 @@ Stage {
     // Letters typed while a button or a text has the focus are meant for the field
     Keys.onPressed: event => {
         const view = root.app.besideKind === "side" ? root.pane : centre.item
+        if (event.matches(StandardKey.Paste) && view && view.paste) { view.paste(); event.accepted = true; return }
         if (event.text === "" || event.text <= " " || event.text === "\u007f" || event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier) || !view || !view.type) return
         view.type(event.text)
         event.accepted = true
@@ -117,7 +119,7 @@ Stage {
     Component { id: one; ChatOne { app: root.app; who: root.app.beside.who; part: root.app.beside.part } }
     Component { id: commands; ChatCommands { app: root.app } }
     Component { id: aside; ChatAside { app: root.app; session: root.app.beside.session } }
-    Component { id: screen; ChatScreen { app: root.app; place: root.app.works(root.app.session) } }
+    Component { id: screen; ChatScreen { app: root.app; place: root.app.works(root.app.session) || ({ id: "", who: "", state: "gone" }) } }
 
     ChatMenu { id: talkmenu; app: root.app }
     Loader { id: files; active: false; source: "ChatChoose.qml"; onLoaded: item.chosen.connect(urls => root.app.add(urls, root.into)) }

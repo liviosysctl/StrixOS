@@ -145,4 +145,17 @@ function gist(text) {
     return one.length > 90 ? one.slice(0, 88).replace(/\s+\S*$/, "") + "…" : one
 }
 
-if (typeof module !== "undefined") module.exports = { put, without, ordered, nested, sync, when, moment, clock, dayed, francs, took, size, count, listed, work, schedule, scheduled, spoken, dated, gist }
+/// The steps done at a computer, the newest first. One that still runs is told again once it is done, so
+/// it is asked for from the last one that is finished
+function finished(log) {
+    let last = log.length > 0 ? log[0].n : 0
+    for (const step of log) if (step.ok === null || step.ok === undefined) last = step.n - 1
+    return last
+}
+function logged(log, more) {
+    const fresh = {}
+    for (const step of more) fresh[step.n] = step
+    return more.concat(log.filter(s => !fresh[s.n])).sort((a, b) => b.n - a.n).slice(0, 200)
+}
+
+if (typeof module !== "undefined") module.exports = { put, without, ordered, nested, sync, when, moment, clock, dayed, francs, took, size, count, listed, work, schedule, scheduled, spoken, dated, gist, finished, logged }

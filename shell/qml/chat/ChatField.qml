@@ -35,6 +35,7 @@ FocusScope {
 
     function take() { words.forceActiveFocus() }
     function type(letters) { root.take(); words.insert(words.cursorPosition, letters) }
+    function paste() { root.take(); kinds.running = true }
     function say() { if (root.store.place === "here" && root.session.say()) root.said() }
     implicitHeight: all.implicitHeight
 
@@ -91,7 +92,7 @@ FocusScope {
                             if (event.matches(StandardKey.MoveToStartOfDocument) && words.cursorPosition === 0) { root.far(-1); return true }
                             if (event.matches(StandardKey.MoveToEndOfDocument) && words.cursorPosition === words.length) { root.far(1); return true }
                             if (event.matches(StandardKey.Copy) && words.selectedText === "") { root.copied(); return true }
-                            if (event.matches(StandardKey.Paste)) { kinds.running = true; return true }
+                            if (event.matches(StandardKey.Paste)) { root.paste(); return true }
                             return false
                         }
                     }

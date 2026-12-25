@@ -2,7 +2,6 @@
 // schedule, and what it costs.
 import QtQuick
 import Strix
-import ".."
 
 ChatPanel {
     id: root
@@ -10,7 +9,7 @@ ChatPanel {
     property string who: "glados"
     /// 0 the memory, 1 the schedule, 2 the costs
     property int part: 0
-    title: Staff.name(root.who)
+    title: root.app.store.name(root.who)
     onPartChanged: tabs.currentIndex = root.part
     Component.onCompleted: tabs.currentIndex = root.part
 
