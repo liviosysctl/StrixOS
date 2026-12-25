@@ -7,6 +7,7 @@
 //! tests at the end read the shell's own files and fail when the two differ. Where a tile stands
 //! at first is not copied: the shell writes that into the grid file itself.
 
+use super::write_whole;
 use crate::config;
 use serde_json::{Map, Value, json};
 use std::{
@@ -113,16 +114,6 @@ fn read_grid(path: &Path) -> Result<Value, String> {
         grid["hidden"] = json!([]);
     }
     Ok(grid)
-}
-
-/// Written beside and moved over, so the shell never reads half a file
-fn write_whole(path: &Path, text: &str) -> std::io::Result<()> {
-    if let Some(dir) = path.parent() {
-        fs::create_dir_all(dir)?;
-    }
-    let tmp = path.with_extension("json.tmp");
-    fs::write(&tmp, text)?;
-    fs::rename(&tmp, path)
 }
 
 /// The tiles as they stand, and what each may be
