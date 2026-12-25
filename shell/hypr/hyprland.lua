@@ -90,6 +90,13 @@ hl.config({
     ecosystem = { no_update_news = true, no_donation_nag = true },
 })
 
+-- The staff type into a window with wtype (packages/assistant, desktop/keyboard.rs). Hyprland puts
+-- the held keys of all keyboards together, so while Livio holds Super their letters would be
+-- shortcuts. A second one that is there at the same time has a number behind its name.
+for _, n in ipairs({ "", "-1", "-2", "-3", "-4" }) do
+    hl.device({ name = "hl-virtual-keyboard-wtype" .. n, keybinds = false })
+end
+
 -- Everything here speaks Wayland. Without this Hyprland keeps an X server running for apps that
 -- never come; a machine that needs one turns it on again in strix.desktop.extraConfig. On its
 -- own and guarded, so the rest of the configuration does not depend on it.
