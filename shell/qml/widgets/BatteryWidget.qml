@@ -24,7 +24,7 @@ DeskWidget {
 
     component Profile: Segmented {
         model: widget.profiles.map(p => widget.names[p])
-        currentIndex: Math.max(0, widget.profiles.indexOf(PowerProfiles.profile))
+        Binding on currentIndex { value: Math.max(0, widget.profiles.indexOf(PowerProfiles.profile)); restoreMode: Binding.RestoreNone }
         onActivated: index => PowerProfiles.profile = widget.profiles[index]
     }
     // Where the three words do not fit beside one another
