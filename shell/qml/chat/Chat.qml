@@ -48,7 +48,6 @@ Scope {
         active: root.used
 
         FloatingWindow {
-            id: frame
             visible: root.open
             title: "Chat"
             readonly property var on: {

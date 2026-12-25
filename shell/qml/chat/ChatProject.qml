@@ -17,7 +17,6 @@ FocusScope {
     property string trouble: ""
     readonly property var talks: Lists.ordered(root.store.shownTalks.filter(t => t.project === root.key))
     readonly property bool two: width > 760
-    property bool telling: false
     property bool peopling: false
 
     function toField() { field.take() }

@@ -135,6 +135,28 @@ Item {
         if (!s.loaded) s.load()
         return s
     }
+    /// A talk is let go of: it is read again when one comes back to it
+    signal closed(var session)
+    /// The talks one was in last are kept, so that going back is at once; the ones before them are let go,
+    /// unless something waits in them to be sent or one of the staff works there
+    property var order: []
+    readonly property int most: 10
+    function tidy(shown) {
+        const used = shown.filter(s => s && s.talk !== "").map(s => s.talk)
+        root.order = used.concat(root.order.filter(id => used.indexOf(id) < 0))
+        for (const id of Object.keys(root.sessions)) {
+            const at = root.order.indexOf(id)
+            if ((at < 0 || at >= root.most) && used.indexOf(id) < 0 && root.sessions[id].idle) root.release(id)
+        }
+    }
+    function release(id) {
+        const s = root.sessions[id]
+        if (!s) return
+        delete root.sessions[id]
+        root.order = root.order.filter(o => o !== id)
+        root.closed(s)
+        s.destroy()
+    }
     /// The first message goes out: the talk is made for it
     function begin(session, done, refused) {
         const ask = { who: session.who, model: session.model }

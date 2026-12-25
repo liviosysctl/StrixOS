@@ -38,6 +38,8 @@ QtObject {
     readonly property bool ready: !root.uploading && (root.typed.trim() !== "" || root.remarks.count > 0 || root.attached.length > 0)
     /// Remarks that belong to no message: to a file, or to a message of the staff
     readonly property int loose: { let n = 0; for (let i = 0; i < root.remarks.count; i++) if (root.remarks.get(i).message === 0) n++; return n }
+    /// Nothing is typed, on its way or being written here
+    readonly property bool idle: !root.busy && root.typed === "" && root.remarks.count === 0 && root.attached.length === 0 && root.find(0) < 0
     property int keys: 0
 
     /// Marks a passage; gives the key its note is written under

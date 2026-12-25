@@ -23,7 +23,7 @@ Item {
     implicitHeight: all.implicitHeight + (root.last && !root.writing ? Theme.space1 + Theme.control : 0)
     HoverHandler { id: over }
 
-    StaffMark { id: face; visible: root.several; who: root.message.who; size: 22 }
+    StaffMark { visible: root.several; who: root.message.who; size: 22 }
     Column {
         id: all
         x: root.several ? 22 + Theme.space3 : 0

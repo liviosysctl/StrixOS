@@ -12,7 +12,23 @@ Item {
     signal closing()
     readonly property ChatStore store: ChatStore { open: root.shown }
     readonly property ChatDrafts drafts: ChatDrafts { store: root.store }
-    Connections { target: root.store; function onOpened(session) { root.drafts.fill(session, session.talk) } }
+    Connections {
+        target: root.store
+        function onOpened(session) { root.drafts.fill(session, session.talk) }
+        function onClosed(session) {
+            root.drafts.leave(session)
+            for (const key in root.begun) if (root.begun[key] === session) delete root.begun[key]
+        }
+        function onLost(id) {
+            if (root.besideKind === "side" && root.beside.session.talk === id) root.beside = null
+            if (root.session && root.session.talk === id) root.arriveAnew()
+            // After the views have turned to something else
+            Qt.callLater(root.store.release, id)
+        }
+    }
+    onSessionChanged: Qt.callLater(root.tidy)
+    onBesideChanged: Qt.callLater(root.tidy)
+    function tidy() { root.store.tidy([root.session, root.besideKind === "side" ? root.beside.session : null]) }
     /// ChatWindow while there is one
     property var window: null
 
@@ -179,5 +195,4 @@ Item {
         if (root.window) root.window.side.away(talk)
     }
     function exported(id) { root.store.link.ask("talk_export", { id: id }, r => root.store.tell("The chat is in the downloads.", r.path), root.store.complain) }
-    Connections { target: root.store; function onLost(id) { if (root.session && root.session.talk === id) root.arriveAnew() } }
 }

@@ -66,7 +66,6 @@ Item {
             elide: Text.ElideRight
             color: Theme.textMuted
             text: root.several ? (root.session.title === "" ? "" : root.session.who.map(w => Staff.name(w)).join(", ")) : root.session.title
-            HoverHandler { id: over }
             TapHandler { onDoubleTapped: root.rename() }
         }
     }

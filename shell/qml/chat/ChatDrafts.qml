@@ -30,7 +30,19 @@ Item {
         root.watched.push({ session: session, key: key })
         session.typedChanged.connect(later.restart)
         session.remarks.countChanged.connect(later.restart)
+        session.remarks.dataChanged.connect(later.restart)
         return session
+    }
+    /// The session goes, with nothing typed in it or with its talk
+    function leave(session) {
+        const w = root.watched.find(e => e.session === session)
+        if (!w) return
+        root.watched = root.watched.filter(e => e !== w)
+        const kept = Object.assign({}, root.kept)
+        delete kept[w.key]
+        delete kept[session.talk]
+        root.kept = kept
+        later.restart()
     }
     Timer {
         id: later
