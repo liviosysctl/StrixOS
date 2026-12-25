@@ -130,16 +130,12 @@ Scope {
                         Behavior on color { ColorAnimation { duration: Theme.durBase } }
                         HoverHandler { cursorShape: Qt.PointingHandCursor }
                         TapHandler { onTapped: root.go(parent.index) }
+                        Accessible.role: Accessible.Button
+                        Accessible.name: "Step " + (index + 1) + " of " + root.steps.length
+                        Accessible.onPressAction: root.go(index)
                     }
                 }
             }
-            Label {
-                anchors { right: parent.right; rightMargin: Theme.space5; verticalCenter: dots.verticalCenter }
-                textStyle: "caption"
-                color: Theme.textFaint
-                text: (root.step + 1) + " of " + root.steps.length
-            }
-
             Flickable {
                 id: scroll
                 x: Theme.space5
@@ -188,8 +184,8 @@ Scope {
                             wrapMode: Text.WordWrap
                             textStyle: "body"
                             color: Theme.textMuted
-                            text: "A few things want setting up once: the network, the album of your desktop, your phone "
-                                + "and Tailscale. Each step can wait, and everything is in Settings later."
+                            text: "Set up the network, the pictures of the desktop, your phone and Tailscale. Each step can "
+                                + "wait, and everything is in Settings later."
                         }
                     }
 
@@ -199,7 +195,7 @@ Scope {
                         visible: root.step === 1
                         width: parent.width
                         spacing: Theme.space4
-                        PageHead { width: parent.width; reading: networkPage.reading; caption: "The network" }
+                        PageHead { width: parent.width; reading: networkPage.reading; caption: "Network" }
                         SettingsNetwork {
                             id: networkPage
                             active: root.open && network.visible
@@ -216,20 +212,19 @@ Scope {
                         PageHead {
                             width: parent.width
                             reading: Theme.albums[Theme.album] ? Theme.albums[Theme.album].name : "Your desktop"
-                            caption: "The album of your desktop"
+                            caption: "Album"
                         }
                         Label {
                             width: parent.width
                             wrapMode: Text.WordWrap
                             textStyle: "body"
                             color: Theme.textMuted
-                            text: "Albums of old prints for the desktop: Nocturne, twelve views of dusk and weather, and the "
-                                + "Roman gods. Another plate of the album comes every ten minutes, unless you keep the one you "
-                                + "like. Super G opens the picker any time."
+                            text: "The desktop shows old prints: Nocturne has twelve views of dusk and weather, and every "
+                                + "Roman god has an album too. Super G opens the picker any time."
                         }
                         SettingRow {
                             width: parent.width
-                            title: "Now: " + (Theme.aboutPlate ? Theme.aboutPlate.title : Theme.about.name)
+                            title: Theme.aboutPlate ? Theme.aboutPlate.title : Theme.about.name
                             text: Theme.aboutPlate ? Theme.aboutPlate.short : ""
                             // One filled button on a page: the one that leads on
                             Button {
@@ -242,7 +237,7 @@ Scope {
                             width: parent.width
                             last: true
                             title: "Keep this plate"
-                            text: "No change to another plate every ten minutes"
+                            text: "Otherwise another one of the album comes every ten minutes"
                             Switch {
                                 checked: !!(root.picker && root.picker.state && root.picker.state.keep)
                                 enabled: !!root.picker
@@ -258,7 +253,7 @@ Scope {
                         width: parent.width
                         spacing: Theme.space2
                         readonly property var pairing: PhoneLink.status.pairing || null
-                        PageHead { width: parent.width; reading: "Your phone"; caption: "The Strix app" }
+                        PageHead { width: parent.width; reading: "Phone" }
                         Label {
                             width: parent.width
                             wrapMode: Text.WordWrap
@@ -271,7 +266,7 @@ Scope {
                             width: parent.width
                             last: true
                             title: phone.pairing ? "Scan this code with the Strix app" : PhoneLink.paired !== "" ? PhoneLink.paired + " is paired" : "Pair a phone"
-                            text: phone.pairing ? "Valid for five minutes." : !PhoneLink.running ? "The link to the phone does not run." : ""
+                            text: phone.pairing ? "The code is valid for five minutes" : !PhoneLink.running ? "The link to the phone is not running" : ""
                             Button {
                                 variant: phone.pairing ? "quiet" : "default"
                                 iconName: phone.pairing ? "" : "smartphone"
@@ -294,7 +289,7 @@ Scope {
                         visible: root.step === 4
                         width: parent.width
                         spacing: Theme.space2
-                        PageHead { width: parent.width; reading: "Tailscale"; caption: "One network for your machines" }
+                        PageHead { width: parent.width; reading: "Tailscale" }
                         Label {
                             width: parent.width
                             wrapMode: Text.WordWrap
@@ -307,8 +302,8 @@ Scope {
                         SettingRow {
                             width: parent.width
                             last: true
-                            title: "Tailscale"
-                            text: root.tailnet ? "On" : "Off, the Wi-Fi panel of the bar switches it too"
+                            title: "Use Tailscale"
+                            text: "The Wi-Fi panel of the bar has this switch too"
                             Switch {
                                 checked: root.tailnet
                                 enabled: !setTailnet.running
@@ -328,7 +323,7 @@ Scope {
                         visible: root.step === 5
                         width: parent.width - seal.width - Theme.space6
                         spacing: Theme.space1
-                        PageHead { id: keysHead; width: parent.width; reading: "Keys"; caption: "The ones to know first" }
+                        PageHead { id: keysHead; width: parent.width; reading: "Keys" }
                         Repeater {
                             model: [
                                 { action: "Search: apps, settings, commands", keys: "Super Space" },

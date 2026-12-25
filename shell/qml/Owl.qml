@@ -85,11 +85,11 @@ Item {
     SequentialAnimation {
         id: closing
         PropertyAction { target: root; property: "face"; value: "-half" }
-        PauseAnimation { duration: 40 }
+        PauseAnimation { duration: Theme.durInstant / 2 }
         PropertyAction { target: root; property: "face"; value: "-closed" }
-        PauseAnimation { duration: Theme.durInstant + 40 }
+        PauseAnimation { duration: Theme.durInstant * 1.5 }
         PropertyAction { target: root; property: "face"; value: "-half" }
-        PauseAnimation { duration: 40 }
+        PauseAnimation { duration: Theme.durInstant / 2 }
         PropertyAction { target: root; property: "face"; value: "" }
     }
 

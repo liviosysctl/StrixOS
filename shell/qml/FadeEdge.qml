@@ -24,6 +24,7 @@ Item {
     readonly property real share: Math.min(0.5, Theme.space6 / Math.max(1, height))
     Rectangle {
         anchors.fill: parent
+        // look: gradient because it is a mask nobody sees: rows fade where the list goes on
         gradient: Gradient {
             GradientStop { position: 0; color: root.above ? "transparent" : "white" }
             GradientStop { position: root.share; color: "white" }

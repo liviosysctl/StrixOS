@@ -58,7 +58,11 @@ Item {
                 Drag.imageSourceSize: Qt.size(160, 0)
                 Drag.active: carry.active
                 DragHandler { id: carry; target: null }
-                TapHandler { onTapped: { Captures.show(root.file); root.done() } }
+                TapHandler { onTapped: carried.show() }
+                function show() { Captures.show(root.file); root.done() }
+                Accessible.role: Accessible.Button
+                Accessible.name: "Show in Files"
+                Accessible.onPressAction: carried.show()
             }
         }
         Row {
