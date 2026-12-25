@@ -92,9 +92,11 @@ function guess(text, width) {
     return Math.round(lines * 22 + 8)
 }
 
-/// Widens what was marked to whole words: nobody means half of one
+/// Widens what was marked to whole words: nobody means half of one. A sign between two letters belongs
+/// to the word: DEG-HV-02, backup-plan.md, 3.5, don't
 function words(text, from, to) {
-    const letter = i => i >= 0 && i < text.length && /[A-Za-z0-9_\u00c0-\u024f]/.test(text[i])
+    const plain = i => i >= 0 && i < text.length && /[A-Za-z0-9_\u00c0-\u024f]/.test(text[i])
+    const letter = i => plain(i) || i > 0 && /[-.\/@:'\u2019]/.test(text[i]) && plain(i - 1) && plain(i + 1)
     while (from < to && letter(from) && letter(from - 1)) from--
     while (to > from && letter(to - 1) && letter(to)) to++
     return [from, to]

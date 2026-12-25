@@ -17,7 +17,7 @@ Item {
         wrapMode: Text.WordWrap
         maximumLineCount: 2
         elide: Text.ElideRight
-        text: Staff.name(root.one.id) + " paused at " + Lists.francs(root.one.cost) + " today. " + (root.one.left || "")
+        text: Staff.name(root.one.id) + " paused at " + Lists.francs(root.one.cost) + " today. " + (root.one.left || "").replace(/([^.?])$/, "$1.")
     }
     Button { id: go; anchors { right: parent.right; verticalCenter: parent.verticalCenter } iconName: "play"; text: "Go on"; Accessible.name: "Go on, for another 7 francs"; onClicked: root.goOn() }
 }

@@ -68,7 +68,7 @@ FocusScope {
                     anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                     spacing: Theme.space1
                     Repeater { model: root.project ? root.project.staff || [] : []; StaffMark { required property string modelData; who: modelData; size: 30 } }
-                    ChatAct { iconName: root.peopling ? "check" : "pencil"; says: root.peopling ? "These it is" : "Who works on it"; onClicked: root.peopling = !root.peopling }
+                    ChatAct { iconName: root.peopling ? "check" : "pencil"; says: root.peopling ? "Keep these" : "Who works on it"; onClicked: root.peopling = !root.peopling }
                 }
             }
             ChatFaces { plain: true; visible: root.peopling; width: Math.min(parent.width, 280); staff: root.store.staff; chosen: root.project ? root.project.staff || [] : []; onChose: id => root.toggleOne(id) }
