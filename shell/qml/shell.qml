@@ -14,6 +14,7 @@ import QtQuick
 import Quickshell
 import Strix
 import Strix.Shell
+import qs.chat
 
 ShellRoot {
     id: root
@@ -40,6 +41,7 @@ ShellRoot {
     GladosCursor {}
     Aperture {}
     StrixApp { id: strixApp }
+    Chat {}
     Cheatsheet {}
     Notifications { id: notifications }
     VolumeOsd {}
