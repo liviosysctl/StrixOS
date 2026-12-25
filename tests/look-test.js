@@ -72,7 +72,7 @@ breaks("spaced letters", "Label { font.letterSpacing: 1.5 }", "capitals")
 breaks("capitals made on the way", "Label { text: name.toUpperCase() }", "capitals")
 stands("the first letter of a sentence", "Label { text: name[0].toUpperCase() + name.slice(1) }")
 breaks("a gradient", "LinearGradient { }", "gradient")
-breaks("it goes on for ever", "RotationAnimator { loops: Animation.Infinite; duration: Theme.durLoop }", "endless")
+breaks("it goes on for ever", "RotationAnimator { loops: Animation.Infinite; duration: Theme.durLoop; running: !Theme.reducedMotion }", "endless")
 
 // ------------------------------------------------------------------ Names, keyboard, focus
 breaks("a sign alone", 'IconButton { iconName: "x" }', "name")
@@ -116,6 +116,15 @@ is("on the window of another file", of("import QtQuick\nFloatingWindow { Two { }
 is("over three files, named where it is drawn", of("import QtQuick\nSurface { Two { } }", { "Two.qml": "Item { Three { } }", "Three.qml": "Card { }" }), ["plate 1"])
 is("a component stands where it is used, not where it is written", of(page("Surface { component Part: Surface { } }\nPart { }")), [])
 is("a page the window loads by its name", of("FloatingWindow { SettingsWindow { } }", { "SettingsWindow.qml": "Item { }", "SettingsSound.qml": "Item { Surface { } }" }), ["plate 1"])
+
+// ------------------------------------------------------------------ Less motion
+const loop = running => `Item { NumberAnimation on x { // look: endless because one waits for an answer here
+    loops: Animation.Infinite; ${running} } }`
+is("a loop that takes 1 ms and begins again", of(page(loop("running: root.busy"))).filter(x => /flicker/.test(x)).length, 1)
+is("one without a word about when it runs", of(page(loop(""))).filter(x => /flicker/.test(x)).length, 1)
+is("one that stands still then", of(page(loop("running: root.busy && !Theme.reducedMotion"))).filter(x => /flicker/.test(x)), [])
+is("Aperture is asked for this and nothing else", judge([{ path: "shell/qml/ApOne.qml", text: 'Rectangle { color: "white"; NumberAnimation on x { loops: Animation.Infinite; running: true } }' },
+    { path: "shell/qml/ApTwo.qml", text: "Item { NumberAnimation on x { loops: Animation.Infinite; running: seen && !ApStyle.calm } }" }]).map(x => x.rule), ["flicker"])
 
 // ------------------------------------------------------------------ Exceptions and the baseline
 stands("with a reason beside it", 'Rectangle { color: "white" } // look: colour because the loupe shows what the screen shows')

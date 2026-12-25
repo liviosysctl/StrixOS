@@ -5,3 +5,5 @@ plate  shell/qml/StrixAppChat.qml  Surface on the FloatingWindow of StrixApp.qml
 plate  shell/qml/StrixAppChat.qml  Surface on the FloatingWindow of StrixApp.qml
 plate  shell/qml/StrixAppChat.qml  Rectangle on the Surface of StrixAppChat.qml
 plate  shell/qml/StrixAppChat.qml  Approval on the Surface of StrixAppChat.qml
+flicker  shell/qml/ApVoiceNote.qml  SequentialAnimation
+flicker  shell/qml/GladosCursor.qml  SequentialAnimation

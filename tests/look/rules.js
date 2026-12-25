@@ -16,6 +16,7 @@ const rules = {
     sparkle: "A sparkle, a wand or an emoji. Take a sign that says what the thing does, or none.",
     gradient: "A gradient. Plates have the light of StrixUI; nothing else shines.",
     endless: "An animation without an end. Motion answers something, then it is still.",
+    flicker: "Under less motion its pass takes 1 ms and begins again: `running` needs `&& !Theme.reducedMotion` (ApStyle.calm in Aperture).",
     name: "A control without a name for who cannot see it. Give it a text or Accessible.name.",
     pointer: "Only the pointer can press it. Give it a name and the keyboard, as StrixAppFocus does.",
     focus: "A control whose focus cannot be seen. Give it a FocusRing or answer to visualFocus.",
@@ -102,7 +103,10 @@ function* inObjects(tree) {
             if (key === "font.letterSpacing" && n !== null && n > 0.5) yield { rule: "capitals", line: prop.line, about: "letterSpacing: " + n }
             // The first letter of a sentence is no style
             if (name === "text" && prop.tokens.some((t, i) => t.text === "toUpperCase" && !/^(charAt|0)$/.test((prop.tokens[i - 3] || {}).text) && !/^0$/.test((prop.tokens[i - 3] || {}).text))) yield { rule: "capitals", line: prop.line, about: "toUpperCase()" }
-            if (name === "loops" && (/Infinite/.test(prop.src) || n === -1)) yield { rule: "endless", line: prop.line, about: type }
+            if (name === "loops" && (/Infinite/.test(prop.src) || n === -1)) {
+                yield { rule: "endless", line: prop.line, about: type }
+                if (!/reducedMotion|\bcalm\b/.test((node.props.get("running") || {}).src || "")) yield { rule: "flicker", line: prop.line, about: type }
+            }
         }
         if (/^(Linear|Radial|Conical)?Gradient$/.test(type)) yield { rule: "gradient", line: node.line, about: type }
         yield* unseen(node, type)

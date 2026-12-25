@@ -12,7 +12,8 @@ const { read, tokens } = require("./look/qml.js")
 const { rules, said, inWords, inObjects, nameless, echoes } = require("./look/rules.js")
 const { stacked } = require("./look/plates.js")
 
-// Aperture has a look of its own, the one of the slides of Portal 2, and is no surface of Strix
+// Aperture has a look of its own, the one of the slides of Portal 2, and is no surface of Strix. Only that
+// it stands still where one wants less motion (`flicker`) is asked of it as well
 const aperture = /(^|\/)(Ap[A-Z][^/]*|Aperture|GladosCursor|Staff[^/]*)\.(qml|js)$|\/(mount|eye)\//
 const folders = ["shell/qml", "shell/greeter", "installer/gui/qml"]
 const texts = ["shell/settings.toml", "shell/menu.toml", "installer/gui/texts.json"]
@@ -65,6 +66,7 @@ function judge(files) {
                 const r = read(f.text)
                 words = r.words
                 qml.push({ name: path.basename(f.path, ".qml"), path: f.path, tree: r.tree })
+                if (aperture.test(f.path)) { qml.pop(); for (const x of inObjects(r.tree)) if (x.rule === "flicker") found.push({ file: f.path, ...x }); reasons.set(f.path, new Map()); continue }
                 for (const x of inObjects(r.tree)) found.push({ file: f.path, ...x })
             }
         } catch (e) { found.push({ file: f.path, line: 1, rule: "unreadable", about: e.message }); continue }
@@ -100,7 +102,7 @@ function compare(found, baseline) {
 
 function files(root) {
     const all = folders.flatMap(d => [...below(path.join(root, d))]).concat(texts.map(t => path.join(root, t)))
-    return all.map(p => ({ path: path.relative(root, p), text: "" })).filter(f => !aperture.test(f.path)).map(f => ({ path: f.path, text: fs.readFileSync(path.join(root, f.path), "utf8") }))
+    return all.map(p => ({ path: path.relative(root, p), text: "" })).filter(f => !aperture.test(f.path) || /\.qml$/.test(f.path)).map(f => ({ path: f.path, text: fs.readFileSync(path.join(root, f.path), "utf8") }))
 }
 
 function main(args) {
