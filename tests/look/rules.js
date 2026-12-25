@@ -106,7 +106,6 @@ function* inObjects(tree) {
         }
         if (/^(Linear|Radial|Conical)?Gradient$/.test(type)) yield { rule: "gradient", line: node.line, about: type }
         yield* unseen(node, type)
-        yield* unnamed(node, type)
         yield* pressed(node, type)
         yield* repeated(node)
     }
@@ -118,9 +117,31 @@ const values = /^(Switch|Slider|TextField|SearchField|Dial)$/
 /// Accessible.name, or what the parts of the desktop make one of
 const names = ["Accessible.name", "text", "label", "name", "placeholderText"]
 const top = node => under(node, p => !p.parent) || node
+const calls = node => names.some(n => node.props.has(n) && node.props.get(n).src !== '""')
+/// Over the borders of the files, as with the plates: what a component of ours begins with (a file, or
+/// a component written inside one) may leave the name to those who use it, so it is asked of them
+function* nameless(files) {
+    const own = new Map(files.map(f => [f.name, f.tree]))
+    for (const f of files) {
+        const inside = new Map([...walk(f.tree)].flatMap(n => n.components.map(c => [c.name, c.node])))
+        const parts = new Set(inside.values())
+        for (const node of walk(f.tree)) {
+            if (node === f.tree || parts.has(node)) continue
+            let is = node, named = false
+            for (let hops = 0; is && hops < 6 && !named; hops++) {
+                named = calls(is)
+                const type = last(is.type)
+                if (signsOnly.test(type) || values.test(type)) break
+                is = inside.get(type) || own.get(type)
+            }
+            if (is && !named) for (const x of unnamed(node, last(is.type))) yield { file: f.path, ...x, about: last(node.type) }
+        }
+    }
+}
 function* unnamed(node, type) {
     if (!signsOnly.test(type) && !values.test(type)) return
-    if (names.some(n => node.props.has(n) && node.props.get(n).src !== '""')) return
+    if (calls(node)) return
+    if (under(node, p => (p.props.get("Accessible.ignored") || {}).src === "true")) return
     // The row of a setting gives its title to what stands in it (SettingsRow)
     if (values.test(type) && under(node, p => /Row$/.test(p.type) && p.props.has("title"))) return
     // Who uses the component names it: property alias placeholderText: field.placeholderText
@@ -183,4 +204,4 @@ function* repeated(node) {
     }
 }
 
-module.exports = { rules, said, inWords, inObjects, echoes, last, under }
+module.exports = { rules, said, inWords, inObjects, nameless, echoes, last, under }

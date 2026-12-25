@@ -9,7 +9,7 @@
 //   // look: gradient because the end of a list fades where it goes on
 const fs = require("fs"), path = require("path")
 const { read, tokens } = require("./look/qml.js")
-const { rules, said, inWords, inObjects, echoes } = require("./look/rules.js")
+const { rules, said, inWords, inObjects, nameless, echoes } = require("./look/rules.js")
 const { stacked } = require("./look/plates.js")
 
 // Aperture has a look of its own, the one of the slides of Portal 2, and is no surface of Strix
@@ -71,6 +71,7 @@ function judge(files) {
         reasons.set(f.path, meant(words))
         for (const x of inWords(words)) found.push({ file: f.path, ...x })
     }
+    found.push(...nameless(qml))
     for (const x of stacked(qml)) found.push({ file: x.file.path, line: x.line, rule: x.rule, about: x.about })
     const left = found.filter(x => {
         const m = (reasons.get(x.file) || new Map()).get(x.line + " " + x.rule)
