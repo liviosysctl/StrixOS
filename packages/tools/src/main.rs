@@ -11,13 +11,18 @@
 mod apps;
 mod backup;
 mod backup_setup;
+mod check;
 mod checks;
 mod checks_recent;
 mod doctor;
+mod dry;
 mod events;
+mod follow;
 mod generations;
 mod hardware;
+mod history;
 mod interrupt;
+mod job;
 mod lock;
 mod machine;
 mod news;
@@ -25,13 +30,18 @@ mod nixlog;
 mod probe;
 mod rebuild;
 mod report;
+mod restart;
 mod run;
 mod scratch;
+mod source;
 #[cfg(test)]
 mod stand;
 mod store;
+mod teller;
 mod tui;
 mod update;
+mod why;
+mod work;
 mod world;
 
 use std::path::Path;

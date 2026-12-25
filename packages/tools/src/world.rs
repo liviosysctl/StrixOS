@@ -2,20 +2,22 @@
 //! and the firmware. Behind a trait, so the decisions of the update are tested without any of
 //! them (update_tests.rs).
 
-use crate::events::{Event, Sink, Stage};
+use crate::events::{Event, Stage};
+use crate::history;
+use crate::job::write_whole;
 use crate::machine::{Machine, setting};
 use crate::news;
-use crate::nixlog;
-use crate::probe::locked;
+use crate::restart;
+use crate::source::{Source, git_address, pinned, rev};
+use crate::teller::Teller;
 use crate::update::Files;
-use crate::{Failure, Outcome, interrupt, lock, run};
-use serde_json::Value;
+use crate::work::Worker;
+use crate::{Outcome, interrupt, run};
 use std::fs;
-use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
 use std::thread::sleep;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 pub trait World {
     /// Whether this system has themes at all (a server has no theme engine)
@@ -43,6 +45,8 @@ pub trait World {
     fn stage(&mut self, stage: Stage);
     /// A line of the update itself
     fn say(&mut self, text: &str);
+    /// Why the last thing failed, before `rest`, where the log said it
+    fn because(&self, rest: &str) -> String;
 }
 
 /// The shell of the desktop: its unit, and how to ask it whether the screen is locked
@@ -59,26 +63,19 @@ struct Desktop {
 }
 
 pub struct System {
-    machine: Machine,
+    worker: Worker,
     repos: PathBuf,
-    rebuild: String,
     theme_command: Option<String>,
     desktop: Option<Desktop>,
     fwupdmgr: Option<String>,
     /// Whose shell was started again
     restarted: Vec<String>,
-    /// Where the update tells how it goes, when it runs as a service
-    events: Option<Sink>,
     /// The pin of the same commit on the mirror, when the source was asked (newest)
     fallback: Option<Vec<String>>,
 }
 
 impl System {
-    pub fn from_env(
-        machine: Machine,
-        files: &Files,
-        events: Option<Sink>,
-    ) -> Result<System, Failure> {
+    pub fn from_env(machine: Machine, files: &Files, teller: Option<Teller>) -> System {
         // A server has no desktop module, so no shell to ask
         let desktop = setting("SHELL_UNIT").map(|unit| Desktop {
             unit,
@@ -89,80 +86,41 @@ impl System {
             config: setting("SHELL_CONFIG").unwrap_or_default(),
             hyprctl: setting("SHELL_HYPRCTL"),
         });
-        Ok(System {
-            machine,
+        System {
+            worker: Worker::new(machine, teller),
             repos: files.repos.clone(),
-            rebuild: setting("REBUILD").ok_or_else(|| "REBUILD is not set".to_string())?,
             theme_command: setting("THEME_COMMAND"),
             desktop,
             fwupdmgr: setting("FWUPDMGR"),
             restarted: Vec::new(),
-            events,
             fallback: None,
-        })
+        }
     }
 
-    /// How the update ended, for whoever follows it
+    /// How the update ended, for whoever follows it, and whether it wants a restart
     pub fn end(&mut self, outcome: &Outcome) {
-        let (code, message) = match outcome {
-            Ok(code) => (*code, String::new()),
-            Err(failure) => (failure.code, failure.message.clone()),
-        };
-        self.tell(Event::End { code, message });
+        if matches!(outcome, Ok(0)) {
+            let why = restart::needed();
+            if !why.is_empty() {
+                self.worker.tell(&Event::Restart(why));
+            }
+        }
+        self.worker.end(outcome);
     }
 
-    fn tell(&mut self, event: Event) {
-        if let Some(events) = &mut self.events {
-            events.send(&event);
-        }
+    /// A program of the job, followed like the rest of it
+    pub fn run(&mut self, command: Command) -> bool {
+        self.worker.run(command)
     }
 
-    /// Runs a program of the update. Followed, what it prints becomes lines of the update;
-    /// else it has the terminal.
-    fn run(&mut self, mut command: Command) -> bool {
-        if self.events.is_none() {
-            return command.status().is_ok_and(|status| status.success());
-        }
-        let Some((mut child, output)) = piped(command) else {
-            return false;
-        };
-        for line in lines(output) {
-            self.say(&line);
-        }
-        child.wait().is_ok_and(|status| status.success())
-    }
-
-    /// Builds the new system where the build can be followed: nixos-rebuild then finds it
-    /// built and only has to switch to it
-    fn build(&mut self) -> bool {
+    fn flake_update(&mut self, pin: &[String]) -> bool {
         let mut command = Command::new("nix");
+        // --refresh: Nix remembers for an hour what it fetched
         command
-            .args([
-                "build",
-                &self.machine.system(".config.system.build.toplevel"),
-            ])
-            .args(["--no-link", "--log-format", "internal-json", "--verbose"]);
-        let Some((mut child, output)) = piped(command) else {
-            return false;
-        };
-        let mut build = nixlog::Build::default();
-        let mut told = Instant::now();
-        let mut pending = false;
-        for line in lines(output) {
-            let read = build.read(&line);
-            if let Some(line) = read.line {
-                self.tell(Event::Line(line));
-            }
-            pending |= read.moved;
-            // Nix reports many times a second
-            if pending && told.elapsed() >= Duration::from_millis(150) {
-                self.tell(Event::Progress(build.progress().clone()));
-                told = Instant::now();
-                pending = false;
-            }
-        }
-        self.tell(Event::Progress(build.progress().clone()));
-        child.wait().is_ok_and(|status| status.success())
+            .args(["flake", "update", "--refresh", "--flake"])
+            .arg(&self.worker.machine.config_dir)
+            .args(pin);
+        self.worker.run(command)
     }
 
     /// Its services first, then the shell; only the shell decides whether the desktop works
@@ -175,144 +133,6 @@ impl System {
         }
         run::ok("systemctl", &[&machine, "--user", "restart", &desktop.unit])
     }
-}
-
-/// Starts a program with what it prints and complains about in one pipe
-fn piped(mut command: Command) -> Option<(std::process::Child, std::io::PipeReader)> {
-    let (output, input) = std::io::pipe().ok()?;
-    command
-        .stdin(Stdio::null())
-        .stdout(input.try_clone().ok()?)
-        .stderr(input);
-    let child = command.spawn().ok()?;
-    // `command` holds the writing ends until here: the pipe ends when the program does
-    drop(command);
-    Some((child, output))
-}
-
-fn lines(output: std::io::PipeReader) -> impl Iterator<Item = String> {
-    BufReader::new(output)
-        .split(b'\n')
-        .map_while(Result::ok)
-        .map(|line| String::from_utf8_lossy(&line).trim_end().to_string())
-}
-
-/// Where a machine gets the distribution from, and the commit it runs
-pub struct Source {
-    pub owner: String,
-    pub repo: String,
-    pub branch: String,
-    pub rev: String,
-    /// The flake it is fetched from, without branch and commit: `github:<owner>/<repo>`, or a
-    /// Git server as Nix names it, `git+ssh://forgejo@host/<owner>/<repo>.git`
-    pub flake: String,
-    /// The copy the update falls back on when `flake` cannot be reached (the setting MIRROR,
-    /// `github:<owner>/<repo>`): the same commits, so the machine ends at the same place
-    pub mirror: Option<String>,
-}
-
-impl Source {
-    /// From flake.lock, with the url flake.nix names: after its url changed (stable to main,
-    /// GitHub to the own Git server), flake.lock still names the old one until the next update.
-    /// `None` for a machine that does not follow a branch.
-    pub fn of(machine: &Machine, lock: &Path) -> Option<Source> {
-        let attr = &machine.attr;
-        let read = fs::read_to_string(lock).ok();
-        let locked = read.and_then(|text| serde_json::from_str::<Value>(&text).ok())?;
-        let key = locked["nodes"]["root"]["inputs"][attr].as_str()?;
-        let node = &locked["nodes"][key];
-        let text = |name: &str| {
-            node["original"][name]
-                .as_str()
-                .unwrap_or_default()
-                .to_string()
-        };
-        let rev = node["locked"]["rev"]
-            .as_str()
-            .unwrap_or_default()
-            .to_string();
-        let mut found = match node["original"]["type"].as_str() {
-            Some("github") => {
-                let (owner, repo) = (text("owner"), text("repo"));
-                Some((format!("github:{owner}/{repo}"), owner, repo, text("ref")))
-            }
-            Some("git") => git_url(&format!("git+{}?ref={}", text("url"), text("ref")))
-                .map(|(f, o, r, b)| (f, o.to_string(), r.to_string(), b.to_string())),
-            _ => None,
-        };
-
-        let flake = machine.config_dir.join("flake.nix");
-        let expression = format!("(import {}).inputs.{attr}.url", flake.display());
-        let declared = run::read("nix", &["eval", "--raw", "--impure", "--expr", &expression]);
-        if let Some((o, r, b)) = github_url(&declared) {
-            found = Some((format!("github:{o}/{r}"), o.into(), r.into(), b.into()));
-        } else if let Some((f, o, r, b)) = git_url(&declared) {
-            found = Some((f, o.into(), r.into(), b.into()));
-        }
-        let (flake, owner, repo, branch) = found.filter(|f| !f.3.is_empty())?;
-        let mirror = setting("MIRROR").filter(|m| *m != flake && github_base(m).is_some());
-        Some(Source {
-            owner,
-            repo,
-            branch,
-            rev,
-            flake,
-            mirror,
-        })
-    }
-
-    /// Where the history can be fetched from, in the order to try: the source, then its mirror
-    pub fn urls(&self) -> Vec<String> {
-        std::iter::once(&self.flake)
-            .chain(&self.mirror)
-            .map(|flake| git_address(flake))
-            .collect()
-    }
-}
-
-/// The address Git fetches a flake from: `github:o/r` is `https://github.com/o/r`, and
-/// `git+ssh://…` is `ssh://…`
-pub fn git_address(flake: &str) -> String {
-    match github_base(flake) {
-        Some((owner, repo)) => format!("https://github.com/{owner}/{repo}"),
-        None => flake.strip_prefix("git+").unwrap_or(flake).to_string(),
-    }
-}
-
-/// The flake of `flake` at commit `rev` of `branch`, as `--override-input` takes it
-pub fn pinned(flake: &str, branch: &str, rev: &str) -> String {
-    if flake.starts_with("github:") {
-        format!("{flake}/{rev}")
-    } else {
-        format!("{flake}?ref={branch}&rev={rev}")
-    }
-}
-
-/// `github:<owner>/<repo>` without a branch
-fn github_base(flake: &str) -> Option<(&str, &str)> {
-    let (owner, repo) = flake.strip_prefix("github:")?.split_once('/')?;
-    let plain = |part: &str| !part.is_empty() && !part.contains(['/', '?']);
-    (plain(owner) && plain(repo)).then_some((owner, repo))
-}
-
-/// `git+ssh://…/<owner>/<repo>.git?ref=<branch>` (or `git+https://`): the flake without the
-/// branch, owner, repository and branch. Nothing else may follow the branch.
-pub fn git_url(url: &str) -> Option<(String, &str, &str, &str)> {
-    let rest = url
-        .strip_prefix("git+ssh://")
-        .or_else(|| url.strip_prefix("git+https://"))?;
-    let (path, query) = rest.split_once('?')?;
-    let branch = query.strip_prefix("ref=")?;
-    if branch.is_empty() || branch.contains(['&', '/', '=']) {
-        return None;
-    }
-    let base = &url[..url.len() - query.len() - 1];
-    let mut parts = path.rsplit('/');
-    let repo = parts.next()?;
-    let owner = parts.next()?;
-    let repo = repo.strip_suffix(".git").unwrap_or(repo);
-    parts.next()?;
-    (!owner.is_empty() && !repo.is_empty()).then(|| (base.to_string(), owner, repo, branch))
 }
 
 impl Desktop {
@@ -348,15 +168,6 @@ impl Desktop {
     }
 }
 
-/// `github:<owner>/<repo>/<ref>`, the form an input's url has when it names its branch
-pub fn github_url(url: &str) -> Option<(&str, &str, &str)> {
-    let mut parts = url.strip_prefix("github:")?.split('/');
-    let (owner, repo, branch) = (parts.next()?, parts.next()?, parts.next()?);
-    let plain = |part: &str| !part.is_empty() && !part.contains('?');
-    (parts.next().is_none() && !owner.is_empty() && plain(repo) && plain(branch))
-        .then_some((owner, repo, branch))
-}
-
 impl World for System {
     fn has_themes(&self) -> bool {
         self.theme_command.is_some()
@@ -371,7 +182,7 @@ impl World for System {
             .env("REPOS_FILE", &self.repos)
             .args(["repos", "update"])
             .args(only);
-        self.run(command)
+        self.worker.run(command)
     }
 
     /// Asked from the Git server and handed to Nix. By itself Nix asks the API of GitHub, which
@@ -379,7 +190,7 @@ impl World for System {
     /// its last answer for the newest when it gets none. When the source cannot be reached, its
     /// mirror is asked and the update comes from there.
     fn newest(&mut self, lock: &Path, target: Option<&str>) -> Result<Vec<String>, ()> {
-        let Some(source) = Source::of(&self.machine, lock) else {
+        let Some(source) = Source::of(&self.worker.machine, lock) else {
             return Ok(Vec::new());
         };
         let flakes: Vec<String> = std::iter::once(source.flake.clone())
@@ -405,7 +216,7 @@ impl World for System {
                 git_address(&source.flake)
             ));
         }
-        let attr = self.machine.attr.clone();
+        let attr = self.worker.machine.attr.clone();
         let pin = |flake: &str| {
             vec![
                 "--override-input".to_string(),
@@ -420,7 +231,7 @@ impl World for System {
             .filter(|mirror| *mirror != flake)
             .map(pin);
         let chosen = pin(&flake);
-        self.tell(Event::Target {
+        self.worker.tell(&Event::Target {
             from: source.rev,
             to: rev,
         });
@@ -428,38 +239,18 @@ impl World for System {
     }
 
     fn fetch(&mut self, pin: &[String]) -> bool {
-        // --refresh: Nix remembers for an hour what it fetched
-        let mut command = Command::new("nix");
-        command
-            .args(["flake", "update", "--refresh", "--flake"])
-            .arg(&self.machine.config_dir)
-            .args(pin);
-        if self.run(command) {
+        if self.flake_update(pin) {
             return true;
         }
         let Some(fallback) = self.fallback.take() else {
             return false;
         };
         self.say("The source could not be fetched, trying its mirror");
-        let mut command = Command::new("nix");
-        command
-            .args(["flake", "update", "--refresh", "--flake"])
-            .arg(&self.machine.config_dir)
-            .args(&fallback);
-        self.run(command)
+        self.flake_update(&fallback)
     }
 
     fn rebuild(&mut self, args: &[&str]) -> bool {
-        if self.events.is_some() && args == ["switch"] {
-            self.stage(Stage::Build);
-            if !self.build() {
-                return false;
-            }
-            self.stage(Stage::Switch);
-        }
-        let mut command = Command::new(&self.rebuild);
-        command.args(args).env(lock::HELD, "1");
-        self.run(command)
+        self.worker.rebuild(args)
     }
 
     /// For everyone at the desktop the shell is started again, which also shows the new version
@@ -502,31 +293,31 @@ impl World for System {
         }
     }
 
-    /// New firmware for the machine and its devices (fwupd) is only announced: installing it
-    /// wants a restart, which is the person's to decide
     fn news(&mut self, before: &str, after: &str) {
         let Some(path) = setting("NEWS_FILE") else {
             return;
         };
-        let attr = self.machine.attr.clone();
-        let (Some(old), Some(new)) = (locked(before, &attr), locked(after, &attr)) else {
+        let attr = self.worker.machine.attr.clone();
+        let (Some(old), Some(new)) = (rev(before, &attr), rev(after, &attr)) else {
             return;
         };
-        if old.3 == new.3 {
+        if old == new {
             return;
         }
-        let lock = self.machine.config_dir.join("flake.lock");
-        let Some(source) = Source::of(&self.machine, &lock) else {
+        let lock = self.worker.machine.config_dir.join("flake.lock");
+        let Some(source) = Source::of(&self.worker.machine, &lock) else {
             return;
         };
-        let history = crate::tui::data::history(&attr, &source);
-        let commits = news::between(&history, &source.urls(), &source.branch, &old.3, &new.3);
+        let copy = history::path(&attr, &source);
         let version = news::version(&fs::read_to_string("/etc/os-release").unwrap_or_default());
-        if let Err(e) = news::write(Path::new(&path), &old.3, &new.3, &version, &commits) {
+        let told = news::told(&copy, &source, &old, &new, &version);
+        if let Err(e) = write_whole(Path::new(&path), &format!("{told:#}\n")) {
             self.say(&format!("What the update brought could not be noted: {e}"));
         }
     }
 
+    /// New firmware for the machine and its devices (fwupd) is only announced: installing it
+    /// wants a restart, which is the person's to decide
     fn firmware(&mut self) {
         let Some(fwupdmgr) = &self.fwupdmgr else {
             return;
@@ -545,66 +336,14 @@ impl World for System {
     }
 
     fn stage(&mut self, stage: Stage) {
-        self.tell(Event::Stage(stage));
+        self.worker.stage(stage);
     }
 
     fn say(&mut self, text: &str) {
-        println!("{text}");
-        self.tell(Event::Line(text.to_string()));
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{git_address, git_url, github_url, lines, pinned, piped};
-    use std::process::Command;
-
-    #[test]
-    fn what_a_program_prints_and_complains_about_comes_as_lines() {
-        let mut command = Command::new("sh");
-        command.args(["-c", "echo one; echo two >&2; printf 'three\\r\\n'; exit 3"]);
-        let (mut child, output) = piped(command).unwrap();
-        assert_eq!(lines(output).collect::<Vec<_>>(), ["one", "two", "three"]);
-        assert_eq!(child.wait().unwrap().code(), Some(3));
+        self.worker.say(text);
     }
 
-    #[test]
-    fn an_url_names_its_branch() {
-        let url = "github:liviosysctl/strixos/main";
-        assert_eq!(github_url(url), Some(("liviosysctl", "strixos", "main")));
-        assert_eq!(github_url("github:a/b"), None);
-        assert_eq!(github_url("github:a/b/c/d"), None);
-        assert_eq!(github_url("github:a/b/c?dir=x"), None);
-        assert_eq!(github_url("git+https://example.org/a/b/c"), None);
-        assert_eq!(github_url(""), None);
-    }
-
-    #[test]
-    fn a_git_server_names_its_branch_after_ref() {
-        let url = "git+ssh://forgejo@deg-git-01.strix-lab.ch/apps/StrixOS.git?ref=main";
-        let base = "git+ssh://forgejo@deg-git-01.strix-lab.ch/apps/StrixOS.git".to_string();
-        assert_eq!(git_url(url), Some((base, "apps", "StrixOS", "main")));
-        let https = "git+https://git.example.org/a/b?ref=next";
-        assert_eq!(
-            git_url(https),
-            Some(("git+https://git.example.org/a/b".into(), "a", "b", "next"))
-        );
-        assert_eq!(git_url("git+ssh://host/a/b.git"), None);
-        assert_eq!(git_url("git+ssh://host/a/b.git?ref="), None);
-        assert_eq!(git_url("git+ssh://host/a/b.git?ref=main&rev=abc"), None);
-        assert_eq!(git_url("git+ssh://host/b.git?ref=main"), None);
-        assert_eq!(git_url("github:a/b/main"), None);
-    }
-
-    #[test]
-    fn a_source_is_fetched_and_pinned_as_its_kind_wants() {
-        assert_eq!(git_address("github:a/b"), "https://github.com/a/b");
-        let forgejo = "git+ssh://forgejo@host/apps/StrixOS.git";
-        assert_eq!(git_address(forgejo), "ssh://forgejo@host/apps/StrixOS.git");
-        assert_eq!(pinned("github:a/b", "main", "abc"), "github:a/b/abc");
-        assert_eq!(
-            pinned(forgejo, "main", "abc"),
-            "git+ssh://forgejo@host/apps/StrixOS.git?ref=main&rev=abc"
-        );
+    fn because(&self, rest: &str) -> String {
+        self.worker.because(rest)
     }
 }

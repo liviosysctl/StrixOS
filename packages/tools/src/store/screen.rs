@@ -2,12 +2,14 @@
 //! what list is searched, the line to type in, the packages that fit on the left and the details
 //! of the selected one on the right. The last line always names the keys.
 //!
-//! The interface itself changes nothing and needs no root. Installing and removing is the apps
-//! tool, run in the terminal where what it does can be read; it asks for the password.
+//! The interface itself changes nothing and needs no root. Installing and removing is a service of
+//! the machine, followed in the terminal where what it does can be read; polkit asks for the
+//! password.
 
 use super::index::{self, Index, Package};
-use super::{Places, installed, refresh};
-use crate::machine::{Machine, setting};
+use super::{Places, change, installed, refresh};
+use crate::job::Kind;
+use crate::machine::Machine;
 use crate::tui::palette::Palette;
 use crate::{Call, Outcome};
 use ratatui::crossterm::event::{self, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
@@ -17,7 +19,6 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Clear, List, ListItem, ListState, Paragraph, Wrap};
 use ratatui::{DefaultTerminal, Frame};
 use std::collections::HashSet;
-use std::process::Command;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::{Duration, SystemTime};
 
@@ -37,17 +38,15 @@ type Loaded = Result<(Index, SystemTime), String>;
 enum Step {
     Stay,
     Leave,
-    /// Answered with yes: the apps tool runs in the terminal
+    /// Answered with yes: its service runs, followed in the terminal
     Do(Question),
 }
 
 struct App {
     palette: Palette,
+    id: String,
+    /// `<id>-store`, as one types it
     name: String,
-    /// `<id>-apps`, as one types it, and the program behind it
-    apps_name: String,
-    apps_tool: String,
-    root: bool,
     machine: Option<Machine>,
     places: Places,
 
@@ -70,15 +69,11 @@ struct App {
 
 pub fn run(call: &Call, places: Places) -> Outcome {
     let (sender, receiver) = mpsc::channel();
-    let apps_name = format!("{}-apps", call.id);
     let machine = Machine::from_env().ok();
     let mut app = App {
         palette: Palette::load(&call.id),
+        id: call.id.clone(),
         name: call.name.clone(),
-        apps_tool: setting("APPS").unwrap_or_else(|| apps_name.clone()),
-        apps_name,
-        // SAFETY: geteuid has no preconditions and cannot fail
-        root: unsafe { libc::geteuid() } == 0,
         installed: installed(machine.as_ref()),
         machine,
         places,
@@ -233,35 +228,24 @@ impl App {
             .select(Some(at.saturating_add(by).clamp(0, last) as usize));
     }
 
-    /// Runs the apps tool in the terminal, where what it does can be read, and comes back at a
-    /// key. Root may; everyone else is asked for the password.
+    /// Installs or removes in the terminal, where what is done can be read, and comes back at a
+    /// key
     fn answer(
         &mut self,
         question: &Question,
         terminal: &mut DefaultTerminal,
     ) -> std::io::Result<()> {
-        let (verb, attr) = match question {
-            Question::Install(attr) => ("add", attr),
-            Question::Remove(attr) => ("remove", attr),
+        let (kind, attr) = match question {
+            Question::Install(attr) => (Kind::Install, attr),
+            Question::Remove(attr) => (Kind::Remove, attr),
         };
         ratatui::restore();
-        println!("{} {verb} {attr}", self.apps_name);
-        let mut command = if self.root {
-            Command::new(&self.apps_tool)
-        } else {
-            let mut command = Command::new("pkexec");
-            command.arg(&self.apps_tool);
-            command
+        println!("{} {} {attr}", self.name, kind.name());
+        let words = match change(&self.id, kind, attr, true) {
+            Ok(_) => "Done.".to_string(),
+            Err(failure) => format!("That did not work. {}", failure.message),
         };
-        let done = command
-            .args([verb, attr])
-            .status()
-            .is_ok_and(|status| status.success());
-        println!();
-        println!(
-            "{} Enter goes back.",
-            if done { "Done." } else { "That did not work." }
-        );
+        println!("\n{words} Enter goes back.");
         let mut line = String::new();
         let _ = std::io::stdin().read_line(&mut line);
         *terminal = ratatui::try_init()?;
@@ -468,8 +452,8 @@ fn overview(frame: &mut Frame, app: &mut App, area: Rect) {
         })
         .collect();
     let title = match (app.query.is_empty(), app.hits.len()) {
-        (true, 0) => format!("Installed with {}: nothing yet", app.apps_name),
-        (true, count) => format!("Installed with {}: {count}", app.apps_name),
+        (true, 0) => "Installed from here: nothing yet".to_string(),
+        (true, count) => format!("Installed from here: {count}"),
         (false, 0) => "Nothing fits".to_string(),
         (false, SHOWN) => format!("The best {SHOWN} that fit"),
         (false, count) => format!("{count} fit"),
@@ -488,10 +472,7 @@ fn overview(frame: &mut Frame, app: &mut App, area: Rect) {
                 Line::styled(" Type the name of an app, or what it does.", text),
                 Line::default(),
                 Line::styled(
-                    format!(
-                        " Without a search this list shows what was installed with {}.",
-                        app.apps_name
-                    ),
+                    " Without a search this list shows what was installed from here.",
                     muted,
                 ),
             ],
@@ -569,8 +550,8 @@ fn details(app: &App, package: &Package) -> Vec<Line<'static>> {
         format!(
             " enter {}: {} {} {}",
             if here { "removes it" } else { "installs it" },
-            app.apps_name,
-            if here { "remove" } else { "add" },
+            app.name,
+            if here { "remove" } else { "install" },
             package.attr
         ),
         muted,
@@ -622,10 +603,8 @@ mod tests {
         let (sender, receiver) = mpsc::channel();
         let mut app = App {
             palette: Palette::load("nothing"),
+            id: "strix".into(),
             name: "strix-store".into(),
-            apps_name: "strix-apps".into(),
-            apps_tool: "strix-apps".into(),
-            root: true,
             machine: None,
             places: Places {
                 system: None,
@@ -679,10 +658,10 @@ mod tests {
         let mut app = app();
         let text = screen(&mut app);
         assert!(text.contains("strix-store  7 packages, list fetched 3 days ago"));
-        assert!(text.contains("Installed with strix-apps: 1"));
+        assert!(text.contains("Installed from here: 1"));
         assert!(text.contains("* gimp"));
         assert!(text.contains("State     installed"));
-        assert!(text.contains("enter removes it: strix-apps remove gimp"));
+        assert!(text.contains("enter removes it: strix-store remove gimp"));
         assert!(text.contains(" enter remove it"));
         assert!(text.contains(" esc quit"));
     }
@@ -695,7 +674,7 @@ mod tests {
         assert!(text.contains("2 fit"));
         assert!(text.contains("  firefox "));
         assert!(text.contains("Homepage  https://www.mozilla.org/firefox/"));
-        assert!(text.contains("enter installs it: strix-apps add firefox"));
+        assert!(text.contains("enter installs it: strix-store install firefox"));
         assert!(text.contains(" esc clear the search"));
 
         press(&mut app, KeyCode::Down);

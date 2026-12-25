@@ -3,9 +3,9 @@
 //! selected one on the right. The dashboard while an update runs: its steps, how far the
 //! build is, what it works on, and the end of its log. The last line always names the keys.
 
-use super::data::short;
 use super::{App, Panel, Question, Subject};
-use crate::events::Stage;
+use crate::history::short;
+use crate::job::Mark;
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Modifier, Style};
@@ -50,10 +50,7 @@ fn header(app: &App) -> Line<'static> {
     let accent = Style::new().fg(palette.accent);
     let mut line = vec![Span::styled(format!(" {} ", app.name), strong)];
     let Some(source) = &app.source else {
-        line.push(Span::styled(
-            "this machine does not follow a branch on GitHub",
-            muted,
-        ));
+        line.push(Span::styled("this machine does not follow a branch", muted));
         return Line::from(line);
     };
     line.push(Span::styled(
@@ -80,7 +77,7 @@ fn header(app: &App) -> Line<'static> {
     });
     if app.commits.offline && !app.loading {
         line.push(Span::styled(
-            "  (GitHub was not reached)",
+            "  (the source was not reached)",
             Style::new().fg(palette.warning),
         ));
     }
@@ -98,7 +95,7 @@ fn footer(app: &App) -> Line<'static> {
     let keys: &[(&str, &str)] = if app.question.is_some() {
         &[("y", "yes"), ("n", "no")]
     } else if app.dashboard {
-        match (app.run.end.is_some(), app.whole_log) {
+        match (app.run.state.over(), app.whole_log) {
             (true, false) => &[
                 ("enter", "back to the overview"),
                 ("l", "whole log"),
@@ -291,27 +288,23 @@ fn dashboard(frame: &mut Frame, app: &App, area: Rect) {
         Layout::vertical([Constraint::Length(5), Constraint::Min(3)]).areas(right);
 
     // The steps, and how the update stands
-    let current = run.stages.last().copied();
-    let reached = Stage::ALL.iter().position(|stage| Some(*stage) == current);
-    let mut steps: Vec<Line> = Stage::ALL
+    let state = &run.state;
+    let mut steps: Vec<Line> = state
+        .steps()
         .into_iter()
-        .enumerate()
-        .map(|(at, stage)| {
-            let seen = run.stages.contains(&stage);
-            let (mark, style) = match (&run.end, seen, Some(stage) == current) {
-                (Some((0, _)), true, _) | (_, true, false) => ("[x]", text),
-                (Some(_), true, true) => ("[!]", Style::new().fg(palette.error)),
-                (None, true, true) => ("[>]", accent.add_modifier(Modifier::BOLD)),
-                // A step this update had no need for
-                (Some((0, _)), false, _) => ("[-]", muted),
-                (_, false, _) if reached.is_some_and(|reached| at < reached) => ("[-]", muted),
-                (_, false, _) => ("[ ]", muted),
+        .map(|(stage, mark)| {
+            let (mark, style) = match mark {
+                Mark::Done => ("[x]", text),
+                Mark::Now => ("[>]", accent.add_modifier(Modifier::BOLD)),
+                Mark::Failed => ("[!]", Style::new().fg(palette.error)),
+                Mark::Skipped => ("[-]", muted),
+                Mark::Ahead => ("[ ]", muted),
             };
             Line::styled(format!(" {mark} {}", stage.title()), style)
         })
         .collect();
     steps.push(Line::default());
-    steps.push(match (&run.end, &run.target) {
+    steps.push(match (&state.end, &state.target) {
         (Some((0, _)), _) => Line::styled(" Done.", accent.add_modifier(Modifier::BOLD)),
         (Some((7, _)), _) => Line::styled(
             " Went back to the version before.",
@@ -333,7 +326,7 @@ fn dashboard(frame: &mut Frame, app: &App, area: Rect) {
     );
 
     // How far the build is
-    let progress = &run.progress;
+    let progress = &state.progress;
     let (done, all) = (
         progress.built + progress.fetched,
         progress.builds + progress.fetches,
@@ -366,7 +359,7 @@ fn dashboard(frame: &mut Frame, app: &App, area: Rect) {
     );
     frame.render_widget(Paragraph::new(Line::styled(fetched, muted)), bytes);
 
-    let now: Vec<Line> = match (&run.end, &run.target) {
+    let now: Vec<Line> = match (&state.end, &state.target) {
         (Some((_, message)), _) if !message.is_empty() => {
             vec![Line::styled(format!(" {message}"), text)]
         }
@@ -386,7 +379,7 @@ fn dashboard(frame: &mut Frame, app: &App, area: Rect) {
             .map(|name| Line::styled(format!(" {name}"), text))
             .collect(),
     };
-    let title = if run.end.is_some() {
+    let title = if state.over() {
         "Result".to_string()
     } else {
         format!("Working on: {}", progress.running.len())

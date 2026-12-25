@@ -25,10 +25,7 @@ fn try_lock(file: &File) -> bool {
     unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) == 0 }
 }
 
-pub fn take(machine: &Machine) -> Result<Lock, Failure> {
-    if setting(HELD).is_some() {
-        return Ok(Lock { _file: None });
-    }
+fn open(machine: &Machine) -> Result<File, Failure> {
     if let Some(dir) = machine.lock_file.parent() {
         fs::create_dir_all(dir)?;
     }
@@ -42,6 +39,23 @@ pub fn take(machine: &Machine) -> Result<Lock, Failure> {
     if unsafe { libc::fcntl(file.as_raw_fd(), libc::F_SETFD, 0) } != 0 {
         return Err(std::io::Error::last_os_error().into());
     }
+    Ok(file)
+}
+
+/// The lock without waiting for it: `None` while another rebuild runs
+pub fn free(machine: &Machine) -> Result<Option<Lock>, Failure> {
+    if setting(HELD).is_some() {
+        return Ok(Some(Lock { _file: None }));
+    }
+    let file = open(machine)?;
+    Ok(try_lock(&file).then_some(Lock { _file: Some(file) }))
+}
+
+pub fn take(machine: &Machine) -> Result<Lock, Failure> {
+    if setting(HELD).is_some() {
+        return Ok(Lock { _file: None });
+    }
+    let file = open(machine)?;
     if !try_lock(&file) {
         eprintln!("Waiting for another rebuild to finish...");
         let mut waited = 0;

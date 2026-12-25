@@ -1,16 +1,22 @@
-//! What an update tells while it runs: one JSON object per line in a file anyone may read
-//! (EVENTS_FILE, under /run). The update that runs as a service writes it; the interface in the
-//! terminal follows it, also when it is opened in the middle of an update.
+//! What a job of the machine tells while it runs, an update or an app that comes or goes: one
+//! JSON object per line in a file anyone may read (EVENTS_FILE, under /run). The job that runs
+//! as a service writes it (job.rs); the interfaces in the terminal follow it, also when they are
+//! opened in the middle, and the Strix app shows it as the log.
 
+use crate::job::Kind;
 use serde_json::{Value, json};
 use std::fs::{self, File, OpenOptions};
 use std::io::{BufRead, BufReader, Seek, SeekFrom, Write};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 
-/// The steps of an update, in the order they come
+/// The steps of a job, in the order they come. Which of them a job has says its kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stage {
+    /// Another rebuild holds the lock
+    Wait,
+    /// Whether nixpkgs has the app
+    Look,
     Themes,
     Fetch,
     Build,
@@ -20,7 +26,9 @@ pub enum Stage {
 }
 
 impl Stage {
-    pub const ALL: [Stage; 6] = [
+    pub const ALL: [Stage; 8] = [
+        Stage::Wait,
+        Stage::Look,
         Stage::Themes,
         Stage::Fetch,
         Stage::Build,
@@ -29,8 +37,10 @@ impl Stage {
         Stage::Firmware,
     ];
 
-    fn name(self) -> &'static str {
+    pub fn name(self) -> &'static str {
         match self {
+            Stage::Wait => "wait",
+            Stage::Look => "look",
             Stage::Themes => "themes",
             Stage::Fetch => "fetch",
             Stage::Build => "build",
@@ -40,12 +50,14 @@ impl Stage {
         }
     }
 
-    /// As the interface names it
+    /// As the interfaces name it
     pub fn title(self) -> &'static str {
         match self {
-            Stage::Themes => "Theme repositories",
+            Stage::Wait => "Wait for another rebuild",
+            Stage::Look => "Look it up in nixpkgs",
+            Stage::Themes => "Fetch the themes",
             Stage::Fetch => "Fetch the new version",
-            Stage::Build => "Build",
+            Stage::Build => "Download and build",
             Stage::Switch => "Switch to it",
             Stage::Check => "Check the desktop",
             Stage::Firmware => "Look for firmware",
@@ -66,8 +78,29 @@ pub struct Progress {
     pub running: Vec<String>,
 }
 
+impl Progress {
+    pub fn json(&self) -> Value {
+        json!({
+            "built": self.built, "builds": self.builds,
+            "fetched": self.fetched, "fetches": self.fetches,
+            "bytes": self.bytes, "total_bytes": self.total_bytes,
+            "running": self.running,
+        })
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
+    /// The first of every job
+    Start {
+        /// Which run of its service it is (INVOCATION_ID of systemd)
+        run: String,
+        kind: Kind,
+        /// The app that comes or goes
+        subject: String,
+        /// Seconds since 1970
+        at: u64,
+    },
     /// The commit the system is on and the one the update goes to
     Target {
         from: String,
@@ -76,27 +109,47 @@ pub enum Event {
     Stage(Stage),
     Progress(Progress),
     Line(String),
+    /// Why the new version is only whole after a restart
+    Restart(Vec<String>),
     End {
         code: u8,
         message: String,
+        at: u64,
     },
+}
+
+fn words(value: &Value) -> Vec<String> {
+    value
+        .as_array()
+        .map_or(&[][..], Vec::as_slice)
+        .iter()
+        .filter_map(|word| word.as_str().map(str::to_string))
+        .collect()
 }
 
 impl Event {
     fn json(&self) -> Value {
         match self {
+            Event::Start {
+                run,
+                kind,
+                subject,
+                at,
+            } => json!({
+                "event": "start",
+                "run": run, "kind": kind.name(), "subject": subject, "at": at,
+            }),
             Event::Target { from, to } => json!({ "event": "target", "from": from, "to": to }),
             Event::Stage(stage) => json!({ "event": "stage", "stage": stage.name() }),
-            Event::Progress(p) => json!({
-                "event": "progress",
-                "built": p.built, "builds": p.builds,
-                "fetched": p.fetched, "fetches": p.fetches,
-                "bytes": p.bytes, "total_bytes": p.total_bytes,
-                "running": p.running,
-            }),
+            Event::Progress(progress) => {
+                let mut told = progress.json();
+                told["event"] = json!("progress");
+                told
+            }
             Event::Line(text) => json!({ "event": "line", "text": text }),
-            Event::End { code, message } => {
-                json!({ "event": "end", "code": code, "message": message })
+            Event::Restart(why) => json!({ "event": "restart", "why": why }),
+            Event::End { code, message, at } => {
+                json!({ "event": "end", "code": code, "message": message, "at": at })
             }
         }
     }
@@ -106,6 +159,12 @@ impl Event {
         let text = |name: &str| value[name].as_str().unwrap_or_default().to_string();
         let number = |name: &str| value[name].as_u64().unwrap_or_default();
         Some(match value["event"].as_str()? {
+            "start" => Event::Start {
+                run: text("run"),
+                kind: Kind::named(value["kind"].as_str()?)?,
+                subject: text("subject"),
+                at: number("at"),
+            },
             "target" => Event::Target {
                 from: text("from"),
                 to: text("to"),
@@ -121,24 +180,21 @@ impl Event {
                 fetches: number("fetches"),
                 bytes: number("bytes"),
                 total_bytes: number("total_bytes"),
-                running: value["running"]
-                    .as_array()
-                    .map_or(&[][..], Vec::as_slice)
-                    .iter()
-                    .filter_map(|name| name.as_str().map(str::to_string))
-                    .collect(),
+                running: words(&value["running"]),
             }),
+            "restart" => Event::Restart(words(&value["why"])),
             "line" => Event::Line(text("text")),
             "end" => Event::End {
                 code: u8::try_from(number("code")).unwrap_or(1),
                 message: text("message"),
+                at: number("at"),
             },
             _ => return None,
         })
     }
 }
 
-/// The writing end: a new file for every update
+/// The writing end: a new file for every job
 pub struct Sink {
     file: File,
 }
@@ -149,7 +205,7 @@ impl Sink {
             fs::create_dir_all(dir)?;
         }
         // Written under another name and moved over the old file: a reader never finds the
-        // end of the update before with the start of this one
+        // end of the job before with the start of this one
         let fresh = PathBuf::from(format!("{}.new", path.display()));
         let file = OpenOptions::new()
             .write(true)
@@ -161,7 +217,13 @@ impl Sink {
         Ok(Sink { file })
     }
 
-    /// A reader that misses an event only shows less: a full disk never stops an update
+    /// The file of a job that is over, to write its end into
+    pub fn append(path: &Path) -> std::io::Result<Sink> {
+        let file = OpenOptions::new().append(true).open(path)?;
+        Ok(Sink { file })
+    }
+
+    /// A reader that misses an event only shows less: a full disk never stops a job
     pub fn send(&mut self, event: &Event) {
         let _ = writeln!(self.file, "{}", event.json());
     }
@@ -171,7 +233,7 @@ impl Sink {
 pub struct Follower {
     path: PathBuf,
     read: u64,
-    /// The file that was read from: another one under the same name is a new update
+    /// The file that was read from: another one under the same name is a new job
     inode: u64,
 }
 
@@ -184,7 +246,7 @@ impl Follower {
         }
     }
 
-    /// The events since the last call. `None` first when a new update began: what was shown
+    /// The events since the last call. `None` first when a new job began: what was shown
     /// of the one before is over.
     pub fn next(&mut self) -> Vec<Option<Event>> {
         use std::os::unix::fs::MetadataExt;
@@ -221,7 +283,7 @@ mod tests {
     use crate::scratch::Scratch;
 
     #[test]
-    fn what_is_written_is_read_and_a_new_update_starts_over() {
+    fn what_is_written_is_read_and_a_new_job_starts_over() {
         let dir = Scratch::new().unwrap();
         let path = dir.path().join("update.events");
         let mut follower = Follower::new(path.clone());
@@ -235,6 +297,12 @@ mod tests {
             ..Progress::default()
         };
         let sent = [
+            Event::Start {
+                run: "one".into(),
+                kind: Kind::Update,
+                subject: String::new(),
+                at: 1,
+            },
             Event::Target {
                 from: "aaa".into(),
                 to: "bbb".into(),
@@ -242,6 +310,7 @@ mod tests {
             Event::Stage(Stage::Build),
             Event::Progress(progress),
             Event::Line("building".into()),
+            Event::Restart(vec!["The kernel".into()]),
         ];
         for event in &sent {
             sink.send(event);
@@ -253,6 +322,7 @@ mod tests {
         let end = Event::End {
             code: 3,
             message: "Update failed".into(),
+            at: 2,
         };
         sink.send(&end);
         assert_eq!(follower.next(), [Some(end)]);

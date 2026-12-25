@@ -105,4 +105,8 @@ impl World for Stand {
     }
 
     fn say(&mut self, _text: &str) {}
+
+    fn because(&self, rest: &str) -> String {
+        rest.to_string()
+    }
 }

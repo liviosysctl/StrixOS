@@ -1,4 +1,4 @@
-//! `<id>-update [--themes [REPO]]`: fetch the new version of the distro and of every connected
+//! `<id>-update [check | standing | size REV | --themes [REPO]]`: fetch the new version of the distro and of every connected
 //! theme repository, and switch to it.
 //!
 //! In a terminal it opens the interface (tui): what is new, the versions still installed, and
@@ -10,7 +10,10 @@
 //!                    "Update now" in Settings › Themes
 //!   --service [REV]  what the service runs (<id>-update.service, <id>-update@REV.service):
 //!                    the update to the newest commit, or to REV, telling how it goes in
-//!                    EVENTS_FILE for the interface
+//!                    EVENTS_FILE for whoever follows it (job.rs)
+//!   --ended          what the service of a job calls after it
+//!   check, standing, size REV
+//!                    what the shell shows before an update runs (check.rs); no root needed
 //!
 //! If the build fails, the old flake.lock stays, and with it the old version. The same when the
 //! desktop does not come up with the new version: the system goes back by itself (exit 7). At
@@ -18,16 +21,17 @@
 //! there is new firmware (fwupd). A theme repository that fails keeps
 //! its commit and never stops the update.
 
-use crate::events::{Sink, Stage};
-use crate::machine::{Machine, require_root, setting};
+use crate::events::Stage;
+use crate::job::Kind;
+use crate::machine::{Machine, require_root};
 use crate::world::{System, World};
-use crate::{Call, Failure, Outcome, help, lock, tui, wrong_call};
+use crate::{Call, Failure, Outcome, check, help, teller, tui, wrong_call};
 use serde_json::{Value, json};
 use std::fs;
 use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
 
-const ARGUMENTS: &str = "[--themes [REPO]]";
+const ARGUMENTS: &str = "[check | standing | size REV | --themes [REPO]]";
 
 #[derive(Debug, PartialEq)]
 pub enum Mode {
@@ -37,6 +41,10 @@ pub enum Mode {
     Themes(Option<String>),
     /// As the service, to the newest commit or to the one named
     Service(Option<String>),
+    Ended,
+    Check,
+    Standing,
+    Size(String),
     Help,
 }
 
@@ -54,6 +62,10 @@ pub fn mode(args: &[String]) -> Option<Mode> {
             Some(commit) if !is_commit(commit) => None,
             commit => Some(Mode::Service(commit.cloned())),
         },
+        "--ended" => Some(Mode::Ended),
+        "check" => Some(Mode::Check),
+        "standing" => Some(Mode::Standing),
+        "size" => second.filter(|rev| is_commit(rev)).cloned().map(Mode::Size),
         "-h" | "--help" => Some(Mode::Help),
         _ => None,
     }
@@ -90,18 +102,18 @@ pub fn run(call: &Call, args: &[String]) -> Outcome {
         }
         Some(Mode::Themes(only)) => (Some(only), None, false),
         Some(Mode::Service(target)) => (None, target, true),
+        Some(Mode::Ended) => return teller::ended(),
+        Some(Mode::Check) => return check::check(&call.id),
+        Some(Mode::Standing) => return check::standing(&call.id),
+        Some(Mode::Size(rev)) => return check::size(&call.id, &rev),
         Some(Mode::Help) => return help(call, ARGUMENTS),
         None => return wrong_call(call, ARGUMENTS),
     };
     require_root()?;
     let machine = Machine::from_env()?;
-    let _lock = lock::take(&machine)?;
+    let (_lock, teller) = teller::begin(&machine, service.then_some((Kind::Update, "")))?;
     let files = Files::of(&machine);
-    let events = match setting("EVENTS_FILE") {
-        Some(path) if service => Some(Sink::create(Path::new(&path))?),
-        _ => None,
-    };
-    let mut system = System::from_env(machine, &files, events)?;
+    let mut system = System::from_env(machine, &files, teller);
     let themes = themes.as_ref().map(Option::as_deref);
     let outcome = update(&mut system, &files, themes, target.as_deref());
     system.end(&outcome);
@@ -157,7 +169,7 @@ pub fn update(
         if !themes_changed {
             world.say("The themes are already up to date.");
         } else if !world.rebuild(&["switch"]) {
-            let message = "Rebuild failed, the new themes come with the next one.";
+            let message = world.because("The new themes come with the next rebuild.");
             return Err(Failure::new(3, message));
         }
         return Ok(if themes_failed { 6 } else { 0 });
@@ -181,17 +193,14 @@ pub fn update(
 
     world.stage(Stage::Fetch);
     let Ok(pin) = world.newest(&files.lock, target) else {
-        return back(
-            5,
-            "Could not reach the source of the distribution or its mirror. Check the network.",
-        );
+        return back(5, "The update server cannot be reached. Check the network.");
     };
     let fetched = world.fetch(&pin);
     if world.interrupted() {
-        return back(130, "");
+        return back(130, "The version that runs stays.");
     }
     if !fetched {
-        return back(5, "Could not fetch the update. Check the network.");
+        return back(5, &world.because("The update could not be fetched."));
     }
 
     if !themes_changed && fs::read(&files.lock)? == fs::read(&saved)? {
@@ -204,10 +213,10 @@ pub fn update(
 
     let built = world.rebuild(&["switch"]);
     if world.interrupted() {
-        return back(130, "");
+        return back(130, "The version that runs stays.");
     }
     if !built {
-        return back(3, "Update failed, the previous version stays active.");
+        return back(3, &world.because("The version that runs stays."));
     }
 
     world.stage(Stage::Check);

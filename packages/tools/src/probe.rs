@@ -1,8 +1,7 @@
-//! What the doctor reads off the machine before it judges: how full a disk is, which services
-//! failed, and which commit of the distribution is installed.
+//! What the doctor reads off the machine before it judges: how full a disk is and which services
+//! failed.
 
 use crate::run;
-use serde_json::Value;
 use std::ffi::CString;
 
 /// How full the file system of `mount` is, in percent, rounded up as df does
@@ -37,19 +36,6 @@ pub fn failed_units(scope: &[&str]) -> String {
     names.join(" ")
 }
 
-/// The input of the distribution in flake.lock: owner, repository, branch and commit
-pub fn locked(lock: &str, id: &str) -> Option<(String, String, String, String)> {
-    let lock: Value = serde_json::from_str(lock).ok()?;
-    let node = &lock["nodes"][lock["nodes"]["root"]["inputs"][id].as_str()?];
-    let text = |value: &Value| value.as_str().map(str::to_string);
-    Some((
-        text(&node["original"]["owner"])?,
-        text(&node["original"]["repo"])?,
-        text(&node["original"]["ref"]).unwrap_or_else(|| "HEAD".to_string()),
-        text(&node["locked"]["rev"])?,
-    ))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -61,18 +47,5 @@ mod tests {
         // Blocks only root may use do not count as room
         assert_eq!(percent(100, 20, 10), Some(89));
         assert_eq!(percent(0, 0, 0), None);
-    }
-
-    #[test]
-    fn the_lock_names_the_branch_and_the_commit() {
-        let lock = r#"{ "nodes": { "root": { "inputs": { "strix": "strix" } }, "strix": {
-            "original": { "type": "github", "owner": "o", "repo": "r", "ref": "main" },
-            "locked": { "rev": "abc" } } } }"#;
-        let found = locked(lock, "strix").unwrap();
-        assert_eq!(found, ("o".into(), "r".into(), "main".into(), "abc".into()));
-        let lock = lock.replace(r#", "ref": "main""#, "");
-        assert_eq!(locked(&lock, "strix").unwrap().2, "HEAD");
-        assert!(locked(&lock, "other").is_none());
-        assert!(locked("old", "strix").is_none());
     }
 }
