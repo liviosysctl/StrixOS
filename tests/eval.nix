@@ -569,6 +569,36 @@ in
     assert lib.hasInfix "/bin/ssh -o BatchMode=yes" update.buildCommand;
     builtins.seq update.drvPath (ok "update-mirror-reaches-the-tool");
 
+  # What changes the system is a service that nothing starts by itself, that a switch never
+  # restarts, and that says how it ended even when it was killed; the check of the session is the
+  # same program, so it knows every source the update knows
+  update-jobs =
+    let
+      cfg = reference.config;
+      server = configs."${branding.id}-server-reference".config;
+      units = lib.genAttrs [
+        "update"
+        "update@"
+        "generation@"
+        "store-install@"
+        "store-remove@"
+      ] (name: cfg.systemd.services."${branding.id}-${name}");
+      command = name: units.${name}.serviceConfig.ExecStart;
+    in
+    assert lib.all (
+      unit:
+      unit.wantedBy == [ ]
+      && !unit.restartIfChanged
+      && lib.hasSuffix " --ended" unit.serviceConfig.ExecStopPost
+    ) (lib.attrValues units);
+    assert lib.hasSuffix "${branding.id}-apps add --service %I" (command "store-install@");
+    assert lib.hasSuffix "${branding.id}-apps remove --service %I" (command "store-remove@");
+    assert lib.hasSuffix "${branding.id}-generations switch --service %i" (command "generation@");
+    assert lib.hasSuffix "${branding.id}-update check"
+      cfg.systemd.user.services."${branding.id}-update-check".serviceConfig.ExecStart;
+    assert !(server.systemd.services ? "${branding.id}-store-install@");
+    ok "update-jobs";
+
   # strix-store: the package list is fetched by a service of the machine, started by its timer
   # only (after each boot and weekly), never by a target that would wait for it; a server has
   # neither the tool nor the service

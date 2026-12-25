@@ -11,7 +11,6 @@
 //!   --service [REV]  what the service runs (<id>-update.service, <id>-update@REV.service):
 //!                    the update to the newest commit, or to REV, telling how it goes in
 //!                    EVENTS_FILE for whoever follows it (job.rs)
-//!   --ended          what the service of a job calls after it
 //!   check, standing, size REV
 //!                    what the shell shows before an update runs (check.rs); no root needed
 //!
@@ -41,7 +40,6 @@ pub enum Mode {
     Themes(Option<String>),
     /// As the service, to the newest commit or to the one named
     Service(Option<String>),
-    Ended,
     Check,
     Standing,
     Size(String),
@@ -62,7 +60,6 @@ pub fn mode(args: &[String]) -> Option<Mode> {
             Some(commit) if !is_commit(commit) => None,
             commit => Some(Mode::Service(commit.cloned())),
         },
-        "--ended" => Some(Mode::Ended),
         "check" => Some(Mode::Check),
         "standing" => Some(Mode::Standing),
         "size" => second.filter(|rev| is_commit(rev)).cloned().map(Mode::Size),
@@ -102,7 +99,6 @@ pub fn run(call: &Call, args: &[String]) -> Outcome {
         }
         Some(Mode::Themes(only)) => (Some(only), None, false),
         Some(Mode::Service(target)) => (None, target, true),
-        Some(Mode::Ended) => return teller::ended(),
         Some(Mode::Check) => return check::check(&call.id),
         Some(Mode::Standing) => return check::standing(&call.id),
         Some(Mode::Size(rev)) => return check::size(&call.id, &rev),

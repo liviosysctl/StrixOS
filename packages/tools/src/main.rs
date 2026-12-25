@@ -128,6 +128,8 @@ fn main() -> ExitCode {
         return ExitCode::from(64);
     };
     let outcome = match call.tool.as_str() {
+        // Every tool that runs as a service is asked this when its job is over
+        _ if args == ["--ended"] => teller::ended(),
         "rebuild" => rebuild::run(&call, &args),
         "update" => update::run(&call, &args),
         "apps" => apps::run(&call, &args),
