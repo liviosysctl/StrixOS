@@ -22,6 +22,7 @@ Item {
 
     /// What waits in a part, in a figure; nothing where nothing does
     function count(id) {
+        if (id === "update") return Updater.available ? "New" : ""
         const n = id === "todos" ? root.store.todos.filter(t => t.due && root.store.away(t.due) <= 0).length
             : id === "tickets" ? root.store.wrong.length : id === "homelab" ? root.store.down.length + root.store.unread.length : 0
         return n > 0 ? String(n) : ""

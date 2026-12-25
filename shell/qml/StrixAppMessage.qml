@@ -37,7 +37,7 @@ Item {
             // The words of the buttons under the words of the message
             x: -Theme.space3
             Button { variant: "quiet"; text: "Mark as read"; onClicked: root.app.store.ack(root.message.id) }
-            Button { variant: "quiet"; text: "Answer"; onClicked: { root.app.go("glados"); root.app.answer(root.message) } }
+            Button { variant: "quiet"; text: "Answer"; onClicked: root.app.answer(root.message) }
         }
     }
 }

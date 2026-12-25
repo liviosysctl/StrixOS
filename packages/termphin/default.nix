@@ -11,9 +11,7 @@
 {
   lib,
   flutter,
-  runCommand,
   rustPlatform,
-  gzip,
   fetchFromGitHub,
   makeDesktopItem,
   copyDesktopItems,
@@ -132,7 +130,7 @@ flutter.buildFlutterApplication (finalAttrs: {
     # termphin-servers.json) as it is. nix build --impure --expr with the list as the argument.
     serversImportCheck =
       servers:
-      finalAttrs.finalPackage.overrideAttrs (old: {
+      finalAttrs.finalPackage.overrideAttrs (_: {
         pname = "termphin-servers-import-check";
         doCheck = true;
         checkPhase = ''
