@@ -503,7 +503,7 @@ fn hotkeys_of_ones_own() {
     assert!(
         call(
             "aperture_add",
-            json!({"id": "x", "keys": "Super Alt Q", "title": "X", "ask": "x"})
+            json!({"id": "x", "keys": "Super Alt Q", "title": "X", "run": ["x"]})
         )
         .is_ok()
     );

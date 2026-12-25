@@ -12,11 +12,16 @@
 let
   branding = import ../../branding.nix;
   cfg = config.${branding.id}.assistant;
-  assistant = pkgs.callPackage ../../packages/assistant { };
+  assistant = pkgs.callPackage ../../packages/assistant { inherit (cfg) dictation; };
 in
 {
   options.${branding.id}.assistant = {
-    enable = lib.mkEnableOption "the assistant: GLaDOS in the terminal and under Super A, and the messages of the staff";
+    enable = lib.mkEnableOption "the assistant: the staff in the chat (Super A) and in the terminal, their messages, and what they do on this desktop";
+    dictation = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Dictation in the chat. What is said is recognised on this computer; the model for it takes 190 MB.";
+    };
     package = lib.mkOption {
       type = lib.types.package;
       default = assistant;
@@ -29,7 +34,7 @@ in
     environment.systemPackages = [ cfg.package ];
 
     systemd.user.services."${branding.id}-assistant" = {
-      description = "The assistant: GLaDOS, the Strix app and the messages of the staff";
+      description = "The assistant: the staff, the Strix app and their messages";
       partOf = [ "graphical-session.target" ];
       after = [ "graphical-session.target" ];
       wantedBy = [ "graphical-session.target" ];

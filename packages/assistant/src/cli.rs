@@ -1,20 +1,25 @@
-//! `glados`: GLaDOS in the terminal, through the assistant of the session.
+//! `glados`: the staff in the terminal, through the assistant of the session.
 //!
 //!   glados                    a conversation; an empty line or Ctrl-D ends it
-//!   glados was steht heute an  one question, in a new conversation
+//!   glados what is on today   one question, in a new conversation
+//!   glados @atlas <text>      the same with somebody else of the staff, or several
 //!   glados -c <text>          on in the last conversation
 //!   glados login | logout | status
 //!   glados todo               the open to-dos
 //!   glados news               what the staff said lately
 
-use crate::{config, names, server::call};
-use serde_json::{Value, json};
+mod live;
+mod talk;
+
+use crate::{config, names, service::call};
+use serde_json::json;
 use std::{
     fs,
     io::{self, BufRead, IsTerminal, Write},
     thread,
     time::Duration,
 };
+use talk::Talk;
 
 fn dim(s: &str) -> String {
     if io::stdout().is_terminal() {
@@ -39,11 +44,11 @@ fn last_file() -> std::path::PathBuf {
 fn login() -> Result<(), String> {
     let r = call("login", json!({}))?;
     if r["signed_in"] == true {
-        println!("Angemeldet als {}.", r["user"].as_str().unwrap_or("?"));
+        println!("Signed in as {}.", r["user"].as_str().unwrap_or("?"));
         return Ok(());
     }
     println!(
-        "Öffne {} und bestätige den Code {}.",
+        "Open {} and confirm the code {}.",
         r["url_complete"].as_str().unwrap_or(""),
         bold(r["code"].as_str().unwrap_or(""))
     );
@@ -56,71 +61,21 @@ fn login() -> Result<(), String> {
         thread::sleep(Duration::from_secs(3));
         let s = call("status", json!({}))?;
         if s["signed_in"] == true {
-            println!("Angemeldet als {}.", s["user"].as_str().unwrap_or("?"));
+            println!("Signed in as {}.", s["user"].as_str().unwrap_or("?"));
             return Ok(());
         }
         if s["login"].is_null() {
-            return Err("Die Anmeldung ist abgelaufen oder wurde abgelehnt.".into());
+            return Err("The sign-in ran out or was refused.".into());
         }
     }
-    Err("Keine Bestätigung bekommen.".into())
-}
-
-/// Shows an answer; asks for what waits; returns the conversation
-fn show(mut r: Value) -> Result<String, String> {
-    loop {
-        let conv = r["conversation"].as_str().unwrap_or("").to_string();
-        for a in r["actions"].as_array().cloned().unwrap_or_default() {
-            println!("{}", dim(a.as_str().unwrap_or("")));
-        }
-        let reply = r["reply"].as_str().unwrap_or("");
-        if !reply.is_empty() {
-            println!("{}", crate::render::markdown(reply));
-        }
-        let pending = r["pending"].as_array().cloned().unwrap_or_default();
-        if pending.is_empty() {
-            let _ = fs::create_dir_all(config::state_dir());
-            let _ = fs::write(last_file(), &conv);
-            return Ok(conv);
-        }
-        for p in &pending {
-            println!(
-                "{} {}",
-                bold("Bestätigen:"),
-                p["summary"].as_str().unwrap_or("")
-            );
-        }
-        print!("Ausführen? [j/N] ");
-        io::stdout().flush().ok();
-        let mut line = String::new();
-        io::stdin().lock().read_line(&mut line).ok();
-        let approve = matches!(
-            line.trim().to_lowercase().as_str(),
-            "j" | "ja" | "y" | "yes"
-        );
-        r = call(
-            "confirm",
-            json!({ "conversation": conv, "approve": approve }),
-        )?;
-    }
-}
-
-fn say(conversation: Option<&str>, text: &str) -> Result<String, String> {
-    let mut params = json!({ "text": text });
-    if let Some(c) = conversation.filter(|c| !c.is_empty()) {
-        params["conversation"] = json!(c);
-    }
-    eprint!("{}", dim("…"));
-    let r = call("chat", params);
-    eprint!("\r \r");
-    show(r?)
+    Err("Nobody confirmed the sign-in.".into())
 }
 
 fn ensure_signed_in() -> Result<(), String> {
     let s = call("status", json!({}))?;
     if s["configured"] != true {
         return Err(format!(
-            "{} fehlt oder ist unvollständig.",
+            "{} is missing or not complete.",
             s["config_file"].as_str().unwrap_or("assistant.toml")
         ));
     }
@@ -135,15 +90,15 @@ pub fn run(args: Vec<String>) -> Result<(), String> {
         Some("login") => return login(),
         Some("logout") => {
             call("logout", json!({}))?;
-            println!("Abgemeldet.");
+            println!("Signed out.");
             return Ok(());
         }
         Some("status") => {
             let s = call("status", json!({}))?;
             if s["signed_in"] == true {
-                println!("Angemeldet als {}.", s["user"].as_str().unwrap_or("?"));
+                println!("Signed in as {}.", s["user"].as_str().unwrap_or("?"));
             } else {
-                println!("Nicht angemeldet: glados login");
+                println!("Not signed in: glados login");
             }
             return Ok(());
         }
@@ -194,14 +149,13 @@ pub fn run(args: Vec<String>) -> Result<(), String> {
         Some("-c") => (true, &args[1..]),
         _ => (false, &args[..]),
     };
-    let mut conversation = if cont {
-        fs::read_to_string(last_file()).ok()
-    } else {
-        None
+    let last = fs::read_to_string(last_file()).ok().filter(|_| cont);
+    let mut talk = match last.as_deref().map(str::trim).filter(|l| !l.is_empty()) {
+        Some(id) => Some(Talk::on(id)?),
+        None => None,
     };
     if !words.is_empty() {
-        say(conversation.as_deref(), &words.join(" "))?;
-        return Ok(());
+        return say(&mut talk, &words.join(" "));
     }
     // A conversation
     let stdin = io::stdin();
@@ -209,18 +163,23 @@ pub fn run(args: Vec<String>) -> Result<(), String> {
         print!("{} ", bold("›"));
         io::stdout().flush().ok();
         let mut line = String::new();
-        if stdin
-            .lock()
-            .read_line(&mut line)
-            .map_err(|e| e.to_string())?
-            == 0
-            || line.trim().is_empty()
-        {
+        let read = stdin.lock().read_line(&mut line);
+        if read.map_err(|e| e.to_string())? == 0 || line.trim().is_empty() {
             return Ok(());
         }
-        match say(conversation.as_deref(), line.trim()) {
-            Ok(c) => conversation = Some(c),
-            Err(e) => eprintln!("{e}"),
+        if let Err(e) = say(&mut talk, line.trim()) {
+            eprintln!("{e}");
         }
     }
+}
+
+/// Goes on in the talk there is, or begins one, which is the last one from then on
+fn say(talk: &mut Option<Talk>, text: &str) -> Result<(), String> {
+    if let Some(t) = talk {
+        return t.say(text);
+    }
+    let (new, text) = Talk::new(text)?;
+    let _ = fs::create_dir_all(config::state_dir());
+    let _ = fs::write(last_file(), &new.id);
+    talk.insert(new).say(&text)
 }

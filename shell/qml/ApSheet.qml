@@ -3,11 +3,11 @@
 // grows lighter downward (ApGround), a slate bezel with its notches (ApBezel), in the middle the
 // homelab as a building cut open (ApScene), and around it the notes (ApBoard, ApTile, ApContent)
 // on their grid (ApGrid.js), each with its first words on a rule. GLaDOS hangs in the upper left
-// corner (ApGladosHere) over her own note with the line to ask her (ApVoiceNote); what she answers
-// opens there on a card (ApAnswer). Who of the staff speaks or brings an alert hangs over the
-// building (ApHanger), what is said is written across the foot (ApCaption). The right column is
-// the margin of the slide: the mark of the house, the day and this machine, and at its foot the
-// title (ApTitleBlock); what the stage builds stands there too (ApRail). The keys of the slide
+// corner (ApGladosHere) over her own note (ApVoiceNote). Who of the staff speaks or brings an
+// alert hangs over the building (ApHanger), what is said is written across the foot (ApCaption);
+// it is answered in the chat. The right column is the margin of the slide: the mark of the house,
+// the day and this machine, and at its foot the title (ApTitleBlock); what the stage builds
+// stands there too (ApRail). The keys of the slide
 // are stamped into the bezel (ApFoot), and the first words of a note open its detail, a slide of
 // its own (ApDetail).
 //
@@ -35,13 +35,6 @@ Item {
     /// The panel of a machine (ApPanel): its `name` opens it
     property alias control: control
 
-    /// The line to ask her takes the keyboard; what lies over it goes away
-    function ask() {
-        sheet.ap.expanded = ""
-        // Her answer stands where the line is: asking again puts it away
-        if (sheet.ap.reply !== "" && sheet.ap.pending.length === 0) sheet.ap.reply = ""
-        voice.ask()
-    }
     /// A slide of its own lies over this one: a note in full, or a container
     readonly property bool covered: ap.expanded !== "" || control.name !== ""
     /// The turret rides past on the conveyor now
@@ -76,9 +69,8 @@ Item {
     /// The rectangle of w × h cells from cell (x, y), on the slide
     function cells(x, y, w, h) { return Grid.rect(sheet.grid, x, y, w, h) }
     /// The places of the slide's own things, in cells. GLaDOS and the core hang from the ceiling
-    /// down into theirs; her own note stands in the row under her (`voice`), and what she
-    /// answers opens there and takes the rows it needs (`answer`); the cards of the stage stand
-    /// in theirs while they are there, and the notes under them step back.
+    /// down into theirs; her own note stands in the row under her (`voice`); the cards of the
+    /// stage stand in theirs while they are there, and the notes under them step back.
     ///
     /// Words begin on four edges and nowhere else: the first lines of the columns 0, 3, 6 and 9
     /// (`inset` inside them). The left column is what is asked of him, under GLaDOS; the right
@@ -91,7 +83,6 @@ Item {
         hanger: { x: 6, y: 0, w: 3, h: 2 },
         mark: { x: 9, y: 0, w: 3, h: 1 },
         stage: { x: 9, y: 1, w: 3, h: 6 },
-        answer: { x: 0, y: 3, w: 3, h: 5 },
         title: { x: 9, y: 7, w: 3, h: 1 }
     })
     /// How far inside its cells everything written stands
@@ -172,14 +163,14 @@ Item {
             const t = sheet.ap.shown.find(o => o.id === id)
             if (t) sheet.land(sheet.cells(t.x, t.y, t.w, t.h), 240)
         }
-        // The line to ask her has the keyboard, unless a detail lies over it
-        function onExpandedChanged() { if (sheet.ap.expanded !== "") sheet.forceActiveFocus(); else if (sheet.ap.open) voice.ask() }
+        // The slide has the keyboard, so that Escape is heard
+        function onExpandedChanged() { sheet.forceActiveFocus() }
         // The sheet comes down with all who hang in it, and goes up with them: the hydraulics
         // are heard once for them together
         function onOpenChanged() {
             ApStage.sound(sheet.ap.open ? "lower" : "raise")
             hanger.arriving = sheet.ap.open
-            if (sheet.ap.open) settled.restart()
+            if (sheet.ap.open) { settled.restart(); sheet.forceActiveFocus() }
         }
     }
     Timer { id: settled; interval: 1600; onTriggered: hanger.arriving = false }
@@ -191,8 +182,7 @@ Item {
     }
 
     /// What stands on the slide where a note at a machine of the building may not go: every
-    /// note and card that is shown, the answer, the caption, the regions of who hangs in it and
-    /// of the greeting
+    /// note and card that is shown, the caption, the regions of who hangs in it
     readonly property var taken: {
         const out = [], add = r => out.push({ x: r.x, y: r.y, width: r.width, height: r.height })
         for (let i = 0; i < board.count; i++) {
@@ -200,7 +190,6 @@ Item {
             if (t && !t.yields) add(Qt.rect(t.spot.x, t.spot.y - board.scrolled, t.spot.width, t.spot.height))
         }
         if (rail.up) add(rail.takes)
-        if (answer.shows) add(answer.card)
         if (caption.up || ApStage.playing) add(caption.home)
         for (const name of ["glados", "hanger", "mark", "title"]) add(sheet.region(name))
         return out
@@ -219,12 +208,9 @@ Item {
         }
         for (const c of rail.children)
             if (c.card !== undefined && c.visible) add("card:" + c.card.id + (c.folded ? ":folded" : ""), Qt.rect(rail.x + c.x, rail.y + c.y, c.width, c.height))
-        if (answer.shows) add("answer", answer.card)
         if (caption.up) add("caption", Qt.rect(caption.x, caption.home.y, caption.width, caption.height))
-        add("voice", Qt.rect(voice.x, voice.y, voice.width, voice.tall))
+        add("voice", itself(voice))
         add("title", itself(titled))
-        const ask = voice.line.mapToItem(sheet, 0, 0)
-        add("ask", Qt.rect(ask.x, ask.y, voice.line.width, voice.line.height), false)
         add("glados", glados.region)
         add("hanger", hanger.home)
         if (hanger.note.on) add("note", Qt.rect(hanger.x + hanger.note.x, hanger.y + hanger.note.y, hanger.note.width, hanger.note.height))
@@ -318,7 +304,6 @@ Item {
             anchors.fill: parent
             sheet: sheet
             over: [rail.up ? rail.takes : null, caption.up || ApStage.playing ? caption.home : null].filter(r => r !== null)
-            card: answer.shows ? answer.card : null
         }
     }
     ApDetail { id: detail; anchors.fill: parent; z: 20; sheet: sheet }
@@ -335,8 +320,7 @@ Item {
     ApBezel { id: frame; anchors.fill: parent; z: 21 }
 
     // ------------------------------------------------------------------ What stands before it
-    // GLaDOS's note, what she answers and the title of the slide: over the notes, since her
-    // answer stands on them, and gone while a detail lies over the slide
+    // GLaDOS's note and the title of the slide, gone while a detail lies over the slide
     Item {
         id: head
         anchors.fill: parent
@@ -352,33 +336,17 @@ Item {
             x: home.x + sheet.inset
             y: home.y
             width: home.width - 2 * sheet.inset
-            height: home.height
-            // It gives way to what she answers
-            opacity: answer.shows ? 0 : 1
-            visible: opacity > 0
-            Behavior on opacity { NumberAnimation { duration: 160 } }
         }
-        // The leader from her note, or what opens in its place, up to her
+        // The leader from her note up to her
         Item {
             id: toHer
             readonly property real to: glados.chin.y + ApStyle.px(8)
-            readonly property real from: (answer.shows ? answer.y : voice.y) - ApStyle.px(6)
+            readonly property real from: voice.y - ApStyle.px(6)
             visible: sheet.ap.open && from - to > ApStyle.px(8)
             x: Math.max(voice.x + ApStyle.px(24), Math.min(voice.x + voice.width - ApStyle.px(24), glados.chin.x))
             y: to
             Rectangle { x: -width / 2; width: ApStyle.leader; height: toHer.from - toHer.to; antialiasing: true; color: ApStyle.rule }
             Rectangle { x: -width / 2; y: -height / 2; width: ApStyle.dot; height: width; radius: width / 2; color: ApStyle.rule }
-        }
-        ApAnswer {
-            id: answer
-            readonly property var home: sheet.region("answer")
-            /// What it takes of the slide while it shows
-            readonly property rect card: Qt.rect(x, y, width, height)
-            ap: sheet.ap
-            x: home.x
-            y: home.y
-            width: home.width
-            most: home.height
         }
         ApTitleBlock {
             id: titled
@@ -416,21 +384,15 @@ Item {
         // What she does by hand she watches: her eye follows her own pointer
         watched: hand.wanted || hand.moving ? Qt.point(hand.tipX, hand.tipY) : null
         listens: hanger.spoken !== null && ApStage.speaking && hanger.down > 0.5
-        written: voice.writing
-        answers: answer.shows
-        asks: answer.asks
         away: sheet.covered
-        onTapped: sheet.ask()
-    }
-    // She nods when she has something to say
-    Connections {
-        target: sheet.ap
-        function onReplyChanged() { if (sheet.ap.reply !== "") glados.nod() }
+        onTapped: sheet.ap.chat()
     }
 
     Connections {
         target: sheet.ap
         function onOpenChanged() { if (!sheet.ap.open) control.name = "" }
+        // She nods when she has to say that something did not work
+        function onUnwrittenChanged() { if (sheet.ap.unwritten !== "") glados.nod() }
         function onExpandedChanged() { if (sheet.ap.expanded !== "") control.name = "" }
         function onEditingChanged() { if (sheet.ap.editing) control.name = "" }
     }
@@ -449,7 +411,7 @@ Item {
         // On the last rows of the grid between the notes at the left and the title, so that
         // neither is covered while someone speaks; it rises into its cells from below
         readonly property int rows: Grid.rowsFor(sheet.grid, implicitHeight)
-        readonly property var home: sheet.cells(sheet.regions.answer.w, sheet.gridRows - rows, sheet.regions.title.x - sheet.regions.answer.w, rows)
+        readonly property var home: sheet.cells(sheet.regions.voice.w, sheet.gridRows - rows, sheet.regions.title.x - sheet.regions.voice.w, rows)
         x: home.x
         width: home.width
         height: home.height

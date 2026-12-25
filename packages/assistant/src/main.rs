@@ -2,14 +2,14 @@
 //! terminal; as `<id>-assistant serve` the service of the session; `<id>-assistant <method>
 //! [json]` makes one call to the service, for scripts.
 
-mod aperture;
 mod auth;
 mod cli;
 mod config;
 mod desktop;
 mod names;
 mod render;
-mod server;
+mod run;
+mod service;
 
 use std::{env, path::Path, process::ExitCode};
 
@@ -25,14 +25,14 @@ fn main() -> ExitCode {
         cli::run(args)
     } else {
         match args.first().map(String::as_str) {
-            Some("serve") => server::serve(),
+            Some("serve") => service::serve(),
             Some(method) => {
                 let params = args
                     .get(1)
                     .map(|p| serde_json::from_str(p).map_err(|e| e.to_string()))
                     .transpose();
                 params
-                    .and_then(|p| server::call(method, p.unwrap_or_else(|| serde_json::json!({}))))
+                    .and_then(|p| service::call(method, p.unwrap_or_else(|| serde_json::json!({}))))
                     .map(|v| println!("{v}"))
             }
             None => Err("usage: <id>-assistant serve | <method> [json]".into()),

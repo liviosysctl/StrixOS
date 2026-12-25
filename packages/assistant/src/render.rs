@@ -1,9 +1,9 @@
-//! GLaDOS's answers in the terminal: her Markdown made readable. Words wrap at the edge of the
+//! The answers of the staff in the terminal: their Markdown made readable. Words wrap at the edge of the
 //! terminal (at most 100 columns), list items hang under their bullet, `**bold**` is bold and
-//! `code` coloured; headings are bold, quotes and code blocks dimmed. Not a terminal: the text
-//! as it came.
+//! `code` coloured; headings are bold, quotes and code blocks dimmed, tables stand in columns
+//! (render/table.rs).
 
-use std::io::{self, IsTerminal};
+mod table;
 
 const BOLD: &str = "\x1b[1m";
 const DIM: &str = "\x1b[2m";
@@ -34,26 +34,30 @@ impl Style {
     }
 }
 
-/// The width to wrap at
-fn width() -> usize {
-    let cols = std::env::var("COLUMNS")
-        .ok()
-        .and_then(|c| c.parse().ok())
-        .or_else(|| {
-            let tty = std::fs::File::open("/dev/tty").ok()?;
-            let out = std::process::Command::new("stty")
-                .arg("size")
-                .stdin(tty)
-                .output()
-                .ok()?;
-            String::from_utf8(out.stdout)
-                .ok()?
-                .split_whitespace()
-                .nth(1)?
-                .parse()
-                .ok()
-        });
-    cols.unwrap_or(80).clamp(40, 100)
+/// The terminal: how high it is, and the width to wrap at
+pub struct Screen {
+    pub height: usize,
+    pub width: usize,
+}
+
+impl Screen {
+    pub fn now() -> Self {
+        let (height, width) = asked().unwrap_or((24, 80));
+        Self {
+            height: height.max(3),
+            width: width.clamp(40, 100),
+        }
+    }
+}
+
+/// Rows and columns, as the terminal gives them
+fn asked() -> Option<(usize, usize)> {
+    let tty = std::fs::File::open("/dev/tty").ok()?;
+    let mut stty = std::process::Command::new("stty");
+    let out = stty.arg("size").stdin(tty).output().ok()?;
+    let said = String::from_utf8(out.stdout).ok()?;
+    let (rows, columns) = said.trim().split_once(' ')?;
+    Some((rows.parse().ok()?, columns.parse().ok()?))
 }
 
 /// Words with their style; a space between words is implied
@@ -170,17 +174,11 @@ fn item(line: &str) -> Option<(usize, String, &str)> {
     None
 }
 
-pub fn markdown(text: &str) -> String {
-    if !io::stdout().is_terminal() {
-        return text.to_string();
-    }
-    format(text, width())
-}
-
-fn format(text: &str, width: usize) -> String {
+pub fn markdown(text: &str, width: usize) -> String {
     let mut out = String::new();
     let mut fence = false;
-    for line in text.lines() {
+    let mut lines = text.lines().peekable();
+    while let Some(line) = lines.next() {
         let t = line.trim_start();
         if t.starts_with("```") {
             fence = !fence;
@@ -188,6 +186,12 @@ fn format(text: &str, width: usize) -> String {
         }
         if fence {
             out.push_str(&format!("  {DIM}{line}{RESET}\n"));
+        } else if t.starts_with('|') {
+            let mut rows = vec![t];
+            while let Some(more) = lines.next_if(|l| l.trim_start().starts_with('|')) {
+                rows.push(more.trim_start());
+            }
+            table::lay(&rows, width, &mut out);
         } else if t.is_empty() {
             out.push('\n');
         } else if let Some(h) = t.strip_prefix('#') {
@@ -230,10 +234,10 @@ fn format(text: &str, width: usize) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
 
-    fn plain(s: &str) -> String {
+    pub fn plain(s: &str) -> String {
         let mut out = String::new();
         let mut esc = false;
         for c in s.chars() {
@@ -250,7 +254,7 @@ mod tests {
     #[test]
     fn lists_hang_and_markers_go() {
         let md = "Heute gibt es **einen** Eintrag:\n\n- **ApertureMEMORY für mich:** das Backend liest und schreibt das Journal über `memory_write`, und noch mehr Text.";
-        let p = plain(&format(md, 40));
+        let p = plain(&markdown(md, 40));
         assert!(!p.contains("**") && !p.contains('`'));
         let lines: Vec<&str> = p.lines().collect();
         assert_eq!(lines[0], "Heute gibt es einen Eintrag:");
@@ -261,7 +265,7 @@ mod tests {
 
     #[test]
     fn bold_inside_a_word_stays_one_word() {
-        let p = plain(&format("**Paperless**: ok", 80));
+        let p = plain(&markdown("**Paperless**: ok", 80));
         assert_eq!(p, "Paperless: ok");
     }
 }

@@ -1,6 +1,7 @@
 // What the staff has to say as a slide of its own (ApContent): the newest message large, under
 // the face of who speaks, and the ones before it beside that, each with its face, the newest
-// first. `Read` takes a message off the record. While the stage reads one aloud, its face rings.
+// first. `Read` takes a message off the record, a press on what was written opens the talk about
+// it. While the stage reads one aloud, its face rings.
 import QtQuick
 
 ApStaffBase {
@@ -24,6 +25,7 @@ ApStaffBase {
         channel: slide.first ? slide.channelOf(slide.first) : "curiosity"
         said: slide.saidNow(slide.first)
         opacity: slide.first ? 1 : 0.5
+        ApTalk { ap: slide.ap; message: slide.first }
     }
     ApNote {
         id: told
@@ -35,6 +37,7 @@ ApStaffBase {
         size: long ? 21 : 27
         lead: slide.first ? slide.nameOf(slide.first) + ":" : slide.signedIn ? "The staff" : "Signed out."
         said: slide.first ? (slide.first.text || "") : slide.signedIn ? "is quiet." : "Nobody reports."
+        ApTalk { ap: slide.ap; message: slide.first }
     }
     Row {
         visible: slide.first !== null
@@ -62,7 +65,7 @@ ApStaffBase {
                     required property var modelData
                     width: before.width
                     height: Math.max(portrait.height, words.y + words.height + ApStyle.px(28))
-                    ApFace { id: portrait; ap: slide.ap; size: ApStyle.px(132); channel: slide.channelOf(message.modelData); said: slide.saidNow(message.modelData) }
+                    ApFace { id: portrait; ap: slide.ap; size: ApStyle.px(132); channel: slide.channelOf(message.modelData); said: slide.saidNow(message.modelData); ApTalk { ap: slide.ap; message: message.modelData } }
                     ApNote {
                         id: words
                         x: portrait.width + ApStyle.px(28)
@@ -72,6 +75,7 @@ ApStaffBase {
                         size: 21
                         lead: slide.nameOf(message.modelData) + ":"
                         said: message.modelData.text || ""
+                        ApTalk { ap: slide.ap; message: message.modelData }
                     }
                     ApText { x: words.x; y: words.y + words.height + ApStyle.px(3); kind: "legal"; size: 17; color: ApStyle.inkSoft; text: slide.when(message.modelData) }
                     ApButton { id: read; anchors.right: parent.right; y: words.y + ApStyle.px(4); size: 19; text: "Read"; onClicked: slide.ap.ack(message.modelData) }

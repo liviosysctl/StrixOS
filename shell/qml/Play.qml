@@ -11,7 +11,7 @@
 //   ApVoice      starts no voice and does not warm the model on the graphics card
 //   Desks        Aperture does not come down by itself; the key and the mark in the bar open it
 //                as always
-//   GladosCursor her pointer stays away
+//   StaffCursors their pointers stay away
 //   Notifs       only critical messages pop up (an outage: anger, turrets), small, silent, and
 //                they go away by themselves; the rest waits in the panel
 pragma Singleton

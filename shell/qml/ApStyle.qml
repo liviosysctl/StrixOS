@@ -130,8 +130,7 @@ Singleton {
     /// the drawing in three dimensions (ApScene3D, ApProp3D), and of the lamp on the bezel
     readonly property color theme: "#3cc4bd"
     readonly property color lamp: "#3fbf6f"
-    /// Smoked glass and what stands on it, for the pointer of GLaDOS on the desktop (ApDart,
-    /// GladosCursor)
+    /// Smoked glass and what stands on it (ApCaption, ApDart)
     readonly property color smoke: "#0b0d10"
     readonly property color smokeTop: "#22262d"
     readonly property color glass: "#f5f7f9"

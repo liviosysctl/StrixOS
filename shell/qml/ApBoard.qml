@@ -12,10 +12,8 @@ Item {
     required property var sheet
     readonly property var ap: sheet.ap
     /// What lies over the notes now, as rectangles of the slide: a note that meets one of `over`
-    /// steps back, the whole note, never a part. One whose upper part lies under `card` moves down
-    /// from under it where that leaves it room for something, and else steps back too
+    /// steps back, the whole note, never a part
     property var over: []
-    property var card: null
 
     readonly property alias count: tiles.count
     function itemAt(i) { return tiles.itemAt(i) }
@@ -77,15 +75,11 @@ Item {
                 number: board.ap.numberOf(modelData)
                 /// Where it stands on the slide
                 readonly property var spot: board.sheet.cells(place.x, place.y, place.w, place.h)
-                /// Whether it meets a rectangle, its words standing `inside` units in its cells
-                function meets(r, inside) {
-                    const i = inside || 0
-                    return spot.x + i < r.x + r.width && r.x < spot.x + spot.width - i && spot.y + i < r.y + r.height && r.y < spot.y + spot.height - i
+                /// Whether it meets a rectangle
+                function meets(r) {
+                    return spot.x < r.x + r.width && r.x < spot.x + spot.width && spot.y < r.y + r.height && r.y < spot.y + spot.height
                 }
-                readonly property real covered: board.card !== null && meets(board.card, ApStyle.px(14)) ? board.card.y + board.card.height + ApStyle.px(4) - spot.y : 0
-                readonly property bool room: covered > 0 && spot.height - covered >= ApStyle.px(230)
-                pushed: room ? covered : 0
-                readonly property bool yields: board.over.some(r => meets(r, 0)) || (covered > 0 && !room)
+                readonly property bool yields: board.over.some(r => meets(r))
                 opacity: yields ? 0 : 1
                 visible: opacity > 0
                 Behavior on opacity { NumberAnimation { duration: 260 } }

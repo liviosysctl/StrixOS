@@ -41,6 +41,17 @@ pub fn file() -> PathBuf {
     base.join(id()).join("assistant.toml")
 }
 
+/// What can be fetched again
+pub fn cache_dir() -> PathBuf {
+    if cfg!(test) {
+        return env::temp_dir().join("assistant-test-cache");
+    }
+    let base = env::var("XDG_CACHE_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| home().join(".cache"));
+    base.join(id()).join("assistant")
+}
+
 /// Where the sign-in and the last message seen are kept (in the home folder, so they survive
 /// Clean Root)
 pub fn state_dir() -> PathBuf {
@@ -54,10 +65,13 @@ pub fn state_dir() -> PathBuf {
     base.join(id()).join("assistant")
 }
 
+/// What only lives as long as the session: the socket, the cursors, the screens of workplaces
+pub fn runtime_dir() -> Option<PathBuf> {
+    env::var_os("XDG_RUNTIME_DIR").map(|d| PathBuf::from(d).join(id()))
+}
+
 pub fn socket() -> Option<PathBuf> {
-    env::var("XDG_RUNTIME_DIR")
-        .ok()
-        .map(|d| PathBuf::from(d).join(id()).join("assistant.sock"))
+    Some(runtime_dir()?.join("assistant.sock"))
 }
 
 impl Config {

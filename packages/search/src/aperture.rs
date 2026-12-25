@@ -5,11 +5,11 @@
 //!
 //! A key of the assistant holds Super and Alt like those of Aperture in menu.toml, and it may not
 //! have the combination of any other key: its own, the system's, one changed in Settings or one a
-//! person added there (added.rs). It does one thing: asks GLaDOS a question (`ask`), opens a plate
-//! (`open`), or runs a command line (`run`). The command line is a list of words, no shell.
+//! person added there (added.rs). It does one thing: opens a plate (`open`), or runs a command line
+//! (`run`). The command line is a list of words, no shell.
 //!
-//!   strix-search aperture add lights "Super Alt L" "Garage lights" --ask "Turn on the garage lights"
-//!   strix-search aperture remove lights
+//!   strix-search aperture add processes "Super Alt P" "Processes" --run ghostty -e btop
+//!   strix-search aperture remove processes
 
 use crate::bindings::{self, Bound, DeskKey, Hotkey};
 use crate::entry::is_emoji;
@@ -29,9 +29,6 @@ pub struct Key {
     /// As the cheat sheet writes it: "Super Alt L"
     pub keys: String,
     pub title: String,
-    /// A question for GLaDOS
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub ask: Option<String>,
     /// The number of a plate on Aperture
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub open: Option<u32>,
@@ -46,11 +43,16 @@ fn assistant() -> String {
     ASSISTANT.into()
 }
 
+/// What is kept there. A key this version does not know (one that asked GLaDOS, before the chat)
+/// is left out, not the whole list
 pub fn load(dir: &Path) -> Vec<Key> {
     fs::read_to_string(dir.join("aperture.json"))
         .ok()
-        .and_then(|t| serde_json::from_str(&t).ok())
+        .and_then(|t| serde_json::from_str::<Vec<serde_json::Value>>(&t).ok())
         .unwrap_or_default()
+        .into_iter()
+        .filter_map(|key| serde_json::from_value(key).ok())
+        .collect()
 }
 
 /// The global shortcut of a key of the assistant; those of menu.toml are named by their id
@@ -62,11 +64,9 @@ fn name(id: &str) -> String {
 pub fn desk_keys(list: &[Key]) -> Vec<DeskKey> {
     list.iter()
         .map(|k| {
-            let (act, arg, run) = match (&k.ask, k.open, &k.run) {
-                (Some(text), _, _) => ("ask", text.clone(), Vec::new()),
-                (_, Some(n), _) => ("open", n.to_string(), Vec::new()),
-                (_, _, Some(argv)) => ("run", String::new(), argv.clone()),
-                _ => ("ask", String::new(), Vec::new()),
+            let (act, arg) = match k.open {
+                Some(n) => ("open", n.to_string()),
+                None => ("run", String::new()),
             };
             DeskKey {
                 name: name(&k.id),
@@ -74,7 +74,7 @@ pub fn desk_keys(list: &[Key]) -> Vec<DeskKey> {
                 title: k.title.clone(),
                 act: act.into(),
                 arg,
-                run,
+                run: k.run.clone().unwrap_or_default(),
                 by: Some(k.by.clone()),
             }
         })
@@ -108,10 +108,9 @@ pub fn hotkeys(list: &[Key]) -> Vec<Hotkey> {
             group: bindings::DESK_GROUP.into(),
             title: k.title.clone(),
             keys: k.keys.clone(),
-            target: match (&k.ask, k.open) {
-                (Some(_), _) => "GLaDOS".into(),
-                (_, Some(n)) => format!("Plate {n}"),
-                _ => "Command".into(),
+            target: match k.open {
+                Some(n) => format!("Plate {n}"),
+                None => "Command".into(),
             },
             scope: None,
             submap: Some(bindings::APERTURE.into()),
@@ -198,20 +197,16 @@ fn check(key: &Key) -> Result<(), String> {
     if title.is_empty() || title.chars().count() > 48 {
         return Err("a title has 1 to 48 characters".into());
     }
-    let texts = [Some(title), key.ask.as_deref()];
-    if texts.iter().flatten().any(|t| t.chars().any(is_emoji)) {
+    if title.chars().any(is_emoji) {
         return Err("Strix shows no emoji".into());
     }
-    match (&key.ask, key.open, &key.run) {
-        (Some(text), None, None) if !text.trim().is_empty() => Ok(()),
-        (None, Some(n), None) if (1..=9).contains(&n) => Ok(()),
-        (None, None, Some(argv)) if argv.first().is_some_and(|w| !w.is_empty()) => Ok(()),
-        (None, Some(_), None) => Err("a plate is 1 to 9".into()),
-        (None, None, Some(_)) => Err("a command line starts with a program".into()),
-        (Some(_) | None, None, None) => {
-            Err("a key needs a question, a plate or a command line".into())
-        }
-        _ => Err("a key does one thing: ask, open or run".into()),
+    match (key.open, &key.run) {
+        (Some(n), None) if (1..=9).contains(&n) => Ok(()),
+        (None, Some(argv)) if argv.first().is_some_and(|w| !w.is_empty()) => Ok(()),
+        (Some(_), None) => Err("a plate is 1 to 9".into()),
+        (None, Some(_)) => Err("a command line starts with a program".into()),
+        (None, None) => Err("a key needs a plate or a command line".into()),
+        (Some(_), Some(_)) => Err("a key does one thing: open or run".into()),
     }
 }
 
@@ -228,9 +223,9 @@ mod tests {
                 ..Bound::default()
             },
             Bound {
-                id: "desk-ask".into(),
-                combo: "SUPER + ALT + space".into(),
-                description: "Ask GLaDOS".into(),
+                id: "desk-replay".into(),
+                combo: "SUPER + ALT + R".into(),
+                description: "Load again".into(),
                 submap: Some(bindings::APERTURE.into()),
                 ..Bound::default()
             },
@@ -248,7 +243,7 @@ mod tests {
             id: "lights".into(),
             keys: "Super Alt L".into(),
             title: "Garage lights".into(),
-            ask: Some("Turn on the garage lights".into()),
+            run: Some(vec!["garage-lights".into(), "on".into()]),
             by: ASSISTANT.into(),
             ..Key::default()
         }
@@ -283,16 +278,25 @@ mod tests {
         );
 
         let desk = desk_keys(&load(&dir));
-        assert_eq!(
-            (desk[0].act.as_str(), desk[0].arg.as_str()),
-            ("ask", "Turn on the garage lights")
-        );
+        assert_eq!(desk[0].act, "run");
+        assert_eq!(desk[0].run, ["garage-lights", "on"]);
         assert_eq!(desk[0].by.as_deref(), Some("GLaDOS"));
 
         assert!(remove(&dir, "strix", "lights").unwrap().is_empty());
         assert!(remove(&dir, "strix", "lights").is_err());
         let text = fs::read_to_string(dir.join("aperture.lua")).unwrap();
         assert!(!text.contains("hl.bind"), "{text}");
+    }
+
+    #[test]
+    fn a_key_that_asked_her_goes_alone() {
+        let dir = scratch("old");
+        add(&system(), &Own::new(), &dir, "strix", lights()).unwrap();
+        let file = dir.join("aperture.json");
+        let old = r#"[{"id":"day","keys":"Super Alt D","title":"The day","ask":"What is today?"},"#;
+        let text = fs::read_to_string(&file).unwrap().replacen('[', old, 1);
+        fs::write(&file, text).unwrap();
+        assert_eq!(load(&dir), [lights()]);
     }
 
     #[test]
@@ -303,7 +307,7 @@ mod tests {
             f(&mut k);
             add(&system(), &Own::new(), &dir, "strix", k).unwrap_err()
         };
-        assert!(with(&|k| k.keys = "Super Alt Space".into()).contains("already \"Ask GLaDOS\""));
+        assert!(with(&|k| k.keys = "Super Alt R".into()).contains("already \"Load again\""));
         assert!(with(&|k| k.keys = "Super L".into()).contains("Super and Alt"));
         assert!(with(&|k| k.keys = "Super Alt Drag".into()).contains("Super and Alt"));
         assert!(with(&|k| k.keys = "Super Alt 1–9".into()).contains("more than one key"));
@@ -312,19 +316,13 @@ mod tests {
         assert!(with(&|k| k.open = Some(2)).contains("one thing"));
         assert!(
             with(&|k| {
-                k.ask = None;
+                k.run = None;
                 k.open = Some(12)
             })
             .contains("1 to 9")
         );
-        assert!(with(&|k| k.ask = None).contains("needs"));
-        assert!(
-            with(&|k| {
-                k.ask = None;
-                k.run = Some(vec![])
-            })
-            .contains("starts with a program")
-        );
+        assert!(with(&|k| k.run = None).contains("needs"));
+        assert!(with(&|k| k.run = Some(vec![])).contains("starts with a program"));
         assert!(!dir.join("aperture.json").exists());
 
         // A key of Strix moved to Super Alt L in Settings takes it

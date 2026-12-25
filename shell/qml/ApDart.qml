@@ -1,7 +1,6 @@
 // The dart of GLaDOS's pointer, drawn with its tip on (0, 0): a small dark housing with her eye
 // in it, the amber lamp in a dark ring, a light rim and a soft shadow, so it is seen on the
-// pale slide and on a dark desktop alike. ApCursor moves it on the sheet, GladosCursor on the
-// desktop. `unit` is one unit of the sheet in pixels, `dip` its size while pressed, `lit` its
+// pale slide and on what is dark alike. ApCursor moves it on the sheet. `unit` is one unit of the sheet in pixels, `dip` its size while pressed, `lit` its
 // lamp brighter while pressed.
 import QtQuick
 import QtQuick.Effects

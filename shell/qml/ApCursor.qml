@@ -1,6 +1,6 @@
-// GLaDOS's own pointer on Aperture's sheet (and on the desktop, GladosCursor). The pointer of
-// the desktop is yours, and she never moves it: what she points at and presses, she does with
-// this one. It carries no name: it is a small dark dart, the housing of her head, with her eye
+// GLaDOS's own pointer on Aperture's sheet (on the desktop she has one of Strix, StaffCursors).
+// The pointer of the desktop is yours, and here she never moves it: what she points at and
+// presses, she does with this one. It carries no name: it is a small dark dart, the housing of her head, with her eye
 // in it, the amber lamp of her eye in a dark ring. Its light rim and a soft shadow keep it seen
 // on the pale slide and on a dark desktop alike; a dotted hairline in the slate of the ink goes
 // back to where she hangs for as long as it travels. It comes out of her when the stage wants it

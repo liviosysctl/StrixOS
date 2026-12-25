@@ -1,7 +1,8 @@
 // What Aperture knows and where its figures stand (Aperture.qml draws it with ApSheet): GLaDOS
 // through strix-assistant (the to-dos, the calendar, the staff, her board, the facility with its
-// incidents, what she answers and what waits for a yes), this machine from /proc, and the grid
-// of figures with its file ~/.config/strix/aperture-grid.json. Nothing here draws.
+// incidents), this machine from /proc, and the grid of figures with its file
+// ~/.config/strix/aperture-grid.json. The staff speak here and Livio answers in the chat: a
+// message opens its talk there. Nothing here draws.
 //
 // The grid has 12 columns and, on the slide, 8 rows; a figure has a size in whole cells inside its
 // limits. The slide (ApSheet) says which cells are its own (where GLaDOS and the core hang, the
@@ -35,21 +36,18 @@ Scope {
         service: "assistant"
         onFailed: (method, message) => {
             if (method === "status") root.signedIn = false
-            else if (method === "chat" || method === "confirm") {
-                root.thinking = false
-                // What waited for a yes still waits for it
-                if (method === "confirm" && root.pending.length === 0) root.pending = root.asked
-                root.reply = "That did not work: " + message
-            } else if (["item_create", "item_update", "ack", "board_remove"].indexOf(method) >= 0) {
+            else if (["item_create", "item_update", "ack", "board_remove"].indexOf(method) >= 0) {
                 // It was shown as done already: say that it is not, and show what is
-                root.reply = "That was not written down: " + message
+                root.unwritten = "That was not written down: " + String(message).replace(/[.\s]+$/, "") + "."
+                unwrittenTimer.restart()
                 root.gone = ({})
                 root.load()
             }
         }
+        // GLaDOS works in a talk or rests again
+        onEvent: (name, data) => { if (name === "staff" && data && data.id === "glados") root.thinking = data.state === "working" }
     }
     signal refreshed()
-    signal askRequested()
 
     property bool signedIn: false
     property var todos: []
@@ -70,15 +68,14 @@ Scope {
     onAddedKeyChanged: if (addedKey) addedTimer.restart()
     Timer { id: addedTimer; interval: 12000; onTriggered: root.addedKey = null }
     property date now: clock.date
-    property string conversation: ""
-    property var pending: []
-    /// What was waiting when it was last decided, should the answer not arrive
-    property var asked: []
     /// What was ticked off or read here a moment ago, by key and id, with the time: an answer
     /// that was already on its way does not bring it back
     property var gone: ({})
     function away(id) { return Date.now() - (root.gone[id] || 0) < 8000 }
-    property string reply: ""
+    /// What could not be written down a moment ago: GLaDOS says it in her note
+    property string unwritten: ""
+    Timer { id: unwrittenTimer; interval: 12000; onTriggered: root.unwritten = "" }
+    /// She works on an answer in one of her talks (the chat)
     property bool thinking: false
     readonly property var names: ({
         glados: "GLaDOS", wheatley: "Wheatley", anxiety: "Anxiety Core", anger: "Anger Core",
@@ -134,23 +131,24 @@ Scope {
     // ================================================================== What matters now
     /// A little of the clock in words: 12:04
     function clockOf(date) { return Qt.formatDateTime(new Date(date), "HH:mm") }
-    /// What GLaDOS says beside her greeting, without being asked, and the question that suggests
-    /// itself: { said, ask }. One thing only, the most pressing: an appointment within the hour,
-    /// a to-do that is late, a machine that is down, the next thing of the day.
-    readonly property var hint: {
-        if (!root.signedIn) return { said: "I cannot see the house while you are signed out. I am sure it is fine.", ask: "" }
-        if (root.thinking) return { said: "I am thinking. One of us has to.", ask: "" }
+    /// What GLaDOS says beside her greeting, without being asked. One thing only, the most
+    /// pressing: what could not be written down, an appointment within the hour, a to-do that is
+    /// late, a machine that is down, the next thing of the day.
+    readonly property string hint: {
+        if (root.unwritten !== "") return root.unwritten
+        if (!root.signedIn) return "I cannot see the house while you are signed out. I am sure it is fine."
+        if (root.thinking) return "I am thinking. One of us has to."
         const now = root.now.getTime(), minute = 60000
         const timed = root.today.filter(e => !e.all_day && e.starts_at).sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at))
         const next = timed.find(e => new Date(e.starts_at).getTime() > now)
         const left = next ? Math.ceil((new Date(next.starts_at).getTime() - now) / minute) : -1
-        if (next && left <= 60) return { said: next.title + " begins in " + (left === 1 ? "a minute." : left + " minutes."), ask: "What do I need for " + next.title + "?" }
+        if (next && left <= 60) return next.title + " begins in " + (left === 1 ? "a minute." : left + " minutes.")
         const late = root.todos.filter(t => Due.overdue(t.due, root.now))
-        if (late.length > 0) return { said: (late.length === 1 ? "One to-do is" : late.length + " to-dos are") + " overdue. I am not counting. I am.", ask: "Move what is overdue to tomorrow" }
+        if (late.length > 0) return (late.length === 1 ? "One to-do is" : late.length + " to-dos are") + " overdue. I am not counting. I am."
         const down = root.incidents[0]
-        if (down) return { said: String(down.title || "Something is wrong").replace(/[.!]+$/, "") + ". Still.", ask: / is down$/.test(down.title || "") ? "Why is " + down.title.replace(/ is down$/, "") + " down?" : "What happened with " + (down.key || "the incident") + "?" }
-        if (next) return { said: "Nothing until " + next.title + " at " + root.clockOf(next.starts_at) + ".", ask: "" }
-        return { said: "Ask. I already have an opinion.", ask: "" }
+        if (down) return String(down.title || "Something is wrong").replace(/[.!]+$/, "") + ". Still."
+        if (next) return "Nothing until " + next.title + " at " + root.clockOf(next.starts_at) + "."
+        return "Nothing needs you. I already have an opinion on that."
     }
 
     // ================================================================== What is announced
@@ -246,6 +244,7 @@ Scope {
             assistant.call("messages", { limit: 50 }, root.staffArrived)
             assistant.call("board", {}, list => root.boardArrived(list || []))
             root.loadHouse()
+            assistant.call("staff", {}, list => root.thinking = (list || []).some(m => m.id === "glados" && m.state === "working"))
             assistant.call("items", { kind: "incident", status: "open", limit: 50 }, list => {
                 root.take("incidents", list || [])
                 if (!root.settled) settle.restart()
@@ -280,27 +279,16 @@ Scope {
         root.staff = root.staff.filter(m => m.id !== message.id)
         assistant.call("ack", { id: message.id }, () => {})
     }
-    function say(text) {
-        if (!root.signedIn) { root.reply = "Sign in first: Super A offers it, and shows the code."; return }
-        root.thinking = true
-        const params = { text: text }
-        if (root.conversation !== "") params.conversation = root.conversation
-        assistant.call("chat", params, r => root.answered(r))
+    /// The talk about a message of the staff, in the chat; the slide goes up to make room for it
+    signal answering()
+    function answer(message) {
+        Quickshell.execDetached(["qs", "-c", "strix", "ipc", "call", "chat", "message", String(message.id)])
+        root.answering()
     }
-    function answered(r) {
-        root.thinking = false
-        if (!r) return
-        if (r.conversation) root.conversation = r.conversation
-        root.pending = r.pending || []
-        root.reply = (r.reply || "").replace(/\*\*|`/g, "")
-        root.load()
-    }
-    function decide(approve) {
-        if (root.pending.length === 0) return
-        root.asked = root.pending
-        root.pending = []
-        root.thinking = true
-        assistant.call("confirm", { conversation: root.conversation, approve: approve }, r => root.answered(r))
+    /// The chat, with GLaDOS
+    function chat() {
+        Quickshell.execDetached(["qs", "-c", "strix", "ipc", "call", "chat", "staff", "glados"])
+        root.answering()
     }
     /// The rows of a plate of GLaDOS, by its kind
     function plateRows(plate, all, done) {
