@@ -86,11 +86,11 @@ pkgs.testers.runNixOSTest {
         machine.fail("runuser -u alice -- ${id}-store install gimp --no-wait")
         machine.fail("test -e /run/${id}/store.json")
 
-    with subtest("an app that is not found, by a name systemd has to escape"):
+    with subtest("an app that cannot be looked up, by a name systemd has to escape"):
         machine.fail("${id}-store install google-chrome")
         state = over("store", "${id}-store-install@google\\x2dchrome.service")
         assert state["kind"] == "install" and state["subject"] == "google-chrome", state
-        assert state["end"]["code"] == 2 and state["end"]["message"], state
+        assert state["end"] == {"code": 3, "message": "Nix ended with an error. Nothing was changed."}, state
         # The Strix app reads it as the user, and nobody else writes it
         machine.succeed("runuser -u alice -- cat /run/${id}/store.json /run/${id}/store.events > /dev/null")
         machine.fail("runuser -u alice -- sh -c 'echo > /run/${id}/store.json'")
@@ -106,7 +106,9 @@ pkgs.testers.runNixOSTest {
     with subtest("back to the version from before"):
         now = machine.succeed("readlink -f /run/current-system").strip()
         profile = "/nix/var/nix/profiles/system"
-        machine.succeed(f"nix-env -p {profile} --set {now}/specialisation/before")
+        # By its own path: nix-env takes one inside a system for that system
+        before = machine.succeed(f"readlink -f {now}/specialisation/before").strip()
+        machine.succeed(f"nix-env -p {profile} --set {before}")
         machine.succeed(f"nix-env -p {profile} --set {now}")
         machine.fail("test -e /etc/before")
         assert json.loads(machine.succeed("${id}-update standing"))["before"]["number"] == 1
