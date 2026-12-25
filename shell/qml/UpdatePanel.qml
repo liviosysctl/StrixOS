@@ -43,7 +43,7 @@ QuickPanel {
         text: "Update now"
         onClicked: {
             root.done()
-            // The password in the shell's own window, then the terminal with the update
+            // The password in the shell's own window, then the page of the update in the Strix app
             Updater.start()
         }
     }
