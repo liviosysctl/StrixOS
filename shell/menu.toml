@@ -514,6 +514,14 @@ keys = "Super A"
 run = ["qs", "-c", "{id}", "ipc", "call", "chat", "toggle"]
 
 [[binding]]
+id = "stop-staff"
+title = "Stop the staff"
+group = "Apps"
+target = "What GLaDOS or Wheatley is doing on your desktop"
+keys = "Super Shift Escape"
+run = ["{id}-assistant", "cursors_stop"]
+
+[[binding]]
 id = "terminal"
 title = "Terminal"
 group = "Apps"

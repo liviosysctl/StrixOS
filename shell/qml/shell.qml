@@ -36,7 +36,7 @@ ShellRoot {
     Binding { target: PhoneLink; property: "locked"; value: lock.active }
     Binding { target: Sounds; property: "locked"; value: lock.active }
     SearchPanel {}
-    GladosCursor {}
+    StaffCursors {}
     Aperture {}
     StrixApp {}
     Cheatsheet {}

@@ -1,12 +1,14 @@
 // The staff as Strix sees them: GLaDOS, the seven cores, the turrets, Atlas and P-body live in
 // the box (Aperture) and work all over the system. Outside Aperture they are seen where one of
 // them has acted, in Strix's own surfaces: who sent a message (Notifications, StrixApp), who filed
-// a to-do (StrixApp), and GLaDOS where she is asked (Assistant). Their faces are portraits rendered from their figures on this
-// machine (portraits.sh and import.sh icons of ApertureAssets, in ~/.local/share/strix/icons);
-// without them each is the mark the design system gives a program (StaffMark).
+// a to-do (StrixApp), who talks (Chat) and who works on this desktop (StaffCursors). Their faces are
+// portraits rendered from their figures on this machine (portraits.sh and import.sh icons of
+// ApertureAssets, in ~/.local/share/strix/icons); without them each is the mark the design system
+// gives a program (StaffMark).
 pragma Singleton
 import QtQuick
 import Quickshell
+import Strix
 import Qt.labs.folderlistmodel
 
 Singleton {
@@ -18,6 +20,9 @@ Singleton {
         adventure: "Adventure Core", turrets: "Turrets", atlas: "Atlas", pbody: "P-body"
     })
     function name(who) { return names[who] || who }
+    /// The colour of the pointer of those who may work on this desktop
+    readonly property var colours: ({ glados: "#ffb000", wheatley: "#3a9dff" })
+    function colour(who) { return colours[who] || Theme.accent }
     /// How each of them looks when nothing says otherwise: as on Aperture's sheet (ApModel)
     function mood(who) {
         return ["anger", "turrets", "anxiety"].indexOf(who) >= 0 ? "alert"
