@@ -519,7 +519,7 @@ title = "Stop the staff"
 group = "Apps"
 target = "What GLaDOS or Wheatley is doing on your desktop"
 keys = "Super Shift Escape"
-run = ["{id}-assistant", "cursors_stop"]
+run = ["qs", "-c", "{id}", "ipc", "call", "cursors", "stop"]
 
 [[binding]]
 id = "terminal"

@@ -78,6 +78,14 @@ Scope {
     StaffBar {
         all: root.all
         working: root.working
-        onStopped: assistant.call("cursors_stop", {})
+        onStopped: root.stop()
+    }
+
+    /// Ends everything the staff do on this desktop
+    function stop() { assistant.call("cursors_stop", {}) }
+    // The key (menu.toml)
+    IpcHandler {
+        target: "cursors"
+        function stop(): void { root.stop() }
     }
 }
