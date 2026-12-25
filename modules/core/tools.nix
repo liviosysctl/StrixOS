@@ -20,8 +20,32 @@ let
     LOCK_FILE = "/run/${branding.id}/rebuild.lock";
   };
 
-  # Where an update that runs as a service tells how it goes, for its interface in the terminal
-  eventsFile = "/run/${branding.id}/update.events";
+  # Where a job that runs as a service tells how it goes, for the Strix app and the interfaces in
+  # the terminal; beside each lies <name>.json, how it stands. One pair for the version of the
+  # system (the update, going back) and one for the apps.
+  eventsOf = name: "/run/${branding.id}/${name}.events";
+
+  # The distribution's commits come from here: over SSH nothing waits for a question nobody sees
+  # (a passphrase, a host key), it fails within seconds and the mirror takes over
+  # (by its path: a service has no ssh on its PATH)
+  sourceEnv = {
+    GIT_SSH_COMMAND = "${lib.getExe' pkgs.openssh "ssh"} -o BatchMode=yes -o ConnectTimeout=10";
+  }
+  // lib.optionalAttrs (config.${branding.id}.update.mirror != null) {
+    MIRROR = config.${branding.id}.update.mirror;
+  };
+
+  # The shell of the desktop is started again with another version and asked whether it works. A
+  # server has no desktop module, so no such option.
+  desktopEnv = lib.optionalAttrs (config.${branding.id}.desktop.enable or false) {
+    SHELL_UNIT = "${branding.id}-shell.service";
+    # Restarted with the shell, which speaks to them: otherwise they stay at the old version
+    SHELL_SERVICES = "${branding.id}-search.service";
+    SHELL_QS = lib.getExe' pkgs.quickshell "qs";
+    SHELL_CONFIG = branding.id;
+    # Hyprland reads its configuration again after an update (machine.lua may have changed)
+    SHELL_HYPRCTL = "${config.programs.hyprland.package}/bin/hyprctl";
+  };
 
   tools = pkgs.callPackage ../../packages/tools { };
 
@@ -79,29 +103,13 @@ let
     extraEnv = {
       REBUILD = lib.getExe rebuild;
       GENERATIONS = lib.getExe generations;
-      EVENTS_FILE = eventsFile;
+      EVENTS_FILE = eventsOf "update";
       # What an update brought, for the desktop (shell/qml/News.qml)
       NEWS_FILE = "/var/lib/${branding.id}/news.json";
       UPDATE_CHECK_UNIT = "${branding.id}-update-check.service";
-      # Over SSH the update never waits for a question nobody sees (a passphrase, a host key):
-      # it fails within seconds and the mirror takes over
-      # (by its path: the service has no ssh on its PATH)
-      GIT_SSH_COMMAND = "${lib.getExe' pkgs.openssh "ssh"} -o BatchMode=yes -o ConnectTimeout=10";
     }
-    // lib.optionalAttrs (config.${branding.id}.update.mirror != null) {
-      MIRROR = config.${branding.id}.update.mirror;
-    }
-    # The shell of the desktop is restarted and asked whether it works; if not, the update goes back.
-    # A server has no desktop module, so no such option.
-    // lib.optionalAttrs (config.${branding.id}.desktop.enable or false) {
-      SHELL_UNIT = "${branding.id}-shell.service";
-      # Restarted with the shell, which speaks to them: otherwise they stay at the old version
-      SHELL_SERVICES = "${branding.id}-search.service";
-      SHELL_QS = lib.getExe' pkgs.quickshell "qs";
-      SHELL_CONFIG = branding.id;
-      # Hyprland reads its configuration again after an update (machine.lua may have changed)
-      SHELL_HYPRCTL = "${config.programs.hyprland.package}/bin/hyprctl";
-    }
+    // sourceEnv
+    // desktopEnv
     // lib.optionalAttrs config.services.fwupd.enable {
       FWUPDMGR = "${pkgs.fwupd}/bin/fwupdmgr";
     }
@@ -117,12 +125,19 @@ let
       config.nix.package
       config.system.build.nixos-rebuild
       pkgs.dix
+      pkgs.systemd
     ];
+    extraEnv = {
+      EVENTS_FILE = eventsOf "update";
+    }
+    // desktopEnv;
   };
 
   doctor = tool {
     name = "doctor";
+    extraEnv = sourceEnv;
     runtimeInputs = [
+      config.nix.package
       pkgs.systemd
       pkgs.gitMinimal
       pkgs.curl
@@ -145,8 +160,14 @@ let
 
   apps = tool {
     name = "apps";
-    runtimeInputs = [ config.nix.package ];
-    extraEnv.REBUILD = lib.getExe rebuild;
+    runtimeInputs = [
+      config.nix.package
+      pkgs.systemd
+    ];
+    extraEnv = {
+      REBUILD = lib.getExe rebuild;
+      EVENTS_FILE = eventsOf "store";
+    };
   };
 
   # The list of packages the store searches: the machine's, kept fresh by the service below
@@ -158,6 +179,7 @@ let
       pkgs.curl
       pkgs.brotli
       config.nix.package
+      pkgs.systemd
     ];
     extraEnv = {
       INDEX_FILE = storeIndex;
@@ -166,7 +188,7 @@ let
       PACKAGE_LIST = storeCfg.packageList;
       # The list is fetched again when the system moves to another nixpkgs
       NIXPKGS = builtins.unsafeDiscardStringContext "${pkgs.path}";
-      APPS = lib.getExe apps;
+      EVENTS_FILE = eventsOf "store";
     };
   };
 
@@ -235,26 +257,36 @@ in
       ++ lib.optional backupCfg.enable backup
     );
 
-    # The update as a service: what the interface of `<id>-update` and the shell (the bar,
-    # Settings) start, after polkit asked for the password. It runs as root and tells how it
-    # goes in ${eventsFile}, which the interface follows. The switch it does never restarts
-    # it, and closing the terminal or the restart of the shell at its end does not stop it.
-    # <id>-update@<commit> goes to that commit instead of the newest.
+    # What changes the system runs as a service, started by the Strix app, by the tools in the
+    # terminal or by hand, after polkit asked for the password. As root, and it tells how it goes
+    # in /run (eventsOf). The switch it does never restarts it, and neither closing the window or
+    # the terminal nor the restart of the shell at its end stops it.
+    #   <id>-update                  the update to the newest commit, @<commit> to that one
+    #   <id>-generation@<N>          to an installed version, by its number
+    #   <id>-store-install@<app>     adds the app, escaped as systemd wants it (%I)
+    #   <id>-store-remove@<app>
     systemd.services =
       let
-        service = target: {
-          description = "Update ${branding.name}";
+        job = description: tool: arguments: {
+          inherit description;
           restartIfChanged = false;
           environment = config.nix.envVars // config.networking.proxy.envVars // { HOME = "/root"; };
           serviceConfig = {
             Type = "oneshot";
-            ExecStart = "${lib.getExe update} --service${target}";
+            ExecStart = "${lib.getExe tool} ${arguments}";
+            # One that was killed could not say how it ended
+            ExecStopPost = "${lib.getExe tool} --ended";
           };
         };
       in
       lib.mkIf config.${branding.id}.tools.enable {
-        "${branding.id}-update" = service "";
-        "${branding.id}-update@" = service " %i";
+        "${branding.id}-update" = job "Update ${branding.name}" update "--service";
+        "${branding.id}-update@" = job "Update ${branding.name}" update "--service %i";
+        "${branding.id}-generation@" =
+          job "Go to version %i of ${branding.name}" generations
+            "switch --service %i";
+        "${branding.id}-store-install@" = job "Install %I" apps "add --service %I";
+        "${branding.id}-store-remove@" = job "Remove %I" apps "remove --service %I";
 
         # The list of the store, started by its timer only: a target that wanted it would wait
         # for the download at boot and at every switch. --if-stale fetches when the list is
@@ -288,6 +320,8 @@ in
 
     systemd.tmpfiles.rules = lib.mkIf config.${branding.id}.tools.enable [
       "d /var/cache/${branding.id}/store 0755 root root -"
+      # There before the first job: the shell only notices a new file in a folder it has seen
+      "d /run/${branding.id} 0755 root root -"
     ];
     # Reachable for tests: nix build .#nixosConfigurations.<name>.config.system.build.distroTools.apps
     system.build.distroTools = {

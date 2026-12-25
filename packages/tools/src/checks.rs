@@ -3,9 +3,9 @@
 //! the sound.
 
 use crate::machine::Machine;
-use crate::probe::{failed_units, locked, used_percent};
+use crate::probe::{failed_units, used_percent};
 use crate::run;
-use std::fs;
+use crate::source::Source;
 use std::io::Write;
 
 /// Where the checks are written, and how many failed
@@ -82,34 +82,32 @@ fn updates(checks: &mut Checks, machine: &Machine) {
     checks.title("Updates");
     let id = checks.id;
     let path = machine.config_dir.join("flake.lock");
-    let missing = "The machine's configuration is not where the tools look for it";
-    match fs::read_to_string(&path) {
-        Err(_) => checks.fail(&format!("{} is missing", path.display()), missing),
-        Ok(lock) => match locked(&lock, &machine.attr) {
-            None => checks.fail(&format!("{} does not name {id}", path.display()), missing),
-            Some((owner, repo, branch, rev)) => {
-                let url = format!("https://github.com/{owner}/{repo}");
-                let target = if branch == "HEAD" {
-                    branch.clone()
-                } else {
-                    format!("refs/heads/{branch}")
-                };
-                let answer = run::read("git", &["ls-remote", &url, &target]);
-                match answer.split_whitespace().next() {
-                    None => checks.look(
-                        "GitHub does not answer",
-                        "Without the network there are no updates",
-                    ),
-                    Some(newest) if newest == rev => {
-                        checks.ok(&format!("The newest version of {branch} is installed"));
-                    }
-                    Some(_) => checks.look(
-                        &format!("A newer version of {branch} is there"),
-                        &format!("sudo {id}-update installs it"),
-                    ),
+    match Source::of(machine, &path) {
+        None => checks.fail(
+            &format!("{} names no branch of {id} to follow", path.display()),
+            "Without one there are no updates",
+        ),
+        Some(source) => {
+            let branch = &source.branch;
+            let heads = format!("refs/heads/{branch}");
+            let newest = source.urls().iter().find_map(|url| {
+                let answer = run::read("git", &["ls-remote", url, &heads]);
+                Some(answer.split_whitespace().next()?.to_string())
+            });
+            match newest {
+                None => checks.look(
+                    "The update server does not answer",
+                    "Without the network there are no updates",
+                ),
+                Some(newest) if newest == source.rev => {
+                    checks.ok(&format!("The newest version of {branch} is installed"));
                 }
+                Some(_) => checks.look(
+                    &format!("A newer version of {branch} is there"),
+                    &format!("{id}-update installs it"),
+                ),
             }
-        },
+        }
     }
     for cache in [
         "https://cache.nixos.org",

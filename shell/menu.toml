@@ -50,9 +50,9 @@ words = ["preferences", "options"]
 
 [[group]]
 id = "update"
-title = "Update"
+title = "Maintenance"
 symbol = "refresh-cw"
-words = ["upgrade", "version"]
+words = ["upgrade", "version", "update"]
 
 [[group]]
 id = "system"
@@ -308,12 +308,19 @@ run = ["{id}-settings"]
 
 [[action]]
 id = "check-updates"
-title = "Check for updates"
+title = "Update Strix"
 group = "update"
 symbol = "refresh-cw"
-words = ["upgrade", "new", "version", "update"]
-run = ["{id}-update"]
-terminal = true
+words = ["upgrade", "new", "version", "check for updates", "newest"]
+run = ["{id}-app", "update"]
+
+[[action]]
+id = "apps"
+title = "Install apps from the store"
+group = "update"
+symbol = "package"
+words = ["store", "app", "install", "remove", "uninstall", "delete", "program", "package", "software", "download"]
+run = ["{id}-app", "store"]
 
 [[action]]
 id = "doctor"

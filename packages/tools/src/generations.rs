@@ -3,15 +3,24 @@
 //! them too.
 //!
 //!   list      all of them as JSON, for Settings › Versions (no root needed)
-//!   switch N  go back (or forward) to generation N, now and for the next start
+//!   switch N  go back (or forward) to generation N, now and for the next start. --service N is
+//!             what the service <id>-generation@N.service runs: the same, telling how it goes
+//!             (job.rs), and with the shells of the desktop started again
 //!   clean     keep the last five and free the space of the rest
 //!   diff [N]  what generation N changed against the one before it, package by package; without
 //!             N, the running one. --json gives it to Settings (no root needed)
 
+use crate::events::Stage;
+use crate::job::Kind;
 use crate::machine::{Machine, require_root};
-use crate::{Call, Failure, Outcome, help, lock, run, wrong_call};
+use crate::update::Files;
+use crate::world::{System, World};
+use crate::{Call, Failure, Outcome, help, lock, news, run, teller, wrong_call};
+use serde_json::{Value, json};
 use std::fs;
 use std::path::Path;
+use std::process::Command;
+use std::time::UNIX_EPOCH;
 
 const ARGUMENTS: &str = "[list|switch N|clean|diff [N] [--json]]";
 const PROFILES: &str = "/nix/var/nix/profiles";
@@ -53,6 +62,75 @@ fn installed() -> Vec<u64> {
         .collect()
 }
 
+fn running() -> Option<u64> {
+    number_of(&fs::read_link(PROFILE).ok()?.to_string_lossy())
+}
+
+/// What a generation is, for the shell: its number, since when it is there and its version
+fn about(number: u64) -> Value {
+    let link = link_of(number);
+    let made = fs::symlink_metadata(&link).and_then(|meta| meta.modified());
+    let at = made.ok().and_then(|at| at.duration_since(UNIX_EPOCH).ok());
+    let release = fs::read_to_string(format!("{link}/etc/os-release")).unwrap_or_default();
+    json!({
+        "number": number,
+        "at": at.map_or(0, |at| at.as_secs()),
+        "version": news::version(&release),
+    })
+}
+
+/// The generation that runs, the one before it and, after going back, the newest one
+pub fn standing() -> Value {
+    let installed = installed();
+    let Some(running) = running() else {
+        return json!({});
+    };
+    json!({
+        "running": about(running),
+        "before": before(&installed, running).map(about),
+        "newer": installed.iter().copied().max().filter(|newest| *newest > running).map(about),
+    })
+}
+
+/// Goes to a generation as the service of the machine, followed by the shell
+fn switch(number: u64) -> Outcome {
+    let machine = Machine::from_env()?;
+    let (_lock, teller) = teller::begin(&machine, Some((Kind::Back, &number.to_string())))?;
+    let files = Files::of(&machine);
+    let mut system = System::from_env(machine, &files, teller);
+    let outcome = to(&mut system, number);
+    system.end(&outcome);
+    outcome
+}
+
+fn to(system: &mut System, number: u64) -> Outcome {
+    if !Path::new(&link_of(number)).exists() {
+        return Err(missing(number));
+    }
+    system.stage(Stage::Switch);
+    let mut profile = Command::new("nix-env");
+    profile
+        .args(["--profile", PROFILE, "--switch-generation"])
+        .arg(number.to_string());
+    let mut activate = Command::new(format!("{PROFILE}/bin/switch-to-configuration"));
+    activate.arg("switch");
+    if !system.run(profile) || !system.run(activate) {
+        return Err(Failure::new(
+            3,
+            format!("Not everything of version {number} started."),
+        ));
+    }
+    system.stage(Stage::Check);
+    if system.desktop_works() {
+        Ok(0)
+    } else {
+        Err(Failure::new(
+            1,
+            "The desktop did not start again. Restart the computer.",
+        ))
+    }
+}
+
 fn missing(number: u64) -> Failure {
     Failure::new(2, format!("There is no generation {number}."))
 }
@@ -60,6 +138,13 @@ fn missing(number: u64) -> Failure {
 pub fn run(call: &Call, args: &[String]) -> Outcome {
     match args.first().map_or("list", String::as_str) {
         "list" => run::become_it("nixos-rebuild", &["list-generations", "--json"]),
+        "switch" if args.get(1).is_some_and(|arg| arg == "--service") => {
+            let Some(number) = args.get(2).and_then(|text| typed_number(text)) else {
+                return wrong_call(call, ARGUMENTS);
+            };
+            require_root()?;
+            switch(number)
+        }
         "switch" => {
             let Some(number) = args.get(1).and_then(|text| typed_number(text)) else {
                 return wrong_call(call, ARGUMENTS);
@@ -108,11 +193,6 @@ fn diff(call: &Call, args: &[String]) -> Outcome {
             return wrong_call(call, ARGUMENTS);
         }
     }
-    let running = || {
-        fs::read_link(PROFILE)
-            .ok()
-            .and_then(|link| number_of(&link.to_string_lossy()))
-    };
     let Some(number) = number.or_else(running) else {
         return Err(Failure::new(2, "There is no running generation."));
     };

@@ -1,19 +1,27 @@
-//! `<id>-store [search <text> | index [--if-stale] | index read <file> [<source>]]`: finds an app
-//! in nixpkgs. Started bare in a terminal it is an interface: a line to search in, the packages
-//! that fit, the details of the selected one, and Enter installs or removes it through the apps
-//! tool, which writes apps.json and rebuilds. `search` prints the same hits as lines.
+//! `<id>-store [search <text> | install <app> | remove <app> | index …]`: finds an app in nixpkgs
+//! and installs it. Started bare in a terminal it is an interface: a line to search in, the
+//! packages that fit, the details of the selected one, and Enter installs or removes it. `search`
+//! prints the same hits as lines, `serve` answers the Strix app (serve.rs).
+//!
+//! `install` and `remove` start a service of the machine (<id>-store-install@, <id>-store-remove@)
+//! that runs the apps tool, which writes apps.json and rebuilds, and print how it goes. With
+//! --no-wait they only start it. The service goes on when the terminal or the window is closed.
 //!
 //! The packages come from the list a channel of nixpkgs publishes (PACKAGE_LIST, brotli JSON).
 //! A service of the machine fetches it into INDEX_FILE after a switch to another nixpkgs and once
 //! a week; `index` fetches it by hand, for root into INDEX_FILE and for everyone else into their
 //! own cache. The newer of the two is the one that counts.
-//! Exit codes: 0 done, 1 something broke (no list yet, no network), 64 wrong call.
+//! Exit codes: 0 done, 1 something broke (no list yet, no network), 2 no such app, 3 the build
+//! failed, 64 wrong call.
 
+mod about;
 mod index;
 mod screen;
+mod serve;
 
+use crate::job::Kind;
 use crate::machine::{Machine, setting};
-use crate::{Call, Outcome, help, wrong_call};
+use crate::{Call, Failure, Outcome, apps, follow, help, run, wrong_call};
 use index::Index;
 use std::collections::HashSet;
 use std::fs;
@@ -22,7 +30,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, SystemTime};
 
-const ARGUMENTS: &str = "[search <text> | index [--if-stale] | index read <file> [<source>]]";
+const ARGUMENTS: &str = "[search <text> | install <app> [--no-wait] | remove <app> [--no-wait] | \
+    serve | index [--if-stale] | index read <file> [<source>]]";
 
 /// How old a list may get before `index --if-stale` fetches it again: less than the week of the
 /// timer, so its run always fetches
@@ -202,6 +211,23 @@ fn installed(machine: Option<&Machine>) -> HashSet<String> {
     index::installed(if previous.exists() { &previous } else { &file })
 }
 
+/// Installs or removes an app through the service of the machine, for which polkit asks for the
+/// password. `wait`: prints how it goes and comes back with how it ended.
+fn change(id: &str, kind: Kind, attr: &str, wait: bool) -> Outcome {
+    if !apps::is_package_name(attr) {
+        return Err(Failure::new(2, format!("Not a package name: '{attr}'")));
+    }
+    let unit = follow::instance(&format!("{id}-store-{}", kind.name()), attr);
+    if wait {
+        return follow::follow(&unit, kind, attr);
+    }
+    if run::ok("systemctl", &["start", "--no-block", &unit]) {
+        Ok(0)
+    } else {
+        Err(Failure::quiet(1))
+    }
+}
+
 /// One hit as a line: a star when installed, the attribute, the version, what it is
 fn line(hit: &index::Hit) -> String {
     let package = hit.package;
@@ -235,6 +261,11 @@ pub fn run(call: &Call, args: &[String]) -> Outcome {
             }
             Ok(0)
         }
+        ["install", attr] => change(&call.id, Kind::Install, attr, true),
+        ["install", attr, "--no-wait"] => change(&call.id, Kind::Install, attr, false),
+        ["remove", attr] => change(&call.id, Kind::Remove, attr, true),
+        ["remove", attr, "--no-wait"] => change(&call.id, Kind::Remove, attr, false),
+        ["serve"] => serve::run(places),
         ["index"] | ["index", "--if-stale"] => {
             if args.len() == 2 && !stale(&places, SystemTime::now()) {
                 println!("The package list is still fresh.");

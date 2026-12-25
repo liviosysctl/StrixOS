@@ -1,6 +1,7 @@
 //! The package index: every package of a channel of nixpkgs with its name, version and
-//! description, read from the list the channel publishes (or from `nix-env -qaP --json --meta`),
-//! and searched with the same matcher as Search.
+//! description, read from the list the channel publishes (or from `nix-env -qaP --json --meta`).
+//! A search takes what is typed as words; only when they are found nowhere the matcher of Search
+//! forgives a slip.
 
 use nucleo_matcher::pattern::{CaseMatching, Normalization, Pattern};
 use nucleo_matcher::{Config as MatcherConfig, Matcher, Utf32Str};
@@ -161,6 +162,14 @@ impl Index {
     }
 }
 
+impl Package {
+    /// A set of libraries (rPackages.gim, python3Packages.x) holds it, not one of apps
+    pub fn in_library(&self) -> bool {
+        let set = self.attr.split_once('.').map(|(set, _)| set);
+        set.is_some_and(|set| !APP_SETS.contains(&set))
+    }
+}
+
 /// One search result
 #[derive(Debug, PartialEq)]
 pub struct Hit<'a> {
@@ -171,79 +180,98 @@ pub struct Hit<'a> {
     pub score: u32,
 }
 
-/// The packages that fit `text`, best first. The name counts fully, the attribute path a little
-/// less, the description at a third; an exact name wins and a package in a set comes late.
-/// Without text: the installed ones.
+/// How well a word fits a name or a text: at its start, at the start of a word in it, inside
+fn fit(word: &str, text: &str) -> Option<u32> {
+    let mut best = None;
+    for (at, _) in text.match_indices(word) {
+        let begins = !text[..at].ends_with(char::is_alphanumeric);
+        let score = match (at, begins) {
+            (0, _) => 4,
+            (_, true) => 3,
+            _ => 1,
+        };
+        best = best.max(Some(score));
+    }
+    best
+}
+
+/// Every word has to be in the name or in the description; the name counts more, the exact name
+/// is what was meant
+fn score(package: &Package, text: &str, words: &[&str]) -> Option<u32> {
+    let name = package.pname.to_lowercase();
+    let attr = package.attr.to_lowercase();
+    let about = package.description.to_lowercase();
+    let mut score = 0;
+    for word in words {
+        let named = fit(word, &name).or_else(|| fit(word, &attr).map(|fit| fit.min(3)));
+        let told = fit(word, &about);
+        score += named.map(|fit| fit * 10).max(told.map(|fit| fit * 4))?;
+    }
+    if words.len() > 1 && about.contains(text) {
+        score += 10;
+    }
+    if package.in_library() {
+        return Some(score / 10);
+    }
+    if name == text || attr == text {
+        score += 1000;
+    }
+    Some(score)
+}
+
+/// The same with a slip of the hand forgiven, in the name only
+fn guess(package: &Package, pattern: &Pattern, matcher: &mut Matcher) -> Option<u32> {
+    let mut buffer = Vec::new();
+    let name = Utf32Str::new(&package.pname, &mut buffer);
+    let score = pattern.score(name, matcher)?;
+    Some(if package.in_library() {
+        score / 10
+    } else {
+        score
+    })
+}
+
+/// The packages that fit `text`, best first. Without text: the installed ones.
 pub fn search<'a>(
     index: &'a Index,
     text: &str,
     installed: &HashSet<String>,
     limit: usize,
 ) -> Vec<Hit<'a>> {
-    let text = text.trim();
-    if text.is_empty() {
-        return index
-            .packages
-            .iter()
-            .enumerate()
-            .filter(|(_, p)| installed.contains(&p.attr))
-            .map(|(at, p)| Hit {
-                at,
-                package: p,
-                installed: true,
-                score: 0,
-            })
-            .take(limit)
-            .collect();
-    }
-    let mut config = MatcherConfig::DEFAULT;
-    config.prefer_prefix = true;
-    let mut matcher = Matcher::new(config);
-    let pattern = Pattern::parse(text, CaseMatching::Ignore, Normalization::Smart);
-    let words = Pattern::parse(text, CaseMatching::Ignore, Normalization::Smart);
-    let lower = text.to_lowercase();
-    let mut buf = Vec::new();
-    let mut hits: Vec<Hit> = index
-        .packages
-        .iter()
-        .enumerate()
-        .filter_map(|(at, p)| {
-            let name = pattern.score(Utf32Str::new(&p.pname, &mut buf), &mut matcher);
-            let attr = pattern
-                .score(Utf32Str::new(&p.attr, &mut buf), &mut matcher)
-                .map(|s| s * 4 / 5);
-            let description = if p.description.is_empty() {
-                None
-            } else {
-                words
-                    .score(Utf32Str::new(&p.description, &mut buf), &mut matcher)
-                    .map(|s| s / 3)
-            };
-            let mut score = name.max(attr).max(description)?;
-            // Packages in a set (rPackages.gim, python3Packages.x) are mostly libraries: they
-            // count half and an exact name does not lift them, unless the set holds apps
-            let set = p.attr.split_once('.').map(|(set, _)| set);
-            let in_set = set.is_some_and(|set| !APP_SETS.contains(&set));
-            // The exact name or attribute: what was typed is what is meant
-            if !in_set && (p.pname.to_lowercase() == lower || p.attr.to_lowercase() == lower) {
-                score += 1000;
-            }
-            if in_set {
-                score /= 2;
-            }
+    let text = text.trim().to_lowercase();
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let find = |score: &mut dyn FnMut(&Package) -> Option<u32>| -> Vec<Hit<'a>> {
+        let hit = |(at, package): (usize, &'a Package)| {
             Some(Hit {
                 at,
-                package: p,
-                installed: installed.contains(&p.attr),
-                score,
+                package,
+                installed: installed.contains(&package.attr),
+                score: score(package)?,
             })
-        })
-        .collect();
+        };
+        index.packages.iter().enumerate().filter_map(hit).collect()
+    };
+    let mut hits = if words.is_empty() {
+        find(&mut |package| installed.contains(&package.attr).then_some(0))
+    } else {
+        find(&mut |package| score(package, &text, &words))
+    };
+    if hits.is_empty() && !words.is_empty() {
+        let mut matcher = Matcher::new(MatcherConfig::DEFAULT);
+        let pattern = Pattern::parse(&text, CaseMatching::Ignore, Normalization::Smart);
+        hits = find(&mut |package| guess(package, &pattern, &mut matcher));
+    }
     hits.sort_by(|a, b| {
         b.score
             .cmp(&a.score)
             .then(a.package.pname.len().cmp(&b.package.pname.len()))
             .then(a.package.attr.cmp(&b.package.attr))
+    });
+    // The same program under several attributes (qt5, qt6, an older set) is one hit, the best of them
+    let mut seen = HashSet::new();
+    hits.retain(|hit| {
+        let new = seen.insert((&hit.package.pname, &hit.package.description));
+        new || hit.installed
     });
     hits.truncate(limit);
     hits
@@ -346,6 +374,29 @@ pub(crate) mod tests {
         assert_eq!(hits[0].package.attr, "gimp");
         assert!(search(&index, "zzzzqqq", &none, 10).is_empty());
         assert_eq!(search(&index, "e", &none, 2).len(), 2);
+        // A slip still finds it, once nothing fits as typed
+        assert_eq!(
+            search(&index, "firfox", &none, 10)[0].package.attr,
+            "firefox"
+        );
+    }
+
+    #[test]
+    fn a_program_in_two_sets_is_one_hit_but_never_hides_an_installed_one() {
+        let kate = |set: &str| {
+            format!(
+                r#""{set}.kate": {{"pname": "kate", "version": "1", "meta": {{"description": "Text editor"}}}}"#
+            )
+        };
+        let text = format!("{{{}, {}}}", kate("kdePackages"), kate("plasma5Packages"));
+        let index = parse(text.as_bytes(), "x").unwrap();
+        let attrs = |installed: &HashSet<String>| -> Vec<String> {
+            let hits = search(&index, "kate", installed, 10);
+            hits.iter().map(|h| h.package.attr.clone()).collect()
+        };
+        assert_eq!(attrs(&HashSet::new()), ["kdePackages.kate"]);
+        let old = HashSet::from(["plasma5Packages.kate".to_string()]);
+        assert_eq!(attrs(&old), ["kdePackages.kate", "plasma5Packages.kate"]);
     }
 
     #[test]
@@ -398,6 +449,19 @@ pub(crate) mod tests {
         assert_eq!(first("python"), "python3");
         // A set of apps is no set of libraries
         assert_eq!(first("kate"), "kdePackages.kate");
+    }
+
+    #[test]
+    fn every_word_has_to_be_there_and_the_start_of_one_counts_more() {
+        let mut editor = fixture().packages.remove(0);
+        editor.pname = "kdenlive".into();
+        editor.attr = "kdePackages.kdenlive".into();
+        editor.description = "Free and open source video editor".into();
+        let words = |text: &str| score(&editor, text, &text.split(' ').collect::<Vec<_>>());
+        assert!(words("video editor") > words("editor video"));
+        assert!(words("kden editor") > words("video editor"));
+        assert_eq!(words("video player"), None);
+        assert!(fit("import", "go-import-lint") > fit("mpor", "go-import-lint"));
     }
 
     #[test]

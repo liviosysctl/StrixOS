@@ -10,12 +10,14 @@ pub(crate) mod data;
 mod draw;
 pub(crate) mod palette;
 
-use crate::events::{Event, Follower, Progress, Stage};
+use crate::events::{Event, Follower};
+use crate::history::{self, Commit, Commits};
+use crate::job::{Kind, State};
 use crate::machine::{Machine, setting};
+use crate::source::Source;
 use crate::update::Files;
-use crate::world::Source;
 use crate::{Call, Outcome, run};
-use data::{Commit, Commits, Generation};
+use data::Generation;
 use palette::Palette;
 use ratatui::DefaultTerminal;
 use ratatui::crossterm::event::{self, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
@@ -68,11 +70,8 @@ struct Run {
     /// Asked for, and the service has not said a word yet
     starting: Option<Instant>,
     active: bool,
-    target: Option<(String, String)>,
-    stages: Vec<Stage>,
-    progress: Progress,
+    state: State,
     log: Vec<String>,
-    end: Option<(u8, String)>,
     /// Since when nothing holds the lock although no end was told
     alone: Option<Instant>,
     /// What follows from its end is done
@@ -168,7 +167,7 @@ impl App {
     /// An update that already runs is shown at once; one that is over is history
     fn attach(&mut self) {
         self.follow();
-        if self.run.end.is_none() && !self.run.stages.is_empty() && self.locked() {
+        if !self.run.state.over() && !self.run.state.stages.is_empty() && self.locked() {
             self.run.active = true;
             self.dashboard = true;
         } else {
@@ -200,12 +199,12 @@ impl App {
             self.loading = false;
             return;
         };
-        self.history = data::history(id, source);
+        self.history = history::path(id, source);
         let (dir, urls) = (self.history.clone(), source.urls());
         let (branch, rev) = (source.branch.clone(), source.rev.clone());
         let sender = self.sender.clone();
         std::thread::spawn(move || {
-            let commits = data::commits(&dir, &urls, &branch, &rev);
+            let commits = history::commits(&dir, &urls, &branch, &rev);
             let _ = sender.send(Loaded::Commits(commits));
         });
     }
@@ -264,24 +263,22 @@ impl App {
                 self.run = Run::fresh();
                 continue;
             };
-            if self.run.starting.is_some() || self.run.end.is_some() {
+            if self.run.starting.is_some() || self.run.state.over() {
                 self.run = Run::fresh();
             }
+            self.run.state.take(&event);
             match event {
-                Event::Target { from, to } => self.run.target = Some((from, to)),
-                Event::Stage(stage) => self.run.stages.push(stage),
-                Event::Progress(progress) => self.run.progress = progress,
                 Event::Line(line) => {
                     if self.run.log.len() >= LOG {
                         self.run.log.drain(..LOG / 10);
                     }
                     self.run.log.push(line);
                 }
-                Event::End { code, message } => {
+                Event::End { code, .. } => {
                     self.run.active = false;
-                    self.run.end = Some((code, message));
                     self.code = code;
                 }
+                _ => {}
             }
         }
     }
@@ -329,7 +326,7 @@ impl App {
             self.wanted = Some((subject.clone(), Instant::now() + Duration::from_secs(3600)));
             std::thread::spawn(move || {
                 let lines = match &subject {
-                    Subject::Commit(rev) => data::commit_details(&dir, rev),
+                    Subject::Commit(rev) => history::commit_details(&dir, rev),
                     Subject::Generation(number) => data::generation_details(&tool, *number),
                 };
                 let _ = sender.send(Loaded::Details(subject, lines));
@@ -350,7 +347,7 @@ impl App {
                 self.run.alone = None;
             } else if self.run.alone.get_or_insert_with(Instant::now).elapsed() >= PATIENCE {
                 self.run.active = false;
-                self.run.end = Some((
+                self.run.state.end = Some((
                     1,
                     "The update went away without saying how it ended.".into(),
                 ));
@@ -358,7 +355,7 @@ impl App {
             }
         }
         // An update that just ended changed where the machine stands
-        if let Some((code, _)) = &self.run.end
+        if let Some((code, _)) = &self.run.state.end
             && !self.run.settled
         {
             self.run.settled = true;
@@ -393,7 +390,7 @@ impl App {
         }
         if self.dashboard {
             match key.code {
-                KeyCode::Enter | KeyCode::Esc if self.run.end.is_some() => {
+                KeyCode::Enter | KeyCode::Esc if self.run.state.over() => {
                     self.dashboard = false;
                     self.whole_log = false;
                 }
@@ -423,7 +420,7 @@ impl App {
             KeyCode::PageUp => self.scroll = self.scroll.saturating_sub(10),
             KeyCode::Char('r') => self.load(id),
             KeyCode::Char('u') => {
-                // Known to be on the newest commit: the lists are read and GitHub answered
+                // Known to be on the newest commit: the lists are read and the source answered
                 let newest = self.source.is_some()
                     && !self.loading
                     && !self.commits.offline
@@ -568,6 +565,10 @@ impl Run {
     fn fresh() -> Run {
         Run {
             active: true,
+            state: State {
+                kind: Kind::Update,
+                ..State::default()
+            },
             ..Run::default()
         }
     }
@@ -576,6 +577,7 @@ impl Run {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::events::{Progress, Stage};
     use ratatui::Terminal;
     use ratatui::backend::TestBackend;
 
@@ -728,9 +730,9 @@ mod tests {
         let mut app = app();
         app.dashboard = true;
         app.run = Run::fresh();
-        app.run.target = Some(("c".repeat(40), "a".repeat(40)));
-        app.run.stages = vec![Stage::Fetch, Stage::Build];
-        app.run.progress = Progress {
+        app.run.state.target = Some(("c".repeat(40), "a".repeat(40)));
+        app.run.state.stages = vec![Stage::Fetch, Stage::Build];
+        app.run.state.progress = Progress {
             built: 12,
             builds: 31,
             fetched: 200,
@@ -741,9 +743,9 @@ mod tests {
         };
         app.run.log = vec!["quickshell-0.3.2> [ 42%] Building CXX object".into()];
         let text = screen(&mut app);
-        assert!(text.contains("[-] Theme repositories"));
+        assert!(text.contains("[-] Fetch the themes"));
         assert!(text.contains("[x] Fetch the new version"));
-        assert!(text.contains("[>] Build"));
+        assert!(text.contains("[>] Download and build"));
         assert!(text.contains("[ ] Switch to it"));
         assert!(text.contains("ccccccc to aaaaaaa"));
         assert!(text.contains("built 12 of 31   fetched 200 of 319"));
@@ -752,20 +754,21 @@ mod tests {
         assert!(text.contains("stop the update"));
 
         app.run.active = false;
-        app.run.end = Some((
+        app.run.state.end = Some((
             3,
             "Update failed, the previous version stays active.".into(),
         ));
         let text = screen(&mut app);
-        assert!(text.contains("[!] Build"));
+        assert!(text.contains("[!] Download and build"));
         assert!(text.contains("Failed (3)."));
         assert!(text.contains("the previous version stays active"));
         assert!(text.contains("back to the overview"));
 
         app.run
+            .state
             .stages
             .extend([Stage::Switch, Stage::Check, Stage::Firmware]);
-        app.run.end = Some((0, String::new()));
+        app.run.state.end = Some((0, String::new()));
         let text = screen(&mut app);
         assert!(text.contains("[x] Look for firmware"));
         assert!(text.contains("Done."));

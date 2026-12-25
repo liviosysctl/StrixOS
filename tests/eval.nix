@@ -261,6 +261,7 @@ in
   # The Strix app: how it reads Markdown, follows links and makes a tree of the docs
   strix-app = pkgs.runCommand "check-strix-app" { nativeBuildInputs = [ pkgs.nodejs ]; } ''
     node ${./strix-app.js} ${../shell/qml/StrixAppMarkdown.js} ${../shell/qml/ApDue.js}
+    node ${./strix-app-words.js} ${../shell/qml/StrixAppUpdateWords.js}
     touch $out
   '';
 
@@ -568,6 +569,36 @@ in
     # ssh by its path: the service has none on its PATH, and Forgejo would seem unreachable
     assert lib.hasInfix "/bin/ssh -o BatchMode=yes" update.buildCommand;
     builtins.seq update.drvPath (ok "update-mirror-reaches-the-tool");
+
+  # What changes the system is a service that nothing starts by itself, that a switch never
+  # restarts, and that says how it ended even when it was killed; the check of the session is the
+  # same program, so it knows every source the update knows
+  update-jobs =
+    let
+      cfg = reference.config;
+      server = configs."${branding.id}-server-reference".config;
+      units = lib.genAttrs [
+        "update"
+        "update@"
+        "generation@"
+        "store-install@"
+        "store-remove@"
+      ] (name: cfg.systemd.services."${branding.id}-${name}");
+      command = name: units.${name}.serviceConfig.ExecStart;
+    in
+    assert lib.all (
+      unit:
+      unit.wantedBy == [ ]
+      && !unit.restartIfChanged
+      && lib.hasSuffix " --ended" unit.serviceConfig.ExecStopPost
+    ) (lib.attrValues units);
+    assert lib.hasSuffix "${branding.id}-apps add --service %I" (command "store-install@");
+    assert lib.hasSuffix "${branding.id}-apps remove --service %I" (command "store-remove@");
+    assert lib.hasSuffix "${branding.id}-generations switch --service %i" (command "generation@");
+    assert lib.hasSuffix "${branding.id}-update check"
+      cfg.systemd.user.services."${branding.id}-update-check".serviceConfig.ExecStart;
+    assert !(server.systemd.services ? "${branding.id}-store-install@");
+    ok "update-jobs";
 
   # strix-store: the package list is fetched by a service of the machine, started by its timer
   # only (after each boot and weekly), never by a target that would wait for it; a server has

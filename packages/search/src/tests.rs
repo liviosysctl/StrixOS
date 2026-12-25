@@ -158,7 +158,7 @@ fn the_top_level_and_menus() {
             "Capture",
             "Clipboard",
             "Settings",
-            "Update",
+            "Maintenance",
             "System",
             "Learn"
         ]
@@ -340,8 +340,30 @@ fn the_real_files_pass_the_check() {
     assert!(i.check(false).is_empty(), "{:?}", i.check(false));
     assert_eq!(
         i.get("action:check-updates").unwrap().run,
-        Run::Terminal(vec!["strix-update".into()])
+        Run::Spawn(vec!["strix-app".into(), "update".into()])
     );
+}
+
+/// An update and the apps have a page in the Strix app; Enter goes there, whatever Settings has
+#[test]
+fn the_update_and_the_store_come_first() {
+    let mut c = config();
+    c.settings = Some(here("../../shell/settings.toml"));
+    let i = Index::build(&c);
+    for (text, page) in [
+        ("update", "update"),
+        ("upgrade", "update"),
+        ("check for updates", "update"),
+        ("install", "store"),
+        ("store", "store"),
+        ("remove app", "store"),
+    ] {
+        assert_eq!(
+            first(&i, text, None).run,
+            Run::Spawn(vec!["strix-app".into(), page.into()]),
+            "{text}"
+        );
+    }
 }
 
 #[test]

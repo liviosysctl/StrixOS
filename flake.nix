@@ -350,6 +350,8 @@
         };
         # A server: networkd, SSH with keys only, the terminal in the colors of its god
         server = import ./tests/server-vm.nix { inherit self pkgs; };
+        # What the Strix app starts: installing, removing, going back, and an update that is killed
+        jobs = import ./tests/jobs-vm.nix { inherit self pkgs; };
         # A host of Incus: pool, network, profile and a container of the distribution
         incus = import ./tests/incus-vm.nix { inherit self pkgs; };
       };
