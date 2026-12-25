@@ -267,6 +267,12 @@ pub fn search<'a>(
             .then(a.package.pname.len().cmp(&b.package.pname.len()))
             .then(a.package.attr.cmp(&b.package.attr))
     });
+    // The same program under several attributes (qt5, qt6, an older set) is one hit, the best of them
+    let mut seen = HashSet::new();
+    hits.retain(|hit| {
+        let new = seen.insert((&hit.package.pname, &hit.package.description));
+        new || hit.installed
+    });
     hits.truncate(limit);
     hits
 }
@@ -373,6 +379,24 @@ pub(crate) mod tests {
             search(&index, "firfox", &none, 10)[0].package.attr,
             "firefox"
         );
+    }
+
+    #[test]
+    fn a_program_in_two_sets_is_one_hit_but_never_hides_an_installed_one() {
+        let kate = |set: &str| {
+            format!(
+                r#""{set}.kate": {{"pname": "kate", "version": "1", "meta": {{"description": "Text editor"}}}}"#
+            )
+        };
+        let text = format!("{{{}, {}}}", kate("kdePackages"), kate("plasma5Packages"));
+        let index = parse(text.as_bytes(), "x").unwrap();
+        let attrs = |installed: &HashSet<String>| -> Vec<String> {
+            let hits = search(&index, "kate", installed, 10);
+            hits.iter().map(|h| h.package.attr.clone()).collect()
+        };
+        assert_eq!(attrs(&HashSet::new()), ["kdePackages.kate"]);
+        let old = HashSet::from(["plasma5Packages.kate".to_string()]);
+        assert_eq!(attrs(&old), ["kdePackages.kate", "plasma5Packages.kate"]);
     }
 
     #[test]
