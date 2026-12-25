@@ -14,7 +14,7 @@ const { stacked } = require("./look/plates.js")
 
 // Aperture has a look of its own, the one of the slides of Portal 2, and is no surface of Strix. Only that
 // it stands still where one wants less motion (`flicker`) is asked of it as well
-const aperture = /(^|\/)(Ap[A-Z][^/]*|Aperture|GladosCursor|Staff[^/]*)\.(qml|js)$|\/(mount|eye)\//
+const aperture = /(^|\/)(Ap[A-Z][^/]*|Aperture|Staff)\.(qml|js)$|\/(mount|eye)\//
 const folders = ["shell/qml", "shell/greeter", "installer/gui/qml"]
 const texts = ["shell/settings.toml", "shell/menu.toml", "installer/gui/texts.json"]
 
