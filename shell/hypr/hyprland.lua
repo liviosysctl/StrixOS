@@ -192,6 +192,14 @@ hl.window_rule({
 })
 
 hl.window_rule({
+    -- The chat floats in the middle like Settings (chat/Chat.qml)
+    name = "chat",
+    match = { class = "^org\\.quickshell$", title = "^Chat$" },
+    float = true,
+    center = true,
+})
+
+hl.window_rule({
     -- What an app opens to ask something floats in the middle instead of taking a tile
     name = "dialogs",
     match = { modal = true },
