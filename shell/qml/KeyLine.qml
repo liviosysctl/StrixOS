@@ -1,7 +1,7 @@
 // A key and what it does, to be read: a line of the cheat sheet and of the welcome. HotkeyRow in
 // StrixUI is the same line in Settings, where the keys are changed and a button stands behind them;
 // here the words have that room, and what is still too long for one line goes on in a second.
-//   KeyLine { width: 320; action: "Scratchpad"; target: "Special workspace"; keys: "Super S" }
+//   KeyLine { width: 320; action: "Overview"; target: "Every workspace and its windows"; keys: "Super O" }
 import QtQuick
 import Strix
 

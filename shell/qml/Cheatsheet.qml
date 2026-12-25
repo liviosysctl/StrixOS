@@ -125,6 +125,8 @@ Scope {
                 opacity: more.below ? 1 : 0
                 visible: opacity > 0
                 Behavior on opacity { NumberAnimation { duration: Theme.durFast } }
+                Accessible.role: Accessible.Button
+                Accessible.name: "Further down"
                 HoverHandler { id: down; margin: Theme.space1; cursorShape: Qt.PointingHandCursor }
                 TapHandler { margin: Theme.space1; onTapped: scroll.turn(scroll.height) }
             }

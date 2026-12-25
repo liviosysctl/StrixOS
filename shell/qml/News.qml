@@ -1,7 +1,7 @@
 // What an update brought (strix-update writes /var/lib/strix/news.json): a sheet over the dimmed
 // desktop the first time the shell sees a new one, in the groups of the changelog, with the summary
 // of the release when the version is new (/etc/strix/changelog.md). Search "What changed" (ipc news
-// open) brings it back. Esc, a click beside it or "Got it" closes it. What was seen is kept in
+// open) brings it back. Esc, a click beside it or "Close" closes it. What was seen is kept in
 // ~/.local/state/strix/news-seen.
 import QtQuick
 import Quickshell
@@ -186,8 +186,9 @@ Scope {
                                         width: Theme.space1
                                         height: Theme.space1
                                         radius: width / 2
-                                        color: Theme.accent
-                                        anchors.verticalCenter: parent.verticalCenter
+                                        color: Theme.textFaint
+                                        // Beside the first line, also where the words need two
+                                        y: Theme.space2 - 1
                                     }
                                     Label {
                                         width: line.width - Theme.space3
@@ -218,7 +219,7 @@ Scope {
                                 Quickshell.execDetached(["xdg-open", "https://github.com/liviosysctl/StrixOS/blob/main/CHANGELOG.md"])
                             }
                         }
-                        Button { id: got; variant: "primary"; text: "Got it"; onClicked: root.close() }
+                        Button { id: got; variant: "primary"; text: "Close"; onClicked: root.close() }
                     }
                 }
             }
