@@ -261,6 +261,7 @@ in
   # The Strix app: how it reads Markdown, follows links and makes a tree of the docs
   strix-app = pkgs.runCommand "check-strix-app" { nativeBuildInputs = [ pkgs.nodejs ]; } ''
     node ${./strix-app.js} ${../shell/qml/StrixAppMarkdown.js} ${../shell/qml/ApDue.js}
+    node ${./strix-app-words.js} ${../shell/qml/StrixAppUpdateWords.js}
     touch $out
   '';
 

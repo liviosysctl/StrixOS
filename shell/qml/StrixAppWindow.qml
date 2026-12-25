@@ -1,7 +1,9 @@
 // What stands in the window of the Strix app (StrixApp): the parts at the left, the one that is open
 // beside them, and at the right the thing that is open (StrixAppItem). Without the assistant or
-// without a sign-in it says so instead, with what can be done.
-// Keys: Ctrl K or typing searches, Ctrl 1 to 8 goes to a part, Alt Left goes back. Up and Down walk
+// without a sign-in it says so instead, with what can be done; the parts of this computer (`here`)
+// need neither.
+// A part may take what is typed (type) and a step back (back) for itself.
+// Keys: Ctrl K or typing searches, Ctrl 1 to 9 goes to a part, Alt Left goes back. Up and Down walk
 // along the parts, Right goes into the one that is open and on to the thing beside it, Left back;
 // Return presses, Page Up and Page Down turn the page. Escape goes one step back at a time: the
 // search, the field one types into, the thing beside the part, at last the window.
@@ -14,7 +16,7 @@ Stage {
 
     required property var app
     readonly property var store: app.store
-    readonly property bool ready: store.signedIn
+    readonly property bool ready: store.signedIn || !!(app.parts.find(p => p.id === app.part) || {}).here
     /// The list at the left shows only its symbols
     readonly property bool narrow: width < 1000
     /// The thing covers the part where both have no room beside each other
@@ -27,8 +29,8 @@ Stage {
         const slot = slots.itemAt(root.app.parts.findIndex(p => p.id === root.app.part))
         return slot ? slot.item : null
     }
-    /// The keys belong to the list of the parts again; GLaDOS's part takes them itself, to type
-    function land() { if (root.app.part !== "glados" || root.app.walking || !root.ready) rest.forceActiveFocus() }
+    /// The keys belong to the list of the parts again
+    function land() { rest.forceActiveFocus() }
     Component.onCompleted: root.land()
     Connections {
         target: root.app
@@ -62,10 +64,8 @@ Stage {
         function walk(by) {
             const n = root.app.parts.findIndex(p => p.id === root.app.part) + by
             if (n < 0 || n >= root.app.parts.length) return
-            root.app.walking = true
             root.app.go(root.app.parts[n].id)
             rest.forceActiveFocus()
-            root.app.walking = false
         }
         function empty(field) {
             // The cursor moves first, or the field takes typing and deleting for one step (StepBack)
@@ -98,16 +98,13 @@ Stage {
             const plain = !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)), at = root.at
             const inThing = !!at && keys.inside(at, beside), inPage = !!at && keys.inside(at, body)
             const types = inPage && at.cursorPosition !== undefined && !at.readOnly
+            const part = root.current()
             event.accepted = true
             if (event.key === Qt.Key_Escape) {
-                if (types) {
                 // Half a line left behind would stand before the next one. Ctrl Z brings it back.
-                // What is written to GLaDOS stays: a message is more than a line
-                if (root.app.part !== "glados" || inThing) keys.empty(at)
-                rest.forceActiveFocus()
-            }
+                if (types) { keys.empty(at); rest.forceActiveFocus() }
                 else if (root.app.item !== "") root.app.item = ""
-                else root.app.open = false
+                else if (!part || !part.back || !part.back()) root.app.open = false
             } else if (event.key === Qt.Key_W && event.modifiers === Qt.ControlModifier) root.app.open = false
             else if (event.key === Qt.Key_Down && plain) { if (inPage) keys.step(true); else keys.walk(1) }
             else if (event.key === Qt.Key_Up && plain) { if (inPage) keys.step(false); else keys.walk(-1) }
@@ -121,7 +118,10 @@ Stage {
             else if (event.key === Qt.Key_PageUp) keys.turn(-0.9)
             else if (event.key === Qt.Key_Home && !types) keys.turn(0, "start")
             else if (event.key === Qt.Key_End && !types) keys.turn(0, "end")
-            else if (plain && !types && root.ready && event.text.length === 1 && event.text > " ") search.show(event.text)
+            else if (plain && !types && root.ready && event.text.length === 1 && event.text > " ") {
+                if (!inThing && part && part.type) part.type(event.text)
+                else if (root.store.signedIn) search.show(event.text)
+            }
             else event.accepted = false
         }
 
@@ -151,9 +151,9 @@ Stage {
                         x: Math.round((stage.width - width) / 2)
                         width: Math.min(stage.width, modelData.wide)
                         height: stage.height
-                        active: made && root.ready
+                        active: made && (root.store.signedIn || !!modelData.here)
                         visible: shown
-                        source: Qt.resolvedUrl("StrixApp" + ({ today: "Today", glados: "Chat", todos: "Todos", calendar: "Calendar", tickets: "Tickets", notes: "Notes", docs: "Docs", homelab: "Homelab" })[modelData.id] + ".qml")
+                        source: Qt.resolvedUrl("StrixApp" + ({ today: "Today", todos: "Todos", calendar: "Calendar", tickets: "Tickets", notes: "Notes", docs: "Docs", homelab: "Homelab", store: "Store", update: "Update" })[modelData.id] + ".qml")
                         onLoaded: item.app = root.app
                         Binding { target: slot.item; property: "shown"; value: slot.shown && root.app.open; when: slot.status === Loader.Ready }
                         transform: Translate { id: shift }
@@ -217,7 +217,7 @@ Stage {
     }
     Connections { target: root.app; function onSearchWanted() { search.show("") } }
 
-    Shortcut { sequences: ["Ctrl+K", "Ctrl+F"]; enabled: root.ready; onActivated: search.show("") }
+    Shortcut { sequences: ["Ctrl+K", "Ctrl+F"]; enabled: root.store.signedIn; onActivated: search.show("") }
     Shortcut { sequences: ["Alt+Left", StandardKey.Back]; onActivated: root.app.back() }
     Repeater {
         model: root.app.parts

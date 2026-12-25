@@ -1,0 +1,80 @@
+// What the update and the store say about their jobs, in words and figures: read from the state
+// packages/tools writes (/run/strix/update.json and store.json, job.rs). Tested by
+// tests/strix-app-words.js.
+.pragma library
+
+/// Bytes as one reads them
+function size(bytes) {
+    const n = Number(bytes) || 0
+    if (n >= 1e9) return (n / 1e9).toFixed(n >= 1e10 ? 0 : 1) + " GB"
+    if (n >= 1e6) return Math.round(n / 1e6) + " MB"
+    return n > 0 ? "less than 1 MB" : "0 MB"
+}
+
+/// One of two or more: many(1, "change") is "1 change"
+function many(n, word) { return n + " " + word + (n === 1 ? "" : "s") }
+
+/// Seconds as one says them: "40 seconds", "12 minutes", "1 hour 5 minutes"
+function span(seconds) {
+    const s = Math.max(0, Math.round(seconds))
+    if (s < 60) return many(s, "second")
+    const m = Math.floor(s / 60)
+    if (m < 60) return many(m, "minute")
+    return many(Math.floor(m / 60), "hour") + (m % 60 > 0 ? " " + many(m % 60, "minute") : "")
+}
+
+/// The step a job is at, or the one it stopped at
+function step(job) {
+    return ((job && job.steps) || []).find(s => s.state === "now" || s.state === "failed") || null
+}
+
+/// How far the download and the build are, 0 to 1; -1 while nobody knows how much there is
+function share(job) {
+    const p = (job && job.progress) || {}, all = (p.builds || 0) + (p.fetches || 0)
+    if (all === 0) return -1
+    const bytes = p.total_bytes > 0 ? Math.min(1, p.bytes / p.total_bytes) : (p.fetches > 0 ? p.fetched / p.fetches : 1)
+    const parts = [p.fetches > 0 ? bytes : null, p.builds > 0 ? p.built / p.builds : null].filter(x => x !== null)
+    return Math.max(0, Math.min(1, parts.reduce((a, b) => a + b, 0) / parts.length))
+}
+
+/// The figures of that, each a fact of its own
+function figures(job) {
+    const p = (job && job.progress) || {}, out = []
+    if (p.total_bytes > 0) out.push(size(p.bytes) + " of " + size(Math.max(p.bytes, p.total_bytes)) + " downloaded")
+    else if (p.fetches > 0) out.push(p.fetched + " of " + p.fetches + " downloaded")
+    if (p.builds > 0) out.push(p.built + " of " + p.builds + " built")
+    return out
+}
+
+/// It can be stopped without harm: before the switch nothing has changed yet
+function stoppable(job) {
+    const at = step(job)
+    return !!job && !job.end && !!at && ["wait", "look", "themes", "fetch", "build"].indexOf(at.step) >= 0
+}
+
+/// A job in few words for a row of a list
+function brief(job) {
+    const at = step(job)
+    if (!at) return "Starting"
+    if (at.step === "build") {
+        const s = share(job)
+        return s < 0 ? "Getting ready" : Math.round(s * 100) + " %"
+    }
+    return at.step === "wait" ? "Waiting" : at.step === "switch" ? "Finishing" : "Looking it up"
+}
+
+/// What a notification says when a job is over: { title, text, urgent }, null for one that was
+/// stopped by hand
+function farewell(job, name) {
+    if (!job || !job.end || job.end.code === 130) return null
+    const well = job.end.code === 0, why = job.end.message || ""
+    const restart = (job.restart || []).length > 0 ? "Restart the computer when it suits you." : ""
+    if (job.kind === "install") return well ? { title: name + " is installed", text: "" } : { title: name + " was not installed", text: why }
+    if (job.kind === "remove") return well ? { title: name + " was removed", text: "" } : { title: name + " was not removed", text: why }
+    if (job.kind === "back") return well ? { title: "Version " + job.subject + " runs", text: restart } : { title: "Going back did not work", text: why, urgent: true }
+    if (job.end.code === 7) return { title: "The update was undone", text: "The desktop did not start with the new version. The one before it runs again.", urgent: true }
+    if (!well) return { title: "The update did not work", text: why }
+    return job.from !== "" && job.from === job.to ? { title: "Strix is up to date", text: restart } : { title: "Strix is updated", text: restart }
+}
+
+if (typeof module !== "undefined") module.exports = { size, many, span, step, share, figures, stoppable, brief, farewell }
