@@ -22,7 +22,9 @@ let
     };
     # A new tab shows the home page (browser.startup.homepage, e.g. from ~/.config/strix/browser.toml)
     # when that is a page of its own and not Firefox's start; Alt+Home opens it as ever. Firefox
-    # keeps the address of a new tab out of its settings, so autoconfig sets it at every start.
+    # keeps the address of a new tab out of its settings, so autoconfig sets it at every start, in
+    # the spelling the tab gets in the end (https://name/ and not https://name): only then does Zen
+    # know the page as its new tab and leave the address bar empty for typing.
     # On a release channel it runs in a sandbox that knows neither Services nor modules, unless
     # this is off; the file is ours alone, in the store.
     extraAutoConfig = ''
@@ -35,7 +37,7 @@ let
           const home = Services.prefs.getStringPref("browser.startup.homepage", "").split("|")[0];
           if (/^(https?|file):/.test(home)) {
             const { AboutNewTab } = ChromeUtils.importESModule("resource:///modules/AboutNewTab.sys.mjs");
-            AboutNewTab.newTabURL = home;
+            AboutNewTab.newTabURL = Services.io.newURI(home).spec;
           }
         }, "browser-delayed-startup-finished");
       } catch (e) {}
