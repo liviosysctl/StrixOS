@@ -125,7 +125,7 @@ pkgs.testers.runNixOSTest {
 
     with subtest("an update that is killed says so"):
         machine.copy_from_host("${lock}", "/etc/nixos/flake.lock")
-        machine.succeed("systemd-run --unit=silent systemd-socket-activate -l 2222 sleep infinity")
+        machine.succeed("systemd-run --unit=silent systemd-socket-activate -l 2222 ${pkgs.coreutils}/bin/sleep infinity")
         machine.wait_for_open_port(2222)
         machine.succeed("systemctl start --no-block ${id}-update.service")
         machine.wait_until_succeeds("""grep -q '"kind":"update"' /run/${id}/update.json""", timeout=30)
