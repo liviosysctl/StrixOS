@@ -186,9 +186,12 @@ PanelWindow {
                             usual.invoke()
                             if (!stays) return
                         }
-                        // A message of the staff is answered in the Strix app, where it waits for that
-                        else if (staff !== "" && buttons.length === 0 && !atCross && !activeFocus)
-                            Quickshell.execDetached(["qs", "-c", "strix", "ipc", "call", "app", "open", "today"])
+                        // A message of the staff is answered in the chat, in the talk about it. One that comes
+                        // without its number is no message of the service, and only opens the chat
+                        else if (staff !== "" && buttons.length === 0 && !atCross && !activeFocus) {
+                            const id = modelData.hints["x-strix-message"]
+                            Quickshell.execDetached(["qs", "-c", "strix", "ipc", "call", "chat"].concat(id ? ["message", String(id)] : ["open"]))
+                        }
                         if (Notifs.open || modelData.urgency === NotificationUrgency.Critical) note.leave(() => modelData.dismiss())
                         else note.leave(() => win.fresh = win.fresh.filter(n => n !== modelData))
                     }
