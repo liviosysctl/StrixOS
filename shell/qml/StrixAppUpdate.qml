@@ -173,7 +173,7 @@ Item {
         if (root.held) return "An app is being installed or removed. The update can start after it."
         if (root.restart.length > 0) return ""
         if (Updater.available && found.offline) return "The update server cannot be reached now."
-        if (Updater.available) return root.how + "It takes some minutes, and you can go on working."
+        if (Updater.available) return root.how + "The update takes some minutes, and you can go on working."
         if (Updater.failed) return "The journal of strix-update-check says why."
         if (!found) return ""
         return found.offline ? "Check the network, then look again." + (found.checked > 0 ? " The last answer is from " + root.when(found.checked) + "." : "") : "Last looked " + root.when(found.checked) + "."
