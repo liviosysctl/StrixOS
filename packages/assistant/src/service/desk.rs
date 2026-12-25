@@ -365,10 +365,9 @@ pub mod tests {
             answered(&s, &told, asking("t", 2, task()), false),
             json!({})
         );
-        assert_eq!(
-            answered(&s, &told, asking("t", 3, focus(true)), true)["a"],
-            none
-        );
+        // This talk is known to be Livio's by now: a marked call is answered without a press
+        s.happened("message", asking("t", 3, focus(true)));
+        assert_eq!(told.recv().unwrap()["results"]["a"], none);
         answered(&s, &told, asking("t", 4, task()), true);
         assert!(s.desk.known().grants.contains_key("t"));
         // Without the mark it is refused with a grant as well

@@ -24,6 +24,10 @@ const SHORTEST: usize = RATE * 2 / 3;
 /// Quieter than this, all of it, is a room in which nobody spoke; the model would make words up
 const SILENT: f64 = 60.0;
 const PATIENCE: Duration = Duration::from_secs(180);
+/// Names and words that are dictated here and that a small model spells as it likes. It takes them
+/// for what was said before, and listens better in German with them
+const WORDS: &str = "Strix, GLaDOS, Wheatley, Atlas, P-body, Backup, To-do, Pull Request, Branch, \
+     Commit, Reverse Proxy, NixOS.";
 
 struct Recording {
     client: u64,
@@ -141,6 +145,7 @@ fn recognise(sound: &[u8]) -> Result<String, String> {
     let mut cmd = Command::new("whisper-cli");
     cmd.args(["--model", &model, "--language", "auto", "--file", "-"])
         .args(["--no-timestamps", "--no-prints", "--suppress-nst"])
+        .args(["--prompt", WORDS])
         // Half of what there is: the other half of a laptop's are the same cores once more
         .args(["--threads", &(cores / 2).clamp(2, 8).to_string()])
         .stderr(Stdio::null());
