@@ -21,8 +21,8 @@ Item {
             wrapMode: Text.WordWrap
             horizontalAlignment: Text.AlignHCenter
             text: root.store.place === "away" ? "The assistant of this computer does not run."
-                : root.store.place === "offline" ? "The homelab does not answer. The chats are there again as soon as it does."
-                : root.signing ? "Enter this code on the page that opened, and this window goes on by itself." : "Sign in to the homelab to write with the staff."
+                : root.store.place === "offline" ? "The homelab does not answer. The chats come back when it does."
+                : root.signing ? "Enter this code on the page that opened. This window waits for it." : "Sign in to the homelab to write with the staff."
         }
         Label { visible: root.store.place === "out" && root.signing; anchors.horizontalCenter: parent.horizontalCenter; textStyle: "title"; font.family: Theme.mono; text: root.signing ? root.store.login.code : "" }
         Button {

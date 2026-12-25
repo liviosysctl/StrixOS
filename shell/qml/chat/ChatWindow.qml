@@ -16,6 +16,15 @@ Stage {
     readonly property var pane: root.app.besideKind === "side" && right.item ? right.item.pane : centre.item && centre.item.remark ? centre.item : null
     readonly property bool gated: !root.store.fresh || root.store.place === "out"
 
+    // What is in sight is read. The service takes a talk as read once it is asked for, so that is done for one
+    // that was answered in while it stood here
+    readonly property var unread: {
+        if (!root.Window.active || root.app.view !== "talk") return null
+        const seen = [root.app.session, root.app.besideKind === "side" ? root.app.beside.session : null].filter(s => s && s.loaded).map(s => s.talk)
+        return root.store.talks.find(t => t.unread && seen.indexOf(t.id) >= 0) || null
+    }
+    onUnreadChanged: if (root.unread) root.store.sessions[root.unread.id].load()
+
     onGatedChanged: if (!root.gated) Qt.callLater(root.toField)
     Binding { target: root.app; property: "window"; value: root }
     Binding { target: root.app; property: "narrow"; value: root.width < 860 }

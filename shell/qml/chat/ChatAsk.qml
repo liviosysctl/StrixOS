@@ -19,6 +19,7 @@ Item {
         id: all
         visible: root.open
         width: parent.width
+        topPadding: Theme.space1
         spacing: Theme.space1
         Rectangle { width: parent.width; height: Theme.lineHair; color: Theme.borderStrong }
         Item { width: 1; height: Theme.space2 }
