@@ -7,5 +7,6 @@
     ./fastfetch.nix
     ./packages.nix
     ./nix-ld.nix
+    ./termphin.nix
   ];
 }

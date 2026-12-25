@@ -643,6 +643,23 @@ in
       machine.config.${branding.id}.desktop.extraConfig;
     builtins.seq machine.config.system.build.toplevel.drvPath (ok "apps-steam-is-a-program");
 
+  # Termphin is not in nixpkgs: apps.json finds it through the package of this repository (so
+  # `<id>-apps add termphin` works), and the option installs it. Neither is on by default.
+  apps-termphin =
+    let
+      names = machine: map lib.getName machine.config.environment.systemPackages;
+      viaApps = reference.extendModules {
+        modules = [ { ${branding.id}.apps.file = lib.mkForce ./fixtures/apps-termphin.json; } ];
+      };
+      viaOption = reference.extendModules {
+        modules = [ { ${branding.id}.apps.termphin.enable = true; } ];
+      };
+    in
+    assert !(builtins.elem "termphin" (names reference));
+    assert builtins.elem "termphin" (names viaApps);
+    assert builtins.elem "termphin" (names viaOption);
+    ok "apps-termphin";
+
   # GRUB: as the fallback path, the other systems found by boot-menu (not
   # os-prober) after its own entries, the menu hidden unless another system is there, drawn in the selected theme (one GRUB
   # theme per variant, the default one also on the ISO)

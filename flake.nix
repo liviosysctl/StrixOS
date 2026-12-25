@@ -275,6 +275,9 @@
         # The keys of a person and of the machine, behind Settings › Keys
         keys = pkgs.callPackage ./packages/keys { };
 
+        # The SSH client Termphin (not in nixpkgs), built from source: modules/apps/termphin.nix
+        termphin = pkgs.callPackage ./packages/termphin { };
+
         # Deploying servers, also from a machine that does not run the distribution:
         # nix run github:liviosysctl/strixos#deploy -- switch HOST --target root@ADDRESS
         deploy = (pkgs.callPackage ./packages/deploy { }).command "deploy" [
