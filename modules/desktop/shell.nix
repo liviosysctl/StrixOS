@@ -104,7 +104,7 @@ let
   appEntry = pkgs.makeDesktopItem {
     name = "${id}-app";
     desktopName = "Strix";
-    comment = "To-dos, calendar, tickets, notes, docs and the homelab";
+    comment = "To-dos, calendar, tickets, notes, docs, the homelab, apps and updates";
     exec = "${id}-app";
     icon = "strix-app";
     categories = [
