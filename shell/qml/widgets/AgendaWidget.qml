@@ -91,7 +91,7 @@ DeskWidget {
                 width: rest.width
                 height: event ? (rest.two ? 40 : 24) : modelData.gap ? 32 : 24
                 readonly property string time: !event ? "" : event.all ? "All day" : (rest.days ? "" : Words.daysTo(clock.date, event.start) > 0 ? Words.DAYS[event.start.getDay()].slice(0, 3) + " " : "") + Words.clock(event.start)
-                Label { visible: !line.event; anchors.bottom: parent.bottom; anchors.bottomMargin: 4; text: line.modelData.head || ""; textStyle: "caption"; color: Theme.textMuted }
+                Label { visible: !line.event; anchors.bottom: parent.bottom; anchors.bottomMargin: Theme.space1; text: line.modelData.head || ""; textStyle: "caption"; color: Theme.textMuted }
                 Entry { visible: !!line.event; width: parent.width; height: 24; text: line.event ? line.event.title : ""; value: rest.two ? "" : line.time }
                 Label { visible: !!line.event && rest.two; y: 20; text: line.time; textStyle: "caption"; color: Theme.textMuted }
             }
@@ -102,7 +102,7 @@ DeskWidget {
         anchors.fill: parent
         visible: !!widget.first
         Next { width: widget.wide ? (parent.width - Theme.space5) * 0.38 : parent.width; height: widget.small || widget.wide ? parent.height : Math.min(widget.head, parent.height) }
-        Rest { visible: widget.wide; days: false; anchors.right: parent.right; width: (parent.width - Theme.space5) * 0.62; y: -4; height: parent.height + 8; spacing: 6 }
+        Rest { visible: widget.wide; days: false; anchors.right: parent.right; width: (parent.width - Theme.space5) * 0.62; y: -4; height: parent.height + 8; spacing: Theme.space1 }
         Rectangle { visible: widget.tall || widget.large; y: widget.head + Theme.space3; width: parent.width; height: Theme.lineHair; color: Theme.alpha(Theme.text, 0.14) }
         Rest { visible: widget.tall || widget.large; y: widget.head + Theme.space4; width: parent.width; height: parent.height - y + 4 }
         Label { visible: widget.wide && widget.others.length === 0; anchors.right: parent.right; text: "Nothing after it"; textStyle: "caption"; color: Theme.textMuted }

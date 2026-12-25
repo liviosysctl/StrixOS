@@ -72,7 +72,7 @@ DeskWidget {
                 Rectangle { visible: line.index > 0; width: parent.width; height: Theme.lineHair; color: Theme.alpha(Theme.text, 0.14) }
                 Label { y: parent.height / 2 - 18; width: parent.width - time.width - Theme.space2; elide: Text.ElideRight; text: line.modelData.city; textStyle: "body" }
                 Label { y: parent.height / 2 + 1; width: parent.width - time.width - Theme.space2; elide: Text.ElideRight; text: line.modelData.ahead + (line.modelData.day !== "" && widget.large ? ", " + line.modelData.day : ""); textStyle: "caption"; color: Theme.textMuted }
-                Glyph { visible: widget.large; anchors { right: parent.right; rightMargin: 84; verticalCenter: parent.verticalCenter } name: line.modelData.night ? "moon" : "sun"; size: 16; color: Theme.textMuted }
+                Glyph { visible: widget.large; anchors { right: parent.right; rightMargin: Theme.space8 + Theme.space5; verticalCenter: parent.verticalCenter } name: line.modelData.night ? "moon" : "sun"; size: 16; color: Theme.textMuted }
                 Figure { id: time; anchors { right: parent.right; verticalCenter: parent.verticalCenter } value: line.modelData.time; pixelSize: widget.large ? 34 : 26 }
             }
         }

@@ -67,6 +67,7 @@ Item {
         visible: root.removable
         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
         iconName: "trash-2"
+        Accessible.name: "Delete"
         onClicked: root.removed()
         Hint { of: bin; text: "Delete" }
     }

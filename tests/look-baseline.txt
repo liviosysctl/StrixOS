@@ -1,47 +1,6 @@
 # What stood when the check of the look came (tests/look.js): rule, file, what. It may only get shorter:
 # node tests/look.js --shorten takes out what is gone.
 plate  shell/qml/Assistant.qml  Approval on the Surface of Assistant.qml
-capitals  shell/qml/Bar.qml  toUpperCase()
-name  shell/qml/BluetoothPanel.qml  Switch
-colour  shell/qml/CaptureGlass.qml  color: white
-colour  shell/qml/CaptureGlass.qml  color: black
-colour  shell/qml/CaptureGlass.qml  colour: #000000
-pointer  shell/qml/CaptureNote.qml  TapHandler on Item: { Captures.show(root.file); root.done() }
-pointer  shell/qml/Cheatsheet.qml  TapHandler on Icon: scroll.turn(scroll.height)
-plate  shell/qml/ClipPreview.qml  Rectangle on the Surface of Clipboard.qml
-name  shell/qml/ClipRow.qml  IconButton
-pointer  shell/qml/ColourPanel.qml  TapHandler on Rectangle: Captures.copyColour(swatch.modelData[Captures.format])
-name  shell/qml/CopyButton.qml  IconButton
-name  shell/qml/DockPlayer.qml  Slider
-gradient  shell/qml/FadeEdge.qml  Gradient
-gradient  shell/qml/Lock.qml  Gradient
-name  shell/qml/Lock.qml  IconButton
-name  shell/qml/Lock.qml  IconButton
-name  shell/qml/Lock.qml  IconButton
-pointer  shell/qml/Overview.qml  TapHandler on Rectangle: { root.open = false if (tile.modelData.wayland) tile.modelData.wayland.acti
-pointer  shell/qml/Overview.qml  TapHandler on Rectangle: root.go(card.number)
-duration  shell/qml/Owl.qml  duration: 40
-duration  shell/qml/Owl.qml  duration: 40
-plate  shell/qml/PairCode.qml  Rectangle on the QuickPanel of PhonePanel.qml
-name  shell/qml/PhonePanel.qml  IconButton
-plate  shell/qml/PicturesPanel.qml  Rectangle on the Surface of PicturesPanel.qml
-pointer  shell/qml/PicturesPanel.qml  TapHandler on Item: { Captures.show(cell.modelData.path); Popups.close() }
-name  shell/qml/PowerPanel.qml  Switch
-name  shell/qml/PowerPanel.qml  Slider
-size  shell/qml/Rail.qml  font.pixelSize: 9
-pointer  shell/qml/Rail.qml  TapHandler on Item: Desks.go(desk.number)
-size  shell/qml/Rail.qml  font.pixelSize: 12
-name  shell/qml/SearchPanel.qml  IconButton
-name  shell/qml/SearchPanel.qml  IconButton
-name  shell/qml/SearchPanel.qml  IconButton
-name  shell/qml/SearchPanel.qml  IconButton
-name  shell/qml/SearchPanel.qml  SearchField
-plate  shell/qml/SearchPanel.qml  Rectangle on the Surface of SearchPanel.qml
-focus  shell/qml/SearchRow.qml  ItemDelegate
-name  shell/qml/SoundPanel.qml  Slider
-name  shell/qml/SoundPanel.qml  Slider
-name  shell/qml/SoundPanel.qml  Slider
-name  shell/qml/StrixAppAdd.qml  TextField
 plate  shell/qml/StrixAppBlock.qml  Rectangle on the Surface of StrixAppDocs.qml
 size  shell/qml/StrixAppBlock.qml  font.pixelSize: 12
 plate  shell/qml/StrixAppCalendar.qml  Surface on the FloatingWindow of StrixApp.qml
@@ -77,22 +36,6 @@ plate  shell/qml/StrixAppTickets.qml  Rectangle on the Surface of StrixAppTicket
 plate  shell/qml/StrixAppTickets.qml  Surface on the FloatingWindow of StrixApp.qml
 plate  shell/qml/StrixAppToday.qml  Surface on the FloatingWindow of StrixApp.qml
 plate  shell/qml/StrixAppTodos.qml  Surface on the FloatingWindow of StrixApp.qml
-name  shell/qml/TodoRow.qml  IconButton
-pointer  shell/qml/Welcome.qml  TapHandler on Rectangle: root.go(parent.index)
-name  shell/qml/WifiPanel.qml  Switch
-endless  shell/qml/ZeroMark.qml  RotationAnimator
-size  shell/qml/widgets/AgendaWidget.qml  anchors.bottomMargin: 4, which is Theme.space1
-size  shell/qml/widgets/AgendaWidget.qml  spacing: 6, which is no step of the scale
-plate  shell/qml/widgets/AppsWidget.qml  Rectangle on the DeskWidget of AppsWidget.qml
-size  shell/qml/widgets/FocusWidget.qml  anchors.bottomMargin: 11, which is no step of the scale
-size  shell/qml/widgets/HomelabWidget.qml  spacing: 6, which is no step of the scale
-size  shell/qml/widgets/HomelabWidget.qml  spacing: 9, which is no step of the scale
-size  shell/qml/widgets/VersionWidget.qml  anchors.bottomMargin: -4, which is Theme.space1
-size  shell/qml/widgets/WorldWidget.qml  anchors.rightMargin: 84, which is no step of the scale
-pointer  shell/qml/widgets/board/Board.qml  TapHandler on FocusScope: event => { const there = root.places.on(Math.floor(event.position.x / root
-name  shell/qml/widgets/parts/Level.qml  Slider
-pointer  shell/qml/widgets/parts/Minutes.qml  TapHandler on Item: (point) => root.turned(root.minutesAt(point.position.x, point.position.y) * root
-pointer  shell/qml/widgets/parts/Minutes.qml  TapHandler on Item: root.pressed()
 gradient  shell/greeter/shell.qml  Gradient
 plate  shell/greeter/shell.qml  Surface on the FloatingWindow of shell.qml
 colour  shell/greeter/shell.qml  color: black
