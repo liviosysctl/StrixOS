@@ -93,7 +93,7 @@ FocusScope {
     function rename() { head.rename() }
 
     // ------------------------------------------------------------------ what is seen
-    ChatHead { id: head; visible: !root.beside; app: root.app; session: root.session; x: root.air; width: parent.width - x - (root.wide ? Math.max(Theme.space5, root.air - Theme.space5) : root.air) }
+    ChatHead { id: head; visible: !root.beside && !root.gone; app: root.app; session: root.session; x: root.air; width: parent.width - x - (root.wide ? Math.max(Theme.space5, root.air - Theme.space5) : root.air) }
     ChatRoll {
         id: roll
         pane: root
@@ -137,9 +137,12 @@ FocusScope {
         ChatAct { anchors.fill: parent; iconName: "arrow-down"; says: "To the end"; keys: "Ctrl End"; onClicked: { roll.toEnd(); root.toField() } }
     }
 
+    /// It could not be read, and nothing is known of it: then there is nobody to write to
+    readonly property bool gone: root.session.trouble !== "" && root.session.who.length === 0
     readonly property string names: root.session.who.map(w => Staff.name(w)).join(", ")
     ChatField {
         id: field
+        visible: !root.gone
         focus: true
         x: root.air
         width: root.column

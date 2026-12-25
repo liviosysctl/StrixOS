@@ -17,6 +17,8 @@ Surface {
     property var hits: null
     elevation: "none"
     inset: Theme.space2
+    /// Room at both sides of the lists for the ring around what has the focus
+    readonly property int ring: Theme.space1
 
     function search() { find.field.forceActiveFocus(); find.field.selectAll() }
     /// True when there was a search to leave
@@ -58,20 +60,23 @@ Surface {
     ListView {
         id: found
         visible: root.searching
-        anchors { left: parent.left; right: parent.right; top: top.bottom; bottom: undo.top; margins: root.inset }
+        anchors { left: parent.left; right: parent.right; top: top.bottom; bottom: undo.top; margins: root.inset; leftMargin: root.inset - root.ring; rightMargin: root.inset - root.ring }
+        leftMargin: root.ring
+        contentX: -root.ring
+        topMargin: root.ring
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         keyNavigationEnabled: false
         model: root.hits || []
         delegate: ChatRow {
             required property var modelData
-            width: ListView.view.width
+            width: ListView.view.width - 2 * root.ring
             talk: modelData
             selected: root.app.isOpen(modelData.id)
             onClicked: root.app.open(modelData.id)
             onMenued: (x, y) => root.app.menuOf(modelData, this, x, y)
         }
-        Label { visible: root.hits !== null && found.count === 0; width: parent.width; topPadding: Theme.space3; leftPadding: Theme.space2; wrapMode: Text.WordWrap; color: Theme.textMuted; text: "Nothing was said about that." }
+        Label { visible: root.hits !== null && found.count === 0; width: parent.width - 2 * root.ring; topPadding: Theme.space3; leftPadding: Theme.space2; wrapMode: Text.WordWrap; color: Theme.textMuted; text: "Nothing was said about that." }
     }
 
     // ------------------------------------------------------------------ everything else
@@ -83,14 +88,29 @@ Surface {
     ListView {
         id: list
         visible: !root.searching
-        anchors { left: parent.left; right: parent.right; top: top.bottom; bottom: undo.top; margins: root.inset }
+        anchors { left: parent.left; right: parent.right; top: top.bottom; bottom: undo.top; margins: root.inset; leftMargin: root.inset - root.ring; rightMargin: root.inset - root.ring }
+        leftMargin: root.ring
+        contentX: -root.ring
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         keyNavigationEnabled: false
         model: rows
+        currentIndex: -1
+        // The staff and the projects come after the chats, and Qt would let them grow out of sight at the
+        // top: who has not scrolled stays at the top
+        property real origin: 0
+        property bool high: true
+        onContentYChanged: if (originY === list.origin) list.high = contentY <= originY + 1
+        onOriginYChanged: { list.origin = originY; if (list.high) Qt.callLater(list.positionViewAtBeginning) }
+        /// Into sight, what the arrows have come to
+        function bring(item) {
+            const y = item.mapToItem(list, 0, 0).y, edge = Theme.space5, end = originY + contentHeight - height
+            if (y < edge) contentY = Math.max(originY, contentY + y - edge)
+            else if (y + item.height > height - edge) contentY = Math.max(originY, Math.min(end, contentY + y + item.height - height + edge))
+        }
         delegate: ChatRow {
             required property string key
-            width: ListView.view.width
+            width: ListView.view.width - 2 * root.ring
             talk: root.shown.find(t => t.id === key) || ({ id: key, who: [], title: "" })
             selected: root.app.isOpen(key)
             onClicked: root.app.open(key)
@@ -98,7 +118,7 @@ Surface {
         }
         header: Column {
             id: head
-            width: ListView.view.width
+            width: ListView.view.width - 2 * root.ring
             topPadding: Theme.space1
             function enter() { faces.take(0) }
             ChatFaces {
@@ -107,8 +127,8 @@ Surface {
                 staff: root.store.staff
                 chosen: root.app.view === "talk" && root.app.session ? root.app.session.who : []
                 onChose: id => root.app.face(id)
-                onPast: root.step(1)
-                ChatSeveral { visible: root.store.staff.length > 0; on: root.app.choosing; onClicked: root.app.several() }
+                onPast: root.step(1, several)
+                ChatSeveral { id: several; visible: root.store.staff.length > 0; on: root.app.choosing; onClicked: root.app.several() }
             }
             Item {
                 width: parent.width
@@ -123,7 +143,7 @@ Surface {
             Head { visible: rows.count > 0; text: "Chats" }
         }
         footer: Column {
-            width: ListView.view.width
+            width: ListView.view.width - 2 * root.ring
             topPadding: Theme.space2
             ListRow { width: parent.width; iconName: root.old ? "chevron-down" : "chevron-right"; text: "Archive"; onClicked: if (root.old) root.old = null; else root.archived() }
             Repeater {
@@ -138,11 +158,11 @@ Surface {
     UndoLine { id: undo; anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: root.inset; rightMargin: root.inset; bottomMargin: shown ? root.inset : 0 } active: root.app.shown }
 
     // ------------------------------------------------------------------ the keys
-    /// To the row before or after the one with the focus
-    function step(way) {
-        const from = root.Window.activeFocusItem
+    /// To the row before or after the one with the focus, or after the one that is named
+    function step(way, after) {
+        const from = after || root.Window.activeFocusItem
         const next = from ? from.nextItemInFocusChain(way > 0) : null
-        for (let p = next; p; p = p.parent) if (p === root) { next.forceActiveFocus(way > 0 ? Qt.TabFocusReason : Qt.BacktabFocusReason); list.bring(next); return }
+        for (let p = next; p; p = p.parent) if (p === root) { next.forceActiveFocus(way > 0 ? Qt.TabFocusReason : Qt.BacktabFocusReason); if (list.visible) list.bring(next); return }
     }
     Keys.onUpPressed: root.step(-1)
     Keys.onDownPressed: root.step(1)
