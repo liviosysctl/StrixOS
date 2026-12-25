@@ -408,7 +408,7 @@ group = "system"
 symbol = "log-out"
 words = ["logout", "sign", "out", "session", "exit"]
 ends = true
-run = ["hyprctl", "dispatch", "hl.dsp.exit()"]
+run = ["qs", "-c", "{id}", "ipc", "call", "bar", "ask", "log-out"]
 
 [[action]]
 id = "suspend"
@@ -433,7 +433,7 @@ group = "system"
 symbol = "rotate-cw"
 words = ["reboot"]
 ends = true
-run = ["systemctl", "reboot"]
+run = ["qs", "-c", "{id}", "ipc", "call", "bar", "ask", "restart"]
 
 [[action]]
 id = "shut-down"
@@ -442,7 +442,7 @@ group = "system"
 symbol = "power"
 words = ["shutdown", "power", "off", "poweroff", "halt"]
 ends = true
-run = ["systemctl", "poweroff"]
+run = ["qs", "-c", "{id}", "ipc", "call", "bar", "ask", "shut-down"]
 
 [[action]]
 id = "notifications"

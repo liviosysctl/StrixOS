@@ -39,6 +39,8 @@ Scope {
         function open(panel: string): void {
             Popups.show(["wifi", "bluetooth", "phone", "sound", "power", "session"].indexOf(panel) >= 0 || (panel === "update" && root.updateReady) ? panel : "session", Popups.here())
         }
+        /// The session panel with its question: "log-out", "restart" or "shut-down"
+        function ask(what: string): void { Popups.ask(what) }
         function close(): void { Popups.close() }
         function isOpen(): string { return root.drop }
     }

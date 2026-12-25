@@ -479,6 +479,15 @@ pkgs.testers.runNixOSTest {
         machine.sleep(1)
         machine.send_key("esc")
         assert front("")
+        # So does a hotkey a person made for it, which starts it past the panel of Search
+        as_alice("${id}-search activate action:restart")
+        assert hears("session"), "a hotkey restarts without a question"
+        machine.sleep(1)
+        alice_until("qs -c ${id} ipc call front steps | grep -qx 1", timeout=60)
+        machine.send_key("esc")
+        alice_until("qs -c ${id} ipc call front steps | grep -qx 0", timeout=60)
+        machine.send_key("esc")
+        assert front("")
 
         # The password for more rights, asked for by a program of the session
         asks = "hl.dsp.exec_cmd(\"sh -c 'pkexec true; echo $? > /tmp/asked'\")"

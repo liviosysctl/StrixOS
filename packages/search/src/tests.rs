@@ -553,7 +553,18 @@ fn calls_over_the_socket() {
     let r = ask(
         json!({"id": 2, "method": "activate", "params": {"id": "action:shut-down", "dry_run": true}}),
     );
-    assert_eq!(r["result"]["ran"], json!(["systemctl", "poweroff"]));
+    // It leads to the question of the session panel, not to the end itself
+    let asks = [
+        "qs",
+        "-c",
+        "strix",
+        "ipc",
+        "call",
+        "bar",
+        "ask",
+        "shut-down",
+    ];
+    assert_eq!(r["result"]["ran"], json!(asks));
     let r = ask(json!({"id": 3, "method": "activate", "params": {"id": "menu:style"}}));
     assert_eq!(r["result"]["enter"], true);
     // an app with actions starts; with `inside` (Tab) its actions open
