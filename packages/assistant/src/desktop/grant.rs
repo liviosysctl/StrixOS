@@ -162,6 +162,14 @@ impl Grant {
 
     /// Whether the task may start this program
     pub fn may_open(&self, command: &str) -> Result<(), String> {
+        // A program is what the name finds on this computer: a file somewhere may be called like it
+        if command
+            .split_whitespace()
+            .next()
+            .is_some_and(|c| c.contains('/'))
+        {
+            return Err("name the program without a path".into());
+        }
         let name = program(command).to_lowercase();
         if private(&name) {
             return Err(format!("{name} is Livio's alone"));
@@ -283,6 +291,12 @@ mod tests {
         }
         assert!(g.may_open("nautilus /tmp").is_ok() && g.may_open("zen").is_ok());
         assert!(g.may_open("ghostty").is_err() && g.may_open("").is_err());
+        for path in ["/tmp/zen", "./zen", "../bin/nautilus /tmp"] {
+            assert!(
+                g.may_open(path).unwrap_err().contains("without a path"),
+                "{path}"
+            );
+        }
         assert!(Grant::new("glados", &json!({ "goal": "x", "apps": [] })).is_err());
     }
 

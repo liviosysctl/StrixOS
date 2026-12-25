@@ -105,11 +105,8 @@ Scope {
     }
     signal searchWanted()
 
-    // Talks with the staff stand in the chat (chat/Chat): one begun in the field of Super A goes on
-    // there, and a message of theirs is answered there
-    function chat(call, id) { Quickshell.execDetached(["qs", "-c", "strix", "ipc", "call", "chat", call, String(id)]) }
-    function resume(id) { root.chat("talk", id) }
-    function answer(message) { root.chat("message", message.id) }
+    // A message of the staff is answered in the chat (chat/Chat)
+    function answer(message) { Quickshell.execDetached(["qs", "-c", "strix", "ipc", "call", "chat", "message", String(message.id)]) }
 
     Connections { target: Updater; function onWanted() { root.start("update") } }
     Connections { target: StrixAppStoreShelf; function onWanted(attr) { root.start("store"); if (attr !== "") root.go("store", attr) } }
