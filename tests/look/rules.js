@@ -115,7 +115,7 @@ function* inObjects(tree) {
 const signsOnly = /^(IconButton|DockTool)$/
 const values = /^(Switch|Slider|TextField|SearchField|Dial)$/
 /// Accessible.name, or what the parts of the desktop make one of
-const names = ["Accessible.name", "text", "label", "name", "placeholderText"]
+const names = ["Accessible.name", "field.Accessible.name", "text", "label", "name", "placeholderText"]
 const top = node => under(node, p => !p.parent) || node
 const calls = node => names.some(n => node.props.has(n) && node.props.get(n).src !== '""')
 /// Over the borders of the files, as with the plates: what a component of ours begins with (a file, or
@@ -159,15 +159,20 @@ function* pressed(node, type) {
     if (!act || act.tokens.length === 0 || /BackButton|RightButton|MiddleButton/.test((node.props.get("acceptedButtons") || { src: "" }).src)) return
     const says = n => [...n.props.keys()].some(k => k.startsWith("Accessible."))
     if (says(on) || on.children.some(c => /Focus$/.test(c.type) || says(c))) return
+    // A key of the same thing does the same: Escape and a click on the scrim
+    if ([...on.props].some(([key, p]) => key.startsWith("Keys.on") && p.src.includes(act.src))) return
     yield { rule: "pointer", line: node.line, about: type + " on " + on.type + ": " + act.src }
 }
 
 const templates = /^T\.(AbstractButton|Button|CheckBox|ItemDelegate|RadioButton|Slider|Switch|TextField|TabButton|ComboBox)$/
 const sees = /visualFocus|activeFocus|FocusRing/
+/// What one writes into shows its caret, and that is where the keys go
+const writes = node => /^(TextEdit|TextInput)$/.test(node.type) || ["readOnly", "cursorDelegate"].some(k => node.props.has(k))
 function* unseen(node, type) {
     // Its own stop is no answer to the focus
     const prop = node.props.get("activeFocusOnTab"), stops = prop && !/^false$/.test(prop.src)
     if (!templates.test(node.type) && !stops || /Qt.NoFocus$/.test((node.props.get("focusPolicy") || { src: "" }).src)) return
+    if (writes(node)) return
     // Or something beside it answers: the line over a page, by its id
     const seen = t => t.text === node.id, asked = (p, i) => (p.tokens[i + 1] || {}).text === "." && sees.test((p.tokens[i + 2] || {}).text || "")
     if (node.id) for (const n of walk(top(node))) for (const p of n.props.values()) if (p.tokens.some((t, i) => seen(t) && asked(p, i))) return

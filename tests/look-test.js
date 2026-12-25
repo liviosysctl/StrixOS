@@ -77,6 +77,7 @@ breaks("it goes on for ever", "RotationAnimator { loops: Animation.Infinite; dur
 // ------------------------------------------------------------------ Names, keyboard, focus
 breaks("a sign alone", 'IconButton { iconName: "x" }', "name")
 stands("a sign with a name", 'IconButton { iconName: "x"; Accessible.name: "Close" }')
+stands("a field named through its inner one", 'TextField { field.Accessible.name: "Title" }')
 breaks("a switch alone", "Switch { checked: on }", "name")
 is("a switch in the row that names it", of(page('SettingsRow { title: "Sound"\nSwitch { } }')), [])
 is("a field that is named where it is used", of('import QtQuick\nItem {\n  property alias placeholderText: field.placeholderText\n  SearchField { id: field }\n}'), [])
@@ -87,9 +88,12 @@ stands("what the arrows walk through, not Tab", "T.AbstractButton { focusPolicy:
 breaks("only for the pointer", "Rectangle { TapHandler { onTapped: root.go() } }", "pointer")
 stands("for the keyboard too", 'Rectangle { TapHandler { onTapped: root.go() } StrixAppFocus { name: "Go" } }')
 stands("the way back of a mouse", "Item { MouseArea { acceptedButtons: Qt.BackButton; onClicked: root.back() } }")
+stands("a scrim that Escape closes too", "Rectangle { Keys.onEscapePressed: root.shut()\nMouseArea { onClicked: root.shut() } }")
+breaks("a scrim with another key", "Rectangle { Keys.onEscapePressed: root.back(); MouseArea { onClicked: root.shut() } }", "pointer")
 breaks("a focus nobody sees", "T.Button { text: name }", "focus")
 breaks("a stop nobody sees", 'Item { activeFocusOnTab: true; Accessible.name: "List" }', "focus")
 is("a line beside it that answers", of(page("Item { id: sheet; activeFocusOnTab: true }\nRectangle { color: sheet.activeFocus ? Theme.focus : Theme.border }")), [])
+stands("a text one writes into, which shows its caret", 'TextEdit { activeFocusOnTab: true; Accessible.name: "Message" }')
 stands("a ring", "T.Button { text: name; FocusRing { } }")
 stands("an answer to the focus", "T.Button { text: name; background: Rectangle { border.color: parent.visualFocus ? Theme.focus : Theme.border } }")
 
