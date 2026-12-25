@@ -356,7 +356,7 @@ Item {
             // It gives way to what she answers
             opacity: answer.shows ? 0 : 1
             visible: opacity > 0
-            Behavior on opacity { NumberAnimation { duration: ApStyle.ms(160) } }
+            Behavior on opacity { NumberAnimation { duration: 160 } }
         }
         // The leader from her note, or what opens in its place, up to her
         Item {
