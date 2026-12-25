@@ -576,14 +576,6 @@ symbol = "refresh-cw"
 words = ["generations", "rollback", "go back", "previous", "undo", "update"]
 
 [[row]]
-id = "update"
-page = "versions"
-title = "Update"
-description = "Fetch the newest version and every theme repository"
-type = "action"
-words = ["upgrade", "new version", "release"]
-
-[[row]]
 id = "news"
 page = "versions"
 title = "What the last update brought"
