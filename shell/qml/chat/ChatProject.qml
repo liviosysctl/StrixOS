@@ -2,16 +2,48 @@
 // Projects on Forgejo, so everything here is a plain file there.
 import QtQuick
 import Strix
-import qs
+import ".."
+import "ChatLists.js" as Lists
 
-Item {
+FocusScope {
     id: root
 
     required property var app
-    readonly property var project: app.store.project
+    required property var session
+    readonly property var store: root.app.store
+    readonly property string key: root.app.project
+    /// The project with its files, as the service gives it
+    property var project: null
+    property string trouble: ""
+    readonly property var talks: Lists.ordered(root.store.shownTalks.filter(t => t.project === root.key))
+    readonly property bool two: width > 760
+    property bool telling: false
+    property bool peopling: false
 
+    function toField() { field.take() }
+    onKeyChanged: root.load()
+    Component.onCompleted: root.load()
+    function load() {
+        const key = root.key
+        root.trouble = ""
+        if (!root.project || root.project.id !== key) root.project = null
+        root.store.link.ask("project", { id: key }, r => {
+            if (root.key !== key) return
+            root.project = r
+            if (root.session.talk === "" && (r.staff || []).length > 0) root.session.who = r.staff.slice(0, 1)
+        }, why => root.trouble = why)
+    }
+    function put(patch) {
+        const was = root.project
+        root.project = Object.assign({}, was, patch)
+        root.store.link.ask("project_put", Object.assign({ id: root.key }, patch), () => root.store.link.ask("projects", {}, r => root.store.projects = r || []), why => { root.project = was; root.store.complain(why) })
+    }
+    function toggleOne(id) { const s = root.project.staff || []; root.put({ staff: s.indexOf(id) >= 0 ? s.filter(w => w !== id) : s.concat([id]) }) }
+
+    ChatWait { anchors.fill: parent; visible: root.project === null; trouble: root.trouble; text: "The project is being read"; onAgain: root.load() }
     Flickable {
         id: flick
+        visible: root.project !== null
         anchors.fill: parent
         contentHeight: all.implicitHeight + Theme.space7
         clip: true
@@ -19,54 +51,50 @@ Item {
 
         Column {
             id: all
-            x: Theme.space7
-            y: Theme.space6
-            width: flick.width - 2 * x
+            readonly property real air: root.width > 700 ? Theme.space7 : Theme.space5
+            x: Math.max(air, (flick.width - width) / 2)
+            y: Theme.space5
+            width: Math.min(1040, flick.width - 2 * air)
             spacing: Theme.space5
 
             Item {
                 width: parent.width
-                height: 42
-                Label { id: name; anchors.verticalCenter: parent.verticalCenter; textStyle: "title-lg"; font.pixelSize: 38; lineHeight: 42; text: root.project.name }
+                height: 48
+                ChatAct { id: way; visible: root.app.narrow; anchors.verticalCenter: parent.verticalCenter; iconName: "message-square"; says: "Chats"; keys: "Ctrl F"; onClicked: root.app.aired = true }
+                Label { anchors { left: way.visible ? way.right : parent.left; right: people.left; rightMargin: Theme.space4; verticalCenter: parent.verticalCenter } elide: Text.ElideRight; textStyle: "title-lg"; font.pixelSize: 38; lineHeight: 46; text: root.project ? root.project.name : "" }
                 Row {
+                    id: people
                     anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                     spacing: Theme.space1
-                    Repeater { model: root.project.staff; StaffMark { required property string modelData; who: modelData; size: 30 } }
+                    Repeater { model: root.project ? root.project.staff || [] : []; StaffMark { required property string modelData; who: modelData; size: 30 } }
+                    ChatAct { iconName: root.peopling ? "check" : "pencil"; says: root.peopling ? "These it is" : "Who works on it"; onClicked: root.peopling = !root.peopling }
                 }
             }
-            ChatField { width: parent.width; app: root.app }
+            ChatFaces { visible: root.peopling; width: Math.min(parent.width, 280); staff: root.store.staff; chosen: root.project ? root.project.staff || [] : []; onChose: id => root.toggleOne(id) }
+            ChatField { id: field; width: parent.width; focus: true; app: root.app; session: root.session; listed: true; hint: "Begin a chat in this project"; onSaid: root.app.view = "talk" }
 
-            Row {
+            Grid {
                 width: parent.width
-                spacing: Theme.space7
+                columns: root.two ? 2 : 1
+                columnSpacing: Theme.space7
+                rowSpacing: Theme.space5
+                readonly property real share: root.two ? (width - columnSpacing) * 0.54 : width
                 Column {
-                    id: left
-                    width: (parent.width - parent.spacing) * 0.54
-                    Label { textStyle: "heading"; bottomPadding: Theme.space2; text: "Chats" }
+                    id: chats
+                    width: parent.share
+                    ChatTitle { width: parent.width; text: "Chats" }
                     Repeater {
-                        model: root.project.talks
-                        Item {
-                            required property var modelData
-                            width: left.width
-                            height: 48
-                            Rectangle { width: parent.width; height: Theme.lineHair; color: Theme.border }
-                            StaffMark { id: face; anchors.verticalCenter: parent.verticalCenter; who: modelData.who; size: 26 }
-                            Label { anchors { left: face.right; leftMargin: Theme.space3; right: when.left; rightMargin: Theme.space3; verticalCenter: parent.verticalCenter } elide: Text.ElideRight; font.pixelSize: 14; text: modelData.title }
-                            Label { id: when; anchors { right: parent.right; verticalCenter: parent.verticalCenter } textStyle: "caption"; color: Theme.textFaint; text: modelData.when }
-                        }
+                        model: root.talks
+                        ChatRow { required property var modelData; x: -Theme.space2; width: chats.width + 2 * Theme.space2; talk: modelData; onClicked: root.app.open(modelData.id); onMenued: (x, y) => root.app.menuOf(modelData, this, x, y) }
                     }
+                    Label { visible: root.talks.length === 0; height: Theme.control; color: Theme.textMuted; text: "Nothing was said here yet." }
                 }
                 Column {
                     id: right
-                    width: parent.width - left.width - parent.spacing
-                    Label { textStyle: "heading"; bottomPadding: Theme.space2; text: "What they are told" }
-                    Rectangle { width: parent.width; height: Theme.lineHair; color: Theme.border }
-                    Label { width: parent.width; topPadding: Theme.space3; bottomPadding: Theme.space6; wrapMode: Text.WordWrap; lineHeight: 20; color: Theme.textMuted; text: root.project.told }
-                    Label { textStyle: "heading"; bottomPadding: Theme.space2; text: "Files" }
-                    Rectangle { width: parent.width; height: Theme.lineHair; color: Theme.border }
-                    Item { width: 1; height: Theme.space1 }
-                    Repeater { model: root.project.files; ChatFileLine { required property var modelData; width: right.width + Theme.space2; x: -Theme.space2; file: modelData } }
-                    Label { topPadding: Theme.space3; textStyle: "caption"; color: Theme.textFaint; text: root.project.path }
+                    width: root.two ? parent.width - parent.share - parent.columnSpacing : parent.width
+                    spacing: Theme.space5
+                    ChatTold { width: parent.width; text: root.project ? root.project.instructions || "" : ""; onKept: words => root.put({ instructions: words }) }
+                    ChatPapers { width: parent.width; app: root.app; project: root.project; onChanged: root.load() }
                 }
             }
         }
