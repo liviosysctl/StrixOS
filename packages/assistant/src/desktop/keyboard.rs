@@ -1,6 +1,7 @@
 //! Typing into a window of the task: it gets the keyboard for as long as it takes, then the window
 //! Livio wrote in has it back, and the pointer stands where it stood. It waits until Livio has
-//! pressed nothing for a moment, so that no letter of Livio's lands in the wrong window.
+//! pressed nothing for a moment, so that no letter of Livio's lands in the wrong window, and
+//! it ends when Livio goes elsewhere in the middle of it, since the letters follow the keyboard.
 
 use super::{
     grant::Grant,
@@ -11,6 +12,7 @@ use super::{
 use crate::run::unless;
 use serde_json::Value;
 use std::{
+    cell::Cell,
     process::Command,
     sync::mpsc::channel,
     thread,
@@ -31,6 +33,10 @@ const REST: Duration = Duration::from_millis(600);
 /// How long typing waits for that
 const PATIENCE: Duration = Duration::from_secs(8);
 const TYPING: Duration = Duration::from_secs(20);
+/// How often it looks whether the window still has the keyboard: a few letters at most go astray
+const LOOK: Duration = Duration::from_millis(50);
+const LEFT: &str = "Livio went to another window in the middle of it, so only the beginning is \
+    typed. Look at the window before you go on, and ask when it is not clear";
 
 pub fn write(grant: &Grant, window: &Window, tool: &str, input: &Value) -> Result<String, String> {
     let args = if tool == "desktop_type" {
@@ -48,17 +54,34 @@ pub fn write(grant: &Grant, window: &Window, tool: &str, input: &Value) -> Resul
     let before = hyprland::active();
     let home = hyprland::pointer();
     hyprland::focus(&window.address)?;
+    // Livio took the keyboard elsewhere: another window, or something of Strix that asks for it
+    let (looked, left) = (Cell::new(Instant::now()), Cell::new(false));
+    let gone = || {
+        if tool == "desktop_type" && !left.get() && looked.get().elapsed() > LOOK {
+            let here = hyprland::active().as_deref() == Some(&window.address);
+            left.set(!here || grant.unobstructed().is_err());
+            looked.set(Instant::now());
+        }
+        left.get()
+    };
     let typed = lent(window).and_then(|()| {
         // A text that is being written ends with the task, wherever it is
         let mut wtype = Command::new("wtype");
-        let done = unless(wtype.args(&args), TYPING, &|| grant.ended());
+        let done = unless(wtype.args(&args), TYPING, &|| grant.ended() || gone());
         if grant.ended() {
             return Err(pointer::STOPPED.into());
+        }
+        if left.get() {
+            return Err(LEFT.into());
         }
         done?
             .then_some(())
             .ok_or_else(|| "typing did not work".into())
     });
+    // Livio is somewhere of their own choice by now, and stays there
+    if let (true, Err(said)) = (left.get(), &typed) {
+        return Err(said.clone());
+    }
     // Back to Livio whatever came of it. Giving a window the keyboard takes the pointer there too
     if let Some(b) = before.filter(|b| *b != window.address) {
         let _ = hyprland::focus(&b);
