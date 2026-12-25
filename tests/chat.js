@@ -55,6 +55,11 @@ is("schedules written", [{ every: "daily", at: "7:30" }, { every: "monthly", at:
     ["daily 07:30", "monthly 31 08:00", "once 2026-12-31T18:00:00", "", "", ""])
 is("days as one types them", ["today", "tomorrow", "sun", "friday", "24.12.", "31.12", "2027-01-05", "31.2.", "soon"].map(w => lists.dated(w, now)),
     ["2026-12-25", "2026-12-26", "2026-12-27", "2027-01-01", "2027-12-24", "2026-12-31", "2027-01-05", "", ""])
+is("what was found begins just before the word", [
+    lists.excerpt("The job **nightly-copy** writes to the second disk, and the backup of the lab waits for it", "backup"),
+    lists.excerpt("The backup ran", "BACKUP"), lists.excerpt("A long line in which the last disk is named", "disk nothere"),
+    lists.excerpt("Averyveryverylongwordwithoutablank backup", "blank"), lists.excerpt("Only the title has it", "else"), lists.excerpt(undefined, "x")],
+    ["…and the backup of the lab waits for it", "The backup ran", "…the last disk is named", "…rdwithoutablank backup", "Only the title has it", ""])
 is("what an answer comes to", [lists.gist("## Plan\n\nMore"), lists.gist("**Done.** The logs stop."), lists.gist("- Call the bank tomorrow"), lists.gist("```\ncode\n```\nAfter it"), lists.gist("")], ["Plan", "Done", "Call the bank tomorrow", "After it", ""])
 
 // ------------------------------------------------------------------ reading

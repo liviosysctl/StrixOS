@@ -1,12 +1,12 @@
 // The left side: the search over every talk, the staff by their faces, the projects, the talks. A face
 // begins a talk with that one, or opens the one in which it waits; the plus after them begins a talk
-// with several. The arrows walk through all of it.
+// with several. The arrows walk through all of it. A hair line parts it from the page, as in the Strix app.
 import QtQuick
 import Strix
 import ".."
 import "ChatLists.js" as Lists
 
-Surface {
+Item {
     id: root
 
     required property var app
@@ -15,8 +15,7 @@ Surface {
     /// The talks out of the archive, once they were asked for
     property var old: null
     property var hits: null
-    elevation: "none"
-    inset: Theme.space2
+    readonly property int inset: Theme.space3
     /// Room at both sides of the lists for the ring around what has the focus
     readonly property int ring: Theme.space1
 
@@ -34,6 +33,9 @@ Surface {
     }
     function archived() { root.store.link.ask("talks", { archived: true }, r => root.old = Lists.ordered(r || []), root.store.complain) }
     Connections { target: root.store; function onTalksChanged() { if (root.old) root.archived(); if (root.searching) pause.restart() } }
+
+    width: 240 + 2 * root.inset
+    Rectangle { anchors.right: parent.right; width: Theme.lineHair; height: parent.height; color: Theme.border }
 
     component Head: Label { x: Theme.space2; textStyle: "caption"; color: Theme.textFaint; height: 30; verticalAlignment: Text.AlignBottom; bottomPadding: Theme.space1 }
 
@@ -72,6 +74,7 @@ Surface {
             required property var modelData
             width: ListView.view.width - 2 * root.ring
             talk: modelData
+            sought: find.text
             selected: root.app.isOpen(modelData.id)
             onClicked: root.app.open(modelData.id)
             onMenued: (x, y) => root.app.menuOf(modelData, this, x, y)

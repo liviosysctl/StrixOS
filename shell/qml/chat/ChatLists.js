@@ -145,6 +145,16 @@ function gist(text) {
     return one.length > 90 ? one.slice(0, 88).replace(/\s+\S*$/, "") + "…" : one
 }
 
+/// The piece of a text that was found, from at most ten letters before the first of the words on: in a
+/// narrow line the word would else be cut off
+function excerpt(found, sought) {
+    const text = String(found || "").replace(/[`*#]+ ?/g, "").replace(/\s+/g, " ").trim(), small = text.toLowerCase()
+    const at = Math.min(...String(sought || "").toLowerCase().split(/\s+/).filter(w => w !== "").map(w => small.indexOf(w)).filter(i => i >= 0))
+    if (!isFinite(at) || at <= 10) return text
+    const blank = text.slice(at - 10, at).indexOf(" ")
+    return "…" + text.slice(at - 9 + blank)
+}
+
 /// The steps done at a computer, the newest first. One that still runs is told again once it is done, so
 /// it is asked for from the last one that is finished
 function finished(log) {
@@ -158,4 +168,4 @@ function logged(log, more) {
     return more.concat(log.filter(s => !fresh[s.n])).sort((a, b) => b.n - a.n).slice(0, 200)
 }
 
-if (typeof module !== "undefined") module.exports = { put, without, ordered, nested, sync, when, moment, clock, dayed, francs, took, size, count, listed, work, schedule, scheduled, spoken, dated, gist, finished, logged }
+if (typeof module !== "undefined") module.exports = { put, without, ordered, nested, sync, when, moment, clock, dayed, francs, took, size, count, listed, work, schedule, scheduled, spoken, dated, gist, excerpt, finished, logged }

@@ -8,10 +8,13 @@ import "ChatLists.js" as Lists
 ListRow {
     id: root
 
-    /// docs/talks.md; `found` is a piece of the text that was searched for
+    /// docs/talks.md; `found` is a piece of the text with what was searched for
     required property var talk
+    property string sought: ""
+    /// Without the face, where all are of the same one
+    property bool plain: false
     readonly property bool aside: !!root.talk.parent
-    readonly property string found: (root.talk.found || "").replace(/[`*#]+ ?/g, "")
+    readonly property string found: Lists.excerpt(root.talk.found, root.sought)
     signal menued(real x, real y)
 
     text: root.talk.title || "New chat"
@@ -22,10 +25,10 @@ ListRow {
     TapHandler { acceptedButtons: Qt.RightButton; onTapped: point => root.menued(point.position.x, point.position.y) }
 
     contentItem: Item {
-        StaffMark { id: face; y: root.found !== "" ? 5 : (parent.height - height) / 2; who: root.talk.who[0] || "glados"; size: Theme.icon }
+        StaffMark { id: face; visible: !root.plain; y: root.found !== "" ? 5 : (parent.height - height) / 2; who: root.talk.who[0] || "glados"; size: Theme.icon }
         Label {
             id: title
-            anchors { left: face.right; leftMargin: Theme.space2; right: end.left; rightMargin: Theme.space2 }
+            anchors { left: root.plain ? parent.left : face.right; leftMargin: root.plain ? 0 : Theme.space2; right: end.left; rightMargin: Theme.space2 }
             height: root.found !== "" ? 26 : parent.height
             elide: Text.ElideRight
             color: root.selected || root.hovered || root.talk.unread || root.talk.state === "waiting" ? Theme.text : Theme.textMuted
