@@ -40,7 +40,7 @@ Item {
     property real level: -1
     /// Nothing moves by itself: for a picture of one pose (call a move, then `settle`)
     property bool still: ApStyle.calm
-    onStillChanged: if (g.still) { g.settle(); g.stand() }
+    onStillChanged: if (g.still) g.hold()
     readonly property bool ready: loader.status === Loader3D.Ready
     /// arm-s, arm-m, arm-l or shutter; size 0 to 1
     signal moved(string kind, real size)
@@ -215,7 +215,9 @@ Item {
     onDownChanged: leave()
     // Before her figure is there nothing of her way is seen: she hangs where she belongs once it
     // is (unless being there is what lets her down: then she is on her way already)
-    onReadyChanged: if (ready && !way.running) stand()
+    onReadyChanged: if (ready && g.still) hold(); else if (ready && !way.running) stand()
+    /// She hangs where she belongs and looks where she would look, and stays so (`still`)
+    function hold() { g.settle(); g.stand() }
     function stand() {
         way.stop()
         g.drawn = g.down ? 0 : 1
@@ -224,7 +226,8 @@ Item {
         g.mark()
     }
     function leave() {
-        if (!g.ready || g.still) { g.stand(); return }
+        if (g.still) { g.hold(); return }
+        if (!g.ready) { g.stand(); return }
         way.stop()
         // All the way up she stood still: she was not moved any more once she was out of sight
         if (g.drawn >= 1) { g.pace = 0; g.place(1) }
