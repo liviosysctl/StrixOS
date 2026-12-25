@@ -129,7 +129,7 @@ Item {
                 visible: (root.store.states[root.kind] || []).length > 0 && root.kind !== "incident"
                 readonly property var all: root.store.states[root.kind] || []
                 model: all.map(s => s[1])
-                Binding on currentIndex { value: Math.max(0, status.all.findIndex(s => root.item && s[0] === root.item.status)); restoreMode: Binding.RestoreNone }
+                currentIndex: Math.max(0, status.all.findIndex(s => root.item && s[0] === root.item.status))
                 onActivated: index => root.set({ status: all[index][0] })
             }
 

@@ -49,7 +49,7 @@ Item {
             IconButton { iconName: "chevron-left"; Accessible.name: "Earlier"; onClicked: root.step(-1) }
             Button { text: "Today"; onClicked: root.day = new Date() }
             IconButton { iconName: "chevron-right"; Accessible.name: "Later"; onClicked: root.step(1) }
-            Segmented { model: ["Week", "Month", "List"]; Binding on currentIndex { value: root.view; restoreMode: Binding.RestoreNone } onActivated: index => root.view = index }
+            Segmented { model: ["Week", "Month", "List"]; currentIndex: root.view; onActivated: index => root.view = index }
         }
     }
     StrixAppAdd {

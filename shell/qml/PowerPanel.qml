@@ -113,7 +113,7 @@ QuickPanel {
             x: Theme.space2
             anchors { bottom: parent.bottom; bottomMargin: Theme.space3 }
             model: root.profiles.map(p => root.names[p])
-            Binding on currentIndex { value: Math.max(0, root.profiles.indexOf(PowerProfiles.profile)); restoreMode: Binding.RestoreNone }
+            currentIndex: Math.max(0, root.profiles.indexOf(PowerProfiles.profile))
             onActivated: index => PowerProfiles.profile = root.profiles[index]
         }
     }

@@ -65,7 +65,7 @@ Surface {
                 readonly property bool record: root.capture.mode === "record"
                 readonly property var ids: record ? Captures.sounds : Captures.formats
                 model: record ? Captures.soundNames : ["HEX", "RGB", "HSL", "OKLCH"]
-                Binding on currentIndex { value: Math.max(0, choice.ids.indexOf(choice.record ? Captures.sound : Captures.format)); restoreMode: Binding.RestoreNone }
+                currentIndex: Math.max(0, choice.ids.indexOf(choice.record ? Captures.sound : Captures.format))
                 onActivated: index => Captures.keep(record ? "sound" : "format", ids[index])
             }
         }

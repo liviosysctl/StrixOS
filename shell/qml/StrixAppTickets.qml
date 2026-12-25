@@ -24,7 +24,7 @@ Item {
             const open = root.store.tickets.filter(t => t.status !== "done").length, wrong = root.store.wrong.length
             return open + (open === 1 ? " ticket" : " tickets") + " in work, " + (wrong === 0 ? "no open incident" : wrong + (wrong === 1 ? " open incident" : " open incidents"))
         }
-        aside: Segmented { model: ["Tickets", "Incidents"]; Binding on currentIndex { value: root.broken ? 1 : 0; restoreMode: Binding.RestoreNone } onActivated: index => root.app.go("tickets", index === 1 ? "incidents" : "") }
+        aside: Segmented { model: ["Tickets", "Incidents"]; currentIndex: root.broken ? 1 : 0; onActivated: index => root.app.go("tickets", index === 1 ? "incidents" : "") }
     }
 
     // ------------------------------------------------------------------ The board

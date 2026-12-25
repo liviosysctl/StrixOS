@@ -185,7 +185,7 @@ FocusScope {
                     visible: !!root.chosen && root.chosen.sizes.length > 1
                     readonly property var ids: root.chosen ? Kinds.all.filter(s => root.chosen.sizes.includes(s)) : []
                     model: ids.map(s => Kinds.sizes[s].name)
-                    Binding on currentIndex { value: Math.max(0, sizes.ids.indexOf(root.sizeOf)); restoreMode: Binding.RestoreNone }
+                    currentIndex: Math.max(0, sizes.ids.indexOf(root.sizeOf))
                     onActivated: index => root.size = ids[index]
                 }
                 Button {
