@@ -72,7 +72,7 @@ ChatPanel {
         ChatAct { visible: root.versions.length > 1; width: 24; iconName: "chevron-right"; says: "The version after"; enabled: !root.newest; onClicked: root.turn(root.version + 1) },
         ChatAct { visible: root.text && !root.inProject; iconName: "pencil"; says: root.newest ? "Change it here" : "Only the newest version can be changed"; enabled: root.newest; checked: root.editing; onClicked: root.editing = !root.editing },
         ChatAct { visible: root.text; iconName: "copy"; says: "Copy all of it"; onClicked: { Quickshell.execDetached(["wl-copy", "--", root.held.text]); Sounds.play("copy") } },
-        ChatAct { visible: !root.inProject && root.store.projects.length > 0; id: into; iconName: "folder"; says: "Keep it in a project"; onClicked: places.popup(into, 0, into.height) },
+        ChatAct { visible: !root.inProject && root.store.projects.length > 0; id: into; iconName: "folder"; says: "Keep it in a project"; open: places.visible; onClicked: places.popup(into, 0, into.height) },
         ChatAct { iconName: "download"; says: "Save it to the downloads"; onClicked: root.save() }
     ]
     function save() {

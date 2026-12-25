@@ -43,6 +43,12 @@ Item {
         if (s.y < flick.contentY || s.y > flick.contentY + flick.height - 80) root.go(Math.max(0, Math.min(s.y - Theme.space5, flick.contentHeight - flick.height)))
     }
 
+    /// Brings the lower end of row i into sight, when something came up under it
+    function show(i) {
+        const s = seats.itemAt(i)
+        if (s && s.y + s.height > flick.contentY + flick.height) root.scroll(Math.min(s.y - flick.contentY, s.y + s.height - flick.contentY - flick.height + Theme.space3))
+    }
+
     // ------------------------------------------------------------------ where it stands
     // The row at the upper edge and how much of it is above: what is held when heights change
     property int anchorRow: 0
@@ -50,8 +56,11 @@ Item {
     /// It is moved by the code here, not by Livio
     property bool moving: false
     property real seen: 0
+    /// How high it all was when it was last put somewhere: Qt moves it by itself when that shrinks
+    property real tall: 0
     function go(y) {
         root.moving = true
+        root.tall = flick.contentHeight
         flick.contentY = y
         root.moving = false
         root.look()
@@ -90,6 +99,7 @@ Item {
             const up = contentY < root.seen
             root.seen = contentY
             if (root.moving) return
+            if (root.tall !== flick.contentHeight) { Qt.callLater(root.settle); return }
             root.following = !up && root.atEnd
             root.look()
         }

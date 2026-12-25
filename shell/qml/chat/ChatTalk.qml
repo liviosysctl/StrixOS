@@ -25,7 +25,7 @@ FocusScope {
     function toField() { field.take() }
     function type(letters) { field.type(letters) }
     Keys.onPressed: event => { if (event.matches(StandardKey.Copy)) { root.copy(); event.accepted = true } }
-    function make(message, kind) { root.making = { number: message.number, kind: kind } }
+    function make(message, kind) { root.making = { number: message.number, kind: kind }; Qt.callLater(() => Qt.callLater(roll.show, root.session.find(message.number))) }
     function takeBack(message) { const text = message.text; root.session.drop(message); if (root.session.typed === "") root.session.typed = text; root.toField() }
     onSessionChanged: { root.making = null; mark.of = null; roll.held = -1; roll.toEnd(); Qt.callLater(root.toField) }
     Component.onCompleted: Qt.callLater(root.toField)

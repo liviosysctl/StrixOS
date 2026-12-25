@@ -47,7 +47,7 @@ Column {
         visible: root.kind !== "note"
         spacing: Theme.space2
         TextField { id: when; width: 150; placeholderText: root.kind === "todo" ? "Due: fri, 24.12." : "Day: fri, 24.12."; onAccepted: root.keep() }
-        TextField { id: from; visible: root.kind === "event"; width: 80; placeholderText: "18:00"; onAccepted: root.keep() }
+        TextField { id: from; visible: root.kind === "event"; width: 104; placeholderText: "Hour: 18:00"; onAccepted: root.keep() }
         Label { height: Theme.control; color: Theme.textMuted; text: when.text !== "" && root.day !== "" ? Qt.formatDate(new Date(root.day + "T00:00"), "dddd, d MMMM") : "" }
     }
     Row {

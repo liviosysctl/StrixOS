@@ -138,9 +138,10 @@ function dated(word, now) {
 /// The first sentence of an answer, for the title of what is made of it
 function gist(text) {
     const plain = String(text).replace(/```[\s\S]*?(```|$)/g, " ").replace(/^\s*(#+|[-*+]|\d+[.)]|>)\s+/gm, "").replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`]+/g, "")
-    const line = plain.split("\n").map(l => l.trim()).find(l => l !== "" && l.indexOf("|") !== 0) || ""
-    const end = line.search(/[.!?](\s|$)/)
-    const one = end > 0 ? line.slice(0, end) : line
+    const lines = plain.split("\n").map(l => l.trim()).filter(l => l !== "" && l.indexOf("|") !== 0)
+    const said = [].concat(...lines.map(l => l.split(/[.!?]+(?:\s+|$)/))).filter(s => s !== "")
+    // "Done." and "Right, okay." say nothing about it
+    const one = said.find(s => s.length > 14) || said[0] || ""
     return one.length > 90 ? one.slice(0, 88).replace(/\s+\S*$/, "") + "…" : one
 }
 
