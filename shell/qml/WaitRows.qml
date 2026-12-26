@@ -18,7 +18,7 @@ Item {
     onVisibleChanged: if (visible) late.restart(); else late.stop()
     Component.onCompleted: if (visible) late.restart()
 
-    // look: duration because it is no motion but how long somebody waits without noticing
+    // How long somebody waits without noticing
     Timer { id: late; interval: 150 }
     readonly property bool shown: visible && !late.running
     opacity: shown ? 1 : 0

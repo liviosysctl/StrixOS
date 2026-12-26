@@ -41,7 +41,6 @@ SettingsPage {
     Binding { target: page.wifi; property: "scannerEnabled"; value: page.active; when: page.wifi !== null }
 
     // A search that found nothing for this long will hardly find something soon, and says so
-    // look: duration because it is no motion but how long a search may take
     Timer { id: patience; interval: 15000; running: page.active && page.on && page.none }
 
     function join(net) {
