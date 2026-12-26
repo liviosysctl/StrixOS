@@ -1,4 +1,4 @@
-// What was just done, in a word or two where the volume shows (VolumeOsd): for what answers with
+// What was just done, in a word or two at the bottom of the screen (VolumeOsd): for what answers with
 // nothing to be seen, a switch flicked with a key or something that went to the clipboard.
 //   Pill.say("bell-off", "Do not disturb is on")
 // A drawing of the distro (Drawing) can stand there instead, larger; the symbol is for a theme

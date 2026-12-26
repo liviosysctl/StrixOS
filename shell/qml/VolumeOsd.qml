@@ -1,7 +1,9 @@
-// The answer to the volume and brightness keys (Osd in StrixUI): a pill at the bottom centre that
-// leaves by itself after 1.5 seconds. Volume follows the default output of PipeWire; brightness
-// goes through here (ipc: osd brightness 5%+), because the backlight tells nobody it changed.
-// It also says in words what a key or an action did that nothing else shows (Pill).
+// The answer to the volume and brightness keys: the piece at the right side of the screen grows into an
+// upright measure (EdgePiece) and sinks back by itself after 1.5 seconds. It is a window of its own over
+// everything, so it grows out of the edge over a film in full screen too. Volume follows the default
+// output of PipeWire; brightness goes through here (ipc: osd brightness 5%+), because the backlight
+// tells nobody it changed.
+// What a key or an action did that nothing else shows is said in words (Pill) at the bottom centre.
 // A step of the volume also ticks, so the ear knows how loud it is now; brightness is seen and
 // stays silent.
 import QtQuick
@@ -15,10 +17,15 @@ Scope {
     id: root
 
     readonly property var sink: Pipewire.defaultAudioSink
-    property bool shown: false
-    /// "volume", "brightness" or "words": what the pill shows
+    /// What the measure shows, and whether it is there: "volume" or "brightness"
     property string kind: "volume"
+    property bool shown: false
+    /// Something is said in words
+    property bool saying: false
     property real brightness: 0
+    readonly property bool muted: !!(root.sink && root.sink.audio && root.sink.audio.muted)
+    readonly property real level: root.kind === "brightness" ? root.brightness
+        : root.sink && root.sink.audio ? root.sink.audio.volume : 0
 
     IpcHandler {
         target: "osd"
@@ -36,8 +43,7 @@ Scope {
                 const f = text.trim().split("\n").pop().split(",")
                 if (f.length >= 5 && Number(f[4]) > 0) {
                     root.brightness = Number(f[2]) / Number(f[4])
-                    root.kind = "brightness"
-                    root.flash()
+                    root.show("brightness")
                 }
             }
         }
@@ -47,7 +53,7 @@ Scope {
 
     // PipeWire tells of a volume also when nothing changed for the ear: when an output wakes up,
     // when another output becomes the default, or when a program sets the same level again. Only
-    // a real step (half a percent or more) or another mute shows the pill. Each one that shows is
+    // a real step (half a percent or more) or another mute shows the measure. Each one that shows is
     // logged with the output, so whoever moved the volume can be found in the journal.
     property real lastVolume: -1
     property bool lastMuted: false
@@ -64,8 +70,7 @@ Scope {
         if (!known || !moved) return
         console.info("volume of " + (root.sink.description || root.sink.name) + ": "
             + Math.round(volume * 100) + "%" + (muted ? ", muted" : ""))
-        root.kind = "volume"
-        root.flash()
+        root.show("volume")
         if (!muted) root.tick()
     }
     onSinkChanged: { root.lastSink = null; root.heard() }
@@ -84,21 +89,77 @@ Scope {
         function onMutedChanged() { root.heard() }
     }
 
-    Connections {
-        target: Pill
-        function onSaid() { root.kind = "words"; root.flash() }
-        function onUnsaid() { if (root.kind === "words") root.shown = false }
-    }
-
-    function flash() {
+    function show(kind) {
+        root.kind = kind
         root.shown = true
         hide.restart()
     }
-
     Timer { id: hide; interval: 1500; onTriggered: root.shown = false }
 
-    // Shows and hides with a fade and 8px of rise; keys pressed again keep it up (motion.md)
-    Presence { id: presence; open: root.shown; leaveDuration: Theme.durBase }
+    Connections {
+        target: Pill
+        function onSaid() { root.saying = true; hush.restart() }
+        function onUnsaid() { root.saying = false }
+    }
+    Timer { id: hush; interval: 1500; onTriggered: root.saying = false }
+
+    // Keys pressed again keep it up; it grows from where it stands (motion.md)
+    PanelWindow {
+        visible: piece.deep > 0
+        WlrLayershell.namespace: "strix-osd"
+        WlrLayershell.layer: WlrLayer.Overlay
+        exclusionMode: ExclusionMode.Ignore
+        anchors.right: true
+        implicitWidth: piece.reach
+        implicitHeight: piece.span + 2 * piece.hollow
+        color: "transparent"
+        mask: Region {}
+
+        EdgePiece {
+            id: piece
+            side: Edges.Right
+            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+            out: root.shown
+            // Out of the edge itself: the piece that rests there is under it, or nothing in full screen
+            rest: 0
+            span: measure.height + 2 * Theme.space3
+
+            Column {
+                id: measure
+                anchors.centerIn: parent
+                spacing: Theme.space2
+                Label {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    textStyle: "caption"
+                    font.weight: Font.Medium
+                    text: Math.round(root.level * 100)
+                }
+                Item {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: strokes.height
+                    height: strokes.width
+                    Ruler {
+                        id: strokes
+                        anchors.centerIn: parent
+                        // Lit from below
+                        rotation: -90
+                        width: 4 * Theme.space6
+                        still: 1
+                        high: root.kind === "volume" && root.muted ? 0 : Math.max(0, Math.min(1, root.level))
+                        Behavior on high { NumberAnimation { duration: Theme.durFast; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                    }
+                }
+                Icon {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    name: root.kind === "brightness" ? "sun" : root.muted ? "volume-x" : "volume-2"
+                    color: Theme.text
+                }
+            }
+        }
+    }
+
+    // Shows and hides with a fade and 8px of rise (motion.md)
+    Presence { id: presence; open: root.saying; leaveDuration: Theme.durBase }
 
     PanelWindow {
         visible: presence.present
@@ -108,16 +169,15 @@ Scope {
         anchors.bottom: true
         // 8px lower than the pill's place: the room it rises through
         margins.bottom: Theme.space7 + Theme.space2
-        implicitWidth: root.kind === "words" ? words.width : osd.implicitWidth
-        implicitHeight: osd.implicitHeight + Theme.space2
+        implicitWidth: words.width
+        implicitHeight: words.height + Theme.space2
         color: "transparent"
         mask: Region {}
 
         Surface {
             id: words
-            visible: root.kind === "words"
             width: said.implicitWidth + 2 * Theme.space3
-            height: osd.implicitHeight
+            height: Theme.control + 2 * Theme.space1
             elevation: "pop"
             opacity: presence.shown
             y: Theme.space2 * (1 - presence.shown)
@@ -134,22 +194,6 @@ Scope {
                 }
                 Label { text: Pill.text; textStyle: "label"; color: Theme.text; anchors.verticalCenter: parent.verticalCenter }
             }
-        }
-
-        Osd {
-            id: osd
-            visible: root.kind !== "words"
-            // Cut in from its symbol like an engraving each time it comes
-            Connections {
-                target: presence
-                function onOpenChanged() { if (presence.open) osd.engrave(Theme.space3 + Theme.icon / 2, osd.height / 2) }
-            }
-            iconName: root.kind === "brightness" ? "sun"
-                : root.sink && root.sink.audio && root.sink.audio.muted ? "volume-x" : "volume-2"
-            value: root.kind === "brightness" ? root.brightness
-                : root.sink && root.sink.audio ? root.sink.audio.volume : 0
-            opacity: presence.shown
-            y: Theme.space2 * (1 - presence.shown)
         }
     }
 }
