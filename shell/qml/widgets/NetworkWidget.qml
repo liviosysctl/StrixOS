@@ -39,12 +39,12 @@ DeskWidget {
     }
 
     component Down: Item {
-        Reading { id: got; width: parent.width; caption: widget.wide || widget.large ? "Download" : widget.name; value: widget.down[0]; unit: widget.down[1] }
-        Graph { anchors.bottom: parent.bottom; width: parent.width; height: parent.height - 64 - Theme.space3; values: Traffic.downs; unit: widget.down[1]; taken: got.reach; steps: widget.steps; words: v => widget.words(v) }
+        Reading { id: got; aside: gets.covers; width: parent.width; caption: widget.wide || widget.large ? "Download" : widget.name; value: widget.down[0]; unit: widget.down[1] }
+        Graph { id: gets; anchors.bottom: parent.bottom; width: parent.width; height: parent.height - 64 - Theme.space3; values: Traffic.downs; unit: widget.down[1]; taken: got.reach; steps: widget.steps; words: v => widget.words(v) }
     }
     component Up: Item {
-        Reading { id: sent; width: parent.width; caption: "Upload"; detail: widget.wide ? widget.name : ""; value: widget.up[0]; unit: widget.up[1] }
-        Graph { anchors.bottom: parent.bottom; width: parent.width; height: parent.height - 64 - Theme.space3; values: Traffic.ups; unit: widget.up[1]; taken: sent.reach; steps: widget.steps; words: v => widget.words(v) }
+        Reading { id: sent; aside: sends.covers; width: parent.width; caption: "Upload"; detail: widget.wide ? widget.name : ""; value: widget.up[0]; unit: widget.up[1] }
+        Graph { id: sends; anchors.bottom: parent.bottom; width: parent.width; height: parent.height - 64 - Theme.space3; values: Traffic.ups; unit: widget.up[1]; taken: sent.reach; steps: widget.steps; words: v => widget.words(v) }
     }
 
     Item {

@@ -24,8 +24,8 @@ DeskWidget {
     component Held: Store { value: Load.memory; note: Words.ofMemory(Load.memoryUsed, Load.memoryTotal) }
 
     // Small: one of the two
-    Busy { visible: widget.small && widget.first !== "memory"; width: parent.width }
-    Line { visible: widget.small && widget.first !== "memory"; anchors.bottom: parent.bottom; width: parent.width; height: parent.height - 64 - Theme.space3 }
+    Busy { id: one; aside: oneLine.covers; visible: widget.small && widget.first !== "memory"; width: parent.width }
+    Line { id: oneLine; taken: one.reach; visible: widget.small && widget.first !== "memory"; anchors.bottom: parent.bottom; width: parent.width; height: parent.height - 64 - Theme.space3 }
     Full { visible: widget.small && widget.first === "memory"; width: parent.width }
     Held { visible: widget.small && widget.first === "memory"; anchors.bottom: parent.bottom; width: parent.width }
 
@@ -34,8 +34,8 @@ DeskWidget {
         visible: widget.wide || widget.tall
         width: widget.wide ? (parent.width - Theme.space5) / 2 : parent.width
         height: widget.wide ? parent.height : parent.height - 120 - Theme.space5
-        Busy { width: parent.width }
-        Line { anchors.bottom: parent.bottom; width: parent.width; height: parent.height - 64 - Theme.space3 }
+        Busy { id: two; aside: twoLine.covers; width: parent.width }
+        Line { id: twoLine; taken: two.reach; anchors.bottom: parent.bottom; width: parent.width; height: parent.height - 64 - Theme.space3 }
     }
     Item {
         visible: widget.wide || widget.tall

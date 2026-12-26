@@ -33,8 +33,8 @@ DeskWidget {
     }
 
     component Busy: Item {
-        Reading { width: parent.width; caption: widget.small || widget.tall ? "Graphics" : widget.name; detail: widget.tall ? "" : widget.small && !isNaN(Graphics.heat) ? Math.round(Graphics.heat) + " °C" : ""; value: Words.percent(Graphics.load); unit: "%" }
-        Graph { anchors.bottom: parent.bottom; width: parent.width; height: parent.height - 64 - Theme.space3; values: Graphics.loads; words: v => Words.percent(v) + " %" }
+        Reading { id: busy; aside: load.covers; width: parent.width; caption: widget.small || widget.tall ? "Graphics" : widget.name; detail: widget.tall ? "" : widget.small && !isNaN(Graphics.heat) ? Math.round(Graphics.heat) + " °C" : ""; value: Words.percent(Graphics.load); unit: "%" }
+        Graph { id: load; taken: busy.reach; anchors.bottom: parent.bottom; width: parent.width; height: parent.height - 64 - Theme.space3; values: Graphics.loads; words: v => Words.percent(v) + " %" }
     }
     component Held: Store { value: Graphics.memoryUsed / Graphics.memoryTotal; note: Words.ofMemory(Graphics.memoryUsed, Graphics.memoryTotal) }
     component Facts: Column {

@@ -29,6 +29,8 @@ Item {
     property string unit: ""
     /// How far that figure reaches: where it leaves no room the scale goes without its word
     property real taken: 0
+    /// What is read under the pointer needs the room of that figure, which steps aside for it (Reading)
+    readonly property bool covers: reader.visible && taken + Theme.space2 + reader.implicitWidth > width
     readonly property real peak: Math.max(0, ...seen)
     readonly property real high: {
         for (const s of steps) if (peak <= s * 0.96) return s
