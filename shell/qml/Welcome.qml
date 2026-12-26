@@ -112,7 +112,7 @@ Scope {
             height: Math.min(parent.height - Theme.space8 * 2, 560)
             anchors.centerIn: parent
 
-            // Where the steps stand: a dot each, the one of this step longer and in the accent
+            // Where the steps stand: a dot each, the one of this step longer and in the light of the hour
             Row {
                 id: dots
                 x: Theme.space5
@@ -125,7 +125,7 @@ Scope {
                         height: Theme.space1 + 2
                         width: index === root.step ? 4 * height : height
                         radius: height / 2
-                        color: index === root.step ? Theme.accent : index < root.step ? Theme.textMuted : Theme.border
+                        color: index === root.step ? Theme.light : index < root.step ? Theme.textMuted : Theme.border
                         Behavior on width { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSpring } }
                         Behavior on color { ColorAnimation { duration: Theme.durBase } }
                         HoverHandler { cursorShape: Qt.PointingHandCursor }
@@ -224,6 +224,7 @@ Scope {
                         }
                         SettingRow {
                             width: parent.width
+                            last: true
                             title: Theme.aboutPlate ? Theme.aboutPlate.title : Theme.about.name
                             text: Theme.aboutPlate ? Theme.aboutPlate.short : ""
                             // One filled button on a page: the one that leads on
@@ -233,16 +234,24 @@ Scope {
                                 onClicked: root.picker.show()
                             }
                         }
-                        SettingRow {
-                            width: parent.width
-                            last: true
-                            title: "Keep this plate"
-                            text: "Otherwise another one of the album comes every ten minutes"
-                            Switch {
-                                checked: !!(root.picker && root.picker.state && root.picker.state.keep)
+                        // Whether it stays: two ways to have it, both in sight
+                        Row {
+                            id: ways
+                            readonly property bool keep: !!(root.picker && root.picker.state && root.picker.state.keep)
+                            // A chosen tile rises out of its place
+                            topPadding: Theme.space2
+                            spacing: Theme.space3
+                            component Way: ChoiceTile {
+                                required property bool keeps
+                                width: (pages.width - Theme.space3) / 2
+                                autoExclusive: true
                                 enabled: !!root.picker
-                                onToggled: { Sounds.switched(checked); root.picker.keep(checked) }
+                                checked: ways.keep === keeps
+                                // What the service of the themes makes of it is what counts
+                                onClicked: { checked = Qt.binding(() => ways.keep === keeps); if (ways.keep !== keeps) { Sounds.switched(keeps); root.picker.keep(keeps) } }
                             }
+                            Way { keeps: false; iconName: "refresh-cw"; text: "The whole album"; note: "Another picture every ten minutes" }
+                            Way { keeps: true; iconName: "image"; text: "This picture"; note: "It stays until you choose another" }
                         }
                     }
 
@@ -305,6 +314,7 @@ Scope {
                             title: "Use Tailscale"
                             text: "The Wi-Fi panel of the bar has this switch too"
                             Switch {
+                                look: "bar"
                                 checked: root.tailnet
                                 enabled: !setTailnet.running
                                 onToggled: {
@@ -368,12 +378,15 @@ Scope {
                     onClicked: root.finish(false)
                 }
                 Row {
-                    anchors.right: parent.right
+                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                     spacing: Theme.space2
-                    Button { variant: "quiet"; text: "Back"; visible: root.step > 0; onClicked: root.go(root.step - 1) }
+                    Button { anchors.verticalCenter: parent.verticalCenter; variant: "quiet"; text: "Back"; visible: root.step > 0; onClicked: root.go(root.step - 1) }
                     Button {
                         id: next
+                        anchors.verticalCenter: parent.verticalCenter
                         variant: "primary"
+                        // It leads on; the last one ends it
+                        effect: root.step === root.steps.length - 1 ? "" : "arrow"
                         text: root.step === root.steps.length - 1 ? "Done" : "Next"
                         onClicked: root.step === root.steps.length - 1 ? root.finish(true) : root.go(root.step + 1)
                     }
