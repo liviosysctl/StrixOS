@@ -28,6 +28,8 @@ Item {
     /// The keyboard reaches the row itself: it has no control of its own that does the same
     property bool reachable: root.link
     property bool last: false
+    /// What a control of it grows by under the pointer (BinButton): the row does not turn over for that
+    property real spare: 0
     /// Its controls, at the right; under the words where the row is too narrow for both
     default property alias control: slot.data
     /// What belongs to it over the whole width, under it
@@ -37,7 +39,7 @@ Item {
     /// How far the light of a row under the pointer reaches past its words
     readonly property int over: Theme.space2
     readonly property real lead: root.iconName !== "" || root.mark ? Theme.icon + Theme.space3 : 0
-    readonly property bool stacked: slot.width > 0 && root.width - root.lead - slot.width - (reading.visible ? reading.width + Theme.space4 : 0) < 170
+    readonly property bool stacked: slot.width > 0 && root.width - root.lead - (slot.width - root.spare) - (reading.visible ? reading.width + Theme.space4 : 0) < 170
 
     /// A list hangs open under the control: the words stay beside its first line
     readonly property bool tall: !root.stacked && slot.height > 2 * Theme.control
@@ -62,7 +64,7 @@ Item {
             id: glow
             function restart() { shine.restart() }
             radius: Theme.radiusMd
-            color: Theme.accentSoft
+            color: Theme.alpha(Theme.light, 0.16)
             opacity: 0
             SequentialAnimation {
                 id: shine
