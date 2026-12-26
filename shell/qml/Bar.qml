@@ -235,9 +235,9 @@ Scope {
                 TextMetrics { id: room; font: figure.font; text: "00%" }
             }
 
-            // Everything that is seen, on one stage: a press runs across the bar (StrixUI,
-            // motion.md). The keys the bar gets while something hangs
-            // from it go to Popups from here, whichever button has the focus
+            // Everything that is seen, on one stage: a press runs across the bar (StrixUI, motion.md).
+            // The keys the bar gets while something hangs from it go to Popups from here, whichever
+            // button has the focus
             Stage {
                 anchors.fill: parent
                 focus: true
@@ -253,8 +253,11 @@ Scope {
                     id: piece
                     side: Edges.Top
                     anchors { top: parent.top; horizontalCenter: parent.horizontalCenter }
-                    span: Math.min(bar.width - 2 * hollow, workspaces.implicitWidth
-                        + 2 * (Math.max(leftRow.implicitWidth, rightRow.implicitWidth) + Theme.space2 + inset))
+                    // Each half is as wide as the wider of the two, so the workspaces stand in the
+                    // middle of the screen, and at most as wide as this leaves room for
+                    readonly property real half: (bar.width - workspaces.implicitWidth) / 2 - hollow - inset - Theme.space2
+                    span: workspaces.implicitWidth
+                        + 2 * (Math.min(half, Math.max(leftRow.implicitWidth, rightRow.implicitWidth)) + Theme.space2 + inset)
                     // Where a panel goes on with its side it has no corner
                     squareStart: calendarWindow.place.start ? calendarPresence.shown : 0
                     squareEnd: dropWindow.place.end ? dropPresence.shown : 0
@@ -344,7 +347,16 @@ Scope {
                                 id: net
                                 name: "Network"
                                 iconName: root.networkIcon
-                                text: root.network.length > 20 ? root.network.slice(0, 19) + "…" : root.network
+                                // A long name is cut, sooner on a small screen, where the bar is to stay a piece
+                                // in the middle. Where the other marks leave no room for it, it goes
+                                readonly property int most: Math.min(bar.width < 1600 ? 12 : 20, Math.floor(spare / letter.averageCharacterWidth))
+                                readonly property real spare: {
+                                    let wide = Theme.icon + 3 * Theme.space2 + Theme.space1 + wayGroup.implicitWidth
+                                    for (const chip of net.parent.children) if (chip !== net && chip.visible) wide += chip.implicitWidth
+                                    return piece.half - wide
+                                }
+                                FontMetrics { id: letter; font.family: Theme.styles.value.family; font.pixelSize: Theme.styles.value.pixelSize; font.weight: Theme.styles.value.weight }
+                                text: root.network.length <= most ? root.network : most > 5 ? root.network.slice(0, most - 1) + "…" : ""
                                 faint: root.network === "Offline"
                                 open: bar.dropHere === "wifi"
                                 onClicked: Popups.toggle("wifi", bar.modelData.name)
