@@ -156,7 +156,7 @@ hl.layer_rule({
     -- parts stay clear (blur.proportional, above). Search dims the picture and leaves it sharp.
     name = "shell-glass",
     match = {
-        namespace = "^strix-(bar|dock|notifications|osd|clipboard|cheatsheet|switcher|theme-picker|authenticate|overview|welcome|news)$",
+        namespace = "^strix-(bar|side|dock|notifications|osd|clipboard|cheatsheet|switcher|theme-picker|authenticate|overview|welcome|news)$",
     },
     blur = true,
     blur_popups = true,
