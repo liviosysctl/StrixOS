@@ -63,7 +63,7 @@ ListRow {
         visible: root.entry.pinned && !root.hovered
         anchors { right: parent.right; rightMargin: (Theme.control - width) / 2; verticalCenter: parent.verticalCenter }
         name: "pin"
-        color: Theme.accentText
+        color: Theme.light
     }
     // What Delete does to the marked row, for the pointer
     IconButton {

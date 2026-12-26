@@ -331,14 +331,13 @@ Scope {
                     onClicked: { root.selected = -1; root.accept() }
                 }
 
-                Label {
+                Row {
                     visible: root.away && root.grown === 0
-                    width: parent.width
                     leftPadding: panel.edge
                     bottomPadding: Theme.space2
-                    wrapMode: Text.WordWrap
-                    color: Theme.textMuted
-                    text: "Search is not running. Trying again; the web still works."
+                    spacing: Theme.space3 + 2
+                    WaitCells { width: Theme.icon; running: parent.visible; anchors.verticalCenter: said.verticalCenter }
+                    Label { id: said; color: Theme.textMuted; text: "Search is not running. Trying again; the web still works." }
                 }
 
                 // Nothing found: the web, in the browser this panel grows into

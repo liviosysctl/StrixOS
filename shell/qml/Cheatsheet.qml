@@ -146,17 +146,19 @@ Scope {
                     SearchField {
                         id: field
                         width: 280
+                        soft: true
                         placeholderText: "Filter"
                         onTextChanged: root.filter = text
                     }
                 }
 
-                Label {
-                    visible: root.groups.length === 0
-                    textStyle: "body"
-                    color: Theme.textMuted
-                    text: root.filter !== "" ? "No key does “" + root.filter + "”." : "One moment."
+                Contours {
+                    visible: root.groups.length === 0 && root.filter !== ""
+                    width: parent.width
+                    title: "No key does “" + root.filter + "”"
+                    text: "The filter looks at what a key does and at its name."
                 }
+                Sweep { visible: root.groups.length === 0 && root.filter === ""; width: parent.width; rows: 6; row: Theme.control }
 
                 FadeEdge { id: more; flick: scroll }
                 // The groups scroll when they are taller than the screen (a small or scaled one)

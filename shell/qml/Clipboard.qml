@@ -185,19 +185,21 @@ Scope {
 
                 Item {
                     width: parent.width
-                    height: Theme.control
+                    height: input.height
 
                     SearchField {
                         id: input
                         width: body.beside
+                        soft: true
                         placeholderText: "Clipboard"
-                        KeyCaps { keys: "Esc" }
+                        KeyCaps { keys: "Esc"; anchors.verticalCenter: parent.verticalCenter }
                         onTextChanged: { root.filter = text.toLowerCase(); root.selected = 0 }
                         onAccepted: root.pick(root.marked)
                     }
                     Segmented {
                         id: choice
                         x: body.beside + Theme.space5
+                        anchors.verticalCenter: parent.verticalCenter
                         model: root.kinds.map(k => ({ text: k.text, enabled: k.id === "" || root.has(k.id) }))
                         onActivated: index => {
                             root.turnTo(root.kinds[index].id)
@@ -214,15 +216,14 @@ Scope {
                     width: parent.width
                     // The same for every kind and filter, so nothing moves while one looks; low where
                     // there is nothing at all
-                    height: root.left.length === 0 ? Theme.control : Math.min(18 * Theme.control, overlay.height * 0.62)
+                    height: root.left.length === 0 ? nothing.implicitHeight : Math.min(18 * Theme.control, overlay.height * 0.62)
 
-                    Label {
+                    Contours {
+                        id: nothing
                         visible: root.shown.length === 0 && store.loaded
-                        x: Theme.space2
-                        height: Theme.control
-                        textStyle: "body"
-                        color: Theme.textFaint
-                        text: root.left.length === 0 ? "Nothing copied yet" : "Nothing matches"
+                        anchors.fill: parent
+                        title: root.left.length === 0 ? "Nothing copied yet" : "Nothing matches"
+                        text: root.left.length === 0 ? "What you copy stands here, to be taken again." : "Another word finds it, or another kind."
                     }
 
                     ListView {

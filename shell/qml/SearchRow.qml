@@ -72,7 +72,7 @@ T.ItemDelegate {
             textStyle: "value"
             // One finds it by its name: that stands a little larger than what is said about it
             font.pixelSize: Theme.styles.value.pixelSize + 1
-            text: (root.command ? "<font color='" + Theme.accentText + "'>$ </font>" : "") + root.marked(root.text, root.hit.hits || [])
+            text: (root.command ? "<font color='" + Theme.textMuted + "'>$ </font>" : "") + root.marked(root.text, root.hit.hits || [])
             color: root.lit ? Theme.text : Theme.alpha(Theme.text, 0.86)
             elide: Text.ElideRight
         }
