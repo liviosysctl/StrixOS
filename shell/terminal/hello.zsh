@@ -9,8 +9,10 @@ _moon_hello() {
   zmodload zsh/datetime zsh/mathfunc
   local accent='%F{5}' second='%F{4}' alert='%F{1}' faint='%F{8}' off='%f'
   [[ -n $NO_COLOR ]] && accent= second= alert= faint= off=
-  local stroke='│' short='╷' picture= gap='  '
-  [[ $TERM == linux || ${${LC_ALL:-${LC_CTYPE:-$LANG}}:l} != *utf*8* ]] && stroke='|' short='.'
+  local full='╷' rest='╷' picture= gap='  '
+  # The strokes differ by their colour; where there is none, by their height
+  [[ -n $NO_COLOR ]] && full='│'
+  [[ $TERM == linux || ${${LC_ALL:-${LC_CTYPE:-$LANG}}:l} != *utf*8* ]] && full='|' rest='.'
 
   # Days since a new moon; the month of the moon has 29.53 of them
   local -F month=29.530588853
@@ -34,9 +36,9 @@ _moon_hello() {
     local -i used=$(( many - many * disk[2] / disk[1] )) free=$(( disk[2] / 1000 ))
     local ink=$accent
     (( disk[2] * 10 < disk[1] )) && ink=$alert
-    local bar="$ink${(l:used::│:)}$off$faint${(l:many-used::╷:)}$off"
+    local bar="$ink${(pl:used::$full:)}$off$faint${(pl:many-used::$rest:)}$off"
     (( free >= 1000 )) && free=$(( free / 1000 )) bar+="  $free TB free" || bar+="  $free GB free"
-    lines+=('' ${${bar//│/$stroke}//╷/$short})
+    lines+=('' $bar)
   fi
 
   # What waits. Every one of these is a file that something else keeps up to date.

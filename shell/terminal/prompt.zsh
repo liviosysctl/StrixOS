@@ -28,7 +28,7 @@ _moon[mark]='%{%}%{%}'
 _moon_setup() {
   emulate -L zsh
   # Longer than this many seconds is worth a line
-  _moon[slow]=3
+  _moon[slow]=5
   local charset=${${LC_ALL:-${LC_CTYPE:-$LANG}}:l}
   if [[ $TERM == linux || $charset != *utf*8* ]]; then
     _moon+=(full '*' new 'o' half '*' stroke '|' up '+' down '-' more '..')
@@ -248,7 +248,20 @@ _moon_draw() {
 
 # ---- before and after a command
 
-_moon_preexec() { _moon[began]=$EPOCHREALTIME }
+_moon_preexec() {
+  emulate -L zsh -o extended_glob
+  _moon[began]=$EPOCHREALTIME
+  # Not the time one spent reading, writing or in another shell
+  local -a words=(${(z)3})
+  while [[ $words[1] == (sudo|env|command|exec|noglob|nice|-*|*=*) ]]; do shift words || break; done
+  case ${words[1]:t} in
+    man|less|more|bat|cat|vi|vim|nvim|nano|hx|emacs|ssh|mosh|su|sudo|*sh|tmux|screen|top|htop|btop|watch|fzf|lazygit|\
+    python*|node|gdb|claude|tail|journalctl|*-monitor|*-store) _moon[reads]=1 ;;
+    git) [[ $words[2] == (log|diff|show|blame|reflog|add|commit|rebase|help) ]] && _moon[reads]=1 ;;
+    nix) [[ $words[2] == (shell|develop|repl) ]] && _moon[reads]=1 ;;
+    systemctl) [[ $words[2] == (status|cat|list*|show) ]] && _moon[reads]=1 ;;
+  esac
+}
 
 # Sets word and went for the way a command ended
 _moon_word() {
@@ -288,7 +301,7 @@ _moon_precmd() {
   if [[ -n $_moon[began] ]]; then
     _moon_word $code
     local -F took=$(( EPOCHREALTIME - _moon[began] ))
-    (( took >= _moon[slow] )) && _moon_lasted $took
+    [[ -z $_moon[reads] ]] && (( took >= _moon[slow] )) && _moon_lasted $took
     if [[ -n $word || -n $lasted ]]; then
       line="$_moon[second]$_moon[full]$_moon[off]"
       [[ $went == failed ]] && line="$_moon[alert]$_moon[new] $word$_moon[off]"
@@ -298,7 +311,7 @@ _moon_precmd() {
       print -rP -- $'\r\e[K'$line
     fi
   fi
-  _moon[began]= _moon[went]=$went
+  _moon[began]= _moon[reads]= _moon[went]=$went
   _moon_git
   # A line of air above, but not at the top of a new window
   _moon[air]=${_moon[shown]:+$'\n'}

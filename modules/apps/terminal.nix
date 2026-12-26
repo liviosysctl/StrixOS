@@ -44,12 +44,19 @@ let
   desktop = config.${id}.desktop.enable or false;
   moons = lib.optionalString desktop "${pkgs.callPackage ../../packages/moon { }}";
 
-  # The colors of code (shell/terminal/code.tmTheme) beside the ones bat brings; delta reads them too
-  code = pkgs.runCommand "bat-cache" { nativeBuildInputs = [ pkgs.bat ]; } ''
-    mkdir -p themes $out
+  # The colors of code (shell/terminal/code.tmTheme) beside the ones bat brings
+  code = pkgs.runCommand "code-colors" { nativeBuildInputs = [ pkgs.bat ]; } ''
+    mkdir -p themes $out/bat
     cp ${../../shell/terminal/code.tmTheme} themes/code.tmTheme
-    HOME=$PWD BAT_CONFIG_DIR=$PWD BAT_CACHE_PATH=$out bat cache --build
+    HOME=$PWD BAT_CONFIG_DIR=$PWD BAT_CACHE_PATH=$out/bat bat cache --build
   '';
+  # delta looks for them where bat keeps them, and only there
+  delta = pkgs.symlinkJoin {
+    name = "delta";
+    paths = [ pkgs.delta ];
+    nativeBuildInputs = [ pkgs.makeWrapper ];
+    postBuild = "wrapProgram $out/bin/delta --set XDG_CACHE_HOME ${code}";
+  };
 
   # Of a listing only the folders, what can be run and what is odd are colored; who may do what, the
   # owner and the date step back. "reset" drops the colors eza has for the endings of files.
@@ -214,7 +221,7 @@ in
           usbutils
           parted
         ]
-        ++ lib.optional desktop pkgs.delta;
+        ++ lib.optional desktop delta;
 
       environment.shellAliases = {
         ls = "eza --group-directories-first";
@@ -230,7 +237,7 @@ in
         LS_COLORS = lsColors;
         EZA_COLORS = ezaColors;
         # bat in the colors of the terminal, plain when piped
-        BAT_CACHE_PATH = "${code}";
+        BAT_CACHE_PATH = "${code}/bat";
         BAT_THEME = "code";
         BAT_STYLE = "numbers,changes";
         FZF_DEFAULT_OPTS = lib.concatStringsSep " " fzfOptions;

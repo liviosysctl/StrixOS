@@ -12,9 +12,9 @@
 /// is always ground, so a pixel is ground where it equals that corner.
 pub const GHOSTTY: &str = r#"// The light in the terminal, written by the theme engine.
 
-// The light of the corner: how strong it is and how far it reaches, in pixels
-const float CORNER = 0.040;
-const float REACH = 520.0;
+// The light of the corner: how strong it is, and how far it reaches as a share of the window
+const float CORNER = 0.034;
+const float REACH = 0.20;
 // The dots in it: how far apart, how large (a share of that) and how strong
 const float PITCH = 8.0;
 const float DOT = 0.10;
@@ -58,9 +58,10 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     float light = 0.0;
 
     // The corner, and the dots where it is bright enough to see them
-    float lies = exp(-distance(fragCoord, iResolution.xy) / REACH * 2.2);
+    float reach = clamp(REACH * length(iResolution.xy), 160.0, 460.0);
+    float lies = exp(-distance(fragCoord, iResolution.xy) / reach * 2.2);
     light += empty * CORNER * lies;
-    float dots = DOTS * smoothstep(0.16, 0.9, lies);
+    float dots = DOTS * smoothstep(0.12, 0.9, lies);
     if (dots > 0.0 && empty > 0.0) {
         vec2 cell = (floor(fragCoord / PITCH) + 0.5) * PITCH;
         float dot = 1.0 - smoothstep(DOT, DOT + 0.08, distance(fragCoord, cell) / PITCH);

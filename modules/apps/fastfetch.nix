@@ -98,10 +98,10 @@ lib.mkIf config.${id}.apps.terminal.enable {
             type = "auto";
             source = "${logos}/${look.theme or ""}-${look.variant or ""}.png";
             # In cells; the mark is square, and a cell is about twice as high as wide
-            width = 34;
+            width = 28;
             # In the middle of the lines beside it
             padding = {
-              top = 2;
+              top = 3;
               left = 2;
               right = 6;
             };
@@ -111,7 +111,7 @@ lib.mkIf config.${id}.apps.terminal.enable {
       display = {
         separator = "";
         key.width = 14;
-        color.keys = "bright_black";
+        color.keys = "90";
         # How full something is, as strokes of a ruler, then the figures
         percent = {
           type = [ "bar" ];
@@ -124,7 +124,7 @@ lib.mkIf config.${id}.apps.terminal.enable {
         bar = {
           width = 24;
           char = {
-            elapsed = "│";
+            elapsed = "╷";
             total = "╷";
           };
           border = {
@@ -133,7 +133,7 @@ lib.mkIf config.${id}.apps.terminal.enable {
           };
           color = {
             elapsed = "auto";
-            total = "bright_black";
+            total = "90";
           };
         };
         size.binaryPrefix = "si";
