@@ -30,7 +30,7 @@ Item {
     /// How far it goes on behind the edge, to cover the light of what it grows out of
     property real foot: 0
     /// How strong the light is that lies on it, and its dots; the edge has that of every plate
-    property real lies: 1
+    property real lies: 0.35
     property real dust: 1
     /// Where its window stands on the screen: in the middle of the edge, without another word
     property point place: {
@@ -75,11 +75,14 @@ Item {
             const o = sheet.mapToItem(null, 0, 0)
             sheet.from = Qt.point(Theme.lightAt.x * Screen.width - root.place.x - o.x, Theme.lightAt.y * Screen.height - root.place.y - o.y)
         }
-        // The dots come up around the pointer, as on every plate that answers it
-        readonly property Item stage: Theme.stageOf(root)
-        property point pointer: stage && near > 0 ? sheet.mapFromItem(stage, stage.pointer.x, stage.pointer.y) : Qt.point(-9999, -9999)
-        property real near: stage && stage.pointer.over ? 1 : 0
-        Behavior on near { NumberAnimation { duration: Theme.durSlow } }
+        // The dots, as on every plate (Lit)
+        Dust { id: motes; plate: sheet; from: sheet.from }
+        property point pointer: motes.pointer
+        property point tail: motes.tail
+        property vector4d wave: motes.wave
+        property real near: motes.near
+        property real stir: motes.stir
+        property real time: motes.time
         fragmentShader: Qt.resolvedUrl("edge.frag.qsb")
 
         readonly property var moved: [root.x, root.y, width, height, root.place, Theme.lightAt, visible]

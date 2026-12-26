@@ -26,6 +26,8 @@ Surface {
     /// that reads or ticks does so only while this holds. Off until the board or the shelf has said
     /// what it is, so a preview in the making asks nobody
     property bool live: false
+    // The dots of its plate come up around the pointer
+    stage: live
 
     /// It is being written in: the board gets it the keys, and takes them back by setting it false
     property bool typing: false

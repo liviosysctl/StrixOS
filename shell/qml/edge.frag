@@ -16,8 +16,9 @@ layout(std140, binding = 0) uniform buf {
     vec4 paint;     // the colour of the plate
     vec2 from;      // where the light stands, in pixels of what is drawn
     vec4 ink;       // its colour
-    vec2 pointer;
-    float rim; float pool; float dots; float near;
+    vec2 pointer; vec2 tail;    // the pointer and what trails behind it
+    vec4 wave;      // its middle, how far its front is, how strong it is
+    float rim; float pool; float dots; float near; float stir; float time;
 };
 
 // Along the edge from the middle of the piece, and from the edge into the picture
@@ -52,6 +53,17 @@ float form(vec2 p) {
 }
 float rnd(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 
+// How much of the light a dot has: from the pointer and its trail, and from the wave that goes through
+float called(vec2 at, float own, vec2 one, vec2 two, vec2 from) {
+    vec2 run = two - one, w = at - one;
+    float t = clamp(dot(w, run) / max(dot(run, run), 1.0), 0.0, 1.0);
+    w -= run * t;
+    float glow = near * exp(-dot(w, w) / mix(8200.0, 1800.0, t)) * (1.0 - 0.55 * stir * (0.5 + 0.5 * sin(time * (2.4 + 2.6 * own) + 6.2832 * own)));
+    float s = length(at - from) - wave.z;
+    float band = wave.w * (s > 0.0 ? exp(-s * s / 900.0) : exp(s / 70.0)) * (0.35 + 0.65 * own);
+    return min(glow + band, 1.0);
+}
+
 void main() {
     vec2 p = qt_TexCoord0 * size;
     float d = form(p);
@@ -72,10 +84,10 @@ void main() {
     float lies = exp(-length(q - b) / reach) * falls * smoothstep(0.0, min(56.0, body.y), q.y);
     l += pool * inside * lies * 0.15;
     // The dots, from the middle of the edge on. A thin tab has no room for them
-    vec2 g = fract(q / 8.0) - 0.5;
-    float dot8 = (1.0 - smoothstep(0.075, 0.150, length(g))) * smoothstep(12.0, 36.0, body.y);
-    vec2 w = p - pointer;
-    l += inside * dot8 * (dots * lies * 0.26 + near * 0.24 * exp(-dot(w, w) / 9800.0));
+    vec2 cell = floor(q / 8.0);
+    float has = called((cell + 0.5) * 8.0, rnd(cell + 7.0), onEdge(pointer), onEdge(tail), onEdge(wave.xy));
+    float big = mix(0.070, 0.165, has);
+    l += inside * dots * has * 0.34 * (1.0 - smoothstep(big, big + 0.075, length(fract(q / 8.0) - 0.5))) * smoothstep(12.0, 36.0, body.y);
     l += (rnd(p) - 0.5) * 0.006 * inside * step(0.001, pool);
     l = max(l, 0.0);
     float ground = paint.a * (1.0 - smoothstep(-0.5, 0.5, d));
