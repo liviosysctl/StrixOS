@@ -47,6 +47,8 @@ let
     cursor-style = bar
     adjust-cursor-thickness = 2
     mouse-hide-while-typing = true
+    # A change of theme shows by itself; no window has to say that it read its colors again
+    app-notifications = no-config-reload
     # The terminal waits in the background from the login on (its service, below) and stays
     # there when its last window is closed: a new window is there at once
     quit-after-last-window-closed = false

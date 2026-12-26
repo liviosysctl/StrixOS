@@ -91,6 +91,20 @@ Every other key under `colors` is an extra color. Extra colors are passed on unc
 
 `background`, `foreground`, `cursor`, `selection` and the 16 ANSI colors `black`, `red`, `green`, `yellow`, `blue`, `magenta`, `cyan`, `white` and their `bright-` forms. `foreground` needs 4.5:1 on `background`.
 
+In the terminal a color is a role, so the engine takes some of the 16 from the colors above and leaves the rest as the theme has them (`packages/theme-engine/src/terminal.rs`):
+
+| Number | Role | From |
+|---|---|---|
+| 1 | wrong | `alert-text`, else `error` |
+| 2, 3 | well done, look here | `green`, `yellow` |
+| 4 | the partner of the accent: branches, switches, links | `second-text`, else `info`, else `blue` |
+| 5 | the color of the picture: commands, folders, what is chosen | `accent-text`, else `accent` |
+| 8 | what may be overlooked | `text-faint`, else `text-muted` |
+| 22, 28, 52, 124 | the ground of what a diff adds and takes away, quiet and strong | mixed from the ground with 2 and 1 |
+| 232 to 255 | a ramp from the ground to the text; 236 is the ground of a chosen row | mixed |
+
+The cursor is the light of the theme (`light-moon`) with a little of the accent; the light in the corner of the window has the same color.
+
 The virtual consoles take the 16 colors, with two changes: color 0 becomes `background` and color 7 becomes `foreground`, because the console draws its text in color 7 on color 0.
 
 ## What follows the theme
@@ -98,6 +112,7 @@ The virtual consoles take the 16 colors, with two changes: color 0 becomes `back
 | Part | Reads | Where |
 |---|---|---|
 | Quickshell and other programs | `tokens.json`: every color, the terminal colors, `appearance`, the theme folder | at runtime |
+| Ghostty, open windows too, and everything in it: the prompt, the completion, `ls`, `cat`, `git`, `less`, `man`, `fzf` | the terminal colors by their number, the cursor, the selection, the tabs, the light | at runtime |
 | Virtual consoles | the 16 terminal colors | at runtime |
 | Plymouth | `background`, `text`, `accent`; one Plymouth theme per variant | built per variant, picked at boot |
 | Console installer on the ISO | `accent`, `text-muted`, terminal colors | built from the default theme |

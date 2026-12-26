@@ -90,7 +90,8 @@ local groups = {
   WinSeparator = { fg = p.border },
   ColorColumn = { bg = p.surface },
   Cursor = { fg = p.bg, bg = p.accent },
-  CursorLine = { bg = p.surface },
+  -- On the light only the number of the line is lit, not the whole row
+  CursorLine = { bg = ground and p.surface },
   CursorColumn = { bg = p.surface },
   CursorLineNr = { fg = p.accent_text, bold = true },
   LineNr = { fg = p.faint },

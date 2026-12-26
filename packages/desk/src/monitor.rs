@@ -75,7 +75,7 @@ fn settings(existing: Option<&str>, id: &str) -> String {
     let theme = format!("color_theme = \"{id}\"");
     match existing {
         None => format!(
-            "{theme}\ntheme_background = False\nrounded_corners = False\ngraph_symbol = \"braille\"\n"
+            "{theme}\ntheme_background = False\nrounded_corners = True\ngraph_symbol = \"braille\"\n"
         ),
         Some(text) => text
             .split_inclusive('\n')
@@ -106,7 +106,7 @@ mod tests {
     fn a_new_btop_gets_the_look_and_an_old_one_only_the_theme() {
         assert_eq!(
             settings(None, "strix"),
-            "color_theme = \"strix\"\ntheme_background = False\nrounded_corners = False\n\
+            "color_theme = \"strix\"\ntheme_background = False\nrounded_corners = True\n\
              graph_symbol = \"braille\"\n"
         );
         assert_eq!(

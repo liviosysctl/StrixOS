@@ -173,6 +173,14 @@ popover modelbutton:hover, popover modelbutton:focus {{
   background: alpha({light}, 0.14);
   border-radius: 7px;
 }}
+toast {{
+  background: {raised};
+  box-shadow: inset 0 0 0 1px {edge};
+  border-radius: 12px;
+  color: {text};
+  font-family: Barlow, sans-serif;
+  font-weight: 500;
+}}
 "#,
         name = theme.name,
         id = theme.id,

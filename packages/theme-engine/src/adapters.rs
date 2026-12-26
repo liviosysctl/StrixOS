@@ -141,8 +141,9 @@ pub fn lazygit(theme: &Theme, variant: &Variant) -> String {
         "    searchingActiveBorderColor: [\"{accent_text}\", bold]\n"
     ));
     out.push_str(&row(
+        // The titles in the frames have this colour too, so it has to be readable
         "inactiveBorderColor",
-        extra_or(variant, "border-strong", "border"),
+        extra_or(variant, "text-faint", "text-muted"),
         false,
     ));
     out.push_str(&row("optionsTextColor", variant.color("text-muted"), false));
@@ -681,7 +682,7 @@ mod tests {
             lazygit.contains("gui:\n  theme:\n    activeBorderColor: [\"#"),
             "{lazygit}"
         );
-        let frame = extra_or(variant, "border-strong", "border").hex();
+        let frame = extra_or(variant, "text-faint", "text-muted").hex();
         assert!(lazygit.contains(&format!("    inactiveBorderColor: [\"{frame}\"]\n")));
         assert!(lazygit.contains("    activeBorderColor: [\"#c8102e\", bold]\n"));
     }

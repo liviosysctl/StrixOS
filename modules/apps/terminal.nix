@@ -35,7 +35,6 @@ let
         showRandomTip = false;
         showCommandLog = false;
         showBottomLine = false;
-        nerdFontsVersion = "3";
       };
     }
   );
@@ -312,6 +311,9 @@ in
             dark = true;
             syntax-theme = "code";
             navigate = true;
+            # The ground of a line ends with its text: one that fills the row breaks into three when
+            # the window gets narrower afterwards
+            width = "variable";
             line-numbers = true;
             line-numbers-left-format = "{nm:>4} ";
             line-numbers-right-format = "{np:>4} │ ";
