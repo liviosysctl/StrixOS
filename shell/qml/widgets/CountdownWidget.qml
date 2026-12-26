@@ -48,11 +48,11 @@ DeskWidget {
     Label { visible: !widget.high; anchors.bottom: parent.bottom; width: widget.half; elide: Text.ElideRight; text: widget.wide ? widget.brief + " " + widget.day.getFullYear() : widget.brief; textStyle: "caption"; color: Theme.textMuted }
 
     // Tall and large: the figure alone, as a leaf of a calendar
-    Label { visible: widget.high; width: parent.width; elide: Text.ElideRight; text: widget.name; textStyle: widget.large ? "title" : "caption"; font.italic: widget.large; color: widget.large ? Theme.text : Theme.textMuted }
+    Label { visible: widget.high; width: parent.width; elide: Text.ElideRight; text: widget.name; textStyle: widget.large ? "title" : "caption"; color: widget.large ? Theme.text : Theme.textMuted }
     Figure {
         id: big
         visible: widget.high
-        y: Math.round((widget.tall ? 60 : 88) - middle)
+        y: Math.round((widget.tall ? 66 : 106) - middle)
         width: parent.width
         textStyle: "clock"
         pixelSize: widget.gap === 0 ? (widget.large ? 120 : 52) : widget.large ? 132 : String(widget.away).length > 3 ? 52 : String(widget.away).length > 2 ? 64 : leafSize
@@ -72,7 +72,7 @@ DeskWidget {
         readonly property real gap: widget.high ? 6 : Theme.space1
         /// A stroke stands no further from the next than this, so few of them stay together
         readonly property real pitch: Math.min(widget.high ? width : 18, (width - 2) / Math.max(1, widget.line - 1))
-        readonly property real room: widget.high ? parent.height - (widget.tall ? 112 : 156) - foot.height - Theme.space4 : widget.wide ? 56 : 24
+        readonly property real room: widget.high ? parent.height - (widget.tall ? 118 : 172) - foot.height - Theme.space4 : widget.wide ? 56 : 24
         readonly property real tallness: Math.max(4, Math.min(widget.high ? 48 : 56, (room + gap) / lines - gap))
         anchors { right: parent.right; bottom: widget.high ? foot.top : parent.bottom; bottomMargin: widget.high ? Theme.space4 : 16 + Theme.space2 }
         width: widget.half

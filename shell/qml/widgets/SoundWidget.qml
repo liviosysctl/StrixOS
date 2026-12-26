@@ -28,7 +28,7 @@ DeskWidget {
     function turn(by) { if (!audio) return; audio.muted = false; audio.volume = Math.max(0, Math.min(1, Math.round((audio.volume + by) * 100) / 100)) }
 
     component Head: Item {
-        height: 64
+        height: 86
         Reading { width: parent.width; caption: "Volume"; value: !widget.audio ? "–" : widget.muted ? "Muted" : Words.percent(widget.volume); unit: widget.audio && !widget.muted ? "%" : "" }
         // The sign mutes too, for those who look for it
         Act { visible: !!widget.audio; anchors.right: parent.right; anchors.rightMargin: -Theme.space2; y: 24; iconName: widget.muted ? "volume-x" : "volume-2"; what: widget.muted ? "Sound on" : "Mute"; onClicked: widget.audio.muted = !widget.audio.muted }
@@ -57,7 +57,7 @@ DeskWidget {
                 onClicked: Pipewire.preferredDefaultAudioSink = modelData
             }
         }
-        Label { visible: widget.outputs.length === 0; text: "No speakers, no headphones"; textStyle: "caption"; color: Theme.textMuted; topPadding: Theme.space2 }
+        Label { visible: widget.outputs.length === 0; width: parent.width; wrapMode: Text.Wrap; text: "No speakers, no headphones"; textStyle: "caption"; color: Theme.textMuted; topPadding: Theme.space2 }
     }
     component Apps: Column {
         id: apps
@@ -83,10 +83,10 @@ DeskWidget {
         width: widget.wide ? (parent.width - Theme.space5) / 2 : parent.width
         height: parent.height
         Head { width: parent.width }
-        Loud { y: widget.tall ? 72 : parent.height - height - 20; width: parent.width }
+        Loud { y: widget.tall ? 96 : parent.height - height - 20; width: parent.width }
         Label { visible: !widget.tall; anchors.bottom: parent.bottom; width: parent.width; elide: Text.ElideRight; text: widget.wide ? (widget.apps.length === 0 ? "No app plays" : widget.apps.length === 1 ? "1 app plays" : widget.apps.length + " apps play") : widget.name(widget.sink); textStyle: "caption"; color: Theme.textMuted }
-        Label { id: label; visible: widget.tall; y: 120; text: "Output"; textStyle: "caption"; color: Theme.textMuted }
-        Outputs { id: few; visible: widget.tall; y: 140; width: parent.width; most: Math.floor((parent.height - y - 60) / 30) }
+        Label { id: label; visible: widget.tall; y: 140; text: "Output"; textStyle: "caption"; color: Theme.textMuted }
+        Outputs { id: few; visible: widget.tall; y: 160; width: parent.width; most: Math.floor((parent.height - y - 60) / 30) }
         Label { visible: widget.tall; y: few.y + few.height + Theme.space3; text: "Apps"; textStyle: "caption"; color: Theme.textMuted }
         Apps { visible: widget.tall; y: few.y + few.height + Theme.space3 + 18; width: parent.width; most: Math.max(1, Math.floor((parent.height - y) / 30)) }
     }
@@ -96,9 +96,9 @@ DeskWidget {
         visible: widget.large
         anchors.fill: parent
         Head { width: parent.width }
-        Loud { y: 68; width: parent.width }
-        Label { y: 112; text: "Output"; textStyle: "caption"; color: Theme.textMuted }
-        Outputs { id: ways; y: 132; width: parent.width; most: Math.max(2, Math.floor((parent.height - 132 - 60 - 60) / 30)) }
+        Loud { y: 96; width: parent.width }
+        Label { y: 136; text: "Output"; textStyle: "caption"; color: Theme.textMuted }
+        Outputs { id: ways; y: 156; width: parent.width; most: Math.max(2, Math.floor((parent.height - 156 - 60 - 60) / 30)) }
         // The microphone, where there is one
         Item {
             id: speak

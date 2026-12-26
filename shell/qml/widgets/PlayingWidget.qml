@@ -61,7 +61,7 @@ DeskWidget {
         radius: widget.radius
         Strip {
             radius: widget.radius
-            height: widget.small ? 52 : 120
+            height: widget.small ? 60 : 120
             Column {
                 visible: opacity > 0
                 opacity: widget.small && widget.answersNow ? 0 : 1

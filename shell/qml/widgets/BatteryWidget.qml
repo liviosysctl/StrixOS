@@ -51,14 +51,14 @@ DeskWidget {
         Reading { id: head; width: widget.cols > 3 ? parent.width / 2 : parent.width; caption: widget.low ? "Battery is low" : widget.charging ? "Charging" : widget.full ? "Plugged in" : "Battery"; value: Words.percent(widget.share); unit: "%" }
         Charge {
             anchors.right: parent.right
-            y: widget.cols > 3 ? 0 : widget.tall ? 80 : 72
+            y: widget.cols > 3 ? 0 : widget.tall ? 98 : 92
             visible: widget.cols !== 3
             width: widget.cols > 3 ? 104 : parent.width
             height: widget.cols > 3 ? 40 : widget.tall ? 56 : 36
             value: widget.share
             charging: widget.charging
         }
-        Label { x: widget.cols > 3 ? parent.width - width : 0; y: widget.cols > 3 ? 48 : widget.wide ? 68 : widget.tall ? 144 : 120; text: widget.words; textStyle: "caption"; color: Theme.textMuted }
+        Label { x: widget.wide ? parent.width - width : 0; y: widget.cols > 3 ? 48 : widget.wide ? 0 : widget.tall ? 162 : 133; text: widget.words; textStyle: "caption"; color: Theme.textMuted }
         Profile { visible: widget.wide && widget.cols > 3; anchors.bottom: parent.bottom }
         Label { visible: !widget.wide && !widget.small; anchors { bottom: ways.top; bottomMargin: Theme.space1 } text: "Power profile"; textStyle: "caption"; color: Theme.textMuted }
         Lines { id: ways; visible: !widget.wide && !widget.small; anchors.bottom: parent.bottom; width: parent.width }
@@ -69,7 +69,7 @@ DeskWidget {
         visible: !widget.has
         anchors.fill: parent
         Reading { visible: widget.wide || widget.large; width: parent.width; caption: "Power profile"; value: widget.names[PowerProfiles.profile] || ""; textStyle: "title-lg" }
-        Label { visible: widget.wide && widget.cols > 3; x: parent.width - width; y: 38; text: widget.says[PowerProfiles.profile] || ""; textStyle: "caption"; color: Theme.textMuted }
+        Label { visible: widget.wide && widget.cols > 3; x: parent.width - width; y: 72; text: widget.says[PowerProfiles.profile] || ""; textStyle: "caption"; color: Theme.textMuted }
         Profile { visible: widget.wide && widget.cols > 3; anchors.bottom: parent.bottom }
         Label { visible: widget.wide && widget.cols === 3; anchors.bottom: parent.bottom; text: widget.says[PowerProfiles.profile] || ""; textStyle: "caption"; color: Theme.textMuted }
         Label { visible: widget.cols < 3; text: "Power profile"; textStyle: "caption"; color: Theme.textMuted }

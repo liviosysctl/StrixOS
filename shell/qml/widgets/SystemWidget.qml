@@ -33,7 +33,7 @@ DeskWidget {
     Item {
         visible: widget.wide || widget.tall
         width: widget.wide ? (parent.width - Theme.space5) / 2 : parent.width
-        height: widget.wide ? parent.height : parent.height - 120 - Theme.space5
+        height: widget.wide ? parent.height : parent.height - 142 - Theme.space4
         Busy { id: two; aside: twoLine.covers; width: parent.width }
         Line { id: twoLine; taken: two.reach; anchors.bottom: parent.bottom; width: parent.width; height: parent.height - 64 - Theme.space3 }
     }
@@ -41,7 +41,7 @@ DeskWidget {
         visible: widget.wide || widget.tall
         anchors { right: parent.right; bottom: parent.bottom }
         width: widget.wide ? (parent.width - Theme.space5) / 2 : parent.width
-        height: widget.wide ? parent.height : 120
+        height: widget.wide ? parent.height : 142
         Full { width: parent.width }
         Held { anchors.bottom: parent.bottom; width: parent.width }
     }

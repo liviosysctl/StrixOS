@@ -33,14 +33,14 @@ DeskWidget {
     Time {
         visible: !widget.tall
         readonly property real room: widget.wide ? parent.width * 0.88 : parent.width
-        // Five signs of the serif are 2.02 times as wide as they are high
-        pixelSize: Math.min(widget.large ? 156 : 132, Math.round(room / 2.02), Math.round((parent.height - 48) / 0.7))
+        // Five signs are 1.6 times as wide as their size, and 0.82 of it high
+        pixelSize: Math.min(widget.large ? 156 : 132, Math.round(room / 1.6), Math.round((parent.height - 64) / 0.82))
         // The ciphers in the middle between the two lines of words
         y: Math.round(widget.large ? 16 + (past.y - Theme.space4 - 32) / 2 - middle : parent.height / 2 - middle)
     }
     component Half: Figure { visible: widget.tall; textStyle: "clock"; pixelSize: Math.min(148, Math.round(parent.width * 1.04)) }
-    Half { id: over; y: Math.round(parent.height / 2 - pixelSize * 0.4 - middle); value: widget.hours }
-    Half { y: Math.round(parent.height / 2 + pixelSize * 0.4 - middle); value: widget.minutes; color: Theme.textMuted }
+    Half { id: over; y: Math.round(parent.height / 2 - pixelSize * 0.45 - middle); value: widget.hours }
+    Half { y: Math.round(parent.height / 2 + pixelSize * 0.45 - middle); value: widget.minutes; color: Theme.textMuted }
 
     Label {
         id: foot

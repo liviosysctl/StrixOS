@@ -70,7 +70,7 @@ DeskWidget {
 
     component Now: Item {
         Reading { width: parent.width; caption: widget.name; value: widget.said ? widget.degrees(widget.said.now.heat) : ""; textStyle: "emblem" }
-        Glyph { id: big; anchors { right: parent.right; rightMargin: widget.wide ? Theme.space4 : 0 } y: 22; size: 36; name: widget.sign; color: Theme.text }
+        Glyph { id: big; anchors { right: parent.right; rightMargin: widget.wide ? Theme.space4 : 0 } y: 41; size: 36; name: widget.sign; color: Theme.text }
     }
     component Words_: Column {
         Label { width: parent.width; elide: Text.ElideRight; text: widget.words; textStyle: "body" }
@@ -121,12 +121,12 @@ DeskWidget {
     Item {
         anchors.fill: parent
         visible: !!widget.said
-        Now { id: now; width: widget.wide ? (parent.width - Theme.space5) / 2 : parent.width; height: 64 }
+        Now { id: now; width: widget.wide ? (parent.width - Theme.space5) / 2 : parent.width; height: 86 }
         Words_ {
             id: words
             // Large: beside the figure, so the week has room under the hours
             x: widget.large ? 104 : 0
-            y: widget.wide || widget.small ? parent.height - height : widget.large ? 25 : 72
+            y: widget.wide || widget.small ? parent.height - height : widget.large ? 46 : 96
             width: now.width - (widget.large ? x + 48 : 0)
         }
         Row {
@@ -138,11 +138,11 @@ DeskWidget {
         Row {
             id: strip
             visible: widget.large
-            y: 84
+            y: 100
             width: parent.width
             Repeater { model: widget.large ? widget.hours : []; Hour { width: strip.width / widget.hours.length } }
         }
-        Days { visible: widget.tall; anchors.bottom: parent.bottom; width: parent.width; height: parent.height - 72 - 36 - Theme.space5; count: Math.max(2, Math.floor((height + 8) / 32)) }
-        Days { visible: widget.large; ranges: true; anchors.bottom: parent.bottom; width: parent.width; height: parent.height - 84 - 88 - Theme.space2; count: Math.min(6, Math.max(2, Math.floor((height + 2) / 26))) }
+        Days { visible: widget.tall; anchors.bottom: parent.bottom; width: parent.width; height: parent.height - 96 - 38 - Theme.space5; count: Math.max(2, Math.floor((height + 8) / 32)) }
+        Days { visible: widget.large; ranges: true; anchors.bottom: parent.bottom; width: parent.width; height: parent.height - 100 - 88 - Theme.space2; count: Math.min(6, Math.max(2, Math.floor((height + 2) / 26))) }
     }
 }

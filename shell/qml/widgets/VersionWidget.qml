@@ -60,7 +60,7 @@ DeskWidget {
         anchors { right: parent.right; bottom: parent.bottom; bottomMargin: -Theme.space1 }
         width: widget.wide ? widget.half : parent.width
         spacing: widget.wide ? 13 : news.visible ? Theme.space1 : ruled
-        readonly property real ruled: Math.min(24, Math.max(Theme.space1, (widget.height - 32 - 64 - Theme.space3 - 30 - Theme.space4 - 24 * shown.length) / Math.max(1, shown.length)))
+        readonly property real ruled: Math.min(24, Math.max(Theme.space1, (widget.height - 32 - head.height - Theme.space3 - 30 - Theme.space4 - 24 * shown.length) / Math.max(1, shown.length)))
         readonly property var shown: widget.facts
         Repeater {
             model: facts.shown

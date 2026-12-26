@@ -63,9 +63,9 @@ DeskWidget {
         id: day
         visible: !!widget.spot
         width: widget.wide ? (parent.width - Theme.space5) * 0.56 : parent.width
-        height: widget.tall ? 152 : widget.large ? parent.height - 88 - Theme.space5 : parent.height
-        Reading { width: parent.width; caption: widget.what; value: widget.next; detail: widget.large ? widget.light : ""; textStyle: "emblem" }
-        Path { anchors { bottom: ends.top; bottomMargin: 2 } width: parent.width; height: parent.height - 64 - 16 - 6 }
+        height: widget.tall ? parent.height - 128 - Theme.space4 : widget.large ? parent.height - 88 - Theme.space5 : parent.height
+        Reading { id: said; width: parent.width; caption: widget.what; value: widget.next; detail: widget.large ? widget.light : ""; textStyle: "emblem" }
+        Path { anchors { bottom: ends.top; bottomMargin: 2 } width: parent.width; height: parent.height - said.height - 16 - 6 }
         Ends { id: ends; anchors.bottom: parent.bottom; width: parent.width }
     }
     // The moon

@@ -1,4 +1,4 @@
-// A figure in the serif, large, with its unit small beside it on the same line. Its ciphers do not
+// A figure in the tall letters of the titles, large, with its unit small beside it on the same line. Its ciphers do not
 // stand in columns, so a 1 leaves no hole, and its first one stands with its ink on the same edge as
 // the words over it, whatever room the letter itself keeps at its left.
 import QtQuick
@@ -17,8 +17,8 @@ Item {
     readonly property int leafSize: 92
     /// Where its letters stand
     readonly property real ground: big.y + big.baselineOffset
-    /// The middle of the ciphers, from the top: they stand low in their line
-    readonly property real middle: ground - pixelSize * 0.32
+    /// The middle of the ciphers, from the top: they are 0.82 of their size high and stand low in their line
+    readonly property real middle: ground - pixelSize * 0.41
 
     implicitWidth: big.x + big.implicitWidth + (unit !== "" ? Theme.space1 + small.implicitWidth : 0)
     implicitHeight: Math.round(pixelSize)

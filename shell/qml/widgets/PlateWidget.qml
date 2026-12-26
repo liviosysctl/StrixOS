@@ -58,7 +58,7 @@ DeskWidget {
         width: widget.wide ? (parent.width - Theme.space5) / 2 : parent.width
         readonly property int across: widget.wide ? 2 : widget.tall ? 2 : 3
         readonly property real side: (width - (across - 1) * Theme.space2) / across
-        readonly property real room: widget.wide ? parent.height : parent.height - (widget.tall ? 128 + 38 : 72)
+        readonly property real room: widget.wide ? parent.height : parent.height - (widget.tall ? 128 + 38 : 84)
         // As many lines as the album needs, while a plate stays high enough to be seen
         readonly property int lines: widget.wide ? 2 : Math.max(1, Math.min(Math.ceil(widget.plates.length / across), Math.floor((room + Theme.space2) / (44 + Theme.space2))))
         readonly property real high: Math.min(side, (room - (lines - 1) * Theme.space2) / lines)
@@ -79,7 +79,7 @@ DeskWidget {
     Item {
         visible: widget.large
         anchors { left: parent.left; right: parent.right; top: parent.top }
-        height: 64
+        height: 76
         Words_ { width: parent.width - 72; y: -4 }
         Ways { anchors.right: parent.right; anchors.rightMargin: -Theme.space2; y: -4 }
     }

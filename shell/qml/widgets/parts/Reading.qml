@@ -19,7 +19,9 @@ Item {
     /// How far the figure and its unit reach
     readonly property real reach: figure.implicitWidth
     implicitWidth: Math.max(name.implicitWidth, figure.implicitWidth)
-    implicitHeight: name.height + Theme.space1 + 44
+    /// The line the figure stands on, the same for every style
+    readonly property real line: name.height + Theme.space1 + Math.round(Theme.styles["emblem"].pixelSize * 0.985)
+    implicitHeight: line
 
     Label {
         id: name
@@ -43,7 +45,7 @@ Item {
     // Words in place of a number are set smaller, on the same ground line
     Figure {
         id: figure
-        y: root.textStyle === "emblem" ? name.height + Theme.space1 : name.height + Theme.space1 + 34 - ground
+        y: Math.round(root.line - ground)
         width: parent.width
         value: root.value
         unit: root.unit
