@@ -1,4 +1,4 @@
-// A month as a grid that fills the room it is given: Monday first, today on the accent, the days of
+// A month as a grid that fills the room it is given: Monday first, today as a small moon, the days of
 // the months beside it left out.
 import QtQuick
 import Strix

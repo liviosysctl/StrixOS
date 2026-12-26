@@ -17,7 +17,6 @@ DeskWidget {
     SystemClock { id: clock; enabled: widget.live; precision: SystemClock.Hours }
 
     readonly property string state: Machine.update ? (Machine.changes.length > 1 ? Machine.changes.length + " changes are ready" : "An update is ready") : Machine.restart ? "Restart for the new kernel" : "Up to date"
-    readonly property string sign: Machine.update ? "download" : Machine.restart ? "rotate-cw" : "circle-check"
     readonly property var facts: {
         const out = [["Running", Machine.uptime > 0 ? Words.span(Machine.uptime) : ""], ["Kernel", Machine.kernel.replace(/-.*$/, "")]]
         if (Machine.generation) out.push(["Generation", String(Machine.generation)])
@@ -33,8 +32,9 @@ DeskWidget {
     component State: Item {
         id: state
         height: update.visible ? Theme.control : 16
-        Icon { visible: !update.visible; name: widget.sign; size: 14; color: Theme.textMuted; anchors.verticalCenter: parent.verticalCenter }
-        Label { visible: !update.visible; x: 14 + Theme.space1 + 2; width: parent.width - x; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight; text: widget.state; textStyle: "caption"; color: Machine.restart ? Theme.text : Theme.textMuted }
+        // A full moon when all is new, a new one while it waits for a restart
+        Phase { visible: !update.visible; width: Theme.space3; full: Machine.restart ? 0 : 1; glow: 0.5; anchors.verticalCenter: parent.verticalCenter }
+        Label { visible: !update.visible; x: Theme.space3 + Theme.space2; width: parent.width - x; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight; text: widget.state; textStyle: "caption"; color: Machine.restart ? Theme.text : Theme.textMuted }
         Button { id: update; visible: Machine.update; variant: "primary"; iconName: "download"; text: "Update"; loading: Updater.starting; onClicked: Updater.start() }
         Label { visible: update.visible && state.width > 200; anchors { left: update.right; leftMargin: Theme.space3; verticalCenter: parent.verticalCenter } text: widget.state; textStyle: "caption"; color: Theme.textMuted }
     }

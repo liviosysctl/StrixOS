@@ -28,6 +28,12 @@ DeskWidget {
     }
     readonly property string style: size === Theme.styles.body.pixelSize ? "body" : "title"
 
+    // A place something is put into: sunk into the plate while it is empty and while one writes
+    Well {
+        visible: widget.shown === "" || widget.typing
+        anchors { fill: parent; margins: Theme.space2 - widget.padding }
+        radius: widget.radius - Theme.space2
+    }
     Nothing {
         visible: widget.shown === "" && !widget.typing
         iconName: "sticky-note"
@@ -52,8 +58,8 @@ DeskWidget {
                 enabled: widget.typing
                 wrapMode: TextEdit.Wrap
                 color: Theme.text
-                selectionColor: Theme.accent
-                selectedTextColor: Theme.inkOnAccent
+                selectionColor: Theme.alpha(Theme.light, 0.3)
+                selectedTextColor: Theme.text
                 font.family: Theme.styles[widget.style].family
                 font.pixelSize: widget.size
                 font.weight: Theme.styles[widget.style].weight

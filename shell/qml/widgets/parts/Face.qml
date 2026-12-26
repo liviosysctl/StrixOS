@@ -1,5 +1,5 @@
 // The dial of a clock, engraved: sixty strokes, the hours longer, the four quarters longest, and
-// hands that are strokes of the same hand. The second hand is the only thing in the accent.
+// hands that are strokes of the same hand. The second hand is the only thing in the light.
 import QtQuick
 import QtQuick.Shapes
 import Strix
@@ -62,7 +62,7 @@ Item {
     }
     Hand { width: Math.max(3, root.r * 0.045); length: root.r * 0.5; turn: (root.now.getHours() % 12 + root.now.getMinutes() / 60) * 30; color: Theme.text }
     Hand { width: Math.max(2, root.r * 0.028); length: root.r * 0.78; turn: root.now.getMinutes() * 6; color: Theme.text }
-    Hand { visible: root.seconds; width: 1.5; length: root.r * 0.84; tail: root.r * 0.2; turn: root.now.getSeconds() * 6; color: Theme.accent }
+    Hand { visible: root.seconds; width: 1.5; length: root.r * 0.84; tail: root.r * 0.2; turn: root.now.getSeconds() * 6; color: Theme.light }
     // The pin all of them turn on, with a ring of the plate around it
-    Rectangle { x: root.mid - 5; y: root.mid - 5; width: 10; height: 10; radius: 5; color: root.seconds ? Theme.accent : Theme.text; border.width: 2; border.color: Theme.surface }
+    Rectangle { x: root.mid - 5; y: root.mid - 5; width: 10; height: 10; radius: 5; color: root.seconds ? Theme.light : Theme.text; border.width: 2; border.color: Theme.surface }
 }
