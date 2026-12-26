@@ -72,7 +72,7 @@ Item {
         name: root.name
         names: root.available ? [root.name] : []
         open: root.open
-        windows: [root.window].concat(Popups.sides)
+        windows: [root.window]
         first: body.item ? body.item.first || body.item : root
         arrows: true
         here: root.screen === Popups.here()
