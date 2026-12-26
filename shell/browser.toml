@@ -10,7 +10,7 @@ radius = 12
 # a small mark three quarters.
 control = 8
 # The size of the type of tabs, address bar and menus, in pixels
-font-size = 13
+font-size = 14
 # The selected tab and the chosen row of the address bar carry the accent as a short line
 stroke = true
 # The gap between the page and the edge of the window, in pixels

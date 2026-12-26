@@ -41,7 +41,7 @@ Item {
         y: root.py(root.now) - height / 2
         width: 14
         height: 14
-        radius: 7
+        radius: width / 2
         color: root.day ? Theme.accent : Theme.surface
         border.width: 2
         border.color: root.day ? Theme.surface : Theme.text

@@ -57,9 +57,9 @@ in
             gtk-theme = "adw-gtk3-dark";
             cursor-theme = cursorTheme;
             icon-theme = if cfg.live then "Adwaita" else "Papirus-Dark";
-            # The typefaces of the shell, at the size of its text (10 pt are its 13 px)
-            font-name = "Hanken Grotesk 10";
-            document-font-name = "Hanken Grotesk 11";
+            # The typefaces of the shell. Its text is 17 px large; apps are denser, 11 pt are 15 px
+            font-name = "Barlow 11";
+            document-font-name = "Barlow 12";
             monospace-font-name = "IBM Plex Mono 11";
           };
         }
@@ -82,7 +82,7 @@ in
     # only one of the two with a bold.
     fonts.fontconfig.defaultFonts = {
       sansSerif = [
-        "Hanken Grotesk"
+        "Barlow"
         "Noto Sans"
       ];
       monospace = [
@@ -124,11 +124,11 @@ in
           + "[Appearance]\\ncolor_scheme_path=%t/${id}/theme/qt${version}.conf\\n"
           + "custom_palette=true\\nicon_theme=Papirus-Dark\\nstyle=Fusion\\n"
           + "standard_dialogs=xdgdesktopportal\\n"
-          + "[Fonts]\\ngeneral=\"Hanken Grotesk,${font}\"\\nfixed=\"IBM Plex Mono,${font}\"\\n"
+          + "[Fonts]\\ngeneral=\"Barlow,${font}\"\\nfixed=\"IBM Plex Mono,${font}\"\\n"
         )
         {
-          "6" = "10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1";
-          "5" = "10,-1,5,50,0,0,0,0,0";
+          "6" = "11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1";
+          "5" = "11,-1,5,50,0,0,0,0,0";
         }
     );
   };

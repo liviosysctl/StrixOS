@@ -28,7 +28,7 @@ in
     boot.plymouth = {
       enable = true;
       # One font file for all text in the initrd: the typeface of the shell
-      font = "${pkgs.hanken-grotesk}/share/fonts/truetype/HankenGrotesk-Regular.ttf";
+      font = "${pkgs.barlow}/share/fonts/truetype/Barlow-Regular.ttf";
     };
 
     # Quiet boot: no kernel or udev messages on top of the splash.

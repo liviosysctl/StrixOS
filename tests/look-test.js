@@ -61,7 +61,7 @@ stands("a size that depends on something", "Label { font.pixelSize: root.size }"
 breaks("a gap that is a step", "Row { spacing: 8 }", "size")
 breaks("a gap that is none", "Row { spacing: 10 }", "size")
 stands("a hair", "Row { spacing: 2 }")
-breaks("corners", "Rectangle { radius: 16 }", "size")
+breaks("corners", "Rectangle { radius: 20 }", "size")
 breaks("a typeface", 'Label { font.family: "Inter" }', "font")
 breaks("a duration", "NumberAnimation { duration: 200 }", "duration")
 stands("the time of a film", "Timer { interval: 200 }")

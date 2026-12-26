@@ -268,7 +268,7 @@ pub fn grub(dir: &Path, theme: &Theme, variant: &Variant, grub: &Grub) -> Result
 <rect width="{W}" height="{H}" fill="{background}"/>
 {picture}
 <rect width="{W}" height="{H}" fill="url(#veil)"/>
-{word}{mark}<text x="{X}" y="358" font-family="Cormorant Garamond" font-style="italic" font-weight="500" font-size="32" fill="{}">{}</text>
+{word}{mark}<text x="{X}" y="358" font-family="Big Shoulders Display" font-weight="500" font-size="32" fill="{}">{}</text>
 <rect x="{X}" y="392" width="{COL}" height="1" fill="{}"/>
 <rect x="{X}" y="391" width="56" height="3" fill="{}"/>
 <text x="{X}" y="{}" font-family="IBM Plex Mono" font-size="17" xml:space="preserve">{keys}</text>

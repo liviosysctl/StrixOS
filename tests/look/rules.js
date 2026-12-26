@@ -55,8 +55,8 @@ function* inWords(words) {
 }
 
 // ------------------------------------------------------------------ The objects
-const steps = { 4: "space1", 8: "space2", 12: "space3", 16: "space4", 24: "space5", 32: "space6", 48: "space7", 64: "space8" }
-const corners = { 6: "radiusSm", 8: "radiusMd", 16: "radiusLg", 999: "radiusPill" }
+const steps = { 4: "space1", 8: "space2", 12: "space3", 18: "space4", 26: "space5", 36: "space6", 52: "space7", 68: "space8" }
+const corners = { 7: "radiusSm", 12: "radiusMd", 20: "radiusLg", 999: "radiusPill" }
 const airs = /^(spacing|rowSpacing|columnSpacing|padding|(left|right|top|bottom|horizontal|vertical)Padding|(anchors\.)?((left|right|top|bottom)M|m)argins?)$/
 const named = /^(black|white|red|green|blue|yellow|orange|gray|grey|lightgray|darkgray|cyan|magenta|purple|pink|brown)$/
 const last = type => type.split(".").pop()

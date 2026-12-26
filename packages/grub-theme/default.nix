@@ -1,5 +1,5 @@
 # A GRUB theme for one theme variant, in the look of StrixUI: the god's
-# wallpaper darkened towards the left, the wordmark in the serif italic with the motto and the
+# wallpaper darkened towards the left, the wordmark with the motto in the letters of the titles and the
 # mark, and a boot menu whose chosen row is raised and marked in the accent. The
 # theme engine writes the pieces (draw grub), rsvg-convert draws the picture
 # with the fonts of StrixUI. GRUB draws text from bitmap fonts (.pf2), made
@@ -34,7 +34,7 @@ let
   # StrixUI ships web fonts; fontconfig gets them as TrueType
   fonts = runCommand "${branding.id}-grub-fonts" { nativeBuildInputs = [ woff2 ]; } ''
     mkdir $out
-    for font in CormorantGaramond-Italic-Variable IBMPlexMono-Regular; do
+    for font in BigShouldersDisplay-Medium IBMPlexMono-Regular; do
       cp ${strixui}/src/fonts/$font.woff2 $out/
       woff2_decompress $out/$font.woff2
       rm $out/$font.woff2

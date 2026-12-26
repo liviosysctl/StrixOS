@@ -17,7 +17,7 @@ left = Math.Int(screen_w * 0.12);
 
 text_size = Math.Int(Math.Max(14, unit * 2.2));
 # The initrd holds this one font (modules/boot/splash.nix), any name would get it
-font = "Hanken Grotesk " + text_size;
+font = "Barlow " + text_size;
 
 leaving = Plymouth.GetMode() == "shutdown" || Plymouth.GetMode() == "reboot";
 

@@ -16,14 +16,14 @@ says what is so and gets out of the way.
 ## Direction
 - Product: a desktop of its own that looks like one hand made it, from the boot menu to the last panel.
 - Use: hundreds of short looks a day. Dense, still, readable from an arm's length.
-- Character: engraved, quiet, exact.
-- The bright spot: the print on the desktop, and the one large serif figure of a view.
-- Signature: smoked glass over a print of an old master, with hair lines like those of the engraving.
+- Character: engraved, quiet, soft at the corners.
+- The bright spot: the print on the desktop in the light of the hour, and the one large figure of a view.
+- Signature: one light for everything. The sun and the moon stand in the sky of the print where they stand outside, and every plate catches their light on the edge that looks at them.
 
 ## Brand
-- Color: one accent, that of the plate or the god on the desktop (`Theme.accent`). It marks what is chosen, the one main button of a view, and what waits for the person. Status has its own colours and always a word.
-- Type: Hanken Grotesk for the interface, Cormorant Garamond for figures and names, IBM Plex Mono for what is typed. The styles of `Label`, no sizes of its own.
-- Keep: the prints, the glass, the serif, the owl.
+- Color: one accent, that of the plate or the god on the desktop (`Theme.accent`). It marks what is wrong or waits for the person. What is chosen or on lies in the light (`Theme.light`, `Lit`). Status has its own colours and always a word.
+- Type: Barlow for the interface, Big Shoulders for figures and names, IBM Plex Mono for what is typed. The styles of `Label`, no sizes of its own.
+- Keep: the prints, the light, the tall letters, the owl.
 - Style: none. StrixUI is the system.
 
 ## Rules
@@ -38,10 +38,11 @@ says what is so and gets out of the way.
 `tests/look.js` checks what a program can see of this (`nix build .#checks.x86_64-linux.look`). What stood when it came is in `tests/look-baseline.txt`, which may only get shorter. An exception stands beside its line: `// look: gradient because the end of a list fades where it goes on`.
 
 ## Accepted
-- glass-everywhere: smoked glass is the material of every plate. It is one plate deep, dark enough to read on, and the print behind it is the point of the desktop. (Livio, the brand)
-- default-font, a serif beside the sans: Cormorant carries figures, names and the title of a view, nothing else. (Livio, the brand)
+- One dark sheet: the frame around the picture, the bar and the panels that hang from it are one piece in one colour. (Livio, the brand)
+- default-font, a condensed face beside the sans: Big Shoulders carries figures, names and the title of a view, nothing else. (Livio, the brand)
 - Prints under content: the desktop, the lock screen, the greeter and the pictures of the themes show an old print. Everywhere else a print is out of place. (Livio, the brand)
-- The light on the upper edge of a plate, its grain and its shadow: StrixUI draws them in `Surface`. No file here adds light of its own.
+- The light on the edge of a plate, the dots in it and its shadow: StrixUI draws them in `Surface` and `Lit`. A file here gives its rows and wells that same light, never one of its own.
+- The sky at the head of Settings and of the Strix app: the print of the desktop, running out into the ground of the window. (Livio, the brand)
 - status-dot in the bar: the marks of the workspaces are the control itself, not a decoration.
 - Two plates over each other where one is a thing that is picked up: a widget on its shelf, the preview of a window.
 - `fixed-text-size`: the desktop is scaled as a whole (Settings, Display), so text has fixed steps.

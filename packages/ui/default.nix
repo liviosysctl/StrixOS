@@ -4,7 +4,7 @@
 #
 #   share/<id>-ui/qml       the QML modules, for QML_IMPORT_PATH
 #   share/<id>-ui/assets    the wallpapers; Theme.qml finds them as ../../assets
-#   share/fonts/truetype    Hanken Grotesk, Cormorant Garamond, IBM Plex Mono
+#   share/fonts/truetype    Barlow, Big Shoulders Display, IBM Plex Mono
 {
   lib,
   stdenvNoCC,
@@ -44,9 +44,9 @@ stdenvNoCC.mkDerivation {
 
   doInstallCheck = true;
   installCheckPhase = ''
-    # The shaders of the motion (the cut of an engraving) are compiled in the design system and
-    # come along as they are
-    for file in qml/Strix/qmldir qml/Strix/Theme.qml qml/Strix/Shell/qmldir qml/Strix/engrave.frag.qsb assets/Wallpapers/saturnus.jpg; do
+    # The shaders (the light on a plate, the cut of an engraving) are compiled in the design system
+    # and come along as they are, and with the plates what the sky of each needs
+    for file in qml/Strix/qmldir qml/Strix/Theme.qml qml/Strix/Shell/qmldir qml/Strix/{engrave,lit}.frag.qsb assets/Wallpapers/saturnus.jpg assets/Skies/index.json; do
       test -s $out/share/${branding.id}-ui/$file || { echo "missing: $file"; exit 1; }
     done
     test "$(ls $out/share/fonts/truetype/*.ttf | wc -l)" -ge 6

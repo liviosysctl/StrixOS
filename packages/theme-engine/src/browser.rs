@@ -39,7 +39,7 @@ impl Default for Browser {
         Browser {
             radius: 12,
             control: 8,
-            font_size: 13,
+            font_size: 14,
             stroke: true,
             gap: 8,
             glass: 66,
