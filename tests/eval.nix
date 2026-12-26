@@ -661,6 +661,19 @@ in
     assert lib.elem iso.${branding.id}.theme.package iso.environment.systemPackages;
     ok "theme-iso";
 
+  # Search finds every album by its name, and none that is gone
+  theme-menu =
+    let
+      actions = map (action: action.id) (lib.importTOML ../shell/menu.toml).action;
+      named = lib.filter (lib.hasPrefix "theme-") actions;
+      albums = map (album: "theme-${album}") reference.config.${branding.id}.theme.albums;
+    in
+    assert lib.subtractLists named albums == [ ];
+    assert lib.all (action: lib.elem action albums) (
+      lib.subtractLists [ "theme-picker" "theme-variant" ] named
+    );
+    ok "theme-menu";
+
   # The test machine goes through mkSystem like a real installation
   eval-reference = builtins.seq reference.config.system.build.toplevel.drvPath (ok "eval-reference");
 
