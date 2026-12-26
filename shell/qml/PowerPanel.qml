@@ -56,10 +56,12 @@ QuickPanel {
         property bool on: false
         signal switched(bool to)
         width: parent.width
+        height: Theme.control + Theme.space2
         rightPadding: Theme.space2 + knob.width + Theme.space2
         onClicked: { Sounds.switched(!toggle.on); toggle.switched(!toggle.on) }
         Switch {
             id: knob
+            look: "bar"
             anchors { right: parent.right; rightMargin: Theme.space2; verticalCenter: parent.verticalCenter }
             // The row is the stop for Tab and the arrows
             focusPolicy: Qt.NoFocus

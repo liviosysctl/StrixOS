@@ -125,7 +125,7 @@ Chip {
                         width: rows.width
                         leftPadding: Theme.space2 + Theme.icon + Theme.space2
                         text: root.name(modelData)
-                        detail: "›"
+                        ending: "chevron-right"
                         onClicked: root.item = modelData
 
                         IconImage {
@@ -186,7 +186,7 @@ Chip {
                             text: entry.modelData.text
                             // A box or a dot that is set shows a check; a submenu the way in
                             iconName: entry.modelData.checkState === Qt.Checked ? "check" : ""
-                            detail: entry.modelData.hasChildren ? "›" : ""
+                            ending: entry.modelData.hasChildren ? "chevron-right" : ""
                             onClicked: {
                                 if (entry.modelData.hasChildren) {
                                     root.path = root.path.concat([entry.modelData])

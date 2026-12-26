@@ -12,6 +12,7 @@ QuickPanel {
     unit: "K"
     caption: "Night light, " + (NightLight.own ? NightLight.on ? "on" : "off" : NightLight.on ? "until " + NightLight.to : "from " + NightLight.from)
     aside: Switch {
+        look: "bar"
         checked: NightLight.on
         Accessible.name: "Night light"
         onToggled: {

@@ -30,6 +30,7 @@ QuickPanel {
     unit: root.on && root.linked.length > 1 ? "devices" : ""
     caption: "Bluetooth"
     aside: Switch {
+        look: "bar"
         visible: root.adapter !== null
         checked: root.on
         Accessible.name: "Bluetooth"
@@ -49,6 +50,7 @@ QuickPanel {
             required property var modelData
             width: parent.width
             iconName: "bluetooth"
+            busy: modelData.state === BluetoothDeviceState.Connecting || modelData.state === BluetoothDeviceState.Disconnecting
             text: modelData.name || modelData.address
             selected: modelData.connected
             detail: !modelData.connected ? ""
@@ -64,9 +66,13 @@ QuickPanel {
         text: root.searching ? "Stop searching" : "Add a device"
         onClicked: root.adapter.discovering = !root.searching
     }
-    QuickHint {
-        visible: root.searching && root.found.length === 0
-        text: "Searching. Put the device into pairing mode."
+    // As long as it searches, also under what it has found already
+    Item {
+        visible: root.searching
+        width: parent.width
+        height: Theme.control
+        WaitCells { x: Theme.space2; width: Theme.icon; running: parent.visible; anchors.verticalCenter: parent.verticalCenter }
+        QuickHint { x: Theme.space2 + Theme.icon + Theme.space2; width: parent.width - x - Theme.space2; text: "Put the device into pairing mode." }
     }
     Repeater {
         model: root.found
@@ -74,6 +80,7 @@ QuickPanel {
             required property var modelData
             width: parent.width
             iconName: "bluetooth"
+            busy: modelData.pairing
             text: modelData.name
             detail: modelData.pairing ? "Pairing" : "New"
             onClicked: {

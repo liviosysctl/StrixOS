@@ -88,6 +88,7 @@ QuickPanel {
     caption: root.wired && !root.joined ? "Connected with a cable" : "Wi-Fi"
     // Without Wi-Fi in the machine there is nothing to switch
     aside: Switch {
+        look: "bar"
         visible: root.wifi !== null
         checked: Networking.wifiEnabled
         enabled: Networking.wifiHardwareEnabled
@@ -96,8 +97,18 @@ QuickPanel {
     }
 
     QuickHint {
-        visible: root.wifi !== null && (!Networking.wifiHardwareEnabled || Networking.wifiEnabled && root.networks.length === 0)
-        text: Networking.wifiHardwareEnabled ? "Looking for networks" : "Switched off by a key or the airplane mode"
+        visible: root.wifi !== null && !Networking.wifiHardwareEnabled
+        text: "Switched off by a key or the airplane mode"
+    }
+    // Nothing heard yet: the places of the networks
+    Sweep {
+        visible: root.wifi !== null && Networking.wifiHardwareEnabled && Networking.wifiEnabled && root.networks.length === 0 && root.asking === ""
+        x: Theme.space2
+        width: parent.width - 2 * Theme.space2
+        rows: 4
+        row: Theme.control
+        lines: false
+        Accessible.name: "Looking for networks"
     }
     // The pinned network and its password: not a row of the list, so the list may change under it
     Column {
@@ -161,6 +172,7 @@ QuickPanel {
             ListRow {
                 width: parent.width
                 iconName: entry.modelData.known || entry.modelData.connected || root.open(entry.modelData) ? "wifi" : "lock"
+                busy: entry.modelData.stateChanging && !entry.modelData.connected
                 text: entry.modelData.name
                 selected: entry.modelData.connected
                 detail: entry.modelData.connected ? "Connected" : entry.modelData.stateChanging ? "Connecting"
@@ -207,10 +219,11 @@ QuickPanel {
     Component.onCompleted: readTailnet.running = true
     Item {
         width: parent.width
-        height: Theme.control
+        height: Theme.control + Theme.space2
         Switch {
             x: Theme.space2
             anchors.verticalCenter: parent.verticalCenter
+            look: "bar"
             text: "Tailscale"
             checked: root.tailnet
             enabled: !setTailnet.running
