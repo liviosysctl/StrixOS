@@ -38,7 +38,7 @@ says what is so and gets out of the way.
 `tests/look.js` checks what a program can see of this (`nix build .#checks.x86_64-linux.look`). What stood when it came is in `tests/look-baseline.txt`, which may only get shorter. An exception stands beside its line: `// look: gradient because the end of a list fades where it goes on`.
 
 ## Accepted
-- One dark sheet: the frame around the picture, the bar and the panels that hang from it are one piece in one colour. (Livio, the brand)
+- One dark sheet: the bar and the panels that hang from it are one piece in one colour, and in the middle of each other side of the screen is a piece of the same form (`EdgeForm`). (Livio, the brand)
 - default-font, a condensed face beside the sans: Big Shoulders carries figures, names and the title of a view, nothing else. (Livio, the brand)
 - Prints under content: the desktop, the lock screen, the greeter and the pictures of the themes show an old print. Everywhere else a print is out of place. (Livio, the brand)
 - The light on the edge of a plate, the dots in it and its shadow: StrixUI draws them in `Surface` and `Lit`. A file here gives its rows and wells that same light, never one of its own.
