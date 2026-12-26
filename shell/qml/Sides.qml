@@ -66,7 +66,7 @@ Scope {
             side: Edges.Left
             anchors.left: true
             name: "All windows"
-            hotkey: "overview"
+            hotkey: "overview-key"
             onPressed: { Popups.close(); root.overview.show() }
         }
     }
