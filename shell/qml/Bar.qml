@@ -585,7 +585,7 @@ Scope {
                     WayOut {
                         name: "calendar"
                         open: bar.calendarHere
-                        windows: [bar, calendarWindow]
+                        windows: [bar, calendarWindow].concat(Popups.sides)
                         first: monthPlate
                         here: bar.modelData.name === Popups.here()
                         onAsked: Popups.show("calendar", bar.modelData.name)
@@ -622,8 +622,8 @@ Scope {
             readonly property bool messagesHere: Popups.shows("notifications", bar.modelData.name)
             Binding {
                 target: root.messages
-                property: "bar"
-                value: bar
+                property: "beside"
+                value: [bar]
                 when: bar.messagesHere
             }
 
@@ -670,7 +670,7 @@ Scope {
                         name: bar.dropHere
                         names: root.drops.filter(n => n !== "update" || root.updateReady)
                         open: bar.dropHere !== ""
-                        windows: [bar, dropWindow]
+                        windows: [bar, dropWindow].concat(Popups.sides)
                         // A question is where the answer is
                         first: bar.dropShowing === "session" && sessionDrop.answer ? sessionDrop.answer : dropStage
                         arrows: true

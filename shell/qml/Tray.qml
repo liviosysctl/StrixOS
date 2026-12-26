@@ -98,7 +98,7 @@ Chip {
                 name: "tray"
                 names: root.visible ? ["tray"] : []
                 open: root.open
-                windows: [root.window, panel]
+                windows: [root.window, panel].concat(Popups.sides)
                 first: trayPlate
                 arrows: true
                 here: root.screenName === Popups.here()

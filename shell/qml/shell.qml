@@ -50,7 +50,7 @@ ShellRoot {
     Capture {}
     Switcher {}
     Overview { id: overview }
-    Sides { overview: overview; messages: notifications }
+    Sides { overview: overview }
     ThemePicker { id: picker }
     Settings { picker: picker }
     Authenticate {}

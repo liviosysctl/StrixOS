@@ -20,10 +20,8 @@ PanelWindow {
     // what is shown: everything when the panel is open, else the fresh ones
     property var fresh: []
     readonly property var shown: Notifs.open ? Notifs.list : fresh
-    /// The bar and the piece at the right side of the screen it is open on: a click there is none beside
-    /// it (Bar, Sides)
-    property var bar: null
-    property var tab: null
+    /// The bar of the screen it is open on: a click there is none beside it (Bar)
+    property var beside: []
 
     WlrLayershell.namespace: "strix-notifications"
     WlrLayershell.layer: WlrLayer.Overlay
@@ -82,7 +80,7 @@ PanelWindow {
             WayOut {
                 name: "notifications"
                 open: Notifs.open
-                windows: [win, win.bar, win.tab].filter(w => w)
+                windows: [win].concat(win.beside, Popups.sides)
                 first: column
                 arrows: true
                 onAsked: Popups.show("notifications", Popups.here())

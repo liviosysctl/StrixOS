@@ -10,9 +10,8 @@ import Strix
 Scope {
     id: root
 
-    /// What the left one opens (Overview), and the window of the messages (Notifications)
+    /// What the left one opens
     required property var overview
-    required property var messages
 
     component Side: PanelWindow {
         id: win
@@ -27,6 +26,9 @@ Scope {
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
         exclusionMode: ExclusionMode.Ignore
+        Component.onCompleted: Popups.sides = Popups.sides.concat([win])
+        Component.onDestruction: Popups.sides = Popups.sides.filter(w => w !== win)
+
         color: "transparent"
         implicitWidth: Theme.space2
         implicitHeight: piece.restSpan + 2 * Theme.space6 + 2 * piece.hollow
@@ -73,7 +75,6 @@ Scope {
     Variants {
         model: Quickshell.screens
         Side {
-            id: right
             required property var modelData
             screen: modelData
             side: Edges.Right
@@ -82,7 +83,6 @@ Scope {
             hotkey: "notifications"
             open: Popups.shows("notifications", modelData.name)
             onPressed: Popups.toggle("notifications", modelData.name)
-            Binding { target: root.messages; property: "tab"; value: right; when: right.open }
         }
     }
 }
