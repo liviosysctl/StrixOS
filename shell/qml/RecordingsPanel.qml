@@ -25,9 +25,10 @@ Surface {
 
         Item {
             width: parent.width
-            height: Theme.control
+            height: whole.height
             Label { anchors.verticalCenter: parent.verticalCenter; text: "Recording"; textStyle: "label" }
-            Button { id: whole; anchors.right: parent.right; iconName: "monitor"; text: "Record this screen"; onClicked: Captures.soon("record-screen") }
+            // Between the brackets of a viewfinder
+            Button { id: whole; anchors.right: parent.right; effect: "brackets"; text: "Record this screen"; onClicked: Captures.soon("record-screen") }
         }
         Item {
             width: parent.width

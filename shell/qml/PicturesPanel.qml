@@ -18,13 +18,14 @@ Surface {
     implicitWidth: 2 * Theme.space4 + 4 * 164 + 3 * Theme.space2
     implicitHeight: grid.y + (all.length > 0 ? grid.height : none.height) + Theme.space4
 
-    Label { x: Theme.space4; y: Theme.space4; height: Theme.control; verticalAlignment: Text.AlignVCenter; text: "Last pictures"; textStyle: "label" }
+    Label { x: Theme.space4; y: Theme.space4; height: take.height; verticalAlignment: Text.AlignVCenter; text: "Last pictures"; textStyle: "label" }
     Row {
         anchors { right: parent.right; rightMargin: Theme.space4 }
         y: Theme.space4
         spacing: Theme.space2
-        Button { visible: root.all.length > 0; variant: "quiet"; iconName: "folder"; text: "Folder"; onClicked: { Popups.close(); Captures.showFolder(root.all[0].path) } }
-        Button { iconName: "monitor"; text: "Take this screen"; onClicked: Captures.soon("screen") }
+        Button { visible: root.all.length > 0; anchors.verticalCenter: parent.verticalCenter; variant: "quiet"; iconName: "folder"; text: "Folder"; onClicked: { Popups.close(); Captures.showFolder(root.all[0].path) } }
+        // Between the brackets of a viewfinder
+        Button { id: take; effect: "brackets"; text: "Take this screen"; onClicked: Captures.soon("screen") }
     }
     Contours {
         id: none
@@ -40,7 +41,7 @@ Surface {
     Grid {
         id: grid
         x: Theme.space4
-        y: Theme.space4 + Theme.control + Theme.space3
+        y: Theme.space4 + take.height + Theme.space3
         columns: 4
         spacing: Theme.space2
         activeFocusOnTab: true
