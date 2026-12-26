@@ -24,7 +24,8 @@ DeskWidget {
     component Buttons: Row {
         spacing: Theme.space2
         Act { anchors.verticalCenter: parent.verticalCenter; iconName: "skip-back"; what: "Back"; enabled: widget.sample || !!widget.player && widget.player.canGoPrevious; onClicked: widget.player.previous() }
-        PlayButton { width: Theme.control + Theme.space2; playing: widget.plays; enabled: widget.sample || !!widget.player && widget.player.canTogglePlaying; onClicked: widget.player.togglePlaying() }
+        // Large it stands right under the title
+        PlayButton { width: Theme.control + (widget.large ? 0 : Theme.space2); playing: widget.plays; enabled: widget.sample || !!widget.player && widget.player.canTogglePlaying; onClicked: widget.player.togglePlaying() }
         Act { anchors.verticalCenter: parent.verticalCenter; iconName: "skip-forward"; what: "Next"; enabled: widget.sample || !!widget.player && widget.player.canGoNext; onClicked: widget.player.next() }
     }
     component Art: Item {
@@ -77,7 +78,7 @@ DeskWidget {
                 opacity: widget.large || widget.answersNow ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: Theme.durFast } }
                 x: widget.large ? parent.width - width + Theme.space2 : (parent.width - width) / 2
-                y: widget.large ? Theme.space3 + 20 : (parent.height - height) / 2
+                y: widget.large ? Theme.space3 + 30 : (parent.height - height) / 2
             }
             Scrub { visible: widget.large; anchors { bottom: parent.bottom; bottomMargin: Theme.space2 } width: parent.width; player: widget.player; live: widget.live && widget.large }
         }
