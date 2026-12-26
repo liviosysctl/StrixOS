@@ -6,7 +6,7 @@
 //! with all that stands in it, and a server behind SSH shows the colours of the terminal in front.
 //! What the numbers mean is the same everywhere:
 //!
-//!   1  red      wrong (`alert-text`), and what a diff takes away
+//!   1  red      wrong (`alert-text`, deepened towards `alert`), and what a diff takes away
 //!   2  green    done, and what a diff adds
 //!   3  yellow   look here
 //!   4  blue     the second colour of the picture (`second-text`)
@@ -34,9 +34,19 @@ pub fn second(variant: &Variant) -> Rgb {
     get("second-text").or(get("info")).unwrap_or(blue)
 }
 
-/// What is wrong, as text
+/// What is wrong, as text. Beside words in the colours of the picture the text tone of the alert is
+/// too near to some of them (the branch of a rust red plate looked like an error), so it goes as far
+/// towards the red of the fill as it can still be read on the ground. That is one red for every plate.
 pub fn alert(variant: &Variant) -> Rgb {
-    extra_or(variant, "alert-text", "error")
+    let text = extra_or(variant, "alert-text", "error");
+    // A theme without a fill of its own keeps the text tone
+    let fill = variant.colors.get("alert").map_or(text, |c| c.rgb);
+    let ground = variant.terminal.background;
+    (0..=20u8)
+        .rev()
+        .map(|step| text.mix(fill, f64::from(step) / 20.0))
+        .find(|red| red.contrast(ground) >= 4.5)
+        .unwrap_or(text)
 }
 
 /// The light of the moon, tinted by the picture as in the shell. The cursor has it, and the shader of
@@ -203,6 +213,25 @@ mod tests {
                 .insert(name.to_string(), Color::parse(value).unwrap());
         }
         theme
+    }
+
+    #[test]
+    fn wrong_is_deeper_than_the_text_of_the_alert_and_can_be_read() {
+        let theme = with(&[
+            ("accent-text", "#ec907e"),
+            ("alert-text", "#ff8a6b"),
+            ("alert", "#c43a24"),
+        ]);
+        let variant = &theme.variants["dark"];
+        let red = alert(variant);
+        assert!(red.contrast(variant.terminal.background) >= 4.5);
+        let away = |a: Rgb, b: Rgb| {
+            let (a, b) = (a.oklab(), b.oklab());
+            (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f64>().sqrt()
+        };
+        let text = extra_or(variant, "alert-text", "error");
+        assert!(away(accent(variant), text) < 0.05);
+        assert!(away(accent(variant), red) > 0.1, "{}", red.hex());
     }
 
     #[test]

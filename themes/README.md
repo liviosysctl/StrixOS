@@ -104,7 +104,7 @@ In the terminal a color is a role, so the engine takes some of the 16 from the c
 
 | Number | Role | From |
 |---|---|---|
-| 1 | wrong | `alert-text`, else `error` |
+| 1 | wrong | `alert-text`, as far towards `alert` as it can be read, else `error` |
 | 2, 3 | well done, look here | `green`, `yellow` |
 | 4 | the partner of the accent: branches, switches, links | `second-text`, else `info`, else `blue` |
 | 5 | the color of the picture: commands, folders, what is chosen | `accent-text`, else `accent` |
