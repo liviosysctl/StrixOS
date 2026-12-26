@@ -1,5 +1,5 @@
-// The sun today and the moon tonight, worked out on this machine (read/sky.js) for the city of its
-// time zone or another one; nothing is asked over the network.
+// The ways of the sun through the year with that of today, and the moon tonight, worked out on this machine
+// (read/sky.js, heaven.js) for the city of its time zone or another one; nothing is asked over the network.
 import QtQuick
 import Quickshell
 import Strix
@@ -7,6 +7,7 @@ import qs.widgets.parts
 import qs.widgets.read
 import "read/words.js" as Words
 import "read/sky.js" as Sky
+import "../heaven.js" as Heaven
 
 DeskWidget {
     id: widget
@@ -36,16 +37,37 @@ DeskWidget {
     readonly property var full: Sky.nextPhase(clock.date, 0.5)
     readonly property string fullIn: { const n = Words.daysTo(clock.date, full); return n === 0 ? "Full tonight" : n === 1 ? "Full tomorrow" : "Full in " + n + " days" }
 
-    component Path: SunPath {
-        rise: widget.rise ? widget.share(widget.rise) : widget.sun.up ? 0.01 : 0.49
-        set: widget.set ? widget.share(widget.set) : widget.sun.up ? 0.99 : 0.51
-        now: widget.share(widget.now)
+    // One looks towards the noon sun: south, or north where it stands there
+    readonly property bool south: place.lat < 0
+    function point(body) { return Qt.point(((body.az - (south ? 0 : 180) + 540) % 360 + 360) % 360, body.alt) }
+    /// The way of the sun over the day that begins at `midnight` (UTC), from east to west
+    function wayOf(midnight) {
+        const way = []
+        for (let q = 0; q <= 72; q++) way.push(point(Heaven.heaven(midnight + q * 1200000, place.lat, place.lon).sun))
+        return way.sort((a, b) => a.x - b.x)
+    }
+    /// From the longest night to the longest day, two weeks apart: the other half of the year runs the same ways
+    readonly property var weeks: { const out = []; if (spot) for (let n = 0; n <= 13; n++) out.push(wayOf(Date.UTC(2026, 5, 21) - n * 14 * 86400000)); return out }
+    readonly property int date: now.getDate()
+    readonly property var today: { void date; return spot ? wayOf(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - place.lon * 240000) : [] }
+    readonly property var over: Heaven.heaven(clock.date.getTime(), place.lat, place.lon)
+    readonly property bool day_: over.sun.alt > 0
+
+    component Path: SunArcs {
+        days: widget.weeks
+        today: widget.today
+        stands: widget.point(widget.day_ ? widget.over.sun : widget.over.moon)
+        full: widget.day_ ? 1 : widget.over.moon.lit
+        lean: widget.day_ ? Math.PI + 0.45 : widget.over.moon.edge - Math.PI / 2
+        high: 90 - Math.abs(widget.place.lat) + 23.5
+        words: widget.light
     }
     component Ends: Item {
-        height: 16
         id: ends_
+        property var arcs
+        height: 16
         // Each time stands under the point where the sun crosses the horizon
-        function under(date, w) { return date ? Math.round(Math.max(0, Math.min(width - w, widget.share(date) * width - w / 2))) : 0 }
+        function under(date, w) { return date ? Math.round(Math.max(0, Math.min(width - w, arcs.px(widget.point(Heaven.heaven(date.getTime() - widget.shift, widget.place.lat, widget.place.lon).sun).x) - w / 2))) : 0 }
         Label { x: ends_.under(widget.rise, width); text: widget.rise ? Words.clock(widget.rise) : ""; textStyle: "caption"; color: Theme.textMuted }
         Label { x: ends_.under(widget.set, width); text: widget.set ? Words.clock(widget.set) : ""; textStyle: "caption"; color: Theme.textMuted }
     }
@@ -58,29 +80,32 @@ DeskWidget {
         action: "Choose a city"
         onTriggered: widget.setup()
     }
-    // The sun: what comes next, its way and both ends of the day
+    // The sun: what comes next, and its ways. Wide they stand beside one another
+    Reading { id: said; visible: !!widget.spot; width: widget.wide ? 132 : parent.width; caption: widget.what; value: widget.next; detail: widget.large ? widget.light : "" }
     Item {
         id: day
         visible: !!widget.spot
-        width: widget.wide ? (parent.width - Theme.space5) * 0.56 : parent.width
-        height: widget.tall ? parent.height - 128 - Theme.space4 : widget.large ? parent.height - 88 - Theme.space5 : parent.height
-        Reading { id: said; width: parent.width; caption: widget.what; value: widget.next; detail: widget.large ? widget.light : ""; textStyle: "emblem" }
-        Path { anchors { bottom: ends.top; bottomMargin: 2 } width: parent.width; height: parent.height - said.height - 16 - 6 }
-        Ends { id: ends; anchors.bottom: parent.bottom; width: parent.width }
+        anchors.right: parent.right
+        y: widget.wide ? 0 : said.height + Theme.space2
+        width: widget.wide ? parent.width - said.width - Theme.space4 : parent.width
+        height: (widget.tall ? parent.height - 124 - Theme.space5 : widget.large ? parent.height - 72 - Theme.space5 : parent.height) - y
+        Path { id: arcs; width: parent.width; height: parent.height - 16 - Theme.space1 }
+        Ends { arcs: arcs; anchors.bottom: parent.bottom; width: parent.width }
     }
-    // The moon
+    // The moon, as it stands in the sky: in the north its light grows from the right
     Item {
         visible: !widget.small && !!widget.spot
-        anchors { right: parent.right; bottom: parent.bottom }
-        width: widget.wide ? parent.width - day.width - Theme.space5 : parent.width
-        height: widget.wide ? parent.height : widget.tall ? 128 : 88
-        Moon {
+        anchors.bottom: parent.bottom
+        width: widget.wide ? said.width : parent.width
+        height: widget.wide ? 44 : widget.tall ? 124 : 72
+        Phase {
             id: disc
-            width: widget.wide ? 64 : widget.tall ? 72 : 88
+            width: 72
             height: width
-            y: widget.wide ? 4 : 0
-            phase: widget.moon.phase
-            south: widget.place.lat < 0
+            visible: !widget.wide
+            full: widget.moon.light
+            lean: (widget.moon.phase < 0.5) !== widget.south ? 0 : Math.PI
+            glow: 0.5
         }
         Column {
             x: widget.large ? disc.width + Theme.space4 : 0
