@@ -29,7 +29,8 @@ Item {
         source: root.view ? "" : root.source
     }
 
-    Image { id: ink; visible: false; asynchronous: true; sourceSize: root.sourceSize; source: root.parts ? root.parts + "ink.jpg" : "" }
+    // Cropped like the plain plate: else a screen that is not 16 to 9 gets it decoded too small
+    Image { id: ink; visible: false; asynchronous: true; fillMode: Image.PreserveAspectCrop; sourceSize: root.sourceSize; source: root.parts ? root.parts + "ink.jpg" : "" }
     Image { id: before; visible: false; asynchronous: true; source: root.parts ? root.parts + "mask.png" : "" }
     Item {
         anchors.fill: parent
