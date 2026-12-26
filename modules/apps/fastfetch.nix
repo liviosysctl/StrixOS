@@ -1,12 +1,13 @@
 # fastfetch as the system card of the distro, for every user (/etc/xdg/fastfetch/config.jsonc): the
-# mark of the distro as an image, beside it what this machine is, in four quiet groups. No symbols and
+# owl of the distro as an image, beside it what this machine is, in four quiet groups. No symbols and
 # no frames; how full memory and disk are stands as strokes of a ruler, as on the desktop. The colors
-# are the terminal's, by number, so they follow the theme. In a narrow terminal the mark goes above
+# are the terminal's, by number, so they follow the theme. In a narrow terminal the owl goes above
 # the text.
-# `fastfetch` is a wrapper that reads the current theme from tokens.json (the session's, else the
-# machine's) and passes its mark; without one it shows the default theme. Ghostty shows the image
-# through the kitty image protocol, also over SSH. Whoever has an own fastfetch config gets it as is.
-# The marks come from the logo package: a machine without it (a server) has the text alone.
+# `fastfetch` is a wrapper that passes the owl in the colors of the picture on the desktop, which the
+# session draws (mark.svg), else that of the machine's theme (tokens.json); without one it shows the
+# default theme. Ghostty shows the image through the kitty image protocol, also over SSH. Whoever has
+# an own fastfetch config gets it as is.
+# The owls of the themes come from the logo package: a machine without it (a server) has the text alone.
 {
   config,
   lib,
@@ -30,7 +31,7 @@ let
       exec ${real} "$@"
     fi
     args=()
-    # Ghostty and kitty read the mark straight from its file; over SSH that file is on the other
+    # Ghostty and kitty read the owl straight from its file; over SSH that file is on the other
     # machine, so the picture itself goes through the connection. The console of the kernel shows
     # none.
     case "''${TERM:-}" in
@@ -44,20 +45,25 @@ let
       # Its font lacks the short strokes too
       linux | dumb) args+=(--logo-type none --bar-char-elapsed "|" --bar-char-total ".") ;;
     esac
-    # Mark and text side by side need about 90 columns: in less (half a screen) the mark goes on top
+    # Owl and text side by side need about 92 columns: in less (half a screen) the owl goes on top
     cols=$(${pkgs.coreutils}/bin/stty size 2>/dev/null </dev/tty | ${pkgs.coreutils}/bin/cut -d " " -f 2)
-    if [ -n "$cols" ] && [ "$cols" -lt 90 ]; then
+    if [ -n "$cols" ] && [ "$cols" -lt 92 ]; then
       args+=(--logo-position top --logo-padding-top 0)
     fi
-    for dir in ''${XDG_RUNTIME_DIR:+"$XDG_RUNTIME_DIR/${id}/theme"} /run/${id}/theme; do
-      [ -r "$dir/tokens.json" ] || continue
-      if read -r name variant < <(${lib.getExe pkgs.jq} -er \
-        '[.theme, .variant] | join(" ")' "$dir/tokens.json" 2>/dev/null); then
-        logo=${logos}/$name-$variant.png
-        [ -f "$logo" ] && args+=(--logo "$logo")
+    session="''${XDG_RUNTIME_DIR:-}/${id}"
+    logo=""
+    if [ -n "''${XDG_RUNTIME_DIR:-}" ] && [ -r "$session/theme/mark.svg" ]; then
+      logo=$session/logo.png
+      # Drawn once for every picture that comes
+      if [ ! "$logo" -nt "$session/theme/mark.svg" ]; then
+        ${lib.getExe' pkgs.librsvg "rsvg-convert"} -w 640 -o "$logo.new" "$session/theme/mark.svg" 2>/dev/null &&
+          ${pkgs.coreutils}/bin/mv "$logo.new" "$logo"
       fi
-      break
-    done
+    elif read -r name variant < <(${lib.getExe pkgs.jq} -er \
+      '[.theme, .variant] | join(" ")' /run/${id}/theme/tokens.json 2>/dev/null); then
+      logo=${logos}/$name-$variant.png
+    fi
+    [ -f "$logo" ] && args+=(--logo "$logo")
     exec ${real} "''${args[@]}" "$@"
   '';
 
@@ -79,7 +85,7 @@ lib.mkIf config.${id}.apps.terminal.enable {
           meta.mainProgram = "fastfetch";
         }
       else
-        # Without the mark no image support either (ImageMagick and its codecs), and no shell
+        # Without the owl no image support either (ImageMagick and its codecs), and no shell
         # completions: they run Python, another 140 MB
         pkgs.fastfetch-unwrapped.overrideAttrs (old: {
           postInstall = (old.postInstall or "") + ''
@@ -98,13 +104,13 @@ lib.mkIf config.${id}.apps.terminal.enable {
           {
             type = "auto";
             source = "${logos}/${look.theme or ""}-${look.variant or ""}.png";
-            # In cells; the mark is square, and a cell is about twice as high as wide
-            width = 28;
+            # In cells; the owl is not quite twice as wide as high, as a cell is high and narrow
+            width = 32;
             # In the middle of the lines beside it
             padding = {
-              top = 3;
+              top = 5;
               left = 2;
-              right = 6;
+              right = 4;
             };
           };
     }

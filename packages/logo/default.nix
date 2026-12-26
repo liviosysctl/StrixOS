@@ -1,17 +1,12 @@
-# The drawings of the distro for every theme variant, as <theme>-<variant><piece>.png: the light in
-# the text colour, the accent in that of the theme, the night in its background. The pieces:
-#   (none)                    the mark, one eye asleep and one awake
-#   -half, -closed, -awake    its other states: waking, asleep, both eyes open
-#   -small, -small-closed     drawn with fewer parts for 40 pixels and below
-#   -flight, -flight-none     the owl over the moon for large pictures, and without it for a busy
-#                             ground (fastfetch)
-#   -word, -side, -stacked    the word, and mark and word side by side or one above the other
-#   -brow                     the brow alone, for the lens of the desktop
-#   -letter-small             the letter, for what the desktop itself says among the notifications
-# As <piece>.svg there are the mark and the letter, with their small forms, for the icons
-# (modules/desktop/look.nix).
-# The theme engine draws them (render), rsvg-convert makes the PNGs, large enough for a screen at
-# 200 %. The shell and the login show them (shell/qml/Drawing.qml).
+# The logo of the distro for every theme variant, in its text colour and its accent, as
+# <theme>-<variant><piece>:
+#   .png               the owl, for fastfetch where no session draws its own (mark.svg)
+#   -mark.svg          the owl in the square of an icon, for modules/desktop/look.nix
+#   -mark-mid.svg      with coarser points for 29 to 64 pixels
+#   -mark-small.svg    with a tone in place of the points, below that
+#   -app….svg          the same three on the plate of an app
+# The theme engine draws them (render), rsvg-convert makes the PNG, large enough for a screen at
+# 200 %. The shell and the login draw the owl themselves (StrixMark of the design system).
 {
   lib,
   runCommand,
@@ -38,20 +33,16 @@ runCommand "${branding.id}-logos"
   }
   ''
     mkdir $out
+    render() { ${lib.getExe engine} render "$@" --themes ${themes}; }
     ${lib.concatMapStrings (v: ''
-      for picture in mark:512 mark-half:512 mark-closed:512 mark-awake:512 mark-small:512 \
-        mark-small-closed:512 flight:720 flight-none:720 word:512 side:800 stacked:400 brow:640 \
-        letter-small:64; do
-        name=''${picture%:*}
-        piece=''${name#mark}
-        # An assignment fails the build if the engine fails
-        svg=$(${lib.getExe engine} render $name ${lib.escapeShellArg v.selection} --themes ${themes})
-        rsvg-convert -w ''${picture#*:} -o "$out/${v.theme}-${v.variant}''${piece:+-''${piece#-}}.png" <<<"$svg"
+      look=$out/${v.theme}-${v.variant} selection=${lib.escapeShellArg v.selection}
+      for piece in "" -mid -small; do
+        render square:mark$piece "$selection" > $look-mark$piece.svg
+        render tile:mark$piece "$selection" > $look-app$piece.svg
       done
-      for name in mark mark-small letter letter-small; do
-        ${lib.getExe engine} render $name ${lib.escapeShellArg v.selection} --themes ${themes} \
-          > $out/${v.theme}-${v.variant}-$name.svg
-      done
+      # An assignment fails the build if the engine fails
+      svg=$(render mark "$selection")
+      rsvg-convert -w 640 -o $look.png <<<"$svg"
     '') variants}
     oxipng --quiet $out/*.png
   ''

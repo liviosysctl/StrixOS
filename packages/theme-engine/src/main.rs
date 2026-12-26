@@ -49,11 +49,10 @@ Build and boot:
                           Print what an adapter needs: tokens, plymouth,
                           palette, hyprland, ghostty, btop, gtk3, gtk4, mpv, lazygit
                           (gtk.css of GTK apps, Files among them), or an SVG:
-                          mark, mark-half, mark-closed, mark-awake (its states),
-                          mark-small, mark-small-closed (for 40 pixels and below),
-                          flight, flight-half, flight-none (large pictures), word,
-                          side, stacked (mark and word), letter, letter-small (the
-                          icon of the app), brow (for the lens)
+                          mark, mark-half, mark-closed (its states), mark-turned
+                          (its other half), mark-mid (29 to 64 pixels), mark-small
+                          (below), word, or a sign from its file, FILE.svg. For
+                          an icon as square:NAME, on the plate of an app tile:NAME
   complete DIR --base BASE [--wallpaper FILE]
                           Fill in what the theme in DIR leaves out from the theme
                           in BASE and write it back as a full theme.toml; without
@@ -775,14 +774,29 @@ fn render(config: &Config, kind: &str, text: &str, themes: Option<&Path>) -> Res
         "gtk4" => adapters::gtk4(theme, variant),
         "mpv" => adapters::mpv(theme, variant),
         "lazygit" => adapters::lazygit(theme, variant),
-        other => mark::Mark::named(other)
-            .map(|mark| mark.svg(variant, ""))
-            .ok_or_else(|| {
-                format!(
-                    "unknown kind \"{other}\" (known: tokens, plymouth, palette, hyprland, ghostty, btop, gtk3, gtk4, mpv, lazygit, {})",
-                    mark::NAMES.join(", ")
-                )
-            })?,
+        other => {
+            let (shape, name) = other
+                .split_once(':')
+                .filter(|(shape, _)| ["square", "tile"].contains(shape))
+                .unwrap_or(("", other));
+            let mark = if name.ends_with(".svg") {
+                let drawing =
+                    fs::read_to_string(name).map_err(|e| format!("cannot read {name}: {e}"))?;
+                mark::Mark::read(drawing).map_err(|e| format!("{name}: {e}"))?
+            } else {
+                mark::Mark::named(name).ok_or_else(|| {
+                    format!(
+                        "unknown kind \"{other}\" (known: tokens, plymouth, palette, hyprland, ghostty, btop, gtk3, gtk4, mpv, lazygit, {}, FILE.svg)",
+                        mark::NAMES.join(", ")
+                    )
+                })?
+            };
+            match shape {
+                "tile" => mark.tile(variant),
+                "square" => mark.square().svg(variant, ""),
+                _ => mark.svg(variant, ""),
+            }
+        }
     };
     print!("{output}");
     Ok(true)

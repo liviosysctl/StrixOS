@@ -1,128 +1,164 @@
-//! The mark of the distro and everything drawn with it, as SVG in the colours of a theme. The mark
-//! is a lens, its left half the moon, its right half the night. One stroke is the brow and the
-//! beak of the owl and changes from dark to light on the middle line; the eye in the light sleeps,
-//! the eye in the night is awake. Nocte vigilat.
+//! The logo of the distro and everything made like it, as SVG in the colours of a theme. The logo
+//! is an owl: two eyes under slanted lids and a beak between them. On the left it is whole, on the
+//! right it is made of points that get smaller, as if the light stood on the left. The line between
+//! whole and points can move, so the owl shows how far something is; the lids are its mood.
 //!
-//! Of the same owl there are a flight over the moon for large pictures, the word with the moon for
-//! the point of its i, mark and word together, the letter for the icon of the app, and the brow alone,
-//! for the lens of the desktop.
+//! The signs of the parts of the system (update, backup, git) are made the same way. They are
+//! drawings of their own beside the program (packages/logo/signs), read from their file, so that
+//! the initrd, which holds this program, does not carry them.
 //!
-//! Drawn are only the light and the accent, what is dark is a hole. Under the mark and the moon
-//! lies the night, a disc in the background of the theme: almost solid, so the mark keeps its
-//! night over a bright print and still belongs to the glass it stands on. What has no night under
-//! it stands on the ground of the theme and takes its text colour, `currentColor` in the drawings.
+//! A drawing has two colours: the ink, `currentColor`, which is the text colour of the theme, and
+//! the accent. Nothing lies under it, so it stands on the ground of the theme as text does.
+
+use std::borrow::Cow;
 
 use crate::theme::Variant;
 
 /// The colours of the design system, as they stand in the drawings
-const LIGHT: &str = "#ece6da";
+const INK: &str = "currentColor";
 const ACCENT: &str = "#c8102e";
-/// How solid the night is
-const NIGHT: f64 = 0.85;
 
 /// What `render` knows by name
-pub const NAMES: [&str; 15] = [
+pub const NAMES: [&str; 7] = [
     "mark",
     "mark-half",
     "mark-closed",
-    "mark-awake",
+    "mark-turned",
+    "mark-mid",
     "mark-small",
-    "mark-small-closed",
-    "flight",
-    "flight-half",
-    "flight-none",
     "word",
-    "side",
-    "stacked",
-    "letter",
-    "letter-small",
-    "brow",
 ];
 
+/// The owl over the whole width, and from the top of an eye to the tip of the beak: every drawing of
+/// it, whatever its lids do, has the same place in its picture
+const OWL: View = [0, 37, 200, 117];
+/// Its whole square, and that of a sign
+const SQUARE: View = [0, 0, 200, 200];
+
+/// Left, top, width, height
+type View = [u32; 4];
+
 pub struct Mark {
-    drawing: &'static str,
-    /// The night under it: the centre and the radius of the lens, to the middle of its rim, or of
-    /// the moon
-    night: Option<[u32; 3]>,
-    /// What its picture shows: left, top, width, height. The drawings touch all four edges, but
-    /// the letter has the room around it an icon has, and the brow that of its lens
-    view: [u32; 4],
+    drawing: Cow<'static, str>,
+    view: View,
 }
 
 impl Mark {
-    /// The drawing `render` knows by this name. The mark has the frames in which the waking eye
-    /// blinks, both eyes open (awake), and a small form with fewer and stronger parts for 40
-    /// pixels and below. The owl in flight has no moon for a busy ground, and half a moon.
+    /// The drawing `render` knows by this name. The owl half awake and asleep; turned, its points on
+    /// the left and whole on the right, which with the logo makes every place of the line; with
+    /// coarser points for 29 to 64 pixels and with a tone in their place below.
     pub fn named(name: &str) -> Option<Mark> {
-        const LENS: Option<[u32; 3]> = Some([500, 500, 469]);
-        const SMALL: Option<[u32; 3]> = Some([500, 500, 475]);
-        const MOON: Option<[u32; 3]> = Some([500, 454, 335]);
-        const SQUARE: [u32; 4] = [0, 0, 1000, 1000];
-        const RIM: [u32; 4] = [25, 25, 950, 950];
-        const WINGS: [u32; 4] = [10, 116, 980, 778];
-        let (drawing, night, view) = match name {
-            "mark" => (include_str!("mark/mark.svg"), LENS, RIM),
-            "mark-half" => (include_str!("mark/mark-half.svg"), LENS, RIM),
-            "mark-closed" => (include_str!("mark/mark-closed.svg"), LENS, RIM),
-            "mark-awake" => (include_str!("mark/mark-awake.svg"), LENS, RIM),
-            "mark-small" => (include_str!("mark/mark-small.svg"), SMALL, SQUARE),
-            "mark-small-closed" => (include_str!("mark/mark-small-closed.svg"), SMALL, SQUARE),
-            "flight" => (include_str!("mark/flight.svg"), MOON, WINGS),
-            "flight-half" => (include_str!("mark/flight-half.svg"), MOON, WINGS),
-            "flight-none" => (
-                include_str!("mark/flight-none.svg"),
-                None,
-                [10, 206, 980, 598],
-            ),
-            "word" => (include_str!("mark/word.svg"), None, [54, 87, 1042, 392]),
-            "side" => (include_str!("mark/side.svg"), LENS, [25, 25, 2090, 950]),
-            "stacked" => (
-                include_str!("mark/stacked.svg"),
-                Some([700, 500, 469]),
-                [225, 25, 950, 1766],
-            ),
-            "letter" => (include_str!("mark/letter.svg"), None, SQUARE),
-            "letter-small" => (include_str!("mark/letter-small.svg"), None, SQUARE),
-            "brow" => (include_str!("mark/brow.svg"), None, [26, 26, 948, 948]),
+        let (drawing, view) = match name {
+            "mark" => (include_str!("mark/mark.svg").into(), OWL),
+            "mark-half" => (include_str!("mark/mark-half.svg").into(), OWL),
+            "mark-closed" => (include_str!("mark/mark-closed.svg").into(), OWL),
+            "mark-turned" => (turned().into(), OWL),
+            "mark-mid" => (include_str!("mark/mark-mid.svg").into(), OWL),
+            "mark-small" => (include_str!("mark/mark-small.svg").into(), OWL),
+            "word" => (include_str!("mark/word.svg").into(), [31, 42, 1594, 852]),
             _ => return None,
         };
-        Some(Mark {
-            drawing,
-            night,
-            view,
+        Some(Mark { drawing, view })
+    }
+
+    /// The drawing of a sign, as it stands in its file
+    pub fn read(drawing: String) -> Result<Mark, String> {
+        check(&drawing)?;
+        Ok(Mark {
+            drawing: drawing.into(),
+            view: SQUARE,
         })
+    }
+
+    /// With the room around it that an icon has
+    pub fn square(self) -> Mark {
+        Mark {
+            view: SQUARE,
+            ..self
+        }
     }
 
     /// The drawing in the colours of `variant`, an `<svg>` with these attributes beside its view box
     pub fn svg(&self, variant: &Variant, attributes: &str) -> String {
-        // Over its night the mark stays light in a theme that writes dark on light, too
-        let (text, background) = (variant.color("text"), variant.color("background"));
-        let (light, night) = if text.luminance() < background.luminance() {
-            (background, text)
-        } else {
-            (text, background)
-        };
-        let [ground, accent] = ["text", "accent"].map(|name| variant.color(name).hex());
-        let forms = self
-            .drawing
-            .split_once('>')
-            .map_or("", |(_, forms)| forms)
-            .trim_end()
-            .replace(ACCENT, &accent)
-            .replace(LIGHT, &light.hex())
-            .replace("currentColor", &ground);
-        let night = self.night.map_or_else(String::new, |[cx, cy, r]| {
-            let night = night.hex();
-            format!(
-                r#"<circle cx="{cx}" cy="{cy}" r="{r}" fill="{night}" fill-opacity="{NIGHT}"/>"#
-            )
-        });
+        let [ink, accent] = ["text", "accent"].map(|name| variant.color(name).hex());
         let [x, y, width, height] = self.view;
+        let forms = forms(&self.drawing)
+            .replace(ACCENT, &accent)
+            .replace(INK, &ink);
         format!(
-            r#"<svg xmlns="http://www.w3.org/2000/svg"{attributes} viewBox="{x} {y} {width} {height}">{night}{forms}
+            r#"<svg xmlns="http://www.w3.org/2000/svg"{attributes} viewBox="{x} {y} {width} {height}">{forms}</svg>
 "#
         )
     }
+
+    /// The icon of an app: the drawing on a small plate of the theme, lit from above like the plates
+    /// of the desktop
+    pub fn tile(self, variant: &Variant) -> String {
+        let hex = |name: &str| {
+            variant
+                .colors
+                .get(name)
+                .map_or_else(|| variant.color("surface").hex(), |color| color.rgb.hex())
+        };
+        let (raised, ground, ink) = (hex("surface-raised"), hex("surface"), hex("text"));
+        // A quarter smaller than the plate
+        let drawn = self
+            .square()
+            .svg(variant, r#" x="24" y="24" width="152" height="152""#);
+        format!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><defs><radialGradient id="plate" cx=".35" cy="0" r="1"><stop stop-color="{raised}"/><stop offset="1" stop-color="{ground}"/></radialGradient><linearGradient id="light" x1="0" y1="0" x2="0" y2="1"><stop stop-color="{ink}" stop-opacity=".5"/><stop offset=".3" stop-color="{ink}" stop-opacity=".12"/></linearGradient></defs><rect x="8" y="8" width="184" height="184" rx="46" fill="url(#plate)"/><rect x="9.5" y="9.5" width="181" height="181" rx="44.5" fill="none" stroke="url(#light)" stroke-width="3"/>{drawn}</svg>
+"##
+        )
+    }
+}
+
+/// What stands between `<svg …>` and `</svg>`
+fn forms(drawing: &str) -> &str {
+    drawing
+        .split_once('>')
+        .and_then(|(_, rest)| rest.rsplit_once("</svg>"))
+        .map_or("", |(forms, _)| forms)
+}
+
+/// The other half of the logo: points where it is whole, whole where it is points. The points of
+/// the left eye are those of the owl all in points, which start as large as those of the right one
+fn turned() -> String {
+    let half = |name: &str, drawing: &str, x: u32| {
+        // Both drawings name their masks and cuts alike
+        let forms = forms(drawing)
+            .replace("id=\"", &format!("id=\"{name}"))
+            .replace("url(#", &format!("url(#{name}"));
+        format!(
+            r#"<clipPath id="{name}"><path d="M{x} 0h100v200h-100z"/></clipPath><g clip-path="url(#{name})">{forms}</g>"#
+        )
+    };
+    format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">{}{}</svg>"#,
+        half("points", include_str!("mark/mark-points.svg"), 0),
+        half("whole", include_str!("mark/mark-whole.svg"), 100),
+    )
+}
+
+/// A drawing is one whole `<svg>` in a square of 200, in the two colours above and nothing else:
+/// another colour would stay as it is in every theme
+fn check(drawing: &str) -> Result<(), String> {
+    if !drawing.starts_with(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">"#)
+        || !drawing.trim_end().ends_with("</svg>")
+    {
+        return Err("not a drawing: it needs to be one <svg> with the view box 0 0 200 200".into());
+    }
+    for paint in ["fill=\"", "stroke=\""] {
+        for rest in drawing.split(paint).skip(1) {
+            let color = rest.split('"').next().unwrap_or_default();
+            // Black and white are the masks, what they cut is no colour
+            if ![INK, ACCENT, "none", "black", "white"].contains(&color) {
+                return Err(format!(
+                    "the drawing has a colour of its own, {color}: only {INK} and {ACCENT} follow a theme"
+                ));
+            }
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -135,68 +171,60 @@ mod tests {
     fn every_drawing_is_whole_and_in_two_colours() {
         for name in NAMES {
             let drawing = Mark::named(name).unwrap().drawing;
-            assert!(
-                drawing.starts_with(r#"<svg xmlns="http://www.w3.org/2000/svg" "#)
-                    && drawing.trim_end().ends_with("</svg>"),
-                "{name}"
-            );
-            // Another colour would stay as it is in every theme
-            let rest = drawing.replace(LIGHT, "").replace(ACCENT, "");
-            assert!(!rest.contains("=\"#"), "{name}");
-            // The light of the mark needs the night under it, or a light theme swallows it
-            let mark = Mark::named(name).unwrap();
-            assert_eq!(drawing.contains(LIGHT), mark.night.is_some(), "{name}");
+            if name == "word" {
+                assert!(drawing.contains(INK) && drawing.contains(ACCENT));
+                continue;
+            }
+            assert_eq!(check(&drawing), Ok(()), "{name}");
         }
         assert!(Mark::named("mark-tired").is_none());
+        assert!(Mark::read("<html></html>".into()).is_err());
+        let red = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><path fill="#ff0000" d="M0 0h9v9z"/></svg>"##;
+        assert!(Mark::read(red.into()).err().unwrap().contains("#ff0000"));
+        assert!(Mark::read(red.replace("#ff0000", ACCENT)).is_ok());
     }
 
     #[test]
-    fn only_what_has_a_ground_gets_the_night() {
-        let variant = &good().variants["dark"];
-        for name in NAMES {
-            let svg = Mark::named(name).unwrap().svg(variant, "");
-            let bare = ["flight-none", "word", "letter", "letter-small", "brow"].contains(&name);
-            assert_eq!(svg.contains("fill-opacity=\"0.85\""), !bare, "{name}");
+    fn the_signs_are_whole_and_in_two_colours() {
+        // Not there where only the crate is built
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../logo/signs");
+        for file in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let drawing = std::fs::read_to_string(file.path()).unwrap();
+            assert_eq!(check(&drawing), Ok(()), "{}", file.path().display());
         }
     }
 
     #[test]
     fn the_mark_takes_the_colours_of_the_theme() {
         let mut variant = good().variants["dark"].clone();
-        for (name, color) in [
-            ("accent", "#546d85"),
-            ("background", "#05080b"),
-            ("text", "#e0e4ea"),
-        ] {
+        for (name, color) in [("accent", "#546d85"), ("text", "#e0e4ea")] {
             variant
                 .colors
                 .insert(name.into(), Color::parse(color).unwrap());
         }
-        let open = Mark::named("mark").unwrap().svg(&variant, "");
-        assert!(!open.contains(ACCENT) && !open.contains(LIGHT));
-        assert!(open.contains(r##"stroke="#546d85""##) && open.contains(r##"fill="#e0e4ea""##));
-        assert!(open.contains(r##"fill="#05080b" fill-opacity="0.85""##));
+        for name in NAMES {
+            let svg = Mark::named(name).unwrap().svg(&variant, "");
+            assert!(!svg.contains(ACCENT) && !svg.contains(INK), "{name}");
+            assert!(svg.contains("#546d85") && svg.contains("#e0e4ea"), "{name}");
+        }
 
-        // A sleeping mark shows no accent
-        let closed = Mark::named("mark-closed").unwrap().svg(&variant, "");
-        assert!(!closed.contains("#546d85"));
-
-        // Dark text on a light ground: the light of the mark is still the light one
-        variant
-            .colors
-            .insert("background".into(), Color::parse("#f4f1ea").unwrap());
+        // Dark text on a light ground: the owl is as dark as any text there
         variant
             .colors
             .insert("text".into(), Color::parse("#141414").unwrap());
-        let light = Mark::named("mark").unwrap().svg(&variant, "");
-        assert!(light.contains(r##"fill="#141414" fill-opacity="0.85""##));
-        assert!(light.contains(r##"<path fill="#f4f1ea""##));
+        let owl = Mark::named("mark").unwrap();
+        assert!(owl.svg(&variant, "").contains(r##"fill="#141414""##));
+        // On its plate it has the room around it an icon has
+        assert!(owl.tile(&variant).contains(r#"viewBox="0 0 200 200">"#));
+    }
 
-        // The word stands on that ground without a night and is as dark as any text there
-        let word = Mark::named("word").unwrap().svg(&variant, "");
-        assert!(word.contains(r##"<path fill="#141414""##) && !word.contains("#f4f1ea"));
-        let side = Mark::named("side").unwrap().svg(&variant, "");
-        assert_eq!(side.matches(r##"fill="#f4f1ea""##).count(), 1);
-        assert_eq!(side.matches(r##"fill="#141414""##).count(), 5);
+    #[test]
+    fn the_halves_of_the_owl_do_not_share_a_name() {
+        let turned = turned();
+        for part in turned.split("id=\"").skip(1) {
+            let id = part.split('"').next().unwrap();
+            assert_eq!(turned.matches(&format!("id=\"{id}\"")).count(), 1, "{id}");
+            assert!(turned.contains(&format!("url(#{id})")), "{id}");
+        }
     }
 }

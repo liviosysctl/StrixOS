@@ -16,22 +16,22 @@ let
   # The pointer: Bibata; the ISO keeps the one GTK brings, for its size
   cursorTheme = if cfg.live then "Adwaita" else "Bibata-Modern-Classic";
 
-  # Two icons in the colors of the default theme: the mark is that of the system, under the name
-  # os-release gives (LOGO=), the letter that of the apps of the distro, <id>-app. Up to 40
-  # pixels both are their small form.
+  # Two icons in the colors of the default theme: the owl is that of the system, under the name
+  # os-release gives (LOGO=), and on a small plate that of the apps of the distro, <id>-app. Each
+  # has a drawing for small sizes and one for the smallest (packages/logo).
   inherit (config.${id}.theme) logos defaultLook;
   icons = pkgs.runCommand "${id}-icons" { nativeBuildInputs = [ pkgs.librsvg ]; } ''
     look=${logos}/${defaultLook.theme or ""}-${defaultLook.variant or ""}
     icons=$out/share/icons/hicolor
-    for icon in ${id}:mark ${id}-app:letter; do
-      name=''${icon%:*} drawing=$look-''${icon#*:}
+    # On its plate the owl is a quarter smaller, so it takes the smallest drawing up to 32 pixels
+    for icon in ${id}:mark:-mid ${id}-app:app:-small; do
+      IFS=: read -r name drawing at32 <<<"$icon"
+      drawing=$look-$drawing
       install -Dm444 $drawing.svg $icons/scalable/apps/$name.svg
-      for size in 16 22 24 32 48 64 128 256 512; do
-        dir=$icons/''${size}x$size/apps
-        mkdir -p $dir
-        svg=$drawing.svg
-        [ $size -gt 40 ] || svg=$drawing-small.svg
-        rsvg-convert -w $size -h $size -o $dir/$name.png $svg
+      for size in 16:-small 22:-small 24:-small 32:$at32 48:-mid 64:-mid 128: 256: 512:; do
+        IFS=: read -r size piece <<<"$size"
+        mkdir -p $icons/''${size}x$size/apps
+        rsvg-convert -w $size -h $size -o $icons/''${size}x$size/apps/$name.png $drawing$piece.svg
       done
     done
   '';

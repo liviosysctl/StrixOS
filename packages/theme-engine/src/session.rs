@@ -31,6 +31,7 @@
 use crate::adapters;
 use crate::albums::Albums;
 use crate::browser::Browser;
+use crate::mark::Mark;
 use crate::shader;
 use crate::system;
 use crate::terminal;
@@ -618,9 +619,9 @@ fn read_state(file: &Path) -> Stored {
 
 /// Every file of the session for one variant of a theme: tokens.json, hyprland.lua, ghostty (with
 /// its tabs, ghostty.css, and the light in the terminal, ghostty.glsl, when `effect`), btop.theme,
-/// the GTK and Zen files, mpv.conf, lazygit.yml and the palettes of Qt (qt6.conf, qt5.conf). A file
-/// that would stay the same is not touched; the names of the others are returned. tokens.json is the
-/// last, so whoever watches it finds the others already new.
+/// the GTK and Zen files, mpv.conf, lazygit.yml, the palettes of Qt (qt6.conf, qt5.conf) and the logo
+/// (mark.svg, for fastfetch). A file that would stay the same is not touched; the names of the others
+/// are returned. tokens.json is the last, so whoever watches it finds the others already new.
 /// `plate` is the album and the plate on the desktop; tokens.json names them for the shell.
 pub fn write_output(
     dir: &Path,
@@ -647,6 +648,7 @@ pub fn write_output(
     if effect {
         ghostty.push_str(&shader::ghostty_lines(&shader));
     }
+    let logo = Mark::named("mark").map_or_else(String::new, |mark| mark.svg(variant, ""));
     let files = [
         ("hyprland.lua", adapters::hyprland(theme, variant)),
         ("ghostty.glsl", shader::GHOSTTY.to_string()),
@@ -668,6 +670,7 @@ pub fn write_output(
         ("lazygit.yml", adapters::lazygit(theme, variant)),
         ("qt6.conf", adapters::qt_colors(theme, variant, true)),
         ("qt5.conf", adapters::qt_colors(theme, variant, false)),
+        ("mark.svg", logo),
     ];
     let files = files
         .into_iter()

@@ -102,7 +102,7 @@ in
       desktopName = "Install ${branding.name}";
       comment = "Install ${branding.name} on this computer";
       exec = open;
-      icon = "system-software-install";
+      icon = "${id}-app";
       categories = [ "System" ];
     })
   ];

@@ -248,18 +248,18 @@ pub fn grub(dir: &Path, theme: &Theme, variant: &Variant, grub: &Grub) -> Result
         })
         .collect();
 
-    // The word on the left edge of the column, and the mark on its right one, as tall as the word
-    // with the motto
+    // The word on the left edge of the column, and the owl on its right one, beside the word and
+    // the motto
     let drawn = |name: &str, place: String| {
         Mark::named(name).map_or_else(String::new, |mark| mark.svg(variant, &place))
     };
     let word = drawn(
         "word",
-        format!(r#" x="{X}" y="198" width="292" height="110""#),
+        format!(r#" x="{X}" y="198" width="206" height="110""#),
     );
     let mark = drawn(
         "mark",
-        format!(r#" x="{}" y="198" width="164" height="164""#, X + COL - 164),
+        format!(r#" x="{}" y="208" width="245" height="146""#, X + COL - 245),
     );
 
     // Baselines from the fonts' ascents: the motto 28 below its top, the keys 18
@@ -463,9 +463,9 @@ mod tests {
         grub(&dir, &theme, &theme.variants["dark"], &options).unwrap();
         let svg = fs::read_to_string(dir.join("background.svg")).unwrap();
         assert!(svg.contains("&amp; &lt;knows&gt;"));
-        // The mark closes the head of the column, its eye in the accent
-        assert!(svg.contains(r#" x="626" y="198" width="164" height="164""#));
-        assert!(svg.contains(r##"stroke="#c8102e""##));
+        // The owl closes the head of the column, its beak in the accent
+        assert!(svg.contains(r#" x="545" y="208" width="245" height="146""#));
+        assert!(svg.contains(r##"fill="#c8102e""##));
         let txt = fs::read_to_string(dir.join("theme.txt")).unwrap();
         assert!(txt.contains(r#"item_font = "Strix Mono Regular 16""#));
         assert!(txt.contains("top = 722"));
