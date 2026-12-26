@@ -33,7 +33,7 @@ SettingsPage {
             measuring: use.measuring
             words: use.bytes
         }
-        SettingsWait {
+        WaitRows {
             visible: page.info === null
             width: parent.width
             text: "Reading the disk"

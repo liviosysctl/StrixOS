@@ -21,7 +21,7 @@ Column {
         color: Theme.textMuted
         text: "No package changed its version."
     }
-    SettingsWait { visible: root.entries === null; width: root.width; rows: 3; row: Theme.space5; Accessible.name: "Reading the changes" }
+    WaitRows { visible: root.entries === null; width: root.width; rows: 3; row: Theme.space5; Accessible.name: "Reading the changes" }
     Repeater {
         model: root.count > 0 ? (root.whole ? root.entries : root.entries.slice(0, root.first)) : []
         Item {

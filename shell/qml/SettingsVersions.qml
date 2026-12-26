@@ -105,7 +105,7 @@ SettingsPage {
     SettingsGroup {
         title: "Installed"
         note: "The boot menu starts each of them too, should the newest not start."
-        SettingsWait { visible: page.told === null; width: parent.width; text: "Reading the installed versions"; rows: 5; row: Theme.control + Theme.space5 }
+        WaitRows { visible: page.told === null; width: parent.width; text: "Reading the installed versions"; rows: 5; row: Theme.control + Theme.space5 }
         SettingsRow { visible: page.told !== null && page.list.length === 0; title: "No installed version found" }
         Repeater {
             model: page.few

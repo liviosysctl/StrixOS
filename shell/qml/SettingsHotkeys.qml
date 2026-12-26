@@ -191,7 +191,7 @@ SettingsPage {
         title: page.shown.length + " found"
         entries: page.filter !== "" ? page.shown : []
     }
-    SettingsWait { visible: page.told === null; width: parent.width; text: "Reading the keys"; rows: 6 }
+    WaitRows { visible: page.told === null; width: parent.width; text: "Reading the keys"; rows: 6 }
     SettingsGroup {
         visible: page.told !== null && page.shown.length === 0
         SettingsEmpty {

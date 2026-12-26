@@ -65,7 +65,7 @@ SettingsPage {
                 }
             }
         }
-        SettingsBlank {
+        BlankPage {
             visible: page.devices.length === 0 && !page.pairing
             standsFor: PhoneLink.running ? ["pair", "notices"] : ["pair", "notices", "macros"]
             title: PhoneLink.running ? "No phone paired" : "The link service is not running"

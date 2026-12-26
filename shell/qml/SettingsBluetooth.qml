@@ -74,7 +74,7 @@ SettingsPage {
             model: page.searching ? page.near : []
             SettingsBluetoothRow { required property var modelData; device: modelData }
         }
-        SettingsWait {
+        WaitRows {
             visible: page.searching && page.near.length === 0
             width: parent.width
             text: "Searching. Only a device in pairing mode is found."

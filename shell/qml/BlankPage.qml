@@ -1,6 +1,6 @@
 // A page with nothing on it yet: a map without a name in the light of the hour, what is so, how it goes on
 // and the one thing to do. In a list that has rows around it: SettingsEmpty.
-//   SettingsBlank { title: "No phone paired"; text: "..."; action: "Pair a phone"; effect: "orbit"; onTriggered: ... }
+//   BlankPage { title: "No phone paired"; text: "..."; action: "Pair a phone"; effect: "orbit"; onTriggered: ... }
 import QtQuick
 import Strix
 
@@ -22,8 +22,8 @@ Column {
     function flash() {}
 
     width: parent ? parent.width : implicitWidth
-    // The map goes from one edge of what scrolls to the other, over the measure of the rows
-    readonly property Item pane: {
+    /// The map goes from one edge of this to the other, over the measure of the rows: what scrolls
+    property Item pane: {
         let p = root.parent
         while (p && p.contentHeight === undefined) p = p.parent
         return p

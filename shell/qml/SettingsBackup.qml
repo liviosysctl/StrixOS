@@ -40,7 +40,7 @@ SettingsPage {
     /// The last backup that went well, in numbers
     readonly property string told: page.last ? page.size(page.last.added) + " new, " + (page.report.snapshots || 0) + " backups kept" : ""
 
-    SettingsBlank {
+    BlankPage {
         visible: !page.on
         standsFor: ["setup", "backup-now", "restore"]
         title: "No backup yet"

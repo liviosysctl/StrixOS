@@ -30,8 +30,8 @@ SettingsPage {
 
     SettingsChanges { id: log; active: page.active }
 
-    SettingsWait { visible: log.list === null; width: parent.width; text: "Reading what was changed"; rows: 4 }
-    SettingsBlank {
+    WaitRows { visible: log.list === null; width: parent.width; text: "Reading what was changed"; rows: 4 }
+    BlankPage {
         visible: log.list !== null && log.list.length === 0
         title: "Nothing changed yet"
         text: "What you change in Settings is listed here, and can be undone."

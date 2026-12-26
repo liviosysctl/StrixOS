@@ -1,6 +1,6 @@
 // While something is read: its rows stand there at once and one light runs over them. What comes within a
 // blink needs no light, so the place is only kept at first.
-//   SettingsWait { visible: page.list === null; width: parent.width; text: "Reading the versions" }
+//   WaitRows { visible: page.list === null; width: parent.width; text: "Reading the versions" }
 import QtQuick
 import Strix
 

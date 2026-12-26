@@ -26,8 +26,8 @@ SettingsPage {
     // A printer that comes or goes on the network shows up without opening the page again
     Timer { interval: 5000; repeat: true; running: page.active; onTriggered: list.running = true }
 
-    SettingsWait { visible: page.printers === null; width: parent.width; text: "Reading the printers" }
-    SettingsBlank {
+    WaitRows { visible: page.printers === null; width: parent.width; text: "Reading the printers" }
+    BlankPage {
         visible: page.printers !== null && page.printers.length === 0
         standsFor: ["printer"]
         title: "No printer found"

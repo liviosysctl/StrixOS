@@ -128,7 +128,7 @@ SettingsPage {
             link: true
             onPressed: page.all = true
         }
-        SettingsWait {
+        WaitRows {
             visible: page.none && patience.running
             width: parent.width
             text: "Looking for networks"

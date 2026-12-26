@@ -21,7 +21,7 @@ SettingsPage {
             problem: true
         }
     }
-    SettingsBlank {
+    BlankPage {
         standsFor: ["ssh-key"]
         visible: !ring.unlocked
         title: ring.unlocking ? "Waiting for your password" : "Locked"

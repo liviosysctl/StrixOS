@@ -75,7 +75,7 @@ SettingsPage {
                 }
             }
         }
-        SettingsWait { visible: page.kinds === null; width: parent.width; text: "Reading the apps"; rows: 8; row: Theme.control + Theme.space4 + Theme.space1 }
+        WaitRows { visible: page.kinds === null; width: parent.width; text: "Reading the apps"; rows: 8; row: Theme.control + Theme.space4 + Theme.space1 }
         SettingsEmpty {
             visible: page.kinds !== null && page.kinds.length === 0
             title: "The apps could not be read"

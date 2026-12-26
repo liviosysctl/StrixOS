@@ -86,7 +86,7 @@ Item {
             }
         }
 
-        SettingsWait {
+        WaitRows {
             visible: root.parts.length === 0 && root.measuring
             width: parent.width
             text: "Measuring what takes the room"
