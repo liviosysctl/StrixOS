@@ -1,5 +1,5 @@
-// The top bar (TopBar in StrixUI): no band of its own, its buttons on the wallpaper, those that
-// belong together on one plate of smoked glass (ChipGroup). Everything in it is a button that
+// The top bar (TopBar in StrixUI): the upper side of the frame around the picture, its buttons on it
+// without plates, those that belong together close (ChipGroup). Everything in it is a button that
 // answers the pointer, and none needs a hint.
 // Left: search, the clock (a click shows the month under it), CPU and memory (the system
 // monitor). While the clock of the desktop is in view (no window on the workspace), the bar leaves
@@ -240,9 +240,8 @@ Scope {
                     onPressed: Popups.close()
                 }
 
-                // Every part of the bar is a button on smoked glass, as high as every control, two
-                // steps from the edge of the screen. Buttons that belong together share one plate,
-                // parted by hair lines (ChipGroup): fewer plates, and every plate draws a shadow
+                // Every part of the bar is a button that stands on the frame, as high as every control,
+                // two steps from the edge of the screen. Those that belong together stand close (ChipGroup)
                 Row {
                     id: leftRow
                     anchors { left: parent.left; leftMargin: Theme.space2; bottom: parent.bottom }
@@ -250,7 +249,6 @@ Scope {
 
                     ChipGroup {
                         id: leftGroup
-                        hangs: calendarPresence.present
                         NamedChip {
                             name: "Search"
                             iconName: "search"
@@ -304,7 +302,6 @@ Scope {
                     // The state of the machine
                     ChipGroup {
                         id: stateGroup
-                        hangs: dropWindow.hung === stateGroup
                         // The keyboard layout, when there is more than one to tell apart: a click
                         // switches to the next one, like Alt Shift
                         NamedChip {
@@ -443,7 +440,6 @@ Scope {
                     // The tray, staying awake, the messages and the way out
                     ChipGroup {
                         id: wayGroup
-                        hangs: dropWindow.hung === wayGroup
                         Tray {
                             plate: false
                             window: bar
@@ -504,7 +500,7 @@ Scope {
                 id: calendarWindow
                 visible: root.shown && calendarPresence.present
                 anchor.window: bar
-                // The month hangs from the plate of the clock: flush under it, its left edge the plate's.
+                // The month grows out of the frame under the clock, at the left edge of the buttons there.
                 // The window is larger than it, as that of the quick panels below
                 anchor.adjustment: PopupAdjustment.None
                 readonly property real plateX: leftRow.x + leftGroup.x
@@ -532,7 +528,6 @@ Scope {
                     width: Math.max(month.width + 2 * Theme.space3, leftGroup.width)
                     height: month.height + 2 * Theme.space3
                     squareTopLeft: true
-                    squareTopRight: width <= leftGroup.width
                     elevation: "panel"
                     // The month stands one step and a half inside, its arrows near the corner
                     inset: Theme.space3
@@ -590,14 +585,12 @@ Scope {
                 readonly property Item source: ({ update: upd, wifi: net, bluetooth: bt, phone: phone, sound: vol, power: bat, session: powerButton })[bar.dropShowing] || powerButton
                 readonly property Item body: ({ update: updateDrop, wifi: wifiDrop, bluetooth: btDrop, phone: phoneDrop, sound: soundDrop, power: powerDrop, session: sessionDrop })[bar.dropShowing] || sessionDrop
 
-                /// The plate of the bar its button stands on: the panel hangs from it
+                /// The buttons of the bar its own is one of: the panel hangs under them
                 readonly property Item group: bar.dropShowing === "session" ? wayGroup : stateGroup
-                /// That plate, while the panel hangs from it: its lower corners are square then
-                readonly property Item hung: dropPresence.present ? group : null
 
                 visible: root.shown && dropPresence.present
-                // Flush under its plate, its right edge the plate's and as wide as the plate at
-                // least, so the plate goes on downwards
+                // Flush under the bar, its right edge that of the buttons and as wide as they are at
+                // least
                 anchor.window: bar
                 readonly property real plateWidth: Math.max(body.implicitWidth, group.width)
                 readonly property real plateX: Math.max(Theme.space2, rightRow.x + group.x + group.width - plateWidth)
