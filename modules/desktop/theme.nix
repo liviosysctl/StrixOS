@@ -259,6 +259,12 @@ in
       description = "The logo in the colors of every variant, as <theme>-<variant>.png (packages/logo).";
     };
 
+    icons = lib.mkOption {
+      type = lib.types.package;
+      readOnly = true;
+      description = "The logo and the signs made of it as icons, in the colors of the default theme (packages/logo/icons.nix).";
+    };
+
     albums = lib.mkOption {
       type = lib.types.listOf lib.types.attrs;
       default = [ ];
@@ -291,6 +297,7 @@ in
           package = command;
           grubTheme = themes.grubTheme defaultSelection;
           inherit (themes) logos;
+          icons = themes.icons defaultSelection;
           inherit (themes) albums;
           defaultLook = lib.optionalAttrs (resolved.error == null) {
             inherit (resolved) theme variant;

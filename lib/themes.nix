@@ -160,12 +160,19 @@ let
   );
   grubTheme = selection: grubThemes.${selection};
 
-  # The mark of the distro in the colors of every variant, with the frames of its blink and its
-  # small form: for fastfetch, the login and the shell
+  # The owl of the distro in the colors of every variant, for fastfetch
   logos = pkgs.callPackage ../packages/logo { } {
     inherit engine variants;
     themes = dir;
   };
+
+  # The owl and its signs as icons, in the colors of one variant
+  icons =
+    selection:
+    pkgs.callPackage ../packages/logo/icons.nix { } {
+      inherit engine selection;
+      themes = dir;
+    };
 
 in
 {
@@ -184,5 +191,6 @@ in
     grubThemes
     grubTheme
     logos
+    icons
     ;
 }

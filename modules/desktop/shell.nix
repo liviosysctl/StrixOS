@@ -94,7 +94,7 @@ let
     desktopName = "Settings";
     comment = "Themes, network, sound, display, input, power, hotkeys, account, time, apps, storage, printers";
     exec = "${id}-settings";
-    icon = "preferences-system";
+    icon = "${id}-app-settings";
     categories = [ "Settings" ];
   };
 
@@ -107,7 +107,7 @@ let
     desktopName = "Strix";
     comment = "Apps to install, and the update of the system";
     exec = "${id}-app";
-    icon = "strix-app";
+    icon = "${id}-app";
     categories = [ "System" ];
   };
 
