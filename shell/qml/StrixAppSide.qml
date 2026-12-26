@@ -24,7 +24,7 @@ Item {
         y: Theme.space5
         width: root.width - 2 * root.inset
         height: Theme.control
-        Owl { id: owl; dir: Quickshell.env("STRIX_LOGOS") || ""; x: root.narrow ? (parent.width - width) / 2 : 0; anchors.verticalCenter: parent.verticalCenter; width: 22; height: 22 }
+        Owl { id: owl; x: root.narrow ? (parent.width - width) / 2 : 0; anchors.verticalCenter: parent.verticalCenter; width: Theme.control }
         Label { visible: !root.narrow; anchors { left: owl.right; leftMargin: Theme.space2; verticalCenter: parent.verticalCenter } textStyle: "title"; text: "Strix" }
         IconButton {
             visible: !root.narrow

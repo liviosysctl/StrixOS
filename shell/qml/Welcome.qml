@@ -161,7 +161,7 @@ Scope {
                     }
 
                     // ------------------------------------------------ hello
-                    // The title page: the owl over its moon
+                    // The title page: the owl wakes up
                     Column {
                         id: hello
                         visible: root.step === 0
@@ -169,14 +169,16 @@ Scope {
                         width: parent.width
                         spacing: Theme.space4
                         readonly property bool seen: hello.visible && presence.present
-                        Drawing {
+                        StrixMark {
+                            id: first
                             anchors.horizontalCenter: parent.horizontalCenter
                             width: 280
-                            height: 222
-                            piece: "-flight"
-                            needed: hello.seen
+                            ink: Theme.text
+                            once: true
+                            running: hello.seen
                         }
-                        Word { anchors.horizontalCenter: parent.horizontalCenter; needed: hello.seen }
+                        onSeenChanged: if (hello.seen) first.again()
+                        Word { anchors.horizontalCenter: parent.horizontalCenter }
                         Label {
                             anchors.horizontalCenter: parent.horizontalCenter
                             width: 380
@@ -356,15 +358,14 @@ Scope {
                             }
                         }
                     }
-                    // The last page is signed: the mark over the word
-                    Drawing {
+                    // The last page is signed: the owl over the word
+                    Column {
                         id: seal
                         visible: learn.visible
                         anchors { right: parent.right; verticalCenter: learn.verticalCenter; verticalCenterOffset: keysHead.height / 2 }
-                        width: 128
-                        height: 238
-                        piece: "-stacked"
-                        needed: learn.visible && presence.present
+                        spacing: Theme.space4
+                        Owl { width: 148 }
+                        Word { anchors.horizontalCenter: parent.horizontalCenter }
                     }
                 }
             }

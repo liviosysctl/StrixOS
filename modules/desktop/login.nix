@@ -26,7 +26,6 @@ let
     export XDG_CONFIG_DIRS=/etc/xdg
     export XDG_CACHE_HOME=${greeterState}/cache XDG_STATE_HOME=${greeterState}/state
     export GREETER_STATE=${greeterState} GREETER_SESSION=${lib.escapeShellArg sessionCommand}
-    export STRIX_LOGOS=${config.${id}.theme.logos}
     export XKB_DEFAULT_LAYOUT=${lib.escapeShellArg xkb.layout} XKB_DEFAULT_VARIANT=${lib.escapeShellArg xkb.variant}
     export XKB_DEFAULT_OPTIONS=${lib.escapeShellArg xkb.options}
     export GREETER_BRIGHTNESSCTL=${lib.getExe pkgs.brightnessctl}
@@ -87,14 +86,12 @@ in
       };
     };
 
-    # The login with what it shares with the lock screen: the owl, the word, the brow, the line
-    # under the password
+    # The login with what it shares with the lock screen: the owl, the word, the line under the
+    # password
     environment.etc."xdg/quickshell/${id}-greeter".source = pkgs.runCommand "${id}-greeter" { } ''
       mkdir $out
       cp ${../../shell/greeter/shell.qml} $out/shell.qml
-      cp ${../../shell/qml/Brow.qml} $out/Brow.qml
       cp ${../../shell/qml/CapsLock.qml} $out/CapsLock.qml
-      cp ${../../shell/qml/Drawing.qml} $out/Drawing.qml
       cp ${../../shell/qml/Owl.qml} $out/Owl.qml
       cp ${../../shell/qml/PowerAsk.qml} $out/PowerAsk.qml
       cp ${../../shell/qml/PowerRow.qml} $out/PowerRow.qml

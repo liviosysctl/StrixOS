@@ -228,8 +228,6 @@ in
         # PATH: NixOS gives a user service only a handful of tools
         PATH = lib.mkForce sessionPath;
         QML_IMPORT_PATH = qmlPath;
-        # The drawings of the distro in the colors of every theme (Drawing.qml)
-        STRIX_LOGOS = "${config.${id}.theme.logos}";
         STRIX_SOUNDS = "${sounds}/share/${id}-sounds";
         # The welcome at the first login (Welcome.qml); not on the ISO, and off for tests
         STRIX_WELCOME = if cfg.welcome && !cfg.live then "1" else "0";

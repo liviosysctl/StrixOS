@@ -3,7 +3,7 @@
 // session; this is its window, in the middle over a scrim, with the keyboard to itself until it is
 // answered. Enter allows, Esc cancels. A wrong password shakes the field, sounds as on the lock
 // screen and asks again; several requests are answered one after the other. The owl beside the
-// question wakes, for something needs an answer; nothing waits for it.
+// question wakes, for something needs an answer, and its beak turns red at a wrong one.
 import QtQuick
 import Quickshell
 import Quickshell.Services.Polkit
@@ -104,16 +104,16 @@ Scope {
                 Row {
                     spacing: Theme.space3
                     Item {
-                        width: 64
-                        height: 64
+                        width: 88
+                        height: 51
                         // There only while the question is
                         Loader {
                             active: presence.present
                             sourceComponent: Owl {
                                 id: owl
-                                width: 64
-                                height: 64
+                                width: 88
                                 mood: "asleep"
+                                bad: root.error !== ""
                                 Timer { interval: 320; running: true; onTriggered: owl.mood = "awake" }
                             }
                         }

@@ -102,12 +102,12 @@ PanelWindow {
                     // Its shadow falls beside it, which the message itself would cut off
                     clip: false
 
-                    /// Strix itself sent it: then its letter stands where the symbol is
+                    /// Strix itself sent it: then its owl stands where the symbol is
                     readonly property bool own: Notifs.own(modelData)
 
                     // It arrives from the edge of the screen, cut in from there, and goes by folding
                     // into a line of light (Notification in StrixUI)
-                    iconName: letter.there ? "" : modelData.urgency === NotificationUrgency.Critical ? "triangle-alert" : "bell"
+                    iconName: own ? "" : modelData.urgency === NotificationUrgency.Critical ? "triangle-alert" : "bell"
                     title: modelData.summary
                     body: modelData.body
                     // When it came, where it can stand for longer than a moment
@@ -153,14 +153,11 @@ PanelWindow {
                         event.accepted = true
                     }
                     // In the place of the symbol and a little larger, reaching into the margin
-                    Drawing {
-                        id: letter
-                        needed: note.own
-                        piece: "-letter-small"
-                        width: 24
-                        height: 24
-                        x: Theme.space2
-                        y: Theme.space3 - 2
+                    Loader {
+                        active: note.own
+                        x: Theme.space3 - (width - Theme.icon) / 2
+                        y: Theme.space3 + (Theme.styles.label.lineHeight - height) / 2
+                        sourceComponent: Owl { width: 28; bad: note.urgency === "critical" }
                     }
                     // the panel keeps them; a popup leaves after its time, a critical one never
                     Timer {

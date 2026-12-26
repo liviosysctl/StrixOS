@@ -156,7 +156,6 @@ ShellRoot {
             source: wallpaper.item ? wallpaper.item.source : ""
             visible: !!Theme.aboutPlate && !Theme.aboutPlate.light && !!wallpaper.item
             mode: root.busy ? "think" : "rest"
-            Brow { looks: root.busy && parent.visible; arrival: Theme.durSlow }
         }
 
         Column {
@@ -165,14 +164,13 @@ ShellRoot {
             spacing: Theme.space3
             width: 320
 
-            // The mark in the colours of the machine's album, as wide as the hour under it, with the
-            // owl of the lock screen
+            // The owl of the lock screen, in the colours of the machine's album
             Owl {
                 id: owl
-                width: 104
-                height: 104
+                width: 148
                 mood: root.leaving ? "awake" : stillThere.isIdle ? "asleep" : "watch"
                 blinks: true
+                bad: root.error !== ""
             }
             Item { width: 1; height: Theme.space2 }
 

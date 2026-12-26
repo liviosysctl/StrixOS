@@ -2,8 +2,8 @@
 // login it shows the machine's theme (/run/strix/theme, the album of the machine, its plate and
 // colours) and lays one picture over all screens, each showing its part; the column stands on the
 // left, the word at the right. Every screen takes the password, the field shows what is typed.
-// The lens thinks while the password is checked, and looks back meanwhile. The owl over the clock
-// sleeps while nobody is there and opens both eyes at the right password (Owl). After unlocking the
+// The lens thinks while the password is checked. The owl over the clock sleeps while nobody is there,
+// is wide awake at the right password and has a red beak at a wrong one (Owl). After unlocking the
 // desktop's theme comes back from ThemeFile.
 // Locked by `loginctl lock-session` (Super Escape, hypridle) through ipc: lock lock.
 // What plays can be paused or skipped from the corner without unlocking.
@@ -223,7 +223,6 @@ Scope {
                         source: wall.source
                         visible: !!Theme.aboutPlate && !Theme.aboutPlate.light
                         mode: root.busy ? "think" : "rest"
-                        Brow { looks: root.busy && parent.visible; arrival: Theme.durSlow }
                     }
 
                     // The left of the picture darker, so the column reads on any plate
@@ -251,17 +250,17 @@ Scope {
                         layer.effect: columnCut.effect
                         Component.onCompleted: columnCut.play(owl.width / 2, owl.height / 2)
 
-                        // The mark in the colours of the album shown, as wide as the hour under it. Its
-                        // owl blinks now and then, sleeps while nobody is there, wakes at the first key
-                        // or move, and has both eyes open at the right password while the lock fades
+                        // The owl in the colours of the album shown, as wide as the hour under it. It
+                        // blinks now and then, sleeps while nobody is there, wakes at the first key or
+                        // move, and is wide awake at the right password while the lock fades
                         Owl {
                             id: owl
-                            width: 104
-                            height: 104
+                            width: 148
                             mood: root.leaving ? "awake" : root.idle ? "asleep" : "watch"
                             blinks: true
+                            bad: root.error !== ""
                             Entrance { delay: 0 }
-                            // A wrong password: it shuts its eyes while the field shakes
+                            // A wrong password: it shuts its eyes for a moment while the field shakes
                             Connections {
                                 target: root
                                 function onTriesChanged() { if (root.tries > 0) owl.blink() }

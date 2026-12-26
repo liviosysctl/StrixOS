@@ -1,4 +1,4 @@
-// Settings › About: the mark and the word, what this machine is and what runs on it, to copy for a report, the
+// Settings › About: the owl and the word, what this machine is and what runs on it, to copy for a report, the
 // welcome once more, and the frame times of the shell.
 import QtQuick
 import Quickshell
@@ -52,16 +52,12 @@ SettingsPage {
     }
 
     SettingsGroup {
-        Item {
-            width: parent.width
-            height: name.height + 2 * Theme.space4
-            Drawing {
-                id: name
-                piece: "-side"
-                y: Theme.space4
-                width: 264
-                height: 120
-            }
+        Row {
+            topPadding: Theme.space4
+            bottomPadding: Theme.space4
+            spacing: Theme.space5
+            Owl { width: 176; anchors.verticalCenter: parent.verticalCenter }
+            Word { anchors.verticalCenter: parent.verticalCenter }
         }
         Column {
             readonly property string row: "version"
