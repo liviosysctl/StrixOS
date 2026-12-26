@@ -31,6 +31,20 @@ assert.equal(words.span(1), "1 second")
 assert.equal(words.span(759), "12 minutes")
 assert.equal(words.span(3900), "1 hour 5 minutes")
 
+// The whole way: what is not needed is no step, a step without a known share has just begun
+const way = (steps, more) => words.course(job(Object.assign({ steps: steps }, more)))
+const three = [{ step: "look", state: "done" }, { step: "build", state: "now", title: "Download and build" }, { step: "switch", state: "ahead" }]
+assert.deepEqual(way(three), { names: ["Look up", "Build", "Switch"], share: 1.375 / 3, title: "Download and build", word: "Step 2 of 3", status: "running" })
+assert.equal(way(three, { progress: {} }).share, 1.02 / 3)
+assert.deepEqual(way([{ step: "themes", state: "skipped" }].concat(three)).names, ["Look up", "Build", "Switch"])
+const stuck = three.map(s => s.state === "now" ? Object.assign({}, s, { state: "failed" }) : s)
+assert.equal(way(stuck, { end: { code: 1, message: "Why." } }).word, "Failed at step 2")
+assert.equal(way(stuck, { end: { code: 1, message: "Why." } }).status, "failed")
+assert.equal(way(stuck, { end: { code: 130, message: "" } }).word, "Stopped at step 2")
+assert.equal(way(stuck, { end: { code: 130, message: "" } }).status, "running", "stopped by hand is not wrong")
+assert.equal(way(three.map(s => ({ step: s.step, state: "done" })), { end: { code: 0, message: "" } }).status, "passed")
+assert.deepEqual(words.course(null), { names: [], share: 0, title: "", word: "", status: "running" })
+
 // Half of the download and a quarter of the builds; nothing known yet; nothing to download
 assert.equal(words.share(job()), 0.375)
 assert.equal(words.share(job({ progress: {} })), -1)
