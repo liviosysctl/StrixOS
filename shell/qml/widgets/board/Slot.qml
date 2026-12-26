@@ -1,4 +1,4 @@
-// One widget on the board: the frosted glass under it, the widget itself, the edges that size it and,
+// One widget on the board: the widget itself, the edges that size it and,
 // while the desktop is arranged, the buttons that take it off and open its options.
 // It follows the pointer freely and lets go onto whole cells. While it is pulled the widget lays
 // itself out for the cells it would cover.
@@ -117,14 +117,6 @@ FocusScope {
     }
     Accessible.role: Accessible.Grouping
     Accessible.name: kind ? kind.name : type
-
-    Glass {
-        anchors.fill: parent
-        visible: loader.status === Loader.Ready
-        board: slot.board
-        radius: slot.corner
-        at: Qt.point(slot.x, slot.y)
-    }
 
     Loader {
         id: loader

@@ -446,7 +446,7 @@ Scope {
                 visible: root.grown > 0
                 opacity: root.grown
                 radius: Theme.radiusMd
-                // A well in the glass of the window
+                // A well in the ground of the window
                 color: Theme.alpha(Theme.text, 0.04)
                 clip: true
 

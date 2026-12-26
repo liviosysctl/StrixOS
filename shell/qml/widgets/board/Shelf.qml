@@ -40,7 +40,6 @@ FocusScope {
 
     function put() { if (chosen && fits) board.places.place(chosen.id, cells.w, cells.h) }
 
-    // Clear, not hidden, while it fades: glass that is hidden loses its picture before it is gone.
     // The board throws the shelf away when it is no longer needed
     opacity: shown ? 1 : 0
     Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
@@ -50,8 +49,6 @@ FocusScope {
     // ------------------------------------------------------------ unfolded
     Floating {
         id: panel
-        board: root.board
-        veil: 0.55
         readonly property real gap: Theme.space4
         width: Math.min(1240, parent.width)
         height: Math.min(488, parent.height)
@@ -202,7 +199,6 @@ FocusScope {
     // ------------------------------------------------------------ folded: a line, as of the dock
     Floating {
         id: line
-        board: root.board
         readonly property bool open: root.shown && !root.board.unfolded && !root.carrying && root.board.holding === 0
         inset: Theme.space1
         elevation: "pop"

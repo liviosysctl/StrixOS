@@ -101,10 +101,6 @@ Singleton {
     property int timerTotal: 25 * 60
     property int timerLeft: timerTotal
     property bool timerRunning: false
-    /// A running job for the lens of the desktop: its share from 0 to 1 (below 0: none), who, what
-    readonly property real job: timerRunning || timerLeft < timerTotal ? 1 - timerLeft / timerTotal : -1
-    readonly property string jobTitle: root.timerTitle
-    readonly property string jobText: root.clock(timerLeft) + (timerRunning ? " left" : " left, paused")
     function clock(seconds) { return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0") }
     /// Sets the timer to `seconds` while it stands, a minute at least
     function setTimer(seconds) {

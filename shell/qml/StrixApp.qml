@@ -165,8 +165,7 @@ Scope {
             implicitWidth: Math.round(Math.min(1360, (on ? on.width : 1600) * 0.9))
             implicitHeight: Math.round(Math.min(880, (on ? on.height : 1000) * 0.88))
             minimumSize: Qt.size(720, 480)
-            // Smoked glass: the compositor blurs what lies behind the window
-            color: Theme.smoke(Theme.background)
+            color: Theme.background
             onVisibleChanged: if (!visible) root.open = false
 
             StrixAppWindow { anchors.fill: parent; app: root }

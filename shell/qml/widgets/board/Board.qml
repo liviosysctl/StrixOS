@@ -22,9 +22,6 @@ FocusScope {
     property bool shelfHere: true
     /// Somebody can see the widgets
     property bool live: true
-    /// The picture behind the board and the item it fills, for the frosted glass
-    property url backdrop
-    property Item backdropArea: null
     signal changed(var layout)
     /// The person is done arranging
     signal done()
@@ -36,8 +33,6 @@ FocusScope {
     readonly property bool ready: width > step * 2 && height > step * 2
     /// Widgets glide to their place only after they stood once
     property bool settled: false
-    /// How much darker the glass is under a widget than the design system has it
-    readonly property real veil: 0.34
 
     /// Widgets being moved or pulled right now
     property int holding: 0

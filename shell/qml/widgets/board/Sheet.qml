@@ -35,9 +35,6 @@ FocusScope {
 
     Floating {
         anchors.fill: parent
-        board: root.board
-        at: Qt.point(root.x, root.y)
-        veil: 0.55
         Column {
             id: list
             x: Theme.space4

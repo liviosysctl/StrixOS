@@ -182,8 +182,7 @@ Scope {
                 }
             }
             minimumSize: Qt.size(420, 360)
-            // Smoked glass: the compositor blurs what lies behind the window
-            color: Theme.smoke(Theme.background)
+            color: Theme.background
             onVisibleChanged: { if (visible) placed = fit; else root.open = false }
 
             SettingsWindow {

@@ -166,7 +166,7 @@ Scope {
                             id: plate
                             width: parent.width
                             height: win.cardH
-                            // A small desktop: rounded as the plates of the desktop, a hair line of glass
+                            // A small desktop: rounded as the plates of the desktop, a hair line around it
                             radius: Theme.radiusLg
                             color: Theme.background
                             border.width: Theme.lineHair

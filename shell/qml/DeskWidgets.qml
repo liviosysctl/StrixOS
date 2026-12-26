@@ -29,9 +29,6 @@ Item {
     readonly property string screenName: screen ? screen.name : ""
     /// The first screen also shows what belongs to no screen that is connected
     readonly property bool first: screen === Quickshell.screens[0]
-    /// The plate on the desktop and the item it fills: the widgets stand on it frosted
-    property url backdrop
-    property Item backdropArea: null
 
     /// Somebody can see the widgets: this screen shows no window in full screen and is not locked.
     /// While nobody can, nothing they read is read and nothing in them ticks
@@ -86,8 +83,6 @@ Item {
         arranging: DeskBoard.arranging
         shelfHere: root.shelfHere
         live: root.seen
-        backdrop: root.backdrop
-        backdropArea: root.backdropArea
         layout: DeskBoard.on(root.screenName, root.first)
         onChanged: layout => DeskBoard.keep(root.screenName, root.first, layout)
         onDone: DeskBoard.arranging = false
