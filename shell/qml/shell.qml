@@ -1,4 +1,5 @@
-// The shell of Strix (12-desktop): wallpaper with the clock and the widgets, top bar, dock, lock
+// The shell of Strix (12-desktop): wallpaper with the clock and the widgets, a piece in the middle of
+// each side of the screen (the bar, the dock, the ways to all windows and to the messages), lock
 // screen, search, cheat sheet, the overview of the workspaces, notifications, the OSD, the battery
 // warning, the sound of what connects and what leaves, the clipboard history, the theme picker,
 // Settings, the password window of polkit, the welcome at the first login, the Strix app
@@ -48,7 +49,8 @@ ShellRoot {
     Clipboard {}
     Capture {}
     Switcher {}
-    Overview {}
+    Overview { id: overview }
+    Sides { overview: overview; messages: notifications }
     ThemePicker { id: picker }
     Settings { picker: picker }
     Authenticate {}

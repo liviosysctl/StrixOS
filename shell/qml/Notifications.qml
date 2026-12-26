@@ -1,6 +1,7 @@
-// Messages top right under the bar (Notification in StrixUI). A popup shows each new message for
-// its time; Super N opens all of them, with the ones sent away earlier in this session under
-// them. Critical ones stay until dismissed, also when quiet.
+// Messages top right, level with the windows (Notification in StrixUI). A popup shows each new message
+// for its time; Super N, the bell of the bar and the piece at the right side (Sides) open all of them,
+// with the ones sent away earlier in this session under them. Critical ones stay until dismissed, also
+// when quiet.
 // A click on a message opens what it is about, where the app gave it that, and sends it away; the x
 // only sends it away. In the panel the keys do it as well: Delete sends the marked
 // one away and Enter opens it or presses its button. A click on an earlier one shows all it said. "Clear all"
@@ -19,8 +20,10 @@ PanelWindow {
     // what is shown: everything when the panel is open, else the fresh ones
     property var fresh: []
     readonly property var shown: Notifs.open ? Notifs.list : fresh
-    /// The bar of the screen it is open on: a click there is none beside it (Bar)
-    property var beside: []
+    /// The bar and the piece at the right side of the screen it is open on: a click there is none beside
+    /// it (Bar, Sides)
+    property var bar: null
+    property var tab: null
 
     WlrLayershell.namespace: "strix-notifications"
     WlrLayershell.layer: WlrLayer.Overlay
@@ -31,7 +34,7 @@ PanelWindow {
     // As tall as the screen: cut to the messages it would change its size with each of them, and the
     // ones that stay were outside it, and gone from the screen, until they had moved up
     anchors { top: true; right: true; bottom: true }
-    // Under the bar
+    // As far down as the bar reaches, also beside it: where the windows begin
     margins.top: Theme.barHeight
     // Up to the edge of the screen, so a message that slides in or out is not cut off before it, and
     // with room for the shadows at the left. Only the messages take the pointer: beside them it
@@ -79,7 +82,7 @@ PanelWindow {
             WayOut {
                 name: "notifications"
                 open: Notifs.open
-                windows: [win].concat(win.beside)
+                windows: [win, win.bar, win.tab].filter(w => w)
                 first: column
                 arrows: true
                 onAsked: Popups.show("notifications", Popups.here())
