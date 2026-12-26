@@ -27,6 +27,8 @@ Item {
     readonly property var seen: visible ? values.slice(-span) : []
     /// The unit the figure over it carries: the scale leaves it out then
     property string unit: ""
+    /// How far that figure reaches: where it leaves no room the scale goes without its word
+    property real taken: 0
     readonly property real peak: Math.max(0, ...seen)
     readonly property real high: {
         for (const s of steps) if (peak <= s * 0.96) return s
@@ -40,7 +42,7 @@ Item {
 
     Label {
         id: top
-        visible: root.scaled && root.values.length > 1 && !reader.visible
+        visible: root.scaled && root.values.length > 1 && !reader.visible && root.taken + Theme.space2 + implicitWidth <= root.width
         anchors.right: parent.right
         text: { const w = root.words(root.high); return root.unit !== "" && w.endsWith(" " + root.unit) ? w.slice(0, -root.unit.length - 1) : w }
         textStyle: "micro"

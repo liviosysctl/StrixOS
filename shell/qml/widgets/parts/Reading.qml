@@ -14,6 +14,8 @@ Item {
     property string detail
     property string textStyle: "emblem"
 
+    /// How far the figure and its unit reach
+    readonly property real reach: figure.implicitWidth
     implicitWidth: Math.max(name.implicitWidth, figure.implicitWidth)
     implicitHeight: name.height + Theme.space1 + 44
 
