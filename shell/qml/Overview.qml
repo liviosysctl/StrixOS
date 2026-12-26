@@ -175,14 +175,12 @@ Scope {
                             Behavior on border.color { ColorAnimation { duration: Theme.durFast } }
 
                             // The plate of the desktop, cut to the rounded corners
-                            Image {
+                            SkyPlate {
                                 id: wall
                                 anchors.fill: parent
                                 anchors.margins: Theme.lineHair
                                 source: Theme.wallpaper()
-                                sourceSize.width: win.cardW * 2
-                                fillMode: Image.PreserveAspectCrop
-                                asynchronous: true
+                                sourceSize: Qt.size(win.cardW * 2, 0)
                                 opacity: 0.45
                                 layer.enabled: true
                                 layer.effect: MultiEffect { maskEnabled: true; maskSource: wallMask; maskThresholdMin: 0.5; maskSpreadAtMin: 1 }
