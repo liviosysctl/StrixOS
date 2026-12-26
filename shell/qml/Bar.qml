@@ -614,8 +614,9 @@ Scope {
                 implicitHeight: body.height + below
                 mask: Region { x: dropWindow.left; width: dropWindow.plateWidth; height: dropWindow.body.height }
                 color: "transparent"
-                /// Which corners join the plate of the bar
-                readonly property string joins: plateWidth <= group.width ? "both" : "right"
+                /// The panel hangs from the bar with both sides free; that of the last button runs into
+                /// the frame at the edge of the screen
+                readonly property string joins: bar.dropShowing === "session" ? "right" : "hang"
 
                 Presence { id: dropPresence; open: bar.dropHere !== "" }
 

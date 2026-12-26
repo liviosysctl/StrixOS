@@ -5,5 +5,9 @@ result-*
 # Cargo build output
 target/
 
+# Shaders of the shell, compiled beside their source to run it from the tree: packages/shell does
+# it for the system
+shell/qml/*.qsb
+
 # direnv
 .direnv/

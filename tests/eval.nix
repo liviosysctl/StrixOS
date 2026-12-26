@@ -436,7 +436,9 @@ in
       ''
         export HOME=$TMPDIR XDG_RUNTIME_DIR=$TMPDIR/run
         mkdir -p -m 0700 $XDG_RUNTIME_DIR $TMPDIR/xdg/quickshell
-        cp -r ${../shell/qml} $TMPDIR/xdg/quickshell/${branding.id}
+        cp -rL ${
+          cfg.environment.etc."xdg/quickshell/${branding.id}".source
+        } $TMPDIR/xdg/quickshell/${branding.id}
         # The greeter's folder as the system has it: shell/greeter with what it shares with the lock
         cp -rL ${
           cfg.environment.etc."xdg/quickshell/${branding.id}-greeter".source

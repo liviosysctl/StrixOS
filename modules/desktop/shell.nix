@@ -1,4 +1,4 @@
-# The shell: Quickshell with shell/qml, installed as /etc/xdg/quickshell/<id> and started by the
+# The shell: Quickshell with shell/qml (packages/shell), installed as /etc/xdg/quickshell/<id> and started by the
 # user service <id>-shell (`qs -c <id>`); it imports the QML module of StrixUI. With it come the
 # commands it starts (settings, capture, monitor), the clipboard history and the sounds of the
 # desktop. The first login shows the welcome (Welcome.qml) unless `welcome` is off.
@@ -15,6 +15,7 @@ let
   cfg = config.${id}.desktop;
 
   ui = config.${id}.ui.package;
+  shell = pkgs.callPackage ../../packages/shell { };
 
   # The commands of the desktop (packages/desk)
   desk = pkgs.callPackage ../../packages/desk { };
@@ -128,7 +129,7 @@ let
 in
 {
   config = lib.mkIf cfg.enable {
-    environment.etc."xdg/quickshell/${id}".source = ../../shell/qml;
+    environment.etc."xdg/quickshell/${id}".source = shell;
 
     # The search service behind Search and the cheat sheet, and the one behind the Strix app
     ${id} = {
@@ -202,14 +203,14 @@ in
           "exit"
         ];
         actions-on-escape = [ "exit" ];
-        corner-roundness = 8;
+        corner-roundness = 12;
         # A picture as large as the screen is shown as large as fits beside the tools
         resize.mode = "smart";
         # The message of <id>-capture says where the picture is
         disable-notifications = true;
         no-window-decoration = true;
       };
-      font.family = "Hanken Grotesk";
+      font.family = "Barlow";
       # Seen on light and on dark pictures: red, amber, green, blue, black, white
       color-palette.palette = [
         "#e5484dff"
@@ -241,7 +242,7 @@ in
       # Theme.qml finds the wallpapers next to the module, the path must not be resolved
       restartTriggers = [
         ui
-        ../../shell/qml
+        shell
       ];
       serviceConfig = {
         ExecStart = "${lib.getExe' pkgs.quickshell "qs"} -c ${id}";

@@ -1,12 +1,11 @@
-// The plate of the current theme behind everything, on every screen. When the plate changes, the
-// new one fades in over the old (motion.md); while something covers the desktop (the lock screen,
-// the theme picker) it changes at once. The clock of the desktop
-// stands on it (DesktopClock), and the lens (Lens): on a plate that carries no ring of its own the
-// plate is brighter inside its circle. The plates of the gods are drawn with their ring. After two
-// minutes without a key or the pointer on an empty desktop the lens looks back (Brow).
+// The plate of the current theme behind everything, on every screen, in the light of the hour
+// (SkyPlate). When the plate changes, the new one fades in over the old (motion.md); while something
+// covers the desktop (the lock screen, the theme picker) it changes at once. The clock of the desktop
+// (DesktopClock) and the widgets stand on it, and around it lies the frame of the shell: the bar
+// stands on it and its panels grow out of it.
 import QtQuick
+import QtQuick.Shapes
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Wayland
 import Strix
 
@@ -36,16 +35,11 @@ Variants {
         readonly property size pixels: Qt.size(Math.ceil(modelData.width * modelData.devicePixelRatio),
             Math.ceil(modelData.height * modelData.devicePixelRatio))
         /// The picture is decoded no larger than it is seen. A screen that shows a plate (2560 by
-        /// 1440, all of them) at its size or larger asks for the file as it is: so does the lens,
-        /// and one decoded picture of 14 MB serves them, every screen and the lock screen (Lock)
+        /// 1440, all of them) at its size or larger asks for the file as it is: one decoded picture
+        /// of 14 MB then serves every screen and the lock screen (Lock)
+        /// How wide the frame is beside the picture and under it; at the top it is as high as the bar
+        readonly property int frame: Theme.space2
         readonly property bool whole: Math.max(pixels.width / 2560, pixels.height / 1440) >= 1
-
-        /// No window on the workspace of this screen
-        readonly property bool bare: {
-            const monitor = Hyprland.monitorFor(modelData)
-            const workspace = monitor ? monitor.activeWorkspace : null
-            return !workspace || workspace.toplevels.values.length === 0
-        }
 
         function change(picture) {
             if (picture.toString() === base.source.toString()) return
@@ -69,24 +63,20 @@ Variants {
             width: window.width
             height: window.height
 
-            Image {
+            SkyPlate {
                 id: base
                 anchors.fill: parent
-                fillMode: Image.PreserveAspectCrop
                 sourceSize: window.whole ? undefined : window.pixels
-                asynchronous: true
                 Component.onCompleted: source = window.wanted
                 // The new picture covers it until it shows the same
                 onStatusChanged: if (status === Image.Ready && source.toString() === incoming.source.toString() && !fadeIn.running) incoming.clear()
             }
 
             // A new plate fades in over the old one, then takes its place
-            Image {
+            SkyPlate {
                 id: incoming
                 anchors.fill: parent
-                fillMode: Image.PreserveAspectCrop
                 sourceSize: window.whole ? undefined : window.pixels
-                asynchronous: true
                 opacity: 0
                 visible: source.toString() !== ""
                 readonly property bool busy: source.toString() !== "" && (fadeIn.running || status === Image.Loading)
@@ -117,28 +107,23 @@ Variants {
                 }
             }
 
-            // The plates of the gods carry their ring in the picture; every other plate gets the lens
-            // It is the status line of the desktop: a running timer of the widgets draws on its edge
-            Lens {
-                id: lens
-                area: god
-                source: base.source
-                visible: !!Theme.aboutPlate && !Theme.aboutPlate.light && base.status === Image.Ready
-                // It steps back while a new plate fades in, and comes back on it
-                opacity: incoming.visible ? 0 : 1
-                Behavior on opacity { NumberAnimation { duration: Theme.durSlow } }
-                value: DeskBoard.job
-                title: DeskBoard.job >= 0 ? DeskBoard.jobTitle : ""
-                text: DeskBoard.job >= 0 ? DeskBoard.jobText : ""
-
-                // The compositor says once when the two minutes are over, nothing counts here
-                IdleMonitor {
-                    id: nobody
-                    enabled: lens.visible && !lens.busy && !root.quiet && window.bare && !Theme.reducedMotion
-                    timeout: 120
-                    respectInhibitors: false
+            // The frame of the shell around the picture
+            Shape {
+                anchors.fill: parent
+                preferredRendererType: Shape.CurveRenderer
+                ShapePath {
+                    fillColor: Theme.background
+                    strokeColor: "transparent"
+                    fillRule: ShapePath.OddEvenFill
+                    PathRectangle { width: god.width; height: god.height }
+                    PathRectangle { x: opening.x; y: opening.y; width: opening.width; height: opening.height; radius: Theme.radiusLg }
                 }
-                Brow { looks: nobody.isIdle }
+            }
+            // Its inner edge catches the light where it looks at it
+            Item {
+                id: opening
+                anchors { fill: parent; margins: window.frame; topMargin: Theme.barHeight }
+                Lit { turn: -1; radius: Theme.radiusLg; lies: 0; dust: 0; edge: 1.1; answers: false }
             }
 
             // Over the picture
@@ -150,13 +135,11 @@ Variants {
             // grid and its part of the one layout (DeskBoard)
             DeskWidgets {
                 anchors.fill: parent
-                anchors.topMargin: Theme.barHeight + Theme.space4
+                anchors.topMargin: Theme.barHeight + Theme.space3
                 anchors.bottomMargin: Theme.space7
-                anchors.leftMargin: Theme.space4
-                anchors.rightMargin: Theme.space4
+                anchors.leftMargin: window.frame + Theme.space3
+                anchors.rightMargin: window.frame + Theme.space3
                 screen: window.modelData
-                backdrop: base.source
-                backdropArea: god
             }
         }
     }

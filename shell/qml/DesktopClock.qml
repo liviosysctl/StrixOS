@@ -1,7 +1,7 @@
-// The clock on the picture, beside the god (Settings › Themes: Clock on the desktop): the time
-// large in the serif of the titles, the date under it and, while something plays on a screen
-// without windows, its title over the bars of the sound. It sits on the right, where the plates
-// of the gods are dark and empty. Where a widget is put over it, it steps aside.
+// The clock on the picture (Settings › Themes: Clock on the desktop): the time large in the letters
+// of the titles, the date under it and, while something plays on a screen without windows, its title
+// over the bars of the sound. It stands in the lower right corner and in the light of the sky: bright
+// where the sun or the moon is. Where a widget is put over it, it steps aside.
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
@@ -34,7 +34,7 @@ Item {
 
     Column {
         id: all
-        anchors { right: parent.right; rightMargin: Theme.space8 * 2; verticalCenter: parent.verticalCenter; verticalCenterOffset: parent.height * 0.08 }
+        anchors { right: parent.right; rightMargin: Theme.space7; bottom: parent.bottom; bottomMargin: Theme.space6 }
         spacing: Theme.space1
 
         Column {
@@ -47,6 +47,8 @@ Item {
             // The minutes roll when they change, as every figure of Strix
             Ticker {
                 anchors.right: parent.right
+                layer.enabled: true
+                layer.effect: Letters { at: Qt.point(0.86, 0.86) }
                 textStyle: "display"
                 color: Theme.text
                 opacity: 0.92
@@ -54,7 +56,7 @@ Item {
             }
             Label {
                 anchors.right: parent.right
-                textStyle: "subtitle"
+                textStyle: "aside"
                 color: Theme.textMuted
                 text: Qt.formatDateTime(clock.date, "dddd, d MMMM")
             }
@@ -64,7 +66,7 @@ Item {
         Item {
             id: playing
             anchors.right: parent.right
-            // Room for a title in the 22 px of aside
+            // Room for a title in the letters of aside
             width: 360
             property real shown: root.player ? 1 : 0
             height: (Theme.space5 + bars.height + Theme.space2 + track.implicitHeight) * shown
