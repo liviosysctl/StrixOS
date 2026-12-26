@@ -77,16 +77,16 @@ Theme repositories (themes from outside, layout 1):
   repos add URL           Fetch, check and connect a repository (https:// or
                           owner/repo for GitHub), needs root
   repos remove REPO       Disconnect it (address or name) and remove its themes
-  repos cycle REPO on|off Let its themes take part in the session's change of
-                          gods (off when connected), needs root
+  repos cycle REPO on|off Let its themes change among themselves on the
+                          desktop (off when connected), needs root
   repos update [REPO]     Take the newest commit that passes, of every
                           repository or of one; a failing one keeps its commit
   repos check DIR         Check a checkout against layout 1 (for theme authors)
   A rebuild makes new themes available: strix-update does both.
 
 The theme of a desktop session (a user service):
-  session                 Serve: its own theme on top of the machine's, another
-                          god every CYCLE_PERIOD unless kept, on SESSION_SOCKET
+  session                 Serve: a plate of the theme's album, another one every
+                          CYCLE_PERIOD unless kept, on SESSION_SOCKET
   session call METHOD [JSON]
                           One call to it: state, preview, set, keep, next, variant,
                           effect
@@ -179,22 +179,23 @@ fn current<'a>(
         },
         None => None,
     };
-    let mut source = Source::Default;
-    if let Some(text) = stored {
-        match Selection::parse(&text)
-            .and_then(|selection| catalog.resolve(&selection).map(|_| selection))
-        {
-            Ok(selection) => {
-                let (theme, variant) = catalog.resolve(&selection)?;
-                return Ok((theme, variant, Source::Stored));
-            }
-            Err(reason) => source = Source::Fallback(reason),
-        }
+    let default = config.default_selection()?;
+    let broken = |error| format!("the default theme does not work: {error}");
+    let Some(text) = stored else {
+        let (theme, variant) = catalog.resolve(&default).map_err(broken)?;
+        return Ok((theme, variant, Source::Default));
+    };
+    let choice = Selection::parse(&text);
+    let reason = match choice.clone().and_then(|choice| catalog.resolve(&choice)) {
+        Ok((theme, variant)) => return Ok((theme, variant, Source::Stored)),
+        Err(reason) => reason,
+    };
+    let (theme, variant) = match &choice {
+        Ok(choice) => catalog.stand_in(choice, &default),
+        Err(_) => catalog.resolve(&default),
     }
-    let (theme, variant) = catalog
-        .resolve(&config.default_selection()?)
-        .map_err(|error| format!("the default theme does not work: {error}"))?;
-    Ok((theme, variant, source))
+    .map_err(broken)?;
+    Ok((theme, variant, Source::Fallback(reason)))
 }
 
 fn main() -> ExitCode {
@@ -1003,9 +1004,13 @@ fn repos_remove(config: &Config, text: &str) -> Result<bool, String> {
 fn repos_cycle(config: &Config, text: &str, on: bool) -> Result<bool, String> {
     let repo = with_updater(config, |up| up.set_cycle(text, on))?;
     println!(
-        "The themes of {} {} the change of gods: {}",
+        "The themes of {} {}: {}",
         repo.label(),
-        if on { "take part in" } else { "stay out of" },
+        if on {
+            "change among themselves"
+        } else {
+            "stay until another is chosen"
+        },
         repo.themes.join(", ")
     );
     Ok(true)
@@ -1076,7 +1081,6 @@ fn session_settings(config: &Config) -> Result<session::Settings, String> {
         system_dir: config.runtime_dir.clone(),
         selection_file: config.state_dir.as_ref().map(|d| d.join("selection")),
         default_theme: Config::require(&config.default_theme, "DEFAULT_THEME")?.clone(),
-        cycle: builtin_ids(config)?,
         albums_file: text("ALBUMS_FILE").map(PathBuf::from),
         repos_file: config.repos_file.clone(),
         dir: PathBuf::from(need("SESSION_DIR")?),

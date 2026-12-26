@@ -112,12 +112,22 @@ pub struct Theme {
     pub default_variant: String,
     /// Sorted by id
     pub variants: BTreeMap<String, Variant>,
+    /// The plates that have colors of their own, by id: each a whole variant, by variant
+    pub plates: BTreeMap<String, BTreeMap<String, Variant>>,
     pub dir: PathBuf,
 }
 
 impl Theme {
     pub fn variant(&self, id: &str) -> Option<&Variant> {
         self.variants.get(id)
+    }
+
+    /// The colors of a plate: its own where it has some, else those of the theme
+    pub fn plate(&self, plate: &str, variant: &str) -> Option<&Variant> {
+        self.plates
+            .get(plate)
+            .and_then(|own| own.get(variant))
+            .or_else(|| self.variant(variant))
     }
 
     /// Variant ids in display order: the default first, then the others by id.
@@ -143,6 +153,9 @@ struct RawTheme {
     description: String,
     default_variant: String,
     variants: BTreeMap<String, RawVariant>,
+    // An album: what a plate has in other colors than the theme, [plates.<plate>.<variant>.colors]
+    #[serde(default)]
+    plates: BTreeMap<String, BTreeMap<String, RawVariant>>,
 }
 
 // A theme from outside may leave out anything below a variant's id: the base theme (the default
@@ -333,6 +346,37 @@ pub fn parse_with(
         }
     }
 
+    // A plate says only what differs from the theme: the theme's own variant fills in the rest
+    let mut plates = BTreeMap::new();
+    for (plate_id, looks) in &raw.plates {
+        if !valid_id(plate_id) {
+            errors.push(format!("\"{plate_id}\" is not a valid plate id"));
+        }
+        let mut own = BTreeMap::new();
+        for (variant_id, look) in looks {
+            let Some(from) = variants.get(variant_id) else {
+                // A variant with problems of its own is reported above
+                if !raw.variants.contains_key(variant_id) {
+                    errors.push(format!(
+                        "plate {plate_id}: there is no [variants.{variant_id}]"
+                    ));
+                }
+                continue;
+            };
+            match parse_variant(variant_id, look, Some(from)) {
+                Ok(variant) => {
+                    own.insert(variant_id.clone(), variant);
+                }
+                Err(plate_errors) => errors.extend(
+                    plate_errors
+                        .into_iter()
+                        .map(|e| format!("plate {plate_id}, variant {variant_id}: {e}")),
+                ),
+            }
+        }
+        plates.insert(plate_id.clone(), own);
+    }
+
     if errors.is_empty() {
         Ok(Theme {
             id: id.to_string(),
@@ -340,6 +384,7 @@ pub fn parse_with(
             description: raw.description,
             default_variant: raw.default_variant,
             variants,
+            plates,
             dir: dir.to_path_buf(),
         })
     } else {
@@ -556,26 +601,38 @@ pub fn to_toml(theme: &Theme, note: &str) -> String {
     ));
     for (id, variant) in &theme.variants {
         out.push_str(&format!(
-            "\n[variants.{id}]\nname = {}\nappearance = {}\n\n[variants.{id}.colors]\n",
+            "\n[variants.{id}]\nname = {}\nappearance = {}\n",
             quote(&variant.name),
             quote(variant.appearance.as_str())
         ));
-        for (name, color) in &variant.colors {
-            out.push_str(&format!("{name} = \"{}\"\n", color.hex()));
+        out.push_str(&colors_toml(&format!("variants.{id}"), variant));
+    }
+    for (plate, own) in &theme.plates {
+        for (id, variant) in own {
+            out.push_str(&colors_toml(&format!("plates.{plate}.{id}"), variant));
         }
-        let t = &variant.terminal;
-        out.push_str(&format!("\n[variants.{id}.terminal]\n"));
-        for (name, color) in [
-            ("background", t.background),
-            ("foreground", t.foreground),
-            ("cursor", t.cursor),
-            ("selection", t.selection),
-        ]
-        .into_iter()
-        .chain(PALETTE_NAMES.iter().copied().zip(t.palette))
-        {
-            out.push_str(&format!("{name} = \"{}\"\n", color.hex()));
-        }
+    }
+    out
+}
+
+/// The two tables of a variant's colors, under `at`
+fn colors_toml(at: &str, variant: &Variant) -> String {
+    let mut out = format!("\n[{at}.colors]\n");
+    for (name, color) in &variant.colors {
+        out.push_str(&format!("{name} = \"{}\"\n", color.hex()));
+    }
+    let t = &variant.terminal;
+    out.push_str(&format!("\n[{at}.terminal]\n"));
+    for (name, color) in [
+        ("background", t.background),
+        ("foreground", t.foreground),
+        ("cursor", t.cursor),
+        ("selection", t.selection),
+    ]
+    .into_iter()
+    .chain(PALETTE_NAMES.iter().copied().zip(t.palette))
+    {
+        out.push_str(&format!("{name} = \"{}\"\n", color.hex()));
     }
     out
 }
@@ -655,6 +712,18 @@ impl Catalog {
             )
         })?;
         Ok((theme, variant))
+    }
+
+    /// What stands in for a choice that no longer works, because its album or its repository is
+    /// gone: the default, light or dark as the choice was
+    pub fn stand_in(
+        &self,
+        choice: &Selection,
+        default: &Selection,
+    ) -> Result<(&Theme, &Variant), String> {
+        let (theme, variant) = self.resolve(default)?;
+        let same = choice.variant.as_deref().and_then(|id| theme.variant(id));
+        Ok((theme, same.unwrap_or(variant)))
     }
 }
 
@@ -803,6 +872,48 @@ accent = "#984742"
             dark.terminal.palette[1].hex()
         );
         assert_eq!(again.name, "Ember");
+    }
+
+    #[test]
+    fn a_plate_brings_only_what_it_changes() {
+        let text = GOOD.to_string()
+            + r##"
+[plates.sunset.dark.colors]
+accent = "#8a4b1f"
+
+[plates.sunset.dark.terminal]
+cursor = "#d98854"
+"##;
+        let theme = parse("test", &text, Path::new("/x")).unwrap();
+        let sunset = theme.plate("sunset", "dark").unwrap();
+        assert_eq!(sunset.color("accent").hex(), "#8a4b1f");
+        assert_eq!(sunset.color("text").hex(), "#ffffff");
+        assert_eq!(sunset.terminal.cursor.hex(), "#d98854");
+        assert_eq!(sunset.terminal.background.hex(), "#000000");
+        assert_eq!(sunset.name, "Dark");
+        // A plate without colors of its own has those of the theme
+        let river = theme.plate("river", "dark").unwrap();
+        assert_eq!(river.color("accent").hex(), "#c8102e");
+        assert!(theme.plate("sunset", "light").is_none());
+
+        // Written out it reads again to the same plates
+        let again = parse("test", &to_toml(&theme, ""), Path::new("/x")).unwrap();
+        assert_eq!(
+            again.plate("sunset", "dark").unwrap().color("accent").hex(),
+            "#8a4b1f"
+        );
+
+        // The rules hold for a plate too, and its variant must exist
+        let bad = text.replace("\"#8a4b1f\"", "\"#eeeeee\"");
+        assert!(has(
+            &errors(&bad),
+            "plate sunset, variant dark: colors.on-accent on colors.accent"
+        ));
+        let bad = text.replace("plates.sunset.dark", "plates.sunset.light");
+        assert!(has(
+            &errors(&bad),
+            "plate sunset: there is no [variants.light]"
+        ));
     }
 
     #[test]
@@ -983,7 +1094,7 @@ accent = "#984742"
 
     #[test]
     fn ids() {
-        for good in ["saturnus", "janus", "a", "a1", "high-contrast", "x2-y3"] {
+        for good in ["nocturne", "tides", "a", "a1", "high-contrast", "x2-y3"] {
             assert!(valid_id(good), "{good}");
         }
         for bad in [
@@ -1031,36 +1142,36 @@ accent = "#984742"
     #[test]
     fn selections() {
         assert_eq!(
-            Selection::parse("janus").unwrap(),
+            Selection::parse("tides").unwrap(),
             Selection {
-                theme: "janus".into(),
+                theme: "tides".into(),
                 variant: None
             }
         );
         assert_eq!(
-            Selection::parse(" janus:dark\n").unwrap(),
+            Selection::parse(" tides:dark\n").unwrap(),
             Selection {
-                theme: "janus".into(),
+                theme: "tides".into(),
                 variant: Some("dark".into())
             }
         );
         for bad in [
             "",
             ":",
-            "janus:",
+            "tides:",
             ":dark",
             "Chamber",
-            "janus:dark:x",
-            "janus dark",
+            "tides:dark:x",
+            "tides dark",
             "../etc",
         ] {
             assert!(Selection::parse(bad).is_err(), "{bad:?}");
         }
         assert_eq!(
-            Selection::parse("janus:dark").unwrap().to_string(),
-            "janus:dark"
+            Selection::parse("tides:dark").unwrap().to_string(),
+            "tides:dark"
         );
-        assert_eq!(Selection::parse("janus").unwrap().to_string(), "janus");
+        assert_eq!(Selection::parse("tides").unwrap().to_string(), "tides");
     }
 
     #[test]
