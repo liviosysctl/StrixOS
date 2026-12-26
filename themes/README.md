@@ -1,36 +1,31 @@
 # Themes
 
-The themes of Strix are the eight Roman gods of the design system [StrixUI](https://github.com/liviosysctl/StrixUI). They come in as the flake input `strixui` (`design-system/themes/<id>/theme.toml`), so a new version of StrixUI reaches every machine with the weekly update. The theme engine (`packages/theme-engine`) reads them, checks them while the system is built, and applies the chosen one at runtime. More themes come from theme repositories, see below.
+A theme of Strix is an album of the design system [StrixUI](https://github.com/liviosysctl/StrixUI): a set of pictures, called plates, with their colours. The albums come in as the flake input `strixui` (`design-system/themes/<id>/theme.toml` and `design-system/albums.json`), so a new version of StrixUI reaches every machine with the weekly update. The theme engine (`packages/theme-engine`) reads them, checks them while the system is built, and applies the chosen one at runtime. More themes come from theme repositories, see below.
 
-`default.nix` names the theme a new installation starts with: `saturnus`. The installer on the ISO and the boot splash use it too.
+`default.nix` names the theme a new installation starts with: `nocturne`. The installer on the ISO, the boot menu and the boot splash use it too.
 
-| Theme | Variant | Look |
-|---|---|---|
-| `saturnus` | `dark`, `light` | Strix red. Saturn, lord of time and of the night hours; the default |
-| `janus` | `dark`, `light` | Patina, the green of old bronze doors and keys |
-| `apollo` | `dark`, `light` | Antique gold, worn brass |
-| `mars` | `dark`, `light` | Rust, iron and burnt sienna |
-| `vulcanus` | `dark`, `light` | Olive, the patina on old bronze from the forge |
-| `neptunus` | `dark`, `light` | Deep water, slate and ink blue |
-| `pluto` | `dark`, `light` | Heather, faded plum |
-| `bacchus` | `dark`, `light` | Claret, old wine |
+An album has two colours, `accent` and `second`, and each of its plates may have its own two: a sunset is not a moonlit river. Everything else is computed from them (hover, pressed, soft, the text on it, focus, cursor, selection, the terminal, charts, code) and checked for contrast, so the whole desktop takes the colours of the picture it shows. Text stays the colour of text. The red for what is wrong, dangerous or recorded is the same in every album.
 
-`strix-theme list` shows each with its name and description. Every god has two variants: `dark`, the plate almost black with a glow around the ring on the head of the god, and `light`, the same colours on dark grey grounds with the plate lit from the middle (`strix-theme set janus:light`). To change a god theme, change it in StrixUI (`src/design/gods.json`, then `cargo strixui build`).
+Every album has two variants: `dark`, and `light`, the same colours on dark grey grounds (`strix-theme set nocturne:light`). `strix-theme list` shows each album with its name and description. To change one, change it in StrixUI (`src/design/albums.json`, then `cargo strixui build`).
+
+**A theme that is gone means the default.** A machine whose configuration names a theme there is no more gets the default album, light or dark as it was written, and the build says so in one warning. The same goes for a choice stored in `/var/lib/strix/theme/selection` and for the one a session remembers. Only a name that cannot be read (`My Theme!`) or a variant that never existed is an error. `strix-theme set` refuses a name it does not know, because there someone reads the answer.
 
 ## Switching
 
 ```sh
 strix-theme list                 # themes and variants, the current one marked with *
-strix-theme current              # e.g. janus:dark
-strix-theme show janus:dark      # all colors of a variant as JSON
-sudo strix-theme set janus       # the default variant of janus
-sudo strix-theme set janus:dark
+strix-theme current              # e.g. nocturne:dark
+strix-theme show nocturne:dark      # all colors of a variant as JSON
+sudo strix-theme set nocturne    # the default variant of nocturne
+sudo strix-theme set nocturne:light
 strix-theme status               # whether every part shows the current theme
 ```
 
 The command carries the distro's id (`strix-theme`). Tab completes the commands and, after `set` and `show`, every theme and variant, also behind `sudo`. bash does it out of the box, zsh and fish once they are enabled (`programs.zsh.enable`, `programs.fish.enable`). `strix-theme list --names` prints the same list for scripts.
 
-The desktop session shows its own theme on top of the machine's: every 10 minutes another plate of its album (Nocturne at first; in the album of the gods, another god), unless it is kept in the theme picker (Super G, then K). The session takes up the plate it last showed at the next login, unless the machine's theme was chosen anew since. Super L, or the switch in the picker, changes between the dark and the light variant; the choice stays for every god after it and for the next login. That change stays in the session (`$XDG_RUNTIME_DIR/strix/theme`) and never touches the stored choice, the EFI variable or the boot splash. A theme chosen in the picker is the machine's choice, as `set`; polkit lets the active local session do that without a password. `strix-theme session call state` shows the session's side.
+The desktop session shows its own plate on top of the machine's choice: every 10 minutes another one of its album, unless it is kept in the theme picker (Super G, then K). The session takes up the plate it last showed at the next login, unless the machine's theme was chosen anew since. Super L, or the switch in the picker, changes between the dark and the light variant; the choice stays for every plate after it and for the next login. That change stays in the session (`$XDG_RUNTIME_DIR/strix/theme`) and never touches the stored choice, the EFI variable or the boot splash. An album chosen in the picker is the machine's choice, as `set`; polkit lets the active local session do that without a password. `strix-theme session call state` shows the session's side.
+
+A change of plate writes only the files that became different and tells only the programs that read them. The shell turns its colours over in about a second; open terminals, btop, GTK and Qt apps, Neovim and the browser follow without a restart. Hyprland is reloaded only when the album or the variant changes, because the plates of an album share its frame.
 
 `set` works at once, without a rebuild:
 
@@ -49,9 +44,9 @@ The boot splash runs in the initrd, before the root file system is there. `set` 
 
 ```toml
 format = 1                      # the format this file is written in
-name = "Janus"                  # shown to people, at most 40 characters
-description = "Patina, the green of old bronze doors and keys."
-default-variant = "dark"        # used for "janus" without a variant
+name = "Harbour"                # shown to people, at most 40 characters
+description = "Ships at anchor, in blue and brass."
+default-variant = "dark"        # used for "harbour" without a variant
 
 [variants.dark]
 name = "Dark"
@@ -64,7 +59,12 @@ background = "#070c09"
 [variants.dark.terminal]
 background = "#070c09"
 # ... foreground, cursor, selection and the 16 terminal colors
+
+[plates.lighthouse.dark.colors]  # optional: what one plate has in other colors than its album
+accent = "#d98854"
 ```
+
+A plate says only what differs from the album; the rest is the album's. Its colors go through the same checks. A theme without `plates` looks the same with every picture.
 
 Ids of themes and variants: lowercase letters, digits and single hyphens, starting with a letter, at most 32 characters. Colors are `#rrggbb`, extra colors may also be `#rrggbbaa`. Short forms like `#fff` are not accepted, so every value is exact. Unknown keys are errors, so a typo does not go unnoticed.
 
@@ -85,7 +85,7 @@ Ids of themes and variants: lowercase letters, digits and single hyphens, starti
 
 The contrast rules follow WCAG 2.x: 4.5:1 for text, 3:1 for parts of the interface. `appearance` must match the colors: a dark variant has text lighter than its background.
 
-Every other key under `colors` is an extra color. Extra colors are passed on unchanged in `tokens.json`. The gods use them to carry every token of StrixUI under its own name (`accent-soft`, `border-active`, ...).
+Every other key under `colors` is an extra color. Extra colors are passed on unchanged in `tokens.json`. The albums use them to carry every token of StrixUI under its own name (`accent-soft`, `border-active`, ...).
 
 ### Terminal colors
 
@@ -99,6 +99,9 @@ The virtual consoles take the 16 colors, with two changes: color 0 becomes `back
 |---|---|---|
 | Quickshell and other programs | `tokens.json`: every color, the terminal colors, `appearance`, the theme folder | at runtime |
 | Virtual consoles | the 16 terminal colors | at runtime |
+| Folders in Files | the colour of Papirus nearest to the `accent` | at runtime, per plate |
+| Pointer, sounds of the desktop | the album: a pointer in its colours, a key for its sounds | built per album |
+| Boot menu, login | the first plate of the default theme | built |
 | Plymouth | `background`, `text`, `accent`; one Plymouth theme per variant | built per variant, picked at boot |
 | Console installer on the ISO | `accent`, `text-muted`, terminal colors | built from the default theme |
 
@@ -113,7 +116,7 @@ themes/<id>/wallpaper.jpg  # optional: JPEG, 2560 by 1440, at most 4 MiB
 themes/<id>/wallpaper.toml # with the picture: caption, credit, licence ("public domain" or "CC0")
 ```
 
-A theme from a repository may leave out anything below `format`, `name`, `description`, `default-variant` and its variant ids: every color, the terminal, a variant's name and appearance, and the picture. What it leaves out is the default theme's (Saturnus): `strix-theme complete` fills it in while the system is built, so the bar, the terminal and every other part always have a value. The checks run on the finished theme. The smallest theme is `[variants.dark.colors]` with `accent = "#984742"`.
+A theme from a repository may leave out anything below `format`, `name`, `description`, `default-variant` and its variant ids: every color, the terminal, a variant's name and appearance, and the picture. What it leaves out is the default theme's (Nocturne): `strix-theme complete` fills it in while the system is built, so the bar, the terminal and every other part always have a value. The checks run on the finished theme. The smallest theme is `[variants.dark.colors]` with `accent = "#984742"`.
 
 ```sh
 sudo strix-theme repos add someone/strix-theme-x   # owner/repo means GitHub; else an https:// address
@@ -122,19 +125,19 @@ strix-theme repos list                             # address, commit, themes, la
 sudo strix-update --themes                         # fetch them all now and switch
 sudo strix-update --themes Lucifer                 # only one, by name or address
 sudo strix-theme repos remove Lucifer && sudo strix-rebuild switch
-sudo strix-theme repos cycle Lucifer on            # let its themes into the change of gods
+sudo strix-theme repos cycle Lucifer on            # let its themes change among themselves
 strix-theme repos check ./my-checkout              # for theme authors: the same rules on a checkout
 ```
 
-`repos add` and `repos update` fetch the newest commit of the default branch (HTTPS only, one commit, no submodules, no LFS, at most 50 MiB) and check it: the layout, at most the three files per theme and nothing else, the wallpaper and its licence if there is one, this format with the default theme filled in, and that no id is a god's or another repository's. Only a commit that passes is taken. Its themes are copied into `/etc/nixos/themes/<id>/` and the commit is written into `/etc/nixos/themes.json`. A repository whose newest commit fails keeps the one it has, and `repos list` says why.
+`repos add` and `repos update` fetch the newest commit of the default branch (HTTPS only, one commit, no submodules, no LFS, at most 50 MiB) and check it: the layout, at most the three files per theme and nothing else, the wallpaper and its licence if there is one, this format with the default theme filled in, and that no id is an album's or another repository's. Only a commit that passes is taken. Its themes are copied into `/etc/nixos/themes/<id>/` and the commit is written into `/etc/nixos/themes.json`. A repository whose newest commit fails keeps the one it has, and `repos list` says why.
 
 `strix-update` does this for every repository before it fetches the new release, and rebuilds when either changed. A theme repository never stops an update. The rebuild reads only the copies in `/etc/nixos`, so it needs no network for them, and a repository that disappears from the net keeps its themes. `lib.mkSystem` finds `themes.json` beside `apps.json`, so machines installed before it existed need no change.
 
-Connecting, updating and removing is for administrators (Settings › Themes shows the buttons only to them). Connected themes appear in `strix-theme list` after the gods and switch like them; they stay out of the change of gods every 10 minutes until it is turned on for their repository. Their wallpaper travels in `tokens.json` as the theme folder (`dir`), the QML module of StrixUI shows it.
+Connecting, updating and removing is for administrators (Settings › Themes shows the buttons only to them). Connected themes appear in `strix-theme list` after the albums and switch like them; the picker shows them together, as one more album. A theme from a repository stays until another one is chosen; with `repos cycle` on, the themes of the repositories that have it on change among themselves every 10 minutes. Their wallpaper travels in `tokens.json` as the theme folder (`dir`), the QML module of StrixUI shows it.
 
 ## Adding a theme without a repository
 
-1. Make a folder `<id>/` with a `theme.toml`. Copy a god's `theme.toml` from StrixUI as a start.
+1. Make a folder `<id>/` with a `theme.toml`. Copy the `theme.toml` of an album from StrixUI as a start.
 2. Check it: `strix-theme check <folder with the theme folder>`.
 3. Add it in `machine.nix`:
 
@@ -147,4 +150,4 @@ Connecting, updating and removing is for administrators (Settings › Themes sho
 
 ## Not in format 1 yet
 
-Fonts, radii, spacing and motion. They are the same for every theme and live in the design system (`packages/ui`). Wallpapers are not in `theme.toml` either: the gods' are in StrixUI, a theme repository's sit next to its `theme.toml`. New optional keys keep `format = 1`; a change that breaks existing themes raises the number, and the engine refuses formats it does not know.
+Fonts, radii, spacing and motion. They are the same for every theme and live in the design system (`packages/ui`). Wallpapers are not in `theme.toml` either: those of the albums are in StrixUI, a theme repository's sit next to its `theme.toml`. New optional keys keep `format = 1`; a change that breaks existing themes raises the number, and the engine refuses formats it does not know.
