@@ -114,14 +114,13 @@ Item {
                     Accessible.name: "Position"
                     onChosen: value => root.player.position = value
                 }
-                Rectangle {
+                Ruler {
                     visible: !root.jumps
                     x: gone.width
                     width: parent.width - 2 * x
-                    height: Theme.lineHair
                     anchors.verticalCenter: parent.verticalCenter
-                    color: Theme.borderStrong
-                    Rectangle { height: parent.height; width: root.timed ? parent.width * Math.min(1, root.player.position / root.length) : 0; color: Theme.accentText }
+                    still: 1
+                    high: root.timed ? Math.min(1, root.player.position / root.length) : 0
                 }
                 Label {
                     anchors.right: parent.right
@@ -134,19 +133,19 @@ Item {
 
             Item {
                 width: parent.width
-                height: Theme.control
+                height: play.height
                 Row {
                     x: -Theme.space1
                     spacing: Theme.space1
                     Key { visible: root.skips; enabled: root.player && root.player.canGoPrevious; iconName: "skip-back"; what: "The last track"; keys: Hotkeys.of("previous-track"); onClicked: root.player.previous() }
-                    Key {
+                    PlayButton {
                         id: play
+                        width: Theme.control + Theme.space2
                         enabled: !!root.player && root.player.canTogglePlaying
-                        iconName: root.player && root.player.isPlaying ? "pause" : "play"
-                        what: root.player && root.player.isPlaying ? "Pause" : "Play"
-                        keys: Hotkeys.of("play")
+                        playing: !!root.player && root.player.isPlaying
                         // The one in one's hand stays, also when another one plays on
                         onClicked: { Music.choose(root.player); root.player.togglePlaying() }
+                        Hint { of: play; text: play.text; keys: Hotkeys.of("play") }
                     }
                     Key { visible: root.skips; enabled: root.player && root.player.canGoNext; iconName: "skip-forward"; what: "The next track"; keys: Hotkeys.of("next-track"); onClicked: root.player.next() }
                     Key { visible: root.mixes; checked: root.mixes && root.player.shuffle; sign: "shuffle"; what: checked ? "In any order" : "In their order"; onClicked: root.player.shuffle = !root.player.shuffle }
@@ -161,7 +160,7 @@ Item {
                 }
                 Line {
                     visible: root.loud
-                    anchors.right: parent.right
+                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                     width: 128
                     iconName: now > 0 ? "volume-2" : "volume-x"
                     to: 1
@@ -190,11 +189,12 @@ Item {
     /// A button with a sign, one of the design system or one of ours (Glyph), and its name
     component Key: IconButton {
         id: key
+        anchors.verticalCenter: parent ? parent.verticalCenter : undefined
         property string sign
         property string what
         property string keys
         Accessible.name: what
-        Glyph { visible: key.sign !== ""; anchors.centerIn: parent; name: key.sign; color: key.checked ? Theme.accentText : key.hovered ? Theme.text : Theme.textMuted }
+        Glyph { visible: key.sign !== ""; anchors.centerIn: parent; name: key.sign; color: key.checked ? Theme.light : key.hovered ? Theme.text : Theme.textMuted }
         Hint { of: key; text: key.what; keys: key.keys }
     }
 
