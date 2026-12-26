@@ -33,7 +33,7 @@ SettingsRow {
         onClicked: root.forget()
     }
     Button {
-        width: 104
+        width: 112
         anchors.verticalCenter: parent.verticalCenter
         // One word stands out: the way out of the network in use
         variant: root.net.connected ? "default" : "quiet"

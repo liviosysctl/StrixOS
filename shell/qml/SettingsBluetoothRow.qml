@@ -30,7 +30,7 @@ SettingsRow {
         onClicked: root.forget()
     }
     Button {
-        width: 104
+        width: 112
         anchors.verticalCenter: parent.verticalCenter
         variant: root.device.connected ? "default" : "quiet"
         text: !root.device.paired ? "Pair" : root.device.connected ? "Disconnect" : "Connect"
