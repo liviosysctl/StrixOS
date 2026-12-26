@@ -109,7 +109,7 @@ Scope {
     readonly property bool listening: microphone.linkGroups.some(g => g.target && g.target.isStream)
 
     // Staying awake (strix-idle awake): nothing dims, locks or sleeps by itself. The cup of the bar
-    // switches it and gives way to the open eye for as long. Read at the start and whenever the
+    // switches it and is full for as long. Read at the start and whenever the
     // power panel opens: it is also switched from a terminal, and from the phone, which the link tells
     property bool awake: false
     Process {
@@ -122,7 +122,7 @@ Scope {
     function awakeIs(on) {
         if (root.awake === on) return
         root.awake = on
-        Pill.say("coffee", on ? "Staying awake" : "Resting again", on ? "-eye" : "-eye-off")
+        Pill.say("coffee", on ? "Staying awake" : "Resting again", on)
     }
     function stayAwake(on) {
         root.awakeIs(on)
@@ -493,26 +493,11 @@ Scope {
                                 screenName: bar.modelData.name
                             }
                             NamedChip {
+                                id: rest
                                 name: root.awake ? "Let the desktop rest again" : "Stay awake"
-                                // A theme without drawings keeps the cup
-                                iconName: eye.there ? "" : "coffee"
                                 on: root.awake
                                 onClicked: { Popups.close(); Sounds.switched(!root.awake); root.stayAwake(!root.awake) }
-                                // In the room of a symbol, so nothing beside it moves
-                                Item {
-                                    visible: eye.there
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: Theme.icon
-                                    height: Theme.icon
-                                    Drawing {
-                                        id: eye
-                                        anchors.centerIn: parent
-                                        width: 18
-                                        height: 18
-                                        piece: "-eye-small"
-                                        needed: root.awake
-                                    }
-                                }
+                                Cup { full: root.awake; color: rest.symbolInk; hovered: rest.hovered || rest.visualFocus; anchors.verticalCenter: parent.verticalCenter }
                             }
                             NamedChip {
                                 name: "Notifications"

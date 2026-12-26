@@ -126,7 +126,10 @@ QuickPanel {
         onSwitched: to => NightLight.turn(to)
     }
     Toggle {
-        iconName: "coffee"
+        id: stay
+        // The cup stands where the symbol of the other rows is
+        leftPadding: Theme.space2 + Theme.icon + Theme.space2
+        Cup { x: Theme.space2; anchors.verticalCenter: parent.verticalCenter; full: root.awake; color: stay.hovered ? Theme.text : Theme.textMuted; hovered: stay.hovered }
         text: "Stay awake"
         on: root.awake
         onSwitched: to => root.stayAwake(to)

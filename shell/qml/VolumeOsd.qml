@@ -186,12 +186,20 @@ Scope {
                 id: said
                 anchors.centerIn: parent
                 spacing: Theme.space2
-                Item {
+                readonly property bool cup: Pill.iconName === "coffee"
+                Icon { visible: !said.cup; anchors.verticalCenter: parent.verticalCenter; name: Pill.iconName; color: Theme.text }
+                Loader {
+                    active: said.cup
+                    visible: active
                     anchors.verticalCenter: parent.verticalCenter
-                    width: Pill.piece !== "" ? 28 : Theme.icon
-                    height: width
-                    Icon { visible: !drawn.there; anchors.centerIn: parent; name: Pill.iconName; color: Theme.text }
-                    Drawing { id: drawn; anchors.fill: parent; needed: Pill.piece !== ""; piece: Pill.piece }
+                    sourceComponent: Cup {
+                        id: cup
+                        size: 24
+                        full: Pill.on
+                        color: full ? Theme.light : Theme.text
+                        Component.onCompleted: again()
+                        Connections { target: Pill; function onSaid() { cup.again() } }
+                    }
                 }
                 Label { text: Pill.text; textStyle: "label"; color: Theme.text; anchors.verticalCenter: parent.verticalCenter }
             }
