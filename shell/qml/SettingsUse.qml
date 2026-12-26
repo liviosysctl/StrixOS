@@ -74,6 +74,8 @@ Item {
         return (n < 10 && i > 0 ? n.toFixed(1) : Math.round(n)) + " " + units[i]
     }
 
+    /// The disk could not be read: `info` stays null and nothing more comes
+    property bool failed: false
     function again() { show.running = true }
 
     visible: false
@@ -99,7 +101,7 @@ Item {
     Process {
         id: show
         command: ["strix-storage", "show"]
-        stdout: StdioCollector { onStreamFinished: { try { root.info = JSON.parse(text) } catch (e) { root.info = null } } }
+        stdout: StdioCollector { onStreamFinished: { try { root.info = JSON.parse(text) } catch (e) { root.info = null } root.failed = root.info === null } }
     }
     Process {
         id: folders

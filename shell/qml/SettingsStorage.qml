@@ -34,9 +34,17 @@ SettingsPage {
             words: use.bytes
         }
         WaitRows {
-            visible: page.info === null
+            visible: page.info === null && !use.failed
             width: parent.width
             text: "Reading the disk"
+        }
+        SettingsRow {
+            visible: use.failed
+            title: "The disk could not be read"
+            text: "Only its figures are missing, nothing on it has changed."
+            problem: true
+            last: true
+            Button { text: "Try again"; onClicked: use.again() }
         }
     }
 
