@@ -36,6 +36,8 @@ let
     gtk-titlebar = false
     confirm-close-surface = false
     cursor-style = bar
+    # The colors are read again with every picture of the album, which needs no note
+    app-notifications = no-config-reload
     # The terminal waits in the background from the login on (its service, below) and stays
     # there when its last window is closed: a new window is there at once
     quit-after-last-window-closed = false

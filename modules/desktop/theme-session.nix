@@ -108,11 +108,12 @@ let
     pointer=0
     if setting cursor-theme "$cursor"; then pointer=1; fi
 
+    # nixpkgs runs them through a wrapper, so the process is .ghostty-wrappe
     case $changed in *" ghostty "* | *" ghostty.glsl "* | *" ghostty-selection.glsl "*)
-      ${pkgs.procps}/bin/pkill -USR2 -x ghostty || true
+      ${pkgs.procps}/bin/pkill -USR2 '^\.?ghostty' || true
     esac
     case $changed in *" btop.theme "*)
-      ${pkgs.procps}/bin/pkill -USR2 -x btop || true
+      ${pkgs.procps}/bin/pkill -USR2 '^\.?btop' || true
     esac
     # Hyprland's socket may not answer in time while it is busy (software rendering): try for
     # up to two minutes; this runs beside the session service and holds nothing up
