@@ -197,7 +197,15 @@ PanelWindow {
                     y: Theme.space2
                     width: parent.width - 2 * Theme.space2
 
+                    Contours {
+                        visible: Notifs.earlier.length === 0 && Notifs.count === 0 && !undo.shown
+                        width: parent.width
+                        height: 200
+                        title: "No messages"
+                        text: "What apps have to say stands here."
+                    }
                     Item {
+                        visible: Notifs.earlier.length > 0 || Notifs.count > 0
                         width: parent.width
                         height: Theme.control
                         Label {
@@ -205,10 +213,9 @@ PanelWindow {
                             anchors.verticalCenter: parent.verticalCenter
                             textStyle: "label"
                             color: Theme.text
-                            text: Notifs.earlier.length > 0 ? "Earlier" : Notifs.count > 0 ? "Nothing earlier" : "No messages"
+                            text: Notifs.earlier.length > 0 ? "Earlier" : "Nothing earlier"
                         }
                         Button {
-                            visible: Notifs.earlier.length > 0 || Notifs.count > 0
                             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                             variant: "quiet"
                             text: "Clear all"

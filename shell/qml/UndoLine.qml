@@ -1,5 +1,6 @@
 // The line at the foot of a surface that says what was taken away and brings it back: for seven
-// seconds, longer while the pointer is on it, with a click or Ctrl Z. What is taken away leaves the
+// seconds, longer while the pointer is on it, with a click or Ctrl Z. The moon in front of it wanes as they pass, as
+// in a Toast. What is taken away leaves the
 // list at once; where that cannot be turned back (the clipboard history) it is
 // really gone only when the line is.
 //   UndoLine { id: undo; active: root.open }
@@ -31,7 +32,7 @@ Item {
         root.restore = restore
         root.commit = commit || null
         root.text = text
-        rest.restart()
+        waning.restart()
     }
     /// It is not wanted back
     function settle() {
@@ -47,7 +48,7 @@ Item {
         if (restore) restore()
     }
     function clear() {
-        rest.stop()
+        waning.stop()
         root.text = ""
         root.restore = null
         root.commit = null
@@ -55,11 +56,17 @@ Item {
 
     onActiveChanged: if (!root.active) root.settle()
     Component.onDestruction: root.settle()
-    Timer {
-        id: rest
-        interval: 7000
-        repeat: true
-        onTriggered: if (!hover.hovered) root.settle()
+    /// How much of the time is left, 1 to 0
+    property real rest: 1
+    NumberAnimation {
+        id: waning
+        target: root
+        property: "rest"
+        from: 1
+        to: 0
+        duration: 7000
+        paused: running && hover.hovered
+        onFinished: root.settle()
     }
     Shortcut { sequences: [StandardKey.Undo]; enabled: root.shown; onActivated: root.undo(); onActivatedAmbiguously: root.undo() }
 
@@ -77,9 +84,17 @@ Item {
     height: implicitHeight
 
     HoverHandler { id: hover }
-    Label {
+    // A figure of the time and not a motion; under reduced motion it goes in quarters
+    Phase {
+        id: moon
         x: Theme.space2
-        width: parent.width - back.width - 2 * Theme.space2
+        width: Theme.icon
+        anchors.verticalCenter: parent.verticalCenter
+        full: Theme.reducedMotion ? Math.ceil(root.rest * 4) / 4 : root.rest
+    }
+    Label {
+        x: moon.x + moon.width + Theme.space2
+        width: parent.width - x - back.width - Theme.space2
         anchors.verticalCenter: parent.verticalCenter
         elide: Text.ElideRight
         textStyle: "caption"
