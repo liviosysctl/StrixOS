@@ -1,5 +1,5 @@
-// The connection and what goes over it: in and out over the last two minutes, each on a scale of
-// its own, as one sends far less than one fetches.
+// The connection and what goes over it: in and out over the last minute and a half, on one scale that lifts what is
+// small, as one sends far less than one fetches.
 import QtQuick
 import Quickshell
 import Quickshell.Networking
@@ -24,7 +24,7 @@ DeskWidget {
     readonly property string name: wired ? "Wired" : network ? network.name : wifi ? "Wi-Fi" : told ? "" : "Network"
     readonly property real strength: network && network.signalStrength !== undefined ? network.signalStrength : 0
     readonly property string signal_: wired || !network ? "" : strength >= 0.7 ? "Strong" : strength >= 0.4 ? "Fair" : "Weak"
-    readonly property var steps: [1e4, 5e4, 1e5, 5e5, 1e6, 5e6, 1e7, 5e7, 1e8, 5e8, 1e9]
+    readonly property var steps: [5e5, 1e6, 5e6, 1e7, 5e7, 1e8, 5e8, 1e9]
     readonly property var down: Words.rate(Traffic.down)
     readonly property var up: Words.rate(Traffic.up)
     function words(v) { return Words.rate(v).join(" ") }
@@ -38,38 +38,36 @@ DeskWidget {
         onTriggered: widget.opened()
     }
 
-    component Down: Item {
-        Reading { id: got; aside: gets.covers; width: parent.width; caption: widget.wide || widget.large ? "Download" : widget.name; value: widget.down[0]; unit: widget.down[1] }
-        Graph { id: gets; anchors.bottom: parent.bottom; width: parent.width; height: parent.height - 64 - Theme.space3; values: Traffic.downs; unit: widget.down[1]; taken: got.reach; steps: widget.steps; words: v => widget.words(v) }
-    }
-    component Up: Item {
-        Reading { id: sent; aside: sends.covers; width: parent.width; caption: "Upload"; detail: widget.wide ? widget.name : ""; value: widget.up[0]; unit: widget.up[1] }
-        Graph { id: sends; anchors.bottom: parent.bottom; width: parent.width; height: parent.height - 64 - Theme.space3; values: Traffic.ups; unit: widget.up[1]; taken: sent.reach; steps: widget.steps; words: v => widget.words(v) }
-    }
-
     Item {
-        anchors.fill: parent
+        id: flow
+        anchors { fill: parent; topMargin: widget.large ? 48 : 0 }
         visible: widget.there
-        Down {
-            width: widget.wide ? (parent.width - Theme.space5) / 2 : parent.width
-            y: widget.large ? 48 : 0
-            height: widget.wide || widget.small ? parent.height : (parent.height - y - Theme.space5) / 2
-        }
-        Up {
-            visible: !widget.small
-            anchors { right: parent.right; bottom: parent.bottom }
-            width: widget.wide ? (parent.width - Theme.space5) / 2 : parent.width
-            height: widget.wide ? parent.height : (parent.height - (widget.large ? 48 : 0) - Theme.space5) / 2
-        }
-        // Large: over both, which connection it is
-        Item {
-            visible: widget.large
+        // Tall there is no room for two figures beside one another
+        readonly property bool stacked: widget.tall
+        Reading { id: got; width: widget.small || flow.stacked ? parent.width : (parent.width - Theme.space5) / 2; caption: widget.small ? widget.name : "Download"; value: widget.down[0]; unit: widget.down[1] }
+        Reading { id: sent; visible: !widget.small; x: flow.stacked ? 0 : parent.width - width; y: flow.stacked ? got.height + Theme.space3 : 0; width: got.width; caption: "Upload"; detail: widget.wide ? widget.name : ""; value: widget.up[0]; unit: widget.up[1] }
+        // What comes in is lit, what goes out runs quietly behind it
+        Graph {
+            taken: widget.small || flow.stacked ? got.reach : sent.x + sent.reach
+            anchors.bottom: parent.bottom
             width: parent.width
-            height: 32
-            Signal { id: waves; visible: !!widget.wifi; width: 32; height: 26; strength: widget.strength }
-            Icon { visible: !widget.wifi; size: 24; name: "globe" }
-            Label { x: 44; y: -2; width: parent.width - x; elide: Text.ElideRight; text: widget.name; textStyle: "subtitle" }
-            Label { anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: widget.signal_ !== "" ? widget.signal_ + ", " + Words.percent(widget.strength) + " %" : ""; textStyle: "caption"; color: Theme.textMuted }
+            height: parent.height - (flow.stacked ? sent.y : 0) - 64 - Theme.space3
+            values: Traffic.downs
+            quiet: Traffic.ups
+            steps: widget.steps
+            bend: 0.36
+            words: v => widget.words(v)
+            told: ago => widget.words(Traffic.ups[Traffic.ups.length - 1 - Math.round(ago / beat)] || 0) + " up, " + when(ago)
         }
+    }
+    // Large: over both, which connection it is
+    Item {
+        visible: widget.large && widget.there
+        width: parent.width
+        height: 32
+        Signal { id: waves; visible: !!widget.wifi; width: 32; height: 26; strength: widget.strength }
+        Icon { visible: !widget.wifi; size: 24; name: "globe" }
+        Label { x: 44; y: -2; width: parent.width - x; elide: Text.ElideRight; text: widget.name; textStyle: "subtitle" }
+        Label { anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: widget.signal_ !== "" ? widget.signal_ + ", " + Words.percent(widget.strength) + " %" : ""; textStyle: "caption"; color: Theme.textMuted }
     }
 }

@@ -13,8 +13,6 @@ Item {
     /// A word more, at the right of the caption
     property string detail
     property string textStyle: "emblem"
-    /// Something else is read where the figure stands
-    property bool aside: false
 
     /// How far the figure and its unit reach
     readonly property real reach: figure.implicitWidth
@@ -50,7 +48,5 @@ Item {
         value: root.value
         unit: root.unit
         textStyle: root.textStyle
-        opacity: root.aside ? 0 : 1
-        Behavior on opacity { NumberAnimation { duration: Theme.durFast } }
     }
 }

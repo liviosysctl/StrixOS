@@ -19,22 +19,18 @@ DeskWidget {
 
     Nothing { visible: !widget.lead; iconName: "thermometer"; title: Sensors.looked ? "No sensor answers" : ""; text: Sensors.looked ? "This machine tells no temperatures." : "" }
 
-    // Small and wide begin with the warmest one
-    Item {
+    // The warmest one, on a scale from a cool room to its limit
+    Round {
         visible: !!widget.lead
         width: widget.wide ? (parent.width - Theme.space5) / 2 : parent.width
         height: widget.tall || widget.large ? 142 : parent.height
-        Reading { width: parent.width; caption: widget.lead ? widget.lead.name : ""; value: widget.lead ? String(Math.round(widget.lead.heat)) : ""; unit: "°C" }
-        Store {
-            anchors.bottom: parent.bottom
-            width: parent.width
-            value: widget.lead ? widget.share(widget.lead) : 0
-            high: 1
-            note: widget.hot ? "Too warm" : "The warmest"
-            aside: widget.lead && !widget.small ? "Limit " + widget.lead.high + " °C" : ""
-        }
+        caption: widget.lead ? widget.lead.name : ""
+        detail: widget.lead && widget.large ? "Limit " + widget.lead.high + " °C" : ""
+        value: widget.lead ? widget.share(widget.lead) : NaN
+        figure: widget.lead ? Math.round(widget.lead.heat) + "°" : ""
+        label: widget.hot ? "Too warm" : "Warmest"
     }
-    // The others, each as a line as long as it is warm
+    // The others, each with a measure as long as it is warm
     Column {
         id: lines
         visible: !!widget.lead && !widget.small

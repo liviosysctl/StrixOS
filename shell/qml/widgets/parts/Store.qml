@@ -1,4 +1,4 @@
-// How full something is, as engraved strokes with a line of words under them. From `high` on it is too
+// How full something is, as a measure of fine strokes with a line of words under them. From `high` on it is too
 // full, and a sign beside the words says so.
 import QtQuick
 import Strix
@@ -17,11 +17,9 @@ Item {
     implicitWidth: 136
     implicitHeight: strokes + (note !== "" || aside !== "" ? Theme.space2 + 16 : 0)
 
-    Strokes {
-        width: parent.width
-        height: root.strokes
-        value: root.value
-    }
+    // It steps to a new value: with memory and heat moving on every beat a glide would draw the whole desktop
+    // anew without a pause
+    Ruler { width: parent.width; height: root.strokes; still: 1; high: Math.max(0, Math.min(1, root.value)) }
     Icon {
         id: sign
         visible: root.warned

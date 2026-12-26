@@ -1,6 +1,5 @@
 // A line of a list in a widget: a word at the left, its value at the right and, when it is a share
-// of something, a thin line under both that is as long as the share. Lines are 24 high, so lists of
-// neighbours run on together.
+// of something, a measure of short strokes under both. Lines are 24 high, so lists of neighbours run on together.
 import QtQuick
 import Strix
 
@@ -73,14 +72,6 @@ Item {
         textStyle: "value"
         color: root.valueColor
     }
-    Rectangle { visible: !isNaN(root.share); anchors.bottom: parent.bottom; width: parent.width; height: Theme.lineHair; color: Theme.alpha(Theme.text, 0.14) }
-    // Whole pixels and no glide: a bar that follows a measurement would move all the time
-    Rectangle {
-        visible: !isNaN(root.share)
-        anchors.bottom: parent.bottom
-        width: isNaN(root.share) ? 0 : Math.max(2, Math.round(parent.width * Math.max(0, Math.min(1, root.share))))
-        height: Theme.lineBold
-        radius: 1
-        color: Theme.text
-    }
+    // It steps, as Store does
+    Ruler { visible: !isNaN(root.share); anchors.bottom: parent.bottom; width: parent.width; height: Theme.space1; still: 1; high: isNaN(root.share) ? 0 : Math.max(0, Math.min(1, root.share)) }
 }

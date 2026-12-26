@@ -35,7 +35,8 @@ DeskWidget {
         Column {
             anchors.bottom: parent.bottom
             width: parent.width
-            Label { width: parent.width; elide: Text.ElideRight; text: widget.first ? widget.first.name : "Looking"; textStyle: "heading" }
+            WaitCells { width: Theme.icon; visible: running; running: !widget.first && widget.small && widget.live }
+            Label { visible: !!widget.first; width: parent.width; elide: Text.ElideRight; text: widget.first ? widget.first.name : ""; textStyle: "heading" }
             Label { width: parent.width; elide: Text.ElideRight; text: widget.list.length > 1 ? "then " + widget.list[1].name : ""; textStyle: "caption"; color: Theme.textMuted }
         }
     }
@@ -64,6 +65,6 @@ DeskWidget {
                 }
             }
         }
-        Label { visible: widget.list.length === 0; anchors.bottom: parent.bottom; text: "Looking"; textStyle: "caption"; color: Theme.textMuted }
+        Sweep { visible: widget.list.length === 0 && widget.live && !widget.small; anchors.fill: lines; rows: lines.most; row: Math.round(height / rows); lines: false }
     }
 }

@@ -32,10 +32,11 @@ DeskWidget {
         text: Graphics.state === "asleep" ? "It rests until a game or a program needs it." : Graphics.state === "none" ? "Only AMD and NVIDIA cards say how busy they are." : ""
     }
 
-    component Busy: Item {
-        Reading { id: busy; aside: load.covers; width: parent.width; caption: widget.small || widget.tall ? "Graphics" : widget.name; detail: widget.tall ? "" : widget.small && !isNaN(Graphics.heat) ? Math.round(Graphics.heat) + " °C" : ""; value: Words.percent(Graphics.load); unit: "%" }
-        Graph { id: load; taken: busy.reach; anchors.bottom: parent.bottom; width: parent.width; height: parent.height - 64 - Theme.space3; values: Graphics.loads; words: v => Words.percent(v) + " %" }
-    }
+    readonly property string heat: isNaN(Graphics.heat) ? "" : Math.round(Graphics.heat) + " °C"
+    readonly property real half: (width - 2 * padding - Theme.space5) / 2
+
+    component Busy: Round { caption: widget.small || widget.tall ? "Graphics" : widget.name; value: Graphics.load; label: widget.small && widget.heat !== "" ? widget.heat : "Load" }
+    component Line: Graph { values: Graphics.loads; words: v => Words.percent(v) + " %" }
     component Held: Store { value: Graphics.memoryUsed / Graphics.memoryTotal; note: Words.ofMemory(Graphics.memoryUsed, Graphics.memoryTotal) }
     component Facts: Column {
         id: facts
@@ -45,28 +46,36 @@ DeskWidget {
     Item {
         anchors.fill: parent
         visible: widget.ready
-        // Small: the load alone
-        Busy { visible: widget.small; anchors.fill: parent }
-        // Wide: the load, and what else it tells beside it
-        Busy { visible: widget.wide; width: (parent.width - Theme.space5) / 2; height: parent.height }
+        // The load, on a scale; small it is all there is
+        Busy {
+            id: busy
+            width: widget.wide || widget.large ? widget.half : parent.width
+            height: widget.tall || widget.large ? 142 : parent.height
+        }
+        // Wide: beside it what else the card tells
         Item {
-            visible: widget.wide
+            visible: widget.wide || widget.large
             anchors.right: parent.right
-            width: (parent.width - Theme.space5) / 2
-            height: parent.height
+            width: widget.half
+            height: busy.height
             Facts { y: -4; width: parent.width }
             Held { visible: widget.memory; anchors.bottom: parent.bottom; width: parent.width; strokes: 16 }
         }
-        // Tall and large: over one another
-        Busy { visible: widget.tall || widget.large; width: parent.width; height: parent.height - under.height - Theme.space4 }
+        // Tall: under it, and with room the last minutes
+        Line {
+            visible: (widget.tall || widget.large) && height >= 44
+            y: busy.height + Theme.space3
+            width: parent.width
+            height: parent.height - y - (under.visible ? under.height + Theme.space3 : 0)
+        }
         Column {
             id: under
-            visible: widget.tall || widget.large
+            visible: widget.tall
             anchors.bottom: parent.bottom
             width: parent.width
             spacing: Theme.space2
-            Held { visible: widget.memory; width: parent.width; strokes: widget.tall ? 16 : 24; aside: "Memory" }
             Facts { width: parent.width }
+            Held { visible: widget.memory; width: parent.width; strokes: 12; aside: "Memory" }
         }
     }
 }

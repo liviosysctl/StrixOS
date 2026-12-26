@@ -75,7 +75,7 @@ Singleton {
             text: "The volume, where the sound goes and how loud each app is.", words: "volume speaker headphones output mixer mute" },
         // ------------------------------------------------------------ the system
         { id: "system", name: "System load", group: "system", icon: "cpu", file: "SystemWidget.qml", sizes: ["wide", "small", "tall", "large"],
-            text: "How busy this PC is, over the last two minutes.", words: "cpu ram load usage monitor",
+            text: "How busy this PC is, over the last minute and a half.", words: "cpu ram load usage monitor",
             options: [{ key: "first", name: "Small shows", type: "choice", choices: [["processor", "Processor"], ["memory", "Memory"]] }] },
         { id: "graphics", name: "Graphics card", group: "system", icon: "monitor", file: "GraphicsWidget.qml", sizes: ["wide", "small", "tall", "large"],
             text: "Load, memory, heat and power of the graphics card.", words: "gpu nvidia amd vram fan watt" },
