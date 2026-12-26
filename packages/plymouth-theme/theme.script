@@ -1,11 +1,9 @@
 # Boot splash. Generated from theme.script, the theme engine fills in the colors of
-# the theme variant. Same layout as the project documents: everything
-# left-aligned, the mark, the word, a thin line in the accent color below it.
-# The owl of the mark is asleep when it fades in, wakes at once and blinks every eight seconds. A
-# short segment runs along the line while the system boots. It is an activity indicator, not a
-# progress bar: Plymouth can only guess how long a boot takes, and the guess was visibly wrong.
-# When the machine shuts down or restarts the owl leaves: it stands there in flight over half a
-# moon, at once, since that may be over in half a second, and nothing moves.
+# the theme variant. Everything is left-aligned: the owl, under it the word.
+# The owl shows how far the start is: it comes all in points, and from the left it becomes whole.
+# There is no bar and no ring beside it. Nobody knows how long a start takes, so time does not move
+# the line: the units that systemd reports do, and between two of them it creeps on.
+# When the machine shuts down or restarts, the owl stands there and closes its lids.
 
 Window.SetBackgroundTopColor(@BG_R@, @BG_G@, @BG_B@);
 Window.SetBackgroundBottomColor(@BG_R@, @BG_G@, @BG_B@);
@@ -21,9 +19,9 @@ font = "Barlow " + text_size;
 
 leaving = Plymouth.GetMode() == "shutdown" || Plymouth.GetMode() == "reboot";
 
-# Plymouth takes single pixels when it makes a picture smaller, which breaks fine lines, so nothing
-# is scaled here: the pictures are there for marks in steps of 32 pixels (default.nix) and the ones
-# for the mark nearest to 16 % of the screen are shown.
+# Plymouth takes single pixels when it makes a picture smaller, which breaks fine forms, so nothing
+# is scaled here: the pictures are there for steps of 32 pixels (default.nix) and the ones nearest to
+# 16 % of the screen are shown.
 size = Math.Clamp(Math.Int(unit / 2 + 0.5) * 32, 96, 384);
 
 # The word
@@ -32,99 +30,118 @@ word_sprite = Sprite(word_image);
 word_y = Math.Int(screen_h * 0.42 - word_image.GetHeight());
 word_sprite.SetPosition(left, word_y, 10);
 
-# Above it the mark, with the frames in which it sleeps, wakes and blinks, or the owl in flight.
-if (leaving) {
-  mark_first = Image("flight-half-" + size + ".png");
-} else {
-  mark_open = Image("mark-" + size + ".png");
-  mark_half = Image("mark-half-" + size + ".png");
-  mark_closed = Image("mark-closed-" + size + ".png");
-  mark_first = mark_closed;
+# Above it the owl. The logo is whole on its left and made of points on its right; the turned one is
+# the other way round. Of both together every place of the line between them can be put together:
+# the middle piece, between the line and the middle of the owl, is that of the turned one.
+owl_logo = Image("mark-" + size + ".png");
+if (!leaving) {
+  owl_turned = Image("mark-turned-" + size + ".png");
 }
-mark_sprite = Sprite(mark_first);
-# Round, so it stands a little out of the edge of the text to look level with it
-mark_sprite.SetPosition(Math.Int(left - size * 0.01), word_y - mark_first.GetHeight() - Math.Int(unit * 4), 10);
-mark_sprite.SetOpacity(leaving);
-mark_frame = 0;
+owl_w = owl_logo.GetWidth();
+owl_h = owl_logo.GetHeight();
+owl_half = Math.Int(owl_w / 2);
+# Its eye is round, so it stands a little out of the edge of the text to look level with it
+owl_x = Math.Int(left - owl_w * 0.015);
+owl_y = word_y - owl_h - Math.Int(unit * 3);
+for (i = 0; i < 3; i++) {
+  owl[i] = Sprite();
+}
+owl_opacity = leaving;
 
-# Accent line: a faint track with a moving segment on top
+fun owl_piece(i, image, from, to) {
+  if (to - from < 1) {
+    owl[i].SetOpacity(0);
+    return;
+  }
+  owl[i].SetImage(image.Crop(from, 0, to - from, owl_h));
+  owl[i].SetPosition(owl_x + from, owl_y, 10);
+  owl[i].SetOpacity(owl_opacity);
+}
+
+# The owl with its line at this pixel
+fun owl_draw(at) {
+  low = Math.Min(at, owl_half);
+  high = Math.Max(at, owl_half);
+  owl_piece(0, owl_logo, 0, low);
+  owl_piece(1, owl_turned, low, high);
+  owl_piece(2, owl_logo, high, owl_w);
+}
+
+# How far the start is, from 0 to 1: where the line stands, what is reached, and what comes next
+line = 0;
+line_goal = 0;
+line_next = 0.25;
+line_drawn = -1;
+frame = 0;
+
+fun reached(goal, next) {
+  if (goal > global.line_goal) {
+    global.line_goal = goal;
+    global.line_next = next;
+  }
+}
+
+# What every start passes, in this order. In the initrd: the root is mounted, then the system goes on
+# from there
+fun status_callback(unit) {
+  if (unit == "sysroot.mount") reached(0.25, 0.4);
+  if (unit == "systemd-journal-flush.service") reached(0.55, 0.65);
+  if (unit == "plymouth-read-write.service") reached(0.65, 0.8);
+  if (unit == "dbus-broker.service" || unit == "dbus.service") reached(0.8, 0.9);
+  if (unit == "systemd-logind.service") reached(0.9, 0.98);
+  if (unit == "systemd-user-sessions.service") reached(1, 1);
+}
+Plymouth.SetUpdateStatusFunction(status_callback);
+
+fun root_mounted_callback() {
+  reached(0.4, 0.55);
+}
+Plymouth.SetRootMountedFunction(root_mounted_callback);
+
 accent = Image("accent.png");
 line_w = Math.Int(Math.Max(word_image.GetWidth(), screen_w * 0.22));
-line_h = Math.Int(Math.Max(2, unit * 0.35));
-line_y = word_y + word_image.GetHeight() + Math.Int(unit * 2.5);
-
-track_sprite = Sprite(accent.Scale(line_w, line_h));
-track_sprite.SetPosition(left, line_y, 10);
-track_sprite.SetOpacity(0.25 * !leaving);
-
-segment_w = Math.Int(line_w * 0.25);
-segment_sprite = Sprite();
-segment_sprite.SetPosition(left, line_y, 11);
-
-# One pass along the line takes about 1.6 s at Plymouth's 50 refreshes per second
-segment_step = (line_w + segment_w) / 80;
-segment_pos = 0 - segment_w;
 waiting_for_passphrase = 0;
 
-# 50 refreshes a second: the mark fades in over 0.6 s asleep, opens its eye at 0.9 s over 0.2 s and
-# blinks every 8 s. A blink is 2 frames half closed, 5 closed, 2 half closed.
-fun mark_refresh() {
-  if (leaving) {
-    return;
-  }
-  global.mark_frame = global.mark_frame + 1;
-  if (global.mark_frame <= 30) {
-    t = global.mark_frame / 30;
-    mark_sprite.SetOpacity(1 - (1 - t) * (1 - t) * (1 - t));
-  }
-  if (global.mark_frame == 45) {
-    mark_sprite.SetImage(mark_half);
-  }
-  if (global.mark_frame == 55) {
-    mark_sprite.SetImage(mark_open);
-  }
-  if (global.mark_frame < 455) {
-    return;
-  }
-  step = (global.mark_frame - 455) % 400;
-  if (step == 0 || step == 7) {
-    mark_sprite.SetImage(mark_half);
-  }
-  if (step == 2) {
-    mark_sprite.SetImage(mark_closed);
-  }
-  if (step == 9) {
-    mark_sprite.SetImage(mark_open);
-  }
+if (leaving) {
+  owl[0].SetImage(owl_logo);
+  owl[0].SetPosition(owl_x, owl_y, 10);
 }
 
+# 50 refreshes a second
 fun refresh_callback() {
-  mark_refresh();
-  if (global.waiting_for_passphrase || leaving) {
-    segment_sprite.SetOpacity(0);
+  global.frame = global.frame + 1;
+  if (leaving) {
+    # Over in a second or less: the lids are down after 0.4 s
+    if (global.frame == 12) {
+      owl[0].SetImage(Image("mark-half-" + size + ".png"));
+    }
+    if (global.frame == 20) {
+      owl[0].SetImage(Image("mark-closed-" + size + ".png"));
+    }
     return;
   }
 
-  global.segment_pos = global.segment_pos + segment_step;
-  if (global.segment_pos > line_w) {
-    global.segment_pos = 0 - segment_w;
+  # It fades in over 0.5 s
+  fading = global.frame <= 25;
+  if (fading) {
+    t = 1 - global.frame / 25;
+    global.owl_opacity = 1 - t * t * t;
   }
-
-  # Only draw the part of the segment that lies on the line
-  start = Math.Max(0, global.segment_pos);
-  end = Math.Min(line_w, global.segment_pos + segment_w);
-  if (end - start < 1) {
-    segment_sprite.SetOpacity(0);
-    return;
+  # While the passphrase is asked for the start stands still
+  if (!global.waiting_for_passphrase) {
+    global.line_goal = global.line_goal + (global.line_next - global.line_goal) * 0.006;
+    global.line = global.line + (global.line_goal - global.line) * 0.12;
   }
-  segment_sprite.SetImage(accent.Scale(Math.Int(end - start), line_h));
-  segment_sprite.SetX(left + Math.Int(start));
-  segment_sprite.SetOpacity(1);
+  at = Math.Int(owl_w * global.line + 0.5);
+  if (at != global.line_drawn || fading) {
+    global.line_drawn = at;
+    owl_draw(at);
+  }
 }
 Plymouth.SetRefreshFunction(refresh_callback);
 
 # Passphrase: label, bullets, a line in the accent color as the field
-prompt_y = line_y + Math.Int(unit * 6);
+prompt_y = word_y + word_image.GetHeight() + Math.Int(unit * 8.5);
 
 label_sprite = Sprite();
 label_sprite.SetPosition(left, prompt_y, 10);
@@ -150,7 +167,7 @@ fun show_dots(count) {
   }
 }
 
-field_sprite = Sprite(accent.Scale(line_w, Math.Max(1, Math.Int(line_h / 2))));
+field_sprite = Sprite(accent.Scale(line_w, Math.Int(Math.Max(1, unit * 0.18))));
 field_sprite.SetPosition(left, prompt_y + Math.Int(text_size * 4), 10);
 field_sprite.SetOpacity(0);
 

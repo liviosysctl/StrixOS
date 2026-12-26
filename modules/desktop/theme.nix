@@ -191,8 +191,8 @@ let
       cp -r ${package}/share/plymouth/themes/* $out/
     '') themes.plymouthThemes}
     chmod -R u+w $out
-    # The picture for shutting down is shown from the system, not from here
-    rm $out/*/flight-*.png
+    # The pictures for shutting down are shown from the system, not from here
+    rm $out/*/mark-{half,closed}-*.png
     for theme in $out/*/*.plymouth; do
       sed -i "s,${builtins.storeDir}/[^/]*/share/plymouth/themes,$out," "$theme"
     done
@@ -256,7 +256,7 @@ in
     logos = lib.mkOption {
       type = lib.types.package;
       readOnly = true;
-      description = "The mark in the colors of every variant, as <theme>-<variant>.png (packages/logo).";
+      description = "The logo in the colors of every variant, as <theme>-<variant>.png (packages/logo).";
     };
 
     albums = lib.mkOption {
