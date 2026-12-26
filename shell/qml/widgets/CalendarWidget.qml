@@ -65,7 +65,7 @@ DeskWidget {
         visible: widget.large
         width: parent.width
         height: Theme.control
-        Label { anchors.verticalCenter: parent.verticalCenter; text: Words.MONTHS[widget.month.getMonth()] + (widget.month.getFullYear() !== widget.now.getFullYear() || widget.cols > 3 ? " " + widget.month.getFullYear() : ""); textStyle: "title"; font.italic: true }
+        Label { anchors.verticalCenter: parent.verticalCenter; text: Words.MONTHS[widget.month.getMonth()] + (widget.month.getFullYear() !== widget.now.getFullYear() || widget.cols > 3 ? " " + widget.month.getFullYear() : ""); textStyle: "title" }
         Row {
             anchors { right: parent.right; rightMargin: -Theme.space2; verticalCenter: parent.verticalCenter }
             IconButton { visible: widget.turned !== 0; iconName: "undo-2"; Accessible.name: "Back to today"; onClicked: widget.turned = 0 }

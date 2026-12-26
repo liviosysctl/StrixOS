@@ -64,19 +64,13 @@ Item {
             Accessible.role: Accessible.StaticText
             Accessible.name: (index + 1) + " " + Words.MONTHS[root.month.getMonth()] + (events ? ", " + events + (events === 1 ? " event" : " events") : "")
 
-            Rectangle {
-                anchors.centerIn: parent
-                width: root.pill
-                height: root.pill
-                radius: Theme.radiusSm
-                visible: day.now
-                color: Theme.accent
-            }
+            // Today is a small moon
+            Phase { anchors.centerIn: parent; width: root.pill; height: width; visible: day.now; full: 1; glow: 0.8 }
             Label {
                 anchors.centerIn: parent
                 text: String(day.index + 1)
                 textStyle: root.pill < 22 ? "micro" : "caption"
-                color: day.now ? Theme.inkOnAccent : Theme.text
+                color: day.now ? Theme.inkOnLight : Theme.text
                 font.weight: day.now ? 600 : 400
             }
             Rectangle {
@@ -85,7 +79,7 @@ Item {
                 width: day.events > 1 ? 8 : 3
                 height: root.pill < 22 ? 2 : 3
                 radius: 1.5
-                color: day.now ? Theme.inkOnAccent : Theme.textMuted
+                color: day.now ? Theme.inkOnLight : Theme.textMuted
             }
         }
     }

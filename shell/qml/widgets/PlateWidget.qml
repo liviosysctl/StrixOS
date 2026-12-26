@@ -18,7 +18,7 @@ DeskWidget {
 
     component Words_: Column {
         spacing: 2
-        Label { width: parent.width; wrapMode: Text.Wrap; maximumLineCount: widget.tall ? 4 : widget.large ? 1 : 3; elide: Text.ElideRight; text: widget.plate ? widget.plate.title : Theme.about.name; textStyle: widget.large ? "title-lg" : "title"; font.italic: true }
+        Label { width: parent.width; wrapMode: Text.Wrap; maximumLineCount: widget.tall ? 4 : widget.large ? 1 : 3; elide: Text.ElideRight; text: widget.plate ? widget.plate.title : Theme.about.name; textStyle: widget.large ? "title-lg" : "title" }
         Label { width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; text: widget.plate ? widget.plate.short : ""; textStyle: "caption"; color: Theme.textMuted }
     }
     component Ways: Row {

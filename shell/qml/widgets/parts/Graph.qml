@@ -25,6 +25,8 @@ Item {
     readonly property int span: Math.max(8, Math.min(most, values.length))
     /// Nothing while it is hidden, as those of the other sizes of a widget are: it is not worked out then
     readonly property var seen: visible ? values.slice(-span) : []
+    /// The unit the figure over it carries: the scale leaves it out then
+    property string unit: ""
     readonly property real peak: Math.max(0, ...seen)
     readonly property real high: {
         for (const s of steps) if (peak <= s * 0.96) return s
@@ -40,7 +42,7 @@ Item {
         id: top
         visible: root.scaled && root.values.length > 1 && !reader.visible
         anchors.right: parent.right
-        text: root.words(root.high)
+        text: { const w = root.words(root.high); return root.unit !== "" && w.endsWith(" " + root.unit) ? w.slice(0, -root.unit.length - 1) : w }
         textStyle: "micro"
         color: Theme.textMuted
     }
@@ -63,7 +65,7 @@ Item {
         color: root.color
         marker: false
     }
-    // The newest value, in the ink: a dot in the accent on every graph would be a desktop of dots
+    // The newest value, lit: a dot in the accent on every graph would be a desktop of dots
     Rectangle {
         visible: root.seen.length > 1
         x: Math.round(trace.width) - 2
@@ -71,7 +73,8 @@ Item {
         width: 5
         height: 5
         radius: 2.5
-        color: root.color
+        color: Theme.light
+        Rectangle { anchors.centerIn: parent; width: 15; height: 15; radius: 7.5; color: Theme.alpha(Theme.light, 0.2) }
     }
 
     // Under the pointer: the moment, its value and how long ago
