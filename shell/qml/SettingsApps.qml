@@ -67,7 +67,7 @@ SettingsPage {
                     visible: kind.apps.length > 1
                     model: kind.apps.map(a => a.name)
                     currentIndex: kind.apps.findIndex(a => a.id === kind.modelData.current)
-                    onActivated: index => {
+                    onTaken: index => {
                         page.error = ""
                         set.command = ["strix-defaults", "set", kind.modelData.kind, kind.apps[index].id]
                         set.running = true
