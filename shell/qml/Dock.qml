@@ -1,5 +1,6 @@
-// The dock: the piece in the middle of the lower side (EdgePiece), for what the bar does not have. At
-// rest a thin tab; when the pointer reaches it, it rises, and sinks back a moment after the pointer left.
+// The dock, for what the bar does not have. It rests in the frame and is not to be seen; when the pointer
+// reaches the middle of the lower side it comes out of it (EdgePiece), and it sinks back a moment after
+// the pointer left.
 // Its tools (DockTool) do their thing at a click, instead of a key: a screenshot of a region, one to
 // draw on, the text of a region, a recording of a region (in the accent while one runs, a click stops
 // it), the colour picker; the clipboard history and the theme picker; the night light, in the accent
@@ -109,22 +110,22 @@ Scope {
                 }
             }
 
-            // The strip the pointer has to reach: the tab at rest, the whole dock and the gap up to
-            // its panel once it is out. The dock is its child, so its symbols keep the hover. It is
-            // the stage of the dock: a press runs along its symbols.
+            // The strip the pointer has to reach: as wide as the dock and as deep as the frame while it
+            // rests, the whole dock and the gap up to its panel once it is out. The dock is its child, so
+            // its symbols keep the hover. It is the stage of the dock: a press runs along its symbols.
             Stage {
                 id: edge
                 anchors.bottom: parent.bottom
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: (win.out ? dock.openWidth : dock.restSpan) + 2 * Theme.space3
-                height: win.out ? dock.openHeight + Theme.space2 : Theme.dockRest + Theme.lineHair
+                width: dock.openWidth + 2 * Theme.space3
+                height: win.out ? dock.openHeight + Theme.space2 : dock.foot
                 HoverHandler { id: edgeHover }
                 Keys.onPressed: event => Popups.key(event)
 
                 EdgePiece {
                     id: dock
                     readonly property real openWidth: tools.implicitWidth + 2 * inset
-                    readonly property real openHeight: Theme.barHeight
+                    readonly property real openHeight: reach
                     side: Edges.Bottom
                     anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
                     out: win.out

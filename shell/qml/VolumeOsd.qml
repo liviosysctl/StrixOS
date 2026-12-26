@@ -1,6 +1,6 @@
-// The answer to the volume and brightness keys: the piece at the right side of the screen grows into an
-// upright measure (EdgePiece) and sinks back by itself after 1.5 seconds. It is a window of its own over
-// everything, so it grows out of the edge over a film in full screen too. Volume follows the default
+// The answer to the volume and brightness keys: an upright measure grows out of the frame at the right
+// side of the screen (EdgePiece) and sinks back by itself after 1.5 seconds. It is a window of its own
+// over everything, so over a film in full screen it grows out of the edge. Volume follows the default
 // output of PipeWire; brightness goes through here (ipc: osd brightness 5%+), because the backlight
 // tells nobody it changed.
 // What a key or an action did that nothing else shows is said in words (Pill) at the bottom centre.
@@ -106,13 +106,13 @@ Scope {
 
     // Keys pressed again keep it up; it grows from where it stands (motion.md)
     PanelWindow {
-        visible: piece.deep > 0
+        visible: piece.rise > 0
         WlrLayershell.namespace: "strix-osd"
         WlrLayershell.layer: WlrLayer.Overlay
         exclusionMode: ExclusionMode.Ignore
         anchors.right: true
         implicitWidth: piece.reach
-        implicitHeight: piece.span + 2 * piece.hollow
+        implicitHeight: piece.span + 2 * piece.over
         color: "transparent"
         mask: Region {}
 
@@ -121,8 +121,7 @@ Scope {
             side: Edges.Right
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
             out: root.shown
-            // Out of the edge itself: the piece that rests there is under it, or nothing in full screen
-            rest: 0
+            framed: !(ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen)
             span: measure.height + 2 * Theme.space3
 
             Column {

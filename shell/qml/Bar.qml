@@ -1,6 +1,6 @@
-// The top bar: the piece in the middle of the upper side (EdgePiece), its buttons on it without plates,
-// those that belong together close (ChipGroup). The workspaces stand in the middle of the screen, so
-// both halves are as long as the longer one needs, and it grows and shrinks with what is in it. Its
+// The top bar: the frame at the upper side of the screen (Frame), deeper in its middle, with the buttons
+// on it without plates, those that belong together close (ChipGroup). The workspaces stand in the middle
+// of the screen, the two groups at the ends of the deep part, which grows where they need more. Its
 // panels grow out of its lower edge (Hang). Everything in it is a button that answers the pointer.
 // Left: search, the clock (a click shows the month under it), CPU and memory (the system
 // monitor). While the clock of the desktop is in view (no window on the workspace), the bar leaves
@@ -11,7 +11,8 @@
 // SoundPanel, PowerPanel, SessionPanel) with what is needed most and the way to Settings; so does
 // the phone, once one is paired (PhonePanel, its battery beside the symbol). Which
 // one is open, and what folds it back, is in Popups.
-// Super Shift Space hides it (ipc: bar toggle, bar open <panel>, bar close).
+// Super Shift Space hides it, and the frame goes on there as at the other sides (ipc: bar toggle,
+// bar open <panel>, bar close).
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -208,7 +209,9 @@ Scope {
             WlrLayershell.keyboardFocus: Popups.open && Popups.screen === bar.modelData.name ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
             anchors { top: true; left: true; right: true }
             implicitHeight: Theme.barHeight
-            exclusiveZone: Theme.barHeight
+            // The windows keep the same distance from the bar as from the frame, whose depth is part of
+            // the gap they have to every side (gaps_out in hyprland.lua)
+            exclusiveZone: Theme.barHeight - deep.foot
             color: "transparent"
 
             /// A button of the bar, with its name under it for whoever does not know the symbol. What it
@@ -243,30 +246,48 @@ Scope {
                 focus: true
                 Keys.onPressed: event => Popups.key(event)
 
-                // Beside the piece is the picture: a press there folds back what is open
+                // Beside the bar is the picture: a press there folds back what is open
                 MouseArea {
                     anchors.fill: parent
                     onPressed: Popups.close()
                 }
 
-                EdgePiece {
-                    id: piece
+                // The frame, as at the other sides of the screen. Where the bar needs all of a small one it is longer
+                Frame { side: Edges.Top; least: deep.goal + deep.runs }
+                EdgeForm {
+                    id: deep
                     side: Edges.Top
+                    foot: deep.frame
+                    runs: Math.min(160, bar.width / 12)
+                    y: foot
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: along
+                    height: Theme.barHeight - foot
+
+                    // Both groups have half of what the workspaces leave free, and the panels that hang from
+                    // their ends room for the curve beside them
+                    readonly property real aside: runs / 2 + Theme.space4
+                    readonly property real half: (bar.width - workspaces.implicitWidth) / 2 - runs - Theme.space4 - Theme.space3
+                    readonly property real needs: workspaces.implicitWidth
+                        + 2 * (Math.min(half, Math.max(leftRow.implicitWidth, rightRow.implicitWidth)) + Theme.space3 + aside)
+                    /// How long it is once it has grown. An even length, so what is in its middle is in the
+                    /// middle of the screen, on whole pixels
+                    readonly property real goal: 2 * Math.ceil(Math.max(needs, 0.42 * bar.width) / 2)
+                    property real along: goal
+                    Behavior on along { NumberAnimation { duration: Theme.durSlow; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                }
+
+                // What stands in it, in the middle of the whole depth
+                Item {
+                    id: inner
                     anchors { top: parent.top; horizontalCenter: parent.horizontalCenter }
-                    // Each half is as wide as the wider of the two, so the workspaces stand in the
-                    // middle of the screen, and at most as wide as this leaves room for
-                    readonly property real half: (bar.width - workspaces.implicitWidth) / 2 - hollow - inset - Theme.space2
-                    span: workspaces.implicitWidth
-                        + 2 * (Math.min(half, Math.max(leftRow.implicitWidth, rightRow.implicitWidth)) + Theme.space2 + inset)
-                    // Where a panel goes on with its side it has no corner
-                    squareStart: calendarWindow.place.start ? calendarPresence.shown : 0
-                    squareEnd: dropWindow.place.end ? dropPresence.shown : 0
-                    Behavior on squareEnd { enabled: dropPresence.shown === 1; NumberAnimation { duration: Theme.durFast } }
+                    width: deep.width - 2 * deep.aside
+                    height: Theme.barHeight
 
                     // Those that belong together stand close (ChipGroup)
                     Row {
                         id: leftRow
-                        anchors { left: parent.left; leftMargin: piece.inset; verticalCenter: parent.verticalCenter }
+                        anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                         spacing: Theme.space1
 
                         ChipGroup {
@@ -318,7 +339,7 @@ Scope {
 
                     Row {
                         id: rightRow
-                        anchors { right: parent.right; rightMargin: piece.inset; verticalCenter: parent.verticalCenter }
+                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                         spacing: Theme.space1
 
                         // The state of the machine
@@ -347,13 +368,13 @@ Scope {
                                 id: net
                                 name: "Network"
                                 iconName: root.networkIcon
-                                // A long name is cut, sooner on a small screen, where the bar is to stay a piece
-                                // in the middle. Where the other marks leave no room for it, it goes
+                                // A long name is cut, sooner on a small screen, where the bar is to stay in the
+                                // middle. Where the other marks leave no room for it, it goes
                                 readonly property int most: Math.min(bar.width < 1600 ? 12 : 20, Math.floor(spare / letter.averageCharacterWidth))
                                 readonly property real spare: {
                                     let wide = Theme.icon + 3 * Theme.space2 + Theme.space1 + wayGroup.implicitWidth
                                     for (const chip of net.parent.children) if (chip !== net && chip.visible) wide += chip.implicitWidth
-                                    return piece.half - wide
+                                    return deep.half - wide
                                 }
                                 FontMetrics { id: letter; font.family: Theme.styles.value.family; font.pixelSize: Theme.styles.value.pixelSize; font.weight: Theme.styles.value.weight }
                                 text: root.network.length <= most ? root.network : most > 5 ? root.network.slice(0, most - 1) + "…" : ""
@@ -515,17 +536,11 @@ Scope {
                 return !workspace || workspace.toplevels.values.length === 0
             }
 
-            /// Where a panel hangs that is `wide` and would like to begin at `x`, from the left end of the
-            /// piece on: under it, and flush with its end where there is no room between them for the two
-            /// curves. { x, start, end }: its place on the screen, and which end it is flush with
-            function hang(x, wide) {
-                const from = (bar.width - piece.goal) / 2, room = piece.radius + piece.hollow
-                if (x < room) return { x: from, start: true, end: false }
-                if (piece.goal - x - wide < room) return { x: from + piece.goal - wide, start: false, end: true }
-                return { x: Math.round(from + x), start: false, end: false }
-            }
-            /// The same for one that ends where a button does that ends at `end` in the right row
-            function hangRight(end, wide) { return bar.hang(piece.goal - piece.inset - rightRow.width + end - wide, wide) }
+            /// Where on the screen a panel hangs: `hangLeft` for one that begins with the bar's first button,
+            /// `hangRight` for one that is `wide` and ends where a button does that ends at `end` in the
+            /// right row. Not where the bar stands while it still grows, but where it will
+            readonly property real hangLeft: Math.round((bar.width - deep.goal) / 2 + deep.aside)
+            function hangRight(end, wide) { return Math.round((bar.width + deep.goal) / 2 - deep.aside - rightRow.width + end - wide) }
 
             // The calendar under the clock, folded back like a quick panel
             readonly property bool calendarHere: Popups.shows("calendar", bar.modelData.name)
@@ -536,9 +551,8 @@ Scope {
                 // The month grows out of the bar at its left end, under the clock. The window is larger
                 // than it, as that of the quick panels below: room for the curves beside it
                 anchor.adjustment: PopupAdjustment.None
-                readonly property var place: bar.hang(0, monthPlate.width)
-                readonly property real left: Math.min(Theme.space6, place.x)
-                anchor.rect.x: place.x - left
+                readonly property real left: Math.min(Theme.space6, bar.hangLeft)
+                anchor.rect.x: bar.hangLeft - left
                 anchor.rect.y: bar.height - ground.foot
                 implicitWidth: left + monthPlate.width + Theme.space6
                 implicitHeight: ground.foot + monthPlate.height
@@ -562,7 +576,7 @@ Scope {
                     width: month.width + 2 * Theme.space3
                     height: month.height + 2 * Theme.space3
                     elevation: "none"
-                    Hang { id: ground; at: calendarWindow.place; from: calendarWindow; radius: monthPlate.radius; slide: Theme.space2 * (1 - calendarPresence.shown) }
+                    Hang { id: ground; from: calendarWindow; radius: monthPlate.radius; slide: Theme.space2 * (1 - calendarPresence.shown) }
                     // The month stands one step and a half inside, its arrows near the corner
                     inset: Theme.space3
                     opacity: calendarPresence.shown
@@ -572,7 +586,7 @@ Scope {
                     WayOut {
                         name: "calendar"
                         open: bar.calendarHere
-                        windows: [bar, calendarWindow].concat(Popups.sides)
+                        windows: [bar, calendarWindow]
                         first: monthPlate
                         here: bar.modelData.name === Popups.here()
                         onAsked: Popups.show("calendar", bar.modelData.name)
@@ -625,16 +639,16 @@ Scope {
                 visible: root.shown && dropPresence.present
                 anchor.window: bar
                 readonly property real plateWidth: Math.max(body.implicitWidth, group.width)
-                readonly property var place: bar.hangRight(group.x + group.width, plateWidth)
+                readonly property real place: bar.hangRight(group.x + group.width, plateWidth)
                 /// The room around it for the curves beside it, as far as the screen goes. Only the panel
                 /// takes the pointer, so a click beside it reaches what is there and folds it back. It
                 /// stands where it is told: a window close to the edge would be pushed away from it
                 anchor.adjustment: PopupAdjustment.None
-                readonly property real left: Math.min(Theme.space6, place.x)
-                readonly property real right: Math.min(Theme.space6, bar.width - place.x - plateWidth)
+                readonly property real left: Math.min(Theme.space6, place)
+                readonly property real right: Math.min(Theme.space6, bar.width - place - plateWidth)
                 /// It begins over the lower edge of the bar, whose light it covers (Hang)
                 readonly property real foot: Theme.lineBold
-                anchor.rect.x: place.x - left
+                anchor.rect.x: place - left
                 anchor.rect.y: bar.height - foot
                 implicitWidth: left + plateWidth + right
                 implicitHeight: foot + body.height
@@ -657,7 +671,7 @@ Scope {
                         name: bar.dropHere
                         names: root.drops.filter(n => n !== "update" || root.updateReady)
                         open: bar.dropHere !== ""
-                        windows: [bar, dropWindow].concat(Popups.sides)
+                        windows: [bar, dropWindow]
                         // A question is where the answer is
                         first: bar.dropShowing === "session" && sessionDrop.answer ? sessionDrop.answer : dropStage
                         arrows: true

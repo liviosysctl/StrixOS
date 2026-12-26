@@ -1,7 +1,6 @@
 // Messages top right, level with the windows (Notification in StrixUI). A popup shows each new message
-// for its time; Super N, the bell of the bar and the piece at the right side (Sides) open all of them,
-// with the ones sent away earlier in this session under them. Critical ones stay until dismissed, also
-// when quiet.
+// for its time; Super N and the bell of the bar open all of them, with the ones sent away earlier in this
+// session under them. Critical ones stay until dismissed, also when quiet.
 // A click on a message opens what it is about, where the app gave it that, and sends it away; the x
 // only sends it away. In the panel the keys do it as well: Delete sends the marked
 // one away and Enter opens it or presses its button. A click on an earlier one shows all it said. "Clear all"
@@ -37,7 +36,7 @@ PanelWindow {
     // Up to the edge of the screen, so a message that slides in or out is not cut off before it, and
     // with room for the shadows at the left. Only the messages take the pointer: beside them it
     // reaches the window behind
-    implicitWidth: column.x + column.width + Theme.space2
+    implicitWidth: column.x + column.width + 2 * Theme.space2
     color: "transparent"
     visible: shown.length > 0 || Notifs.open
     mask: Region { item: column }
@@ -80,7 +79,7 @@ PanelWindow {
             WayOut {
                 name: "notifications"
                 open: Notifs.open
-                windows: [win].concat(win.beside, Popups.sides)
+                windows: [win].concat(win.beside)
                 first: column
                 arrows: true
                 onAsked: Popups.show("notifications", Popups.here())
