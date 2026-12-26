@@ -57,24 +57,22 @@ fn bare(color: Rgb) -> String {
 }
 
 /// hyprland.lua: the window borders and the background behind everything, as Hyprland's Lua
-/// configuration requires it. The active border is `border-active` of the design system (the
-/// accent quietened), else the accent; the inactive one `border`.
+/// configuration requires it. A border is a piece of the frame that the shell draws around the
+/// picture, so it has the frame's color, in focus or not; behind everything it is a step darker.
 pub fn hyprland(theme: &Theme, variant: &Variant) -> String {
-    let active = extra_or(variant, "border-active", "accent");
-    let inactive = variant.color("border");
-    let background = variant.color("background");
+    let frame = variant.color("background");
+    let behind = extra_or(variant, "surface-sunken", "background");
     format!(
         "-- The colors of {name} ({id}:{variant_id}), written by the theme engine.\n\
          hl.config({{\n\
-         \x20   general = {{ col = {{ active_border = \"rgb({active})\", inactive_border = \"rgb({inactive})\" }} }},\n\
-         \x20   misc = {{ background_color = 0x{background} }},\n\
+         \x20   general = {{ col = {{ active_border = \"rgb({frame})\", inactive_border = \"rgb({frame})\" }} }},\n\
+         \x20   misc = {{ background_color = 0x{behind} }},\n\
          }})\n",
         name = theme.name,
         id = theme.id,
         variant_id = variant.id,
-        active = bare(active),
-        inactive = bare(inactive),
-        background = bare(background),
+        frame = bare(frame),
+        behind = bare(behind),
     )
 }
 
@@ -111,7 +109,7 @@ pub fn mpv(theme: &Theme, variant: &Variant) -> String {
     let mut out = format!(
         "# The colors of {} ({}:{}), written by the theme engine.\n\
          background-color=\"{}\"\nosd-color=\"{}\"\nosd-border-color=\"{}\"\n\
-         osd-bar-border-size=0\nosd-font=\"Hanken Grotesk\"\n",
+         osd-bar-border-size=0\nosd-font=\"Barlow\"\n",
         theme.name,
         theme.id,
         variant.id,
@@ -576,10 +574,10 @@ fn zen_shape(variant: &Variant, browser: &Browser) -> Vec<(&'static str, String)
         ("radius-menu", pixels(browser.menu())),
         ("radius-control", pixels(browser.control)),
         ("radius-mark", pixels(browser.mark())),
-        ("font", "\"Hanken Grotesk\", sans-serif".to_string()),
+        ("font", "\"Barlow\", sans-serif".to_string()),
         (
             "font-serif",
-            "\"Cormorant Garamond Light\", \"Cormorant Garamond\", serif".to_string(),
+            "\"Big Shoulders Display\", \"Barlow\", sans-serif".to_string(),
         ),
         ("font-size", pixels(browser.font_size)),
         ("tick", tick.to_string()),
@@ -856,9 +854,9 @@ mod tests {
         let theme = good();
         let variant = theme.variant("dark").unwrap();
         let lua = hyprland(&theme, variant);
-        // no border-active in the test theme: the accent
-        assert!(lua.contains("active_border = \"rgb(c8102e)\""), "{lua}");
-        assert!(lua.contains("inactive_border = \"rgb(2a2a2a)\""), "{lua}");
+        assert!(lua.contains(" active_border = \"rgb(000000)\""), "{lua}");
+        assert!(lua.contains("inactive_border = \"rgb(000000)\""), "{lua}");
+        // no surface-sunken in the test theme: the background
         assert!(lua.contains("background_color = 0x000000"), "{lua}");
         assert!(lua.starts_with("-- The colors of Test (test:dark)"));
         let ghostty = ghostty(&theme, variant);
