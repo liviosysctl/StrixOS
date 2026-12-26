@@ -11,6 +11,8 @@ SettingsRow {
     required property var net
     readonly property real strength: root.net.signalStrength > 1 ? root.net.signalStrength / 100 : root.net.signalStrength
     readonly property bool open: root.net.security === WifiSecurityType.Open
+    /// Whether it can be forgotten here: only where the page can ask first
+    property bool forgets: true
     signal join()
     signal forget()
 
@@ -26,7 +28,7 @@ SettingsRow {
         strength: root.strength
     }
     SettingsBin {
-        visible: root.net.known
+        visible: root.net.known && root.forgets
         anchors.verticalCenter: parent.verticalCenter
         text: "Forget"
         what: root.net.name

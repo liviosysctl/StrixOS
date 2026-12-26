@@ -109,6 +109,7 @@ SettingsPage {
             SettingsNetworkRow {
                 required property var modelData
                 net: modelData
+                forgets: page.settings !== null
                 onJoin: page.join(modelData)
                 onForget: {
                     // Kept by itself: the row may be gone from the list before the answer
