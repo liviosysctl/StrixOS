@@ -33,23 +33,23 @@ end
 
 hl.config({
     general = {
-        -- The grid of the shell: windows stand two steps of four from each other. The outer ones fill
-        -- the frame that the shell draws around the picture (Background.qml): it lies right under the
-        -- bar and is two steps wide at the other edges
+        -- The grid of the shell: windows float over the picture, two steps of four from each other,
+        -- from the bar and from the edges of the screen. The tabs of the shell at the sides and at the
+        -- bottom (EdgePiece.qml) stay inside that gap
         gaps_in = 4,
-        gaps_out = { top = 0, right = 8, bottom = 8, left = 8 },
+        gaps_out = 8,
         border_size = 1,
         layout = "dwindle",
         resize_on_border = true,
         -- A game that asks for it may show a picture at once instead of waiting for the screen
         allow_tearing = true,
-        -- The border is a piece of that frame, lighter around the window in focus. Saturnus
-        -- until the theme engine has written theme.lua
+        -- The border is of the dark sheet the shell is cut from, lighter around the window in focus.
+        -- Saturnus until the theme engine has written theme.lua
         col = { active_border = "rgb(847f78)", inactive_border = "rgb(0b0a09)" },
     },
     decoration = {
-        -- Soft as the frame, two steps less than its radius-lg
-        rounding = 18,
+        -- Soft as every plate that stands on the picture: radius-lg
+        rounding = 20,
         -- No window is seen through for being out of focus: the border tells which one has it
         inactive_opacity = 1.0,
         shadow = { enabled = true, range = 22, render_power = 3, color = 0x80000000 },
