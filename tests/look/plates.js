@@ -9,7 +9,7 @@ const windows = /^(FloatingWindow|ApplicationWindow|Window)$/
 const rooms = /^(PanelWindow|PopupWindow|Popup|Menu|ToolTip|Dialog|WlSessionLockSurface|ShellRoot|Scope)$/
 // What a Loader brings into a window by its name, which cannot be read from its words
 const brought = [
-    { by: "StrixAppWindow", is: /^StrixApp[A-Z]/, not: /^StrixApp(Window|Data)$/ },
+    { by: "StrixAppWindow", is: /^StrixApp[A-Z]/, not: /^StrixAppWindow$/ },
     { by: "SettingsWindow", is: /^Settings[A-Z]/, not: /^Settings(Window|Index|Use|Machine)$/ }
 ]
 

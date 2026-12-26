@@ -7,7 +7,7 @@ Visits: off (what was found and fixed stands in the commits)
 ## Top tasks
 1. Find and start something: Search (Super Space), the dock, the overview
 2. See how things are and change one: the bar and its panels, Settings
-3. Go through the day and the homelab: the Strix app
+3. Install an app and update the system: the Strix app
 
 ## Users and context
 One person, all day, on two large screens, who knows every key. The desktop is behind the work: it

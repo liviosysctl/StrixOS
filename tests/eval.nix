@@ -263,9 +263,8 @@ in
       builtin = "${self.inputs.strixui}/design-system/themes";
     }).dir;
 
-  # The Strix app: how it reads Markdown, follows links and makes a tree of the docs
+  # The Strix app: what the update and the store say about their jobs
   strix-app = pkgs.runCommand "check-strix-app" { nativeBuildInputs = [ pkgs.nodejs ]; } ''
-    node ${./strix-app.js} ${../shell/qml/StrixAppMarkdown.js} ${../shell/qml/Due.js}
     node ${./strix-app-words.js} ${../shell/qml/StrixAppUpdateWords.js}
     touch $out
   '';

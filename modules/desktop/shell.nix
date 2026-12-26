@@ -66,8 +66,8 @@ let
     ]
   );
 
-  # For a machine in the Strix app (StrixAppContainer.qml): the containers of the owner's Incus
-  # servers, with the servers and the certificate of the client (`incus remote add`)
+  # The containers of the owner's Incus servers in the terminal: <id>-instances, with the servers and
+  # the certificate of the client (`incus remote add`)
   instancesCommand = desk.command "instances" (
     with pkgs;
     [
@@ -104,13 +104,10 @@ let
   appEntry = pkgs.makeDesktopItem {
     name = "${id}-app";
     desktopName = "Strix";
-    comment = "To-dos, calendar, tickets, notes, docs, the homelab, apps and updates";
+    comment = "Apps to install, and the update of the system";
     exec = "${id}-app";
     icon = "strix-app";
-    categories = [
-      "Office"
-      "Calendar"
-    ];
+    categories = [ "System" ];
   };
 
   qmlPath = "/run/current-system/sw/share/${id}-ui/qml";
@@ -234,7 +231,6 @@ in
         # The drawings of the distro in the colors of every theme (Drawing.qml)
         STRIX_LOGOS = "${config.${id}.theme.logos}";
         STRIX_SOUNDS = "${sounds}/share/${id}-sounds";
-        STRIX_INSTANCES = lib.getExe instancesCommand;
         # The welcome at the first login (Welcome.qml); not on the ISO, and off for tests
         STRIX_WELCOME = if cfg.welcome && !cfg.live then "1" else "0";
       };

@@ -171,7 +171,7 @@ hl.window_rule({
 })
 
 hl.window_rule({
-    -- A terminal inside a container (strix-instances, from the Strix app)
+    -- A terminal inside a container (strix-instances shell)
     name = "instance",
     match = { class = "^strix\\.instance$" },
     float = true,

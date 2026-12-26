@@ -1,7 +1,6 @@
-//! `<id>-instances`: the containers and machines of the owner's Incus servers, for the page of a
-//! machine in the Strix app. It speaks through the Incus client and so with
-//! the certificate and the servers the owner has set up there (`incus remote add`); nothing about
-//! them is known here.
+//! `<id>-instances`: the containers and machines of the owner's Incus servers. It speaks through the
+//! Incus client and so with the certificate and the servers the owner has set up there (`incus remote
+//! add`); nothing about them is known here.
 //!
 //!   list                          every instance of every server, as JSON
 //!   show NAME                     one of them, with its snapshots
@@ -23,7 +22,7 @@ use serde_json::{Value, json};
 use crate::Call;
 use crate::run::{become_it, read};
 
-/// How long an instance may take to shut down before the panel is told that it did not
+/// How long an instance may take to shut down before it is said that it did not
 const PATIENCE: &str = "60";
 
 pub fn run(call: &Call, args: &[String]) -> Result<ExitCode, String> {
