@@ -88,7 +88,7 @@ Scope {
     readonly property bool charging: root.hasBattery && (root.battery.state === UPowerDeviceState.Charging
         || root.battery.state === UPowerDeviceState.FullyCharged || root.battery.state === UPowerDeviceState.PendingCharge)
 
-    // A screen recording of this session runs: the bar shows a red mark that stops it. While it
+    // A screen recording of this session runs: the bar shows a camera and the time, in the accent, which stop it. While it
     // does, strix-capture keeps a file with the number of the recorder and since when it runs
     readonly property bool recording: root.recordingSince > 0
     property real recordingSince: 0
@@ -383,12 +383,7 @@ Scope {
                                 open: bar.dropHere === "phone"
                                 onClicked: Popups.toggle("phone", bar.modelData.name)
                                 // What the phone left in the inbox and nobody has looked at yet
-                                Badge {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    visible: PhoneLink.inbox.unread > 0
-                                    kind: "count"
-                                    text: String(PhoneLink.inbox.unread)
-                                }
+                                Label { visible: PhoneLink.inbox.unread > 0; anchors.verticalCenter: parent.verticalCenter; text: PhoneLink.inbox.unread + " new"; textStyle: "value"; color: phone.ink }
                             }
                             NamedChip {
                                 id: vol
@@ -430,30 +425,22 @@ Scope {
                                     }
                                 }
                             }
-                            // While a recording runs: a dot that blinks with the seconds, and the
-                            // time; a click stops it
+                            // While a recording runs: a camera and the time in the accent; a click stops it. Nothing
+                            // here moves but the seconds: it is on every picture that is recorded
                             NamedChip {
                                 id: rec
                                 name: "Stop the recording"
                                 visible: root.recording
+                                iconName: "video"
+                                live: true
                                 onClicked: { Popups.close(); Quickshell.execDetached(["strix-capture", "stop"]) }
-                                Rectangle {
-                                    width: Theme.space2
-                                    height: Theme.space2
-                                    radius: width / 2
-                                    color: Theme.error
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    // One picture a second: a soft pulse would draw the bar, and all
-                                    // that is recorded with it, at the full rate of the screen
-                                    opacity: Theme.reducedMotion || root.recordingSeconds % 2 === 0 ? 1 : 0.35
-                                }
                                 Label {
                                     id: since
                                     textStyle: "value"
                                     // One width for the time and for Stop, so the bar beside it stands still
                                     TextMetrics { id: widest; font: since.font; text: "00:00" }
                                     width: Math.max(Math.ceil(widest.advanceWidth), implicitWidth)
-                                    color: rec.hovered ? Theme.text : Theme.error
+                                    color: rec.ink
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: rec.hovered ? "Stop"
                                         : Math.floor(root.recordingSeconds / 60) + ":" + ("0" + root.recordingSeconds % 60).slice(-2)
@@ -464,7 +451,7 @@ Scope {
                                 name: "An app listens to the microphone"
                                 visible: root.listening
                                 iconName: "mic"
-                                on: true
+                                live: true
                                 onClicked: Popups.toggle("sound", bar.modelData.name)
                             }
                         }
