@@ -42,7 +42,7 @@ T.AbstractButton {
         radius: Theme.radiusMd
         color: root.chosen || root.hovered ? Theme.surfaceRaised : "transparent"
         Behavior on color { ColorAnimation { duration: Theme.durFast } }
-        Lit { visible: root.chosen; radius: Theme.radiusMd; lies: 1.7; dust: 1.4; answers: false }
+        Lit { visible: root.chosen; radius: Theme.radiusMd; lies: 1.7; dust: 1.4; answers: false; ink: LightFall.glow }
         FocusRing { target: root }
     }
 }
