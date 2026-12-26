@@ -503,7 +503,8 @@ Scope {
                 // The month grows out of the frame under the clock, at the left edge of the buttons there.
                 // The window is larger than it, as that of the quick panels below
                 anchor.adjustment: PopupAdjustment.None
-                readonly property real plateX: leftRow.x + leftGroup.x
+                // A step over the edge of the frame, so that both are one piece
+                readonly property real plateX: leftRow.x + leftGroup.x - Theme.space1
                 readonly property real left: Math.min(Theme.space7, plateX)
                 anchor.rect.x: plateX - left
                 anchor.rect.y: bar.height
@@ -590,10 +591,10 @@ Scope {
 
                 visible: root.shown && dropPresence.present
                 // Flush under the bar, its right edge that of the buttons and as wide as they are at
-                // least
+                // least; one that runs into the frame goes a step over its edge
                 anchor.window: bar
                 readonly property real plateWidth: Math.max(body.implicitWidth, group.width)
-                readonly property real plateX: Math.max(Theme.space2, rightRow.x + group.x + group.width - plateWidth)
+                readonly property real plateX: Math.max(Theme.space2, rightRow.x + group.x + group.width - plateWidth + (joins === "right" ? Theme.space1 : 0))
                 /// The room around it for its shadow, as far as the screen goes. Only the panel takes
                 /// the pointer, so a click beside it reaches what is there and folds it back. It
                 /// stands where it is told: a window close to the edge would be pushed away from it
