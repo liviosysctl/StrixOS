@@ -26,6 +26,9 @@ Stage {
         dialogs.item.open()
     }
 
+    /// Says what was done, at the lower edge for a moment, with the way back where there is one
+    function say(text, undo) { said.active = true; said.item.show(text, undo) }
+
     /// Whether that row of the page stands in sight
     function shows(row) { return pane.shows(row) }
 
@@ -137,6 +140,8 @@ Stage {
         acceptedButtons: Qt.BackButton
         onClicked: root.settings.back()
     }
+
+    Loader { id: said; active: false; sourceComponent: Toast { } }
 
     Loader {
         id: dialogs

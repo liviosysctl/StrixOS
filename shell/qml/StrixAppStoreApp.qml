@@ -1,6 +1,7 @@
 // The page of one app in the store: what it is, its version, its size, its licence and where it
 // comes from, and the buttons that install, open or remove it, with the progress under them.
 import QtQuick
+import QtQuick.Templates as T
 import Quickshell
 import Strix
 import "StrixAppUpdateWords.js" as Words
@@ -10,6 +11,8 @@ Flickable {
 
     required property string attr
     signal leave()
+    /// Where the edge of the window is, for its scroll bar
+    property real edge: width
     /// The keys go on here
     function land(reason) { way.forceActiveFocus(reason) }
 
@@ -31,6 +34,7 @@ Flickable {
     contentHeight: col.implicitHeight + Theme.space4
     clip: true
     boundsBehavior: Flickable.StopAtBounds
+    T.ScrollBar.vertical: ScrollBar { parent: root.parent; x: root.edge - width; height: root.height }
     Component.onCompleted: StrixAppStoreShelf.about(attr)
 
     readonly property string size: {
@@ -74,21 +78,23 @@ Flickable {
                 spacing: Theme.space2
                 Button {
                     visible: root.app.state === "" && !root.missing
-                    variant: "primary"
+                    effect: "fill"
                     text: root.mine ? "Starting" : root.failed ? "Try again" : "Install"
                     loading: root.mine
                     enabled: root.held === "" && !(root.facts && !root.facts.works)
                     onClicked: StrixAppStoreShelf.install(root.attr)
                 }
                 Button {
+                    anchors.verticalCenter: parent.verticalCenter
                     visible: !!root.entry
                     text: "Open"
                     onClicked: { root.entry.execute() }
                 }
-                Button {
-                    visible: root.app.state === "installed"
-                    text: root.mine ? "Starting" : "Remove"
-                    loading: root.mine
+                Button { visible: root.app.state === "installed" && root.mine; anchors.verticalCenter: parent.verticalCenter; text: "Starting"; loading: true }
+                BinButton {
+                    visible: root.app.state === "installed" && !root.mine
+                    text: "Remove"
+                    Accessible.name: "Remove " + root.app.name
                     enabled: root.held === ""
                     onClicked: StrixAppStoreShelf.remove(root.attr)
                 }
@@ -122,6 +128,7 @@ Flickable {
                 // Nixpkgs breaks its lines after 80 letters: paragraphs again
                 text: root.facts && root.facts.text ? root.facts.text.trim().replace(/([^\n])\n(?![\n\-*•\s])/g, "$1 ") : ""
             }
+            WaitRows { visible: !root.facts && !root.known.problem; width: parent.width; rows: 2; row: Theme.space5; detail: 0; Accessible.name: "Reading what it is" }
             Properties {
                 width: parent.width
                 model: [

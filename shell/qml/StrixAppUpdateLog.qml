@@ -1,6 +1,7 @@
 // The log of a job as it is written (StrixAppUpdateJob, <name>.events): its steps and every line of
 // Nix. Read only while it is shown.
 import QtQuick
+import QtQuick.Templates as T
 import Quickshell.Io
 import Strix
 
@@ -54,6 +55,7 @@ Item {
         Accessible.role: Accessible.List
         Accessible.name: "Log"
         model: ListModel { id: lines }
+        T.ScrollBar.vertical: ScrollBar { }
         FocusRing { target: list }
         onMovementEnded: follow = atYEnd
         onCountChanged: if (follow) Qt.callLater(positionViewAtEnd)

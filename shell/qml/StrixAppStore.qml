@@ -2,6 +2,7 @@
 // the page of one app. Without a search it lists what was installed from here. What is installed is
 // updated with Strix itself, so there is nothing to update here.
 import QtQuick
+import QtQuick.Templates as T
 import Quickshell
 import Strix
 import "StrixAppUpdateWords.js" as Words
@@ -11,6 +12,9 @@ Item {
 
     property var app
     property bool shown: false
+    /// The whole width the window has for it, and what is free at both sides of that
+    property real room: width
+    property real air: 0
     /// What Page Up and Page Down turn
     readonly property Item scroller: page.item || list
     /// The app whose page is open, by its name in nixpkgs
@@ -19,6 +23,10 @@ Item {
     readonly property string words: field.text.trim()
     /// The answer to what stands in the field is there
     readonly property bool answered: shelf.ready && shelf.answered === words
+    /// This computer has no list of nixpkgs
+    readonly property bool none: shelf.ready && shelf.list === null
+    /// What it is waited for, "" when nothing is
+    readonly property string reading: shelf.problem !== "" ? "" : !shelf.ready ? "Reading the list of the apps" : shelf.fetching ? "Fetching the list of the apps" : ""
 
     Binding { target: StrixAppStoreShelf; property: "open"; value: root.shown }
     onWordsChanged: { list.positionViewAtBeginning(); wait.restart() }
@@ -78,7 +86,7 @@ Item {
             SearchField {
                 id: field
                 width: Math.min(parent.width, 620)
-                size: 42
+                soft: true
                 placeholderText: "Name of an app, or what it does"
                 onAccepted: if (root.shelf.hits.length > 0 && root.answered) root.show(root.shelf.hits[0].attr, true)
             }
@@ -94,9 +102,10 @@ Item {
                 id: list
                 // The pictures stand under the field, and the ground of a row around them
                 anchors { left: parent.left; right: parent.right; top: what.bottom; bottom: parent.bottom; margins: -Theme.space3; topMargin: Theme.space2; bottomMargin: 0 }
-                visible: root.shelf.hits.length > 0 && !empty.visible
+                visible: root.shelf.hits.length > 0 && root.reading === "" && !empty.visible
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
+                T.ScrollBar.vertical: ScrollBar { parent: root; x: root.room + root.air - width; y: list.parent.y + list.y; height: list.height }
                 keyNavigationEnabled: false
                 // The rows beyond the edge exist already, so the arrows find them
                 cacheBuffer: 600
@@ -109,21 +118,29 @@ Item {
                     onOpened: keys => root.show(modelData.attr, keys)
                 }
             }
-            EmptyState {
+            // The rows that will come, in their height
+            WaitRows {
+                anchors { left: parent.left; right: parent.right; top: field.bottom; topMargin: Theme.space4 }
+                visible: root.reading !== ""
+                text: root.reading
+                rows: 7
+                row: 62
+            }
+            BlankPage {
                 id: empty
-                readonly property bool none: root.shelf.ready && root.shelf.list === null
                 visible: title !== ""
-                anchors.centerIn: parent
-                width: Math.min(parent.width - 2 * Theme.space5, 440)
-                title: root.shelf.problem !== "" ? (none ? "The list of the apps could not be fetched." : "The store does not answer.")
-                    : !root.shelf.ready ? "Reading the list of the apps."
-                    : root.shelf.fetching ? "Fetching the list of the apps."
-                    : none && root.words !== "" ? "This computer has no list of the apps yet."
-                    : root.answered && root.shelf.hits.length === 0 ? (root.words === "" ? "Nothing was installed from here yet." : "Nothing fits.") : ""
+                y: field.height + Theme.space5
+                // From one edge of the window to the other
+                width: root.room
+                reach: width + 2 * root.air
+                title: root.reading !== "" ? ""
+                    : root.shelf.problem !== "" ? (root.none ? "The list of the apps could not be fetched" : "The store does not answer")
+                    : root.none && root.words !== "" ? "This computer has no list of the apps yet"
+                    : root.answered && root.shelf.hits.length === 0 ? (root.words === "" ? "Nothing installed from here yet" : "Nothing fits") : ""
                 text: root.shelf.problem !== "" ? "Check the network and try again."
-                    : none && !root.shelf.fetching ? "It is about 10 MB and stays fresh by itself after that."
-                    : root.answered && root.shelf.hits.length === 0 ? (root.words === "" ? "Type the name of an app, or what it should do." : "Try another word, best in English.") : ""
-                action: root.shelf.problem !== "" ? "Try again" : none && !root.shelf.fetching ? "Fetch it" : ""
+                    : root.none ? "It is about 10 MB and stays fresh by itself after that."
+                    : root.words === "" ? "Type the name of an app, or what it should do." : "Try another word, best in English."
+                action: root.shelf.problem !== "" ? "Try again" : root.none ? "Fetch it" : ""
                 onTriggered: {
                     root.shelf.problem = ""
                     if (root.shelf.ready) root.shelf.fetch()
@@ -140,7 +157,7 @@ Item {
             // Another app is another page
             property string attr: root.attr
             onAttrChanged: if (attr !== "") { active = false; active = Qt.binding(() => root.attr !== "") }
-            sourceComponent: StrixAppStoreApp { attr: page.attr; onLeave: root.app.go("store") }
+            sourceComponent: StrixAppStoreApp { attr: page.attr; edge: root.room + root.air + Theme.space4; onLeave: root.app.go("store") }
         }
     }
 }

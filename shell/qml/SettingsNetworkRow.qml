@@ -25,17 +25,15 @@ SettingsRow {
         anchors.verticalCenter: parent.verticalCenter
         strength: root.strength
     }
-    IconButton {
-        id: drop
+    SettingsBin {
         visible: root.net.known
         anchors.verticalCenter: parent.verticalCenter
-        iconName: "trash-2"
-        Accessible.name: "Forget " + root.net.name
+        text: "Forget"
+        what: root.net.name
         onClicked: root.forget()
-        ToolTip { text: "Forget"; visible: drop.hovered }
     }
     Button {
-        width: 104
+        width: 112
         anchors.verticalCenter: parent.verticalCenter
         // One word stands out: the way out of the network in use
         variant: root.net.connected ? "default" : "quiet"

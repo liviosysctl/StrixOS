@@ -113,6 +113,7 @@ Item {
             id: finder
             visible: root.named
             width: parent.width
+            soft: true
             placeholderText: "Search settings"
             onTextChanged: root.look()
             onAccepted: root.take(root.hits[root.at])

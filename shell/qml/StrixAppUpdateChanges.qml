@@ -23,10 +23,9 @@ Column {
             required property var modelData
             property bool all: false
             title: modelData.title
-            gap: Theme.space2
             Repeater {
                 model: group.all ? group.modelData.lines : group.modelData.lines.slice(0, root.most)
-                Label { required property string modelData; width: parent.width; wrapMode: Text.WordWrap; text: modelData }
+                LinedRow { required property string modelData; required property int index; first: index === 0; text: modelData }
             }
             Button {
                 visible: !group.all && group.modelData.lines.length > root.most

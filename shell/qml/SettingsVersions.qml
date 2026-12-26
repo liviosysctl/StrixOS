@@ -89,7 +89,7 @@ SettingsPage {
                 : page.update ? "No newer version at the last check" : "Fetches the newest version and every theme repository"
             Button {
                 text: "Update now"
-                variant: page.ready ? "primary" : "default"
+                effect: page.ready ? "fill" : ""
                 loading: Updater.starting
                 onClicked: Updater.start()
             }
@@ -105,10 +105,8 @@ SettingsPage {
     SettingsGroup {
         title: "Installed"
         note: "The boot menu starts each of them too, should the newest not start."
-        SettingsRow {
-            visible: page.list.length === 0
-            title: page.told === null ? "Reading the installed versions" : "No installed version found"
-        }
+        WaitRows { visible: page.told === null; width: parent.width; text: "Reading the installed versions"; rows: 5; row: Theme.control + Theme.space5 }
+        SettingsRow { visible: page.told !== null && page.list.length === 0; title: "No installed version found" }
         Repeater {
             model: page.few
             SettingsRow {
@@ -119,6 +117,11 @@ SettingsPage {
                 row: index === 0 ? "installed" : ""
                 title: page.when(modelData.date)
                 text: "Generation " + modelData.generation + ", NixOS " + modelData.nixosVersion
+                // On one line like the commits of a branch: the full moon is the one that runs
+                mark: Phase { width: Theme.space3; ring: Theme.alpha(Theme.light, 0.75); full: version.modelData.current ? 1 : 0 }
+                component Line: Rectangle { parent: version; x: Theme.space3 / 2; width: Theme.lineHair; color: Theme.alpha(Theme.light, 0.3) }
+                Line { visible: version.index > 0; height: version.middle - Theme.space2 }
+                Line { visible: version.index < page.few.length - 1; y: version.middle + Theme.space2; height: version.height - y }
                 Button { variant: "quiet"; text: version.open ? "Hide" : "Changes"; onClicked: page.show(version.modelData.generation) }
                 Item {
                     width: there.width
@@ -153,15 +156,12 @@ SettingsPage {
         SettingsRow {
             row: "tidy"
             title: "Tidy up"
-            text: "Keep the newest five and free the room of the rest"
-            Button {
-                text: "Tidy up"
-                enabled: page.list.length > 5 && !page.busy
-                onClicked: page.confirm({
-                    title: "Remove the old versions?",
-                    text: "Only the newest five stay to go back to.",
-                    accept: "Tidy up"
-                }, () => page.asRoot("sudo strix-generations clean", "Removing old versions"))
+            text: "Only the newest five stay to go back to, and the room of the rest is free"
+            HoldButton {
+                text: "Hold to tidy up"
+                done: "See the terminal"
+                enabled: finished || page.list.length > 5 && !page.busy
+                onHeld: page.asRoot("sudo strix-generations clean", "Removing old versions")
             }
         }
     }

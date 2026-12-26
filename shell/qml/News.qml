@@ -135,6 +135,7 @@ Scope {
 
                     Column {
                         width: parent.width
+                        spacing: Theme.space1
                         Label {
                             textStyle: "title"
                             color: Theme.text
@@ -144,8 +145,7 @@ Scope {
                             width: parent.width
                             visible: root.summary !== ""
                             wrapMode: Text.WordWrap
-                            textStyle: "aside"
-                            color: Theme.text
+                            color: Theme.textMuted
                             text: root.summary
                         }
                     }
@@ -161,12 +161,12 @@ Scope {
                             Label { textStyle: "heading"; color: Theme.text; text: group.modelData.title }
                             Repeater {
                                 model: group.modelData.lines.slice(0, root.most)
-                                Row {
+                                LinedRow {
                                     id: line
                                     required property string modelData
                                     required property int index
-                                    width: group.width
-                                    spacing: Theme.space2
+                                    text: modelData
+                                    first: index === 0
                                     // Each line arrives a little after the one above it
                                     opacity: 0
                                     Component.onCompleted: appear.start()
@@ -181,21 +181,6 @@ Scope {
                                             easing.type: Easing.BezierSpline
                                             easing.bezierCurve: Theme.easeOut
                                         }
-                                    }
-                                    Rectangle {
-                                        width: Theme.space1
-                                        height: Theme.space1
-                                        radius: width / 2
-                                        color: Theme.textFaint
-                                        // Beside the first line, also where the words need two
-                                        y: Theme.space2 - 1
-                                    }
-                                    Label {
-                                        width: line.width - Theme.space3
-                                        wrapMode: Text.WordWrap
-                                        textStyle: "body"
-                                        color: Theme.textMuted
-                                        text: line.modelData
                                     }
                                 }
                             }

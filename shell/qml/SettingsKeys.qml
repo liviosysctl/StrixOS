@@ -13,23 +13,22 @@ SettingsPage {
     SettingsKeyring { id: ring }
 
     SettingsGroup {
-        visible: !ring.unlocked || ring.problem !== ""
+        visible: ring.problem !== ""
         SettingsRow {
-            visible: ring.problem !== ""
             iconName: "circle-alert"
             title: ring.unlocked ? "That did not work" : "Not unlocked"
             text: ring.problem
             problem: true
         }
-        SettingsEmpty {
-            standsFor: ["ssh-key"]
-            visible: !ring.unlocked
-            title: ring.unlocking ? "Waiting for your password" : "Locked"
-            text: "Your password opens your tokens and SSH keys. Leaving this page locks them again."
-            action: ring.unlocking ? "" : "Unlock"
-            primary: true
-            onTriggered: ring.unlock()
-        }
+    }
+    BlankPage {
+        standsFor: ["ssh-key"]
+        visible: !ring.unlocked
+        title: ring.unlocking ? "Waiting for your password" : "Locked"
+        text: "Your password opens your tokens and SSH keys. Leaving this page locks them again."
+        action: ring.unlocking ? "" : "Unlock"
+        effect: "foot"
+        onTriggered: ring.unlock()
     }
 
     // Only once there is something to show: a locked keyring has nothing behind it to list

@@ -58,13 +58,21 @@ Item {
             width: parent.width
             anchors.verticalCenter: parent.verticalCenter
             spacing: Theme.space1
-            Label { width: parent.width; horizontalAlignment: Text.AlignRight; textStyle: "caption"; color: Theme.textMuted; text: StrixAppStoreShelf.job.starting ? "Starting" : Words.brief(StrixAppStoreShelf.job.state) }
-            ProgressBar {
+            Row {
+                anchors.right: parent.right
+                spacing: Theme.space2
+                WaitCells { visible: !far.visible; width: Theme.icon; anchors.verticalCenter: parent.verticalCenter; Accessible.ignored: true }
+                Label { textStyle: "caption"; color: Theme.textMuted; text: StrixAppStoreShelf.job.starting ? "Starting" : Words.brief(StrixAppStoreShelf.job.state) }
+            }
+            // How far it is, once that is known
+            Ruler {
+                id: far
                 readonly property real share: Words.share(StrixAppStoreShelf.job.state)
+                visible: root.at && !StrixAppStoreShelf.job.starting && share >= 0 && share < 1
                 width: parent.width
-                indeterminate: StrixAppStoreShelf.job.starting || share < 0 || share >= 1
-                value: Math.max(0, share)
-                Accessible.name: "Progress"
+                height: Theme.space2
+                still: 1
+                high: share
             }
         }
         Label {

@@ -2,6 +2,7 @@
 // way out, and under it the page in one column of a readable width, which scrolls. Pages are made
 // when they are first shown and stay for as long as the window does.
 import QtQuick
+import QtQuick.Templates as T
 import QtQuick.Window
 import Strix
 
@@ -205,6 +206,7 @@ Item {
         contentHeight: column.height + Theme.space6
         boundsBehavior: Flickable.StopAtBounds
         clip: true
+        T.ScrollBar.vertical: ScrollBar { }
 
         Column {
             id: column
@@ -258,10 +260,4 @@ Item {
             }
         }
     }
-    SettingsScroll {
-        x: parent.width - width - Theme.space1
-        flick: flick
-        lit: flick.moving || glide.running || pointer.hovered
-    }
-    HoverHandler { id: pointer }
 }

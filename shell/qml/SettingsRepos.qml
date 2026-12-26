@@ -69,12 +69,10 @@ SettingsGroup {
                 onClicked: root.settings.asRoot("sudo strix-update --themes " + root.quoted(repo.called), "Updating " + repo.called)
                 ToolTip { text: "Update now"; visible: again.hovered }
             }
-            IconButton {
-                id: drop
+            SettingsBin {
                 visible: root.admin
                 enabled: !root.settings.busy
-                iconName: "trash-2"
-                Accessible.name: "Remove " + repo.called
+                what: repo.called
                 onClicked: {
                     const url = repo.modelData.url
                     const called = repo.called
@@ -84,9 +82,9 @@ SettingsGroup {
                         accept: "Remove"
                     }, () => root.settings.asRoot("sudo strix-theme repos remove " + root.quoted(url) + " && sudo strix-rebuild switch", "Removing " + called))
                 }
-                ToolTip { text: "Remove"; visible: drop.hovered }
             }
             below: Switch {
+                look: "bar"
                 text: (repo.modelData.themes || []).length > 0 ? repo.modelData.themes.join(", ") + " on the desktop in turn" : "Its themes on the desktop in turn"
                 checked: !!repo.modelData.cycle
                 enabled: root.admin && !root.settings.busy

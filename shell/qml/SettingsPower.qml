@@ -116,10 +116,10 @@ SettingsPage {
                 row: modelData.action
                 title: modelData.title
                 SettingsChoice {
-                    least: 160
+                    least: 172
                     model: one.steps.map(s => page.label(s))
                     currentIndex: one.steps.indexOf(one.now)
-                    onActivated: index => page.setIdle(one.modelData.action, one.steps[index])
+                    onTaken: index => page.setIdle(one.modelData.action, one.steps[index])
                 }
             }
         }

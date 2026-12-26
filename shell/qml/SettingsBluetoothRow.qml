@@ -22,17 +22,15 @@ SettingsRow {
     // The button says whether it is connected; how full it is only the device can
     value: root.device.pairing ? "Pairing" : !root.device.connected ? "" : root.charge || "Connected"
 
-    IconButton {
-        id: drop
+    SettingsBin {
         visible: root.device.paired
         anchors.verticalCenter: parent.verticalCenter
-        iconName: "trash-2"
-        Accessible.name: "Forget " + root.title
+        text: "Forget"
+        what: root.title
         onClicked: root.forget()
-        ToolTip { text: "Forget"; visible: drop.hovered }
     }
     Button {
-        width: 104
+        width: 112
         anchors.verticalCenter: parent.verticalCenter
         variant: root.device.connected ? "default" : "quiet"
         text: !root.device.paired ? "Pair" : root.device.connected ? "Disconnect" : "Connect"

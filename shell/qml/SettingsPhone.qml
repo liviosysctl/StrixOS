@@ -29,7 +29,7 @@ SettingsPage {
     }
 
     SettingsGroup {
-        title: "Phones"
+        title: page.devices.length > 0 || page.pairing ? "Phones" : ""
         aside: Button {
             visible: page.devices.length > 0 && !page.pairing
             variant: "quiet"
@@ -50,10 +50,9 @@ SettingsPage {
                 text: modelData.short ? "Key " + modelData.short : ""
                 value: !modelData.connected ? "Not connected" : modelData.via === "tailnet" ? "Over Tailscale" : charge || "Connected"
                 Button { visible: modelData.connected; iconName: "bell"; text: "Ring"; onClicked: PhoneLink.ring() }
-                IconButton {
-                    id: drop
-                    iconName: "trash-2"
-                    Accessible.name: "Forget " + modelData.name
+                SettingsBin {
+                    text: "Forget"
+                    what: modelData.name
                     onClicked: {
                         // Kept by itself: the row may be gone from the list before the answer
                         const key = modelData.fingerprint
@@ -63,11 +62,10 @@ SettingsPage {
                             accept: "Forget"
                         }, () => PhoneLink.forget(key))
                     }
-                    ToolTip { text: "Forget"; visible: drop.hovered }
                 }
             }
         }
-        SettingsEmpty {
+        BlankPage {
             visible: page.devices.length === 0 && !page.pairing
             standsFor: PhoneLink.running ? ["pair", "notices"] : ["pair", "notices", "macros"]
             title: PhoneLink.running ? "No phone paired" : "The link service is not running"
@@ -75,7 +73,7 @@ SettingsPage {
                 ? "With the Strix app on it, the phone shares files, links and the clipboard with this desktop and can control it."
                 : "It starts with the session. Log out and in again to start it."
             action: PhoneLink.running ? "Pair a phone" : ""
-            primary: true
+            effect: "orbit"
             onTriggered: PhoneLink.startPairing()
         }
         // The code to scan

@@ -16,11 +16,12 @@ Column {
     spacing: Theme.space1
 
     Label {
-        visible: root.count === 0
+        visible: root.entries !== null && root.count === 0
         textStyle: "caption"
         color: Theme.textMuted
-        text: root.entries === null ? "Reading" : "No package changed its version."
+        text: "No package changed its version."
     }
+    WaitRows { visible: root.entries === null; width: root.width; rows: 3; row: Theme.space5; Accessible.name: "Reading the changes" }
     Repeater {
         model: root.count > 0 ? (root.whole ? root.entries : root.entries.slice(0, root.first)) : []
         Item {

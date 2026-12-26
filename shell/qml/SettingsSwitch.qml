@@ -22,6 +22,7 @@ SettingsRow {
 
     Switch {
         id: sw
+        look: "bar"
         checked: root.checked
         enabled: !root.fixed
         Accessible.name: root.title

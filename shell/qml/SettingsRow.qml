@@ -28,6 +28,9 @@ Item {
     /// The keyboard reaches the row itself: it has no control of its own that does the same
     property bool reachable: root.link
     property bool last: false
+    /// What a control has grown by under the pointer (SettingsBin): the row neither turns over nor gets
+    /// higher for that, or the control would run away from the pointer
+    readonly property real spare: Array.from(slot.children).reduce((sum, c) => sum + (c.grown || 0), 0)
     /// Its controls, at the right; under the words where the row is too narrow for both
     default property alias control: slot.data
     /// What belongs to it over the whole width, under it
@@ -37,10 +40,13 @@ Item {
     /// How far the light of a row under the pointer reaches past its words
     readonly property int over: Theme.space2
     readonly property real lead: root.iconName !== "" || root.mark ? Theme.icon + Theme.space3 : 0
-    readonly property bool stacked: slot.width > 0 && root.width - root.lead - slot.width - (reading.visible ? reading.width + Theme.space4 : 0) < 170
+    readonly property bool stacked: slot.width > 0 && root.width - root.lead - (slot.width - root.spare) - (reading.visible ? reading.width + Theme.space4 : 0) < 170
 
     /// A list hangs open under the control: the words stay beside its first line
     readonly property bool tall: !root.stacked && slot.height > 2 * Theme.control
+
+    /// Where the middle of its words is: for what is drawn beside them
+    readonly property real middle: words.y + words.height / 2
 
     /// The keyboard is on the row itself
     readonly property alias reached: press.visualFocus
@@ -62,7 +68,7 @@ Item {
             id: glow
             function restart() { shine.restart() }
             radius: Theme.radiusMd
-            color: Theme.accentSoft
+            color: Theme.alpha(Theme.light, 0.16)
             opacity: 0
             SequentialAnimation {
                 id: shine
@@ -126,6 +132,10 @@ Item {
                 textStyle: "caption"
                 color: root.problem ? Theme.error : Theme.textMuted
                 wrapMode: Text.WordWrap
+                elide: Text.ElideRight
+                property int lines: 1
+                onLineCountChanged: if (root.spare === 0) lines = lineCount
+                maximumLineCount: root.spare > 0 ? lines : 20
             }
         }
         Label {

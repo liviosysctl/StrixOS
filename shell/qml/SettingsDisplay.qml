@@ -81,7 +81,7 @@ SettingsPage {
                 model: page.sizes.map((s, i) => ({ text: s.replace("x", " × "), detail: i === 0 ? "Largest" : "" }))
                 currentIndex: page.screen ? page.sizes.indexOf(screens.sizeOf(page.screen)) : -1
                 placeholder: page.screen ? screens.sizeOf(page.screen).replace("x", " × ") : ""
-                onActivated: index => page.set({ size: page.sizes[index], rate: screens.rates(page.screen, page.sizes[index])[0] || 0 }, true)
+                onTaken: index => page.set({ size: page.sizes[index], rate: screens.rates(page.screen, page.sizes[index])[0] || 0 }, true)
             }
         }
         SettingsRow {
@@ -95,7 +95,7 @@ SettingsPage {
                 least: 168
                 model: page.rates.map(r => Math.round(r) + " Hz")
                 currentIndex: page.screen ? page.rates.findIndex(r => Math.round(r) === Math.round(page.own.rate || page.screen.rate)) : -1
-                onActivated: index => page.set({ size: screens.sizeOf(page.screen), rate: page.rates[index] }, true)
+                onTaken: index => page.set({ size: screens.sizeOf(page.screen), rate: page.rates[index] }, true)
             }
         }
         SettingsRow {
@@ -109,7 +109,7 @@ SettingsPage {
                 readonly property var values: [0, 2, 1]
                 model: ["Off", "In full screen", "Always"]
                 currentIndex: values.indexOf(page.own.vrr === undefined ? 2 : page.own.vrr)
-                onActivated: index => page.set({ vrr: values[index] })
+                onTaken: index => page.set({ vrr: values[index] })
             }
         }
         SettingsRow {
@@ -122,7 +122,7 @@ SettingsPage {
                 readonly property var places: ["auto", "auto-left", "auto-right", "auto-up", "auto-down"]
                 model: ["Automatic", "Left", "Right", "Above", "Below"]
                 currentIndex: Math.max(0, places.indexOf(page.own.place || "auto"))
-                onActivated: index => page.set({ place: places[index] })
+                onTaken: index => page.set({ place: places[index] })
             }
         }
         SettingsRow {
@@ -134,7 +134,7 @@ SettingsPage {
                 least: 168
                 model: ["Off"].concat(page.others.map(s => screens.called(s)))
                 currentIndex: page.others.findIndex(s => s.name === page.own.mirror) + 1
-                onActivated: index => page.set({ mirror: index === 0 ? "" : page.others[index - 1].name }, index > 0)
+                onTaken: index => page.set({ mirror: index === 0 ? "" : page.others[index - 1].name }, index > 0)
             }
         }
     }

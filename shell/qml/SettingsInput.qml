@@ -73,6 +73,12 @@ SettingsPage {
         again.restart()
     }
     function setLayouts(list) { page.set("layouts", list.join(",")) }
+    /// What takes a layout away can be taken back at once. Here, as the row that asks for it goes with it
+    function change(layouts, said) {
+        const before = page.value("layouts", undefined)
+        page.set("layouts", layouts)
+        page.say(said, () => page.set("layouts", before))
+    }
     /// The layout that was moved with the keyboard: its row is made anew and takes it back
     property string kept: ""
 
@@ -119,7 +125,7 @@ SettingsPage {
                         const rest = page.layouts.filter(l => l !== modelData)
                         if (drop.visualFocus) finder.field.forceActiveFocus(Qt.TabFocusReason)
                         else page.release()
-                        page.setLayouts(rest)
+                        page.change(rest.join(","), title + " removed")
                     }
                     ToolTip { text: "Remove"; visible: drop.hovered }
                 }
@@ -141,7 +147,10 @@ SettingsPage {
             visible: !!page.value("layouts", "")
             title: "As installed"
             text: "Back to the layout this machine was set up with"
-            Button { text: "Reset"; onClicked: page.set("layouts", undefined) }
+            Button {
+                text: "Reset"
+                onClicked: page.change(undefined, "Back to the layout of this machine")
+            }
         }
         SettingsRow {
             title: "Try it"

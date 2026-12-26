@@ -67,7 +67,7 @@ SettingsPage {
                     visible: kind.apps.length > 1
                     model: kind.apps.map(a => a.name)
                     currentIndex: kind.apps.findIndex(a => a.id === kind.modelData.current)
-                    onActivated: index => {
+                    onTaken: index => {
                         page.error = ""
                         set.command = ["strix-defaults", "set", kind.modelData.kind, kind.apps[index].id]
                         set.running = true
@@ -75,6 +75,7 @@ SettingsPage {
                 }
             }
         }
+        WaitRows { visible: page.kinds === null; width: parent.width; text: "Reading the apps"; rows: 8; row: Theme.control + Theme.space4 + Theme.space1 }
         SettingsEmpty {
             visible: page.kinds !== null && page.kinds.length === 0
             title: "The apps could not be read"

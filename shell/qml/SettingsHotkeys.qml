@@ -135,6 +135,7 @@ SettingsPage {
         SearchField {
             id: finder
             width: 280
+            soft: true
             placeholderText: "Find a key or what it does"
             onTextChanged: page.filter = text.trim().toLowerCase()
             Keys.onEscapePressed: event => { event.accepted = text !== ""; text = "" }
@@ -190,6 +191,7 @@ SettingsPage {
         title: page.shown.length + " found"
         entries: page.filter !== "" ? page.shown : []
     }
+    WaitRows { visible: page.told === null; width: parent.width; text: "Reading the keys"; rows: 6 }
     SettingsGroup {
         visible: page.told !== null && page.shown.length === 0
         SettingsEmpty {
