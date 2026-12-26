@@ -26,8 +26,15 @@ SettingsPage {
     // A printer that comes or goes on the network shows up without opening the page again
     Timer { interval: 5000; repeat: true; running: page.active; onTriggered: list.running = true }
 
+    SettingsWait { visible: page.printers === null; width: parent.width; text: "Reading the printers" }
+    SettingsBlank {
+        visible: page.printers !== null && page.printers.length === 0
+        standsFor: ["printer"]
+        title: "No printer found"
+        text: "Turn on a printer in this network and it shows up here by itself. One on a cable is added in the printer settings."
+    }
     SettingsGroup {
-        visible: page.printers !== null
+        visible: (page.printers || []).length > 0
         Repeater {
             model: page.printers || []
             SettingsRow {
@@ -47,12 +54,6 @@ SettingsPage {
                     }
                 }
             }
-        }
-        SettingsEmpty {
-            visible: (page.printers || []).length === 0
-            standsFor: ["printer"]
-            title: "No printer found"
-            text: "Turn on a printer in this network and it shows up here by itself. One on a cable is added in the printer settings."
         }
     }
     SettingsGroup {

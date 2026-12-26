@@ -40,17 +40,15 @@ SettingsPage {
     /// The last backup that went well, in numbers
     readonly property string told: page.last ? page.size(page.last.added) + " new, " + (page.report.snapshots || 0) + " backups kept" : ""
 
-    SettingsGroup {
+    SettingsBlank {
         visible: !page.on
+        standsFor: ["setup", "backup-now", "restore"]
+        title: "No backup yet"
+        text: "If this disk breaks, your files are gone with it. A backup copies your home and the machine's own data to another place once a day: a server over SSH, Proton Drive, a disk or any restic repository."
         note: "Setting up runs in a terminal and asks for your password."
-        SettingsEmpty {
-            standsFor: ["setup", "backup-now", "restore"]
-            title: "If this disk breaks, your files are gone with it"
-            text: "A backup copies your home and the machine's own data to another place, once a day: a server over SSH, Proton Drive, a disk or any restic repository."
-            action: page.busy ? "" : "Set up a backup"
-            primary: true
-            onTriggered: page.asRoot("sudo strix-backup setup", "Setting up the backup")
-        }
+        action: page.busy ? "" : "Set up a backup"
+        effect: "arrow"
+        onTriggered: page.asRoot("sudo strix-backup setup", "Setting up the backup")
     }
 
     SettingsGroup {

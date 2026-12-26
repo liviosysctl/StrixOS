@@ -30,12 +30,11 @@ SettingsPage {
 
     SettingsChanges { id: log; active: page.active }
 
-    SettingsGroup {
+    SettingsWait { visible: log.list === null; width: parent.width; text: "Reading what was changed"; rows: 4 }
+    SettingsBlank {
         visible: log.list !== null && log.list.length === 0
-        SettingsEmpty {
-            title: "Nothing changed yet"
-            text: "What you change in Settings is listed here, and can be undone."
-        }
+        title: "Nothing changed yet"
+        text: "What you change in Settings is listed here, and can be undone."
     }
     Repeater {
         model: page.days.slice(0, page.most)
