@@ -63,7 +63,7 @@ FocusScope {
         Item {
             implicitWidth: knob.implicitWidth
             implicitHeight: Theme.control
-            Switch { id: knob; anchors.verticalCenter: parent.verticalCenter; checked: root.value === true; onToggled: root.kept(checked); Accessible.name: root.option.name }
+            Switch { id: knob; look: "bar"; anchors.verticalCenter: parent.verticalCenter; checked: root.value === true; onToggled: root.kept(checked); Accessible.name: root.option.name }
         }
     }
     Component {
@@ -160,6 +160,7 @@ FocusScope {
             Use { of: Weather }
             placeholder: root.value && root.value.name ? root.value.name : "A town, then Enter"
             rows: hits || []
+            waits: asking
             empty: asking ? "Looking for it" : failed ? "Open-Meteo does not answer. Is the network there?" : hits !== null ? "No place by this name." : ""
             onTextChanged: { hits = null; failed = false }
             onAsked: {

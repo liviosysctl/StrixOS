@@ -8,7 +8,7 @@ Item {
 
     required property var slot
 
-    // The lit edge: the middle of a side as a short stroke, a corner as its curve, in the accent
+    // The lit edge: the middle of a side as a short stroke, a corner as its curve, in the light
     Shape {
         id: rim
         anchors.fill: parent
@@ -30,7 +30,7 @@ Item {
             return ""
         }
         ShapePath {
-            strokeColor: Theme.accent
+            strokeColor: Theme.light
             strokeWidth: 2
             capStyle: ShapePath.RoundCap
             joinStyle: ShapePath.RoundJoin

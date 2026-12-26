@@ -125,15 +125,15 @@ FocusScope {
         }
     }
 
-    // Where a moved, pulled or carried widget would land, in the accent where it may
+    // Where a moved, pulled or carried widget would land, in the light where it may
     Rectangle {
         id: ghost
         property bool fits: false
         visible: false
         radius: Theme.radiusLg
-        color: Theme.alpha(fits ? Theme.accent : Theme.error, 0.1)
+        color: Theme.alpha(fits ? Theme.light : Theme.error, 0.1)
         border.width: Theme.lineHair
-        border.color: Theme.alpha(fits ? Theme.accent : Theme.error, 0.8)
+        border.color: Theme.alpha(fits ? Theme.light : Theme.error, 0.8)
         function show(col, row, w, h, id) {
             x = col * root.step
             y = row * root.step

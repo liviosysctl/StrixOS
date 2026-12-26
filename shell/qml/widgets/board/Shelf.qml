@@ -51,7 +51,7 @@ FocusScope {
         id: panel
         readonly property real gap: Theme.space4
         width: Math.min(1240, parent.width)
-        height: Math.min(488, parent.height)
+        height: Math.min(496, parent.height)
         x: Math.round((parent.width - width) / 2)
         y: parent.height - height + (root.open ? 0 : Theme.space7)
         opacity: root.open ? 1 : 0
@@ -71,6 +71,7 @@ FocusScope {
             SearchField {
                 id: search
                 width: parent.width
+                soft: true
                 placeholderText: "Search widgets"
                 onTextChanged: { root.words = text; grid.currentIndex = 0 }
                 field.Keys.onPressed: event => {
