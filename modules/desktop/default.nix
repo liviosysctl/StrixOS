@@ -11,7 +11,6 @@ in
   imports = [
     ./ui.nix
     ./search.nix
-    ./assistant.nix
     ./link.nix
     ./theme.nix
     ./theme-session.nix
@@ -34,6 +33,9 @@ in
     ./deploy.nix
     ./session.nix
     ./history.nix
+    (lib.mkRemovedOptionModule [ id "assistant" ] ''
+      The service of the Strix app is gone together with the backend it spoke to.
+    '')
   ];
 
   options.${id}.desktop = {

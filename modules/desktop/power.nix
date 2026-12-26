@@ -58,7 +58,7 @@ in
       default = true;
       description = ''
         Wired network ports wake the machine on a magic packet, from sleep and from off (when
-        the firmware lets them). The homelab wakes the PC this way (strix-wake on DEG-HV-01).
+        the firmware lets them). The phone wakes the PC this way.
       '';
     };
   };

@@ -34,7 +34,7 @@ const CHANGING: [&str; 14] = [
 const PARTS: [(&str, &[&str]); 17] = [
     ("Desktop", &["shell", "desktop", "desk", "overview"]),
     ("Search", &["search"]),
-    ("Strix app", &["app", "assistant"]),
+    ("Strix app", &["app"]),
     (
         "Apps and updates",
         &["apps", "store", "termphin", "tools", "update"],
