@@ -8,7 +8,7 @@ import Strix
 Item {
     id: root
 
-    readonly property int inset: Theme.space3
+    readonly property int inset: narrow ? Theme.space3 : Theme.space4
 
     required property var app
     readonly property var store: app.store
@@ -17,8 +17,8 @@ Item {
     readonly property bool away: !!(root.store.trouble.items || root.store.trouble.homelab)
     signal searched()
 
-    width: narrow ? Theme.control + 2 * inset : 220
-    Rectangle { anchors.right: parent.right; width: Theme.lineHair; height: parent.height; color: Theme.border }
+    width: narrow ? Theme.control + 2 * inset : 236
+    Rectangle { anchors.right: parent.right; width: Theme.lineHair; height: parent.height; color: Theme.border; z: 1 }
 
     /// What waits in a part, in a figure; nothing where nothing does
     function count(id) {
@@ -31,14 +31,14 @@ Item {
     Column {
         id: top
         x: root.inset
-        y: root.inset
+        y: Theme.space5
         width: root.width - 2 * root.inset
         spacing: Theme.space2
 
         Item {
             width: parent.width
             height: Theme.control
-            Owl { id: owl; dir: Quickshell.env("STRIX_LOGOS") || ""; x: root.narrow ? (parent.width - width) / 2 : Theme.space1; anchors.verticalCenter: parent.verticalCenter; width: 22; height: 22 }
+            Owl { id: owl; dir: Quickshell.env("STRIX_LOGOS") || ""; x: root.narrow ? (parent.width - width) / 2 : 0; anchors.verticalCenter: parent.verticalCenter; width: 22; height: 22 }
             Label { visible: !root.narrow; anchors { left: owl.right; leftMargin: Theme.space2; verticalCenter: parent.verticalCenter } textStyle: "title"; text: "Strix" }
             IconButton {
                 visible: !root.narrow
@@ -55,13 +55,12 @@ Item {
             width: parent.width
             height: Theme.control
             radius: Theme.radiusMd
-            color: over.hovered ? Theme.surfaceRaised : Theme.surfaceSunken
-            border.width: Theme.lineHair
-            border.color: Theme.border
+            color: over.hovered ? Theme.fieldOver : Theme.fieldGround
             opacity: root.store.signedIn ? 1 : Theme.dimDisabled
             Behavior on color { ColorAnimation { duration: Theme.durFast } }
-            Icon { x: root.narrow ? (parent.width - width) / 2 : Theme.space2; anchors.verticalCenter: parent.verticalCenter; name: "search"; color: Theme.textMuted; hovered: over.hovered }
-            Label { visible: !root.narrow; x: Theme.space2 + Theme.icon + Theme.space2; anchors.verticalCenter: parent.verticalCenter; color: Theme.textFaint; text: "Search" }
+            Lit { radius: parent.radius; dust: 0; lies: 0.8; answers: false }
+            Icon { x: root.narrow ? (parent.width - width) / 2 : Theme.space3; anchors.verticalCenter: parent.verticalCenter; name: "search"; color: Theme.textMuted; hovered: over.hovered }
+            Label { visible: !root.narrow; x: Theme.icon + 2 * Theme.space3; anchors.verticalCenter: parent.verticalCenter; color: Theme.textMuted; text: "Search" }
             KeyCaps { visible: !root.narrow; anchors { right: parent.right; rightMargin: Theme.space2; verticalCenter: parent.verticalCenter } keys: "Ctrl K" }
             HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
             TapHandler { enabled: root.store.signedIn; onTapped: root.searched() }
@@ -71,19 +70,25 @@ Item {
 
     Item {
         id: list
-        x: root.inset
-        y: top.y + top.height + Theme.space3
-        width: root.width - 2 * root.inset
-        height: rows.count * (Theme.control + 2)
-        Glide { target: rows.count > 0 ? rows.itemAt(root.app.parts.findIndex(p => p.id === root.app.part)) : null; visible: !!target }
+        y: top.y + top.height + Theme.space5
+        width: root.width - Theme.lineHair
+        height: rows.count * row
+        readonly property int row: Theme.control + Theme.space1
+        Glide { inset: Theme.space2; target: rows.count > 0 ? rows.itemAt(root.app.parts.findIndex(p => p.id === root.app.part)) : null; visible: !!target }
         Repeater {
             id: rows
             model: root.app.parts
             ListRow {
                 required property var modelData
                 required property int index
-                y: index * (Theme.control + 2)
+                y: index * list.row
                 width: list.width
+                height: list.row
+                leftInset: Theme.space2
+                rightInset: Theme.space2
+                leftPadding: root.narrow ? (width - Theme.icon) / 2 : root.inset + Theme.space1
+                rightPadding: root.inset
+                spacing: Theme.space3
                 text: root.narrow ? "" : modelData.title
                 iconName: modelData.icon
                 detail: root.narrow ? "" : root.count(modelData.id)

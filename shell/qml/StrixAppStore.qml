@@ -77,7 +77,8 @@ Item {
 
             SearchField {
                 id: field
-                width: Math.min(parent.width, 420)
+                width: Math.min(parent.width, 620)
+                size: 42
                 placeholderText: "Name of an app, or what it does"
                 onAccepted: if (root.shelf.hits.length > 0 && root.answered) root.show(root.shelf.hits[0].attr, true)
             }

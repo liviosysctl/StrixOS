@@ -33,8 +33,8 @@ Scope {
         { id: "docs", title: "Docs", icon: "book-open", wide: 1560 },
         { id: "homelab", title: "Homelab", icon: "server", wide: 1400 },
         // Of this computer: they work without the homelab
-        { id: "store", title: "Store", icon: "package", wide: 880, here: true },
-        { id: "update", title: "Update", icon: "refresh-cw", wide: 880, here: true }
+        { id: "store", title: "Store", icon: "package", wide: 1560, here: true },
+        { id: "update", title: "Update", icon: "refresh-cw", wide: 1100, here: true }
     ]
     property string part: "today"
     /// The view inside a part that has several: the homelab's machines, git, messages; an app of the store

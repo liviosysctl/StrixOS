@@ -14,22 +14,36 @@ Item {
     /// By the keyboard, or by the pointer
     signal opened(bool keys)
 
-    height: 52
+    height: 62
 
     Rectangle {
         anchors.fill: parent
-        radius: Theme.radiusMd
-        color: over.hovered ? Theme.surfaceRaised : "transparent"
+        color: over.hovered ? Theme.rowOver : "transparent"
         Behavior on color { ColorAnimation { duration: Theme.durFast } }
     }
     HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
     TapHandler { onTapped: root.opened(false) }
 
-    StrixAppStoreIcon { id: icon; x: Theme.space3; anchors.verticalCenter: parent.verticalCenter; app: root.app }
-    Column {
-        anchors { left: icon.right; leftMargin: Theme.space4; right: side.left; rightMargin: Theme.space4; verticalCenter: parent.verticalCenter }
-        Label { width: parent.width; elide: Text.ElideRight; textStyle: "label"; text: StrixAppStoreShelf.title(root.app) }
-        Label { visible: text !== ""; width: parent.width; elide: Text.ElideRight; textStyle: "caption"; color: Theme.textMuted; text: root.app.text }
+    Rectangle { anchors.bottom: parent.bottom; x: Theme.space3; width: parent.width - 2 * x; height: Theme.lineHair; color: Theme.border }
+    StrixAppStoreIcon { id: icon; size: 34; x: Theme.space3; anchors.verticalCenter: parent.verticalCenter; app: root.app }
+    // Wide enough: the name in a column of its own and what it is beside it; else under one another
+    readonly property bool flat: width > 760
+    Label {
+        id: name
+        anchors { left: icon.right; leftMargin: Theme.space4; verticalCenter: parent.verticalCenter; verticalCenterOffset: root.flat || about.text === "" ? 0 : -11 }
+        width: root.flat ? Math.round(root.width * 0.24) : side.x - x - Theme.space4
+        elide: Text.ElideRight
+        textStyle: "label"
+        font.pixelSize: Theme.styles.label.pixelSize + 1
+        text: StrixAppStoreShelf.title(root.app)
+    }
+    Label {
+        id: about
+        anchors { left: root.flat ? name.right : name.left; leftMargin: root.flat ? Theme.space4 : 0; right: side.left; rightMargin: Theme.space4; verticalCenter: parent.verticalCenter; verticalCenterOffset: root.flat ? 0 : 12 }
+        elide: Text.ElideRight
+        textStyle: root.flat ? "body" : "caption"
+        color: Theme.textMuted
+        text: root.app.text
     }
     StrixAppFocus { name: StrixAppStoreShelf.title(root.app) + ", " + root.app.text; onPressed: root.opened(true) }
 

@@ -22,7 +22,7 @@ Stage {
     /// The thing covers the part where both have no room beside each other
     readonly property bool over: body.width - Theme.space5 < 860
     /// The room between the lines and what stands beside them
-    readonly property int air: narrow ? Theme.space5 : Theme.space6
+    readonly property int air: narrow ? Theme.space5 : 44
 
     readonly property Item at: Window.activeFocusItem
     onAtChanged: if (at && at.visualFocus) keys.reveal(at)
@@ -39,6 +39,10 @@ Stage {
         function onPartChanged() { root.land() }
         function onOpenChanged() { if (root.app.open) root.land() }
     }
+
+    // The window begins in the sky; around the pointer the dots of the light come up
+    SkyHead { width: parent.width; height: 250 }
+    Lit { edge: 0; lies: 0; dust: 0; radius: 17 }
 
     FocusScope {
         id: keys
@@ -182,7 +186,7 @@ Stage {
                 visible: root.ready && root.app.item !== ""
                 // From edge to edge, as the side
                 anchors { right: parent.right; top: parent.top; bottom: parent.bottom; rightMargin: -root.air; topMargin: -Theme.space5; bottomMargin: -Theme.space3 }
-                width: root.over ? Math.min(parent.width, 520) : Math.max(360, Math.min(460, parent.width * 0.34))
+                width: root.over ? Math.min(parent.width, 520) : Math.max(400, Math.min(640, parent.width * 0.34))
             }
 
             // ------------------------------------------------------------------ Not there yet
