@@ -43,13 +43,6 @@ SettingsRow {
     Button { variant: "quiet"; text: entry.value !== "" ? "Hide" : "Show"; onClicked: entry.show() }
     Button { text: copiedTimer.running ? "Copied" : "Copy"; onClicked: entry.copy() }
     Button { text: "Change"; onClicked: entry.change() }
-    IconButton {
-        id: drop
-        iconName: "trash-2"
-        danger: true
-        Accessible.name: "Delete " + entry.key.name
-        onClicked: entry.remove()
-        ToolTip { text: "Delete"; visible: drop.hovered }
-    }
+    SettingsBin { text: "Delete"; what: entry.key.name; onClicked: entry.remove() }
     Timer { id: copiedTimer; interval: 1600 }
 }

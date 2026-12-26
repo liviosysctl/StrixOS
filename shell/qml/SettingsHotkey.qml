@@ -47,12 +47,18 @@ SettingsRow {
         active: !!(root.entry.added || root.entry.changed)
         visible: active
         anchors.verticalCenter: parent.verticalCenter
-        sourceComponent: IconButton {
-            id: tail
-            iconName: root.entry.added ? "trash-2" : "undo-2"
-            Accessible.name: root.entry.added ? "Remove" : "Back to the original keys"
-            onClicked: root.entry.added ? root.remove() : root.reset()
-            ToolTip { text: tail.Accessible.name; visible: tail.hovered }
+        readonly property real grown: item?.grown ?? 0
+        sourceComponent: root.entry.added ? bin : original
+        Component { id: bin; SettingsBin { what: root.entry.title; onClicked: root.remove() } }
+        Component {
+            id: original
+            IconButton {
+                id: tail
+                iconName: "undo-2"
+                Accessible.name: "Back to the original keys"
+                onClicked: root.reset()
+                ToolTip { text: tail.Accessible.name; visible: tail.hovered }
+            }
         }
     }
 }

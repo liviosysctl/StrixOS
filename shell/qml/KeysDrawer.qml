@@ -147,14 +147,7 @@ Column {
                     text: "Keep passphrase"
                     onClicked: drawer.openSsh(pair.modelData.name)
                 }
-                IconButton {
-                    id: drop
-                    iconName: "trash-2"
-                    danger: true
-                    Accessible.name: "Delete " + pair.modelData.name
-                    onClicked: drawer.confirm("ssh", pair.modelData.name)
-                    ToolTip { text: "Delete"; visible: drop.hovered }
-                }
+                SettingsBin { text: "Delete"; what: pair.modelData.name; onClicked: drawer.confirm("ssh", pair.modelData.name) }
                 Timer { id: copiedKey; interval: 1600 }
             }
         }

@@ -28,8 +28,9 @@ Item {
     /// The keyboard reaches the row itself: it has no control of its own that does the same
     property bool reachable: root.link
     property bool last: false
-    /// What a control of it grows by under the pointer (BinButton): the row does not turn over for that
-    property real spare: 0
+    /// What a control has grown by under the pointer (SettingsBin): the row neither turns over nor gets
+    /// higher for that, or the control would run away from the pointer
+    readonly property real spare: Array.from(slot.children).reduce((sum, c) => sum + (c.grown || 0), 0)
     /// Its controls, at the right; under the words where the row is too narrow for both
     default property alias control: slot.data
     /// What belongs to it over the whole width, under it
@@ -128,6 +129,10 @@ Item {
                 textStyle: "caption"
                 color: root.problem ? Theme.error : Theme.textMuted
                 wrapMode: Text.WordWrap
+                elide: Text.ElideRight
+                property int lines: 1
+                onLineCountChanged: if (root.spare === 0) lines = lineCount
+                maximumLineCount: root.spare > 0 ? lines : 20
             }
         }
         Label {
