@@ -258,7 +258,12 @@ Scope {
                     id: deep
                     side: Edges.Top
                     foot: deep.frame
-                    runs: Math.min(160, bar.width / 12)
+                    // The curve is long where there is room for it, and gives way to the buttons where not
+                    readonly property real most: Math.max(leftRow.implicitWidth, rightRow.implicitWidth)
+                    readonly property real curve: Math.max(shortest, Math.min(160, bar.width / 12, half + shortest - most))
+                    readonly property real shortest: Theme.space6
+                    runs: curve
+                    Behavior on runs { NumberAnimation { duration: Theme.durSlow; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                     y: foot
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: along
@@ -266,10 +271,9 @@ Scope {
 
                     // Both groups have half of what the workspaces leave free, and the panels that hang from
                     // their ends room for the curve beside them
-                    readonly property real aside: runs / 2 + Theme.space4
-                    readonly property real half: (bar.width - workspaces.implicitWidth) / 2 - runs - Theme.space4 - Theme.space3
-                    readonly property real needs: workspaces.implicitWidth
-                        + 2 * (Math.min(half, Math.max(leftRow.implicitWidth, rightRow.implicitWidth)) + Theme.space3 + aside)
+                    readonly property real aside: curve / 2 + Theme.space4
+                    readonly property real half: (bar.width - workspaces.implicitWidth) / 2 - shortest - Theme.space4 - Theme.space3
+                    readonly property real needs: workspaces.implicitWidth + 2 * (Math.min(half, most) + Theme.space3 + aside)
                     /// How long it is once it has grown. An even length, so what is in its middle is in the
                     /// middle of the screen, on whole pixels
                     readonly property real goal: 2 * Math.ceil(Math.max(needs, 0.42 * bar.width) / 2)
@@ -321,7 +325,9 @@ Scope {
                     // The workspaces from the first one on
                     Workspaces {
                         id: workspaces
-                        anchors.centerIn: parent
+                        // On a very small screen with everything in it they make room for the right row
+                        x: Math.min((parent.width - width) / 2, parent.width - rightRow.width - Theme.space2 - width)
+                        anchors.verticalCenter: parent.verticalCenter
                         count: Math.max(5, ...Hyprland.workspaces.values.map(w => w.id))
                         current: (Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1) - 1
                         used: Hyprland.workspaces.values.filter(w => w.id > 0).map(w => w.id - 1)
