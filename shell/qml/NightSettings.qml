@@ -129,6 +129,7 @@ Column {
         required property var end
         /// The pointer has it: the ring is only for the keys
         property bool held: false
+        readonly property bool visualFocus: activeFocus && !held
         onActiveFocusChanged: if (!activeFocus) held = false
         Connections {
             target: thumb.end
@@ -139,12 +140,6 @@ Column {
         y: (hours.height - height) / 2
         width: Theme.space1
         height: Theme.space4
-        Rectangle {
-            anchors { fill: parent; margins: -Theme.space1 }
-            radius: width / 2
-            color: "transparent"
-            border { width: Theme.lineHair; color: Theme.accentText }
-            visible: thumb.activeFocus && !thumb.held
-        }
+        FocusRing { target: thumb; targetRadius: thumb.width / 2 }
     }
 }
