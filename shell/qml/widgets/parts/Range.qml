@@ -20,11 +20,6 @@ Item {
         width: Math.max(4, Math.round((root.to - root.from) * parent.width))
         height: 3
         radius: 1.5
-        // From the coldest to the warmest
-        gradient: Gradient {
-            orientation: Gradient.Horizontal
-            GradientStop { position: 0; color: Theme.light }
-            GradientStop { position: 1; color: Theme.accentText }
-        }
+        color: Theme.accentText
     }
 }
