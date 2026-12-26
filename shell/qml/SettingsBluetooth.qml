@@ -66,15 +66,21 @@ SettingsPage {
         aside: Button {
             variant: "quiet"
             text: page.searching ? "Stop" : "Search"
-            loading: page.searching
+            // While nothing is found, the rows below say that it searches
+            loading: page.searching && page.near.length > 0
             onClicked: page.search(!page.searching)
         }
         Repeater {
             model: page.searching ? page.near : []
             SettingsBluetoothRow { required property var modelData; device: modelData }
         }
+        SettingsWait {
+            visible: page.searching && page.near.length === 0
+            width: parent.width
+            text: "Searching. Only a device in pairing mode is found."
+        }
         SettingsEmpty {
-            visible: !page.searching || page.near.length === 0
+            visible: !page.searching
             text: "Only a device in pairing mode is found."
         }
     }

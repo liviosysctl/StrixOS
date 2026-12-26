@@ -31,6 +31,7 @@ SettingsPage {
         ? page.wifi.networks.values.filter(n => n.name !== "" && n.name !== page.asking)
             .sort((a, b) => (b.connected - a.connected) || (b.known - a.known) || (b.signalStrength - a.signalStrength))
         : []
+    readonly property bool none: page.networks.length === 0 && page.asking === ""
     function named(name) { return page.wifi ? page.wifi.networks.values.find(n => n.name === name) || null : null }
 
     status: page.joined ? "Connected to " + page.joined.name
@@ -38,6 +39,10 @@ SettingsPage {
 
     onActiveChanged: if (!active) { page.asking = ""; page.all = false; page.error = "" }
     Binding { target: page.wifi; property: "scannerEnabled"; value: page.active; when: page.wifi !== null }
+
+    // A search that found nothing for this long will hardly find something soon, and says so
+    // look: duration because it is no motion but how long a search may take
+    Timer { id: patience; interval: 15000; running: page.active && page.on && page.none }
 
     function join(net) {
         page.error = ""
@@ -123,9 +128,16 @@ SettingsPage {
             link: true
             onPressed: page.all = true
         }
+        SettingsWait {
+            visible: page.none && patience.running
+            width: parent.width
+            text: "Looking for networks"
+            rows: 4
+        }
         SettingsEmpty {
-            visible: page.networks.length === 0 && page.asking === ""
-            title: "Looking for networks"
+            visible: page.none && !patience.running
+            title: "No network in reach"
+            text: "It goes on looking for as long as this page is open."
         }
     }
 }
