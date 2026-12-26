@@ -22,20 +22,31 @@ let
 
   ghosttyDefaults = pkgs.writeText "ghostty-defaults" ''
     # The look of ${branding.name} (modules/desktop/ghostty.nix)
+    # IBM Plex Mono, with room between the lines as the code in the Strix app has it
     font-family = BlexMono Nerd Font Mono
-    font-style = SemiBold
+    font-style = Medium
     font-style-bold = Bold
+    font-style-italic = Medium
+    font-style-bold-italic = Bold
     font-size = 13
-    # Smoked glass: the compositor blurs what lies behind the terminal, but only for a window that
-    # asks for it
-    background-opacity = 0.72
+    adjust-cell-height = 18%
+    # The dark ground of the shell. A little of the picture shows through, soft: the compositor blurs
+    # what lies behind the terminal, but only for a window that asks for it
+    background-opacity = 0.88
     background-blur = true
-    window-padding-x = 12
-    window-padding-y = 8
+    window-padding-x = 22
+    window-padding-y = 16
+    window-padding-balance = true
     window-decoration = none
     gtk-titlebar = false
+    # Tabs as wide as their names ask for; their look is ghostty.css of the theme
+    gtk-wide-tabs = false
+    unfocused-split-opacity = 0.62
     confirm-close-surface = false
+    # A thin line in the light, still while one types
     cursor-style = bar
+    adjust-cursor-thickness = 2
+    mouse-hide-while-typing = true
     # The terminal waits in the background from the login on (its service, below) and stays
     # there when its last window is closed: a new window is there at once
     quit-after-last-window-closed = false

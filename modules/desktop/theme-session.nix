@@ -1,7 +1,7 @@
 # The session has its own theme on top of the machine's (Q14): the user service
 # <id>-theme-session (`<id>-theme session`) shows another plate of its album every 10 minutes
 # unless kept (the default album of StrixUI at first; in the album of the gods, another god),
-# writes tokens.json, hyprland.lua, ghostty, btop.theme, starship.toml and the files for GTK and
+# writes tokens.json, hyprland.lua, ghostty, btop.theme, ghostty.css and the files for GTK and
 # Zen into $XDG_RUNTIME_DIR/<id>/theme and reloads Hyprland, Ghostty and btop; the folders of
 # Files and the pointer take the god's colours (built per god, picked by the hook). Choosing a theme
 # by hand in the picker sets the machine's theme through pkexec; polkit lets the active local
@@ -134,8 +134,6 @@ in
         SESSION_HOOK = "${sessionHook}";
         PKEXEC = "/run/wrappers/bin/pkexec";
         THEME_COMMAND = themeCommand;
-        # The prompt's configuration, written again in the colors of the god (modules/apps/prompt.nix)
-        PROMPT_BASE = "${../../shell/starship.toml}";
         # The shape and the settings of Zen: the file of ${branding.name}, then the user's own
         BROWSER_BASE = "${../../shell/browser.toml}";
         BROWSER_USER = "%E/${id}/browser.toml";
