@@ -1,5 +1,5 @@
-//! `<id>-instances`: the containers and machines of the owner's Incus servers, for the panel that
-//! Aperture opens on a machine of the building. It speaks through the Incus client and so with
+//! `<id>-instances`: the containers and machines of the owner's Incus servers, for the page of a
+//! machine in the Strix app. It speaks through the Incus client and so with
 //! the certificate and the servers the owner has set up there (`incus remote add`); nothing about
 //! them is known here.
 //!

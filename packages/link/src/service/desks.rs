@@ -1,14 +1,10 @@
 //! The desks and their windows, as Hyprland knows them, and what the phone does with them.
-//! A desk is a workspace; the first workspace is Desktop 0, the desk of the assistant, and the
-//! desks people count from 1 follow (shell/hypr/hyprland.lua, shell/qml/Desks.qml).
+//! A desk is a workspace and has its number (shell/hypr/hyprland.lua).
 
 use link::{Desk, DeskControl, Window};
 use serde_json::Value;
 
 use crate::hypr;
-
-/// The workspace of Desktop 0.
-const ZERO: i64 = 1;
 
 /// The desks with their windows, lowest first; `None` when Hyprland does not answer.
 pub fn desks() -> Option<Vec<Desk>> {
@@ -35,11 +31,11 @@ fn build(workspaces: &Value, clients: &Value, active: &Value, focused: &Value) -
         .iter()
         .filter_map(|workspace| workspace["id"].as_i64())
         // the special workspaces (scratchpad) have numbers below zero
-        .filter(|id| *id >= ZERO)
+        .filter(|id| *id > 0)
         .filter_map(|id| {
             Some(Desk {
                 id: i32::try_from(id).ok()?,
-                name: format!("Desktop {}", id - ZERO),
+                name: format!("Desktop {id}"),
                 active: active == Some(id),
                 windows: Vec::new(),
             })
@@ -116,7 +112,7 @@ mod tests {
             &json!({ "address": "0xbb" }),
         );
         let names: Vec<&str> = desks.iter().map(|d| d.name.as_str()).collect();
-        assert_eq!(names, ["Desktop 0", "Desktop 1", "Desktop 2"]);
+        assert_eq!(names, ["Desktop 1", "Desktop 2", "Desktop 3"]);
         assert!(desks[0].windows.is_empty() && !desks[0].active);
         assert_eq!(desks[1].windows[0].app, "zen-beta");
         assert!(desks[2].active && desks[2].windows.len() == 1 && desks[2].windows[0].focused);
