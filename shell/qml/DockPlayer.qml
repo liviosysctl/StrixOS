@@ -194,7 +194,7 @@ Item {
         property string what
         property string keys
         Accessible.name: what
-        Glyph { visible: key.sign !== ""; anchors.centerIn: parent; name: key.sign; color: key.checked ? Theme.light : key.hovered ? Theme.text : Theme.textMuted }
+        Glyph { visible: key.sign !== ""; anchors.centerIn: parent; name: key.sign; color: key.checked ? Theme.accentText : key.hovered ? Theme.text : Theme.textMuted }
         Hint { of: key; text: key.what; keys: key.keys }
     }
 

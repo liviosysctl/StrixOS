@@ -170,7 +170,7 @@ Scope {
                             radius: Theme.radiusLg
                             color: Theme.background
                             border.width: Theme.lineHair
-                            border.color: root.dragOver === card.number ? Theme.light : hover.hovered || card.marked ? Theme.alpha(Theme.text, 0.5) : Theme.glassEdge
+                            border.color: root.dragOver === card.number ? Theme.accentText : hover.hovered || card.marked ? Theme.alpha(Theme.text, 0.5) : Theme.glassEdge
                             clip: true
                             Behavior on border.color { ColorAnimation { duration: Theme.durFast } }
 
@@ -207,7 +207,7 @@ Scope {
                                     radius: Theme.radiusSm
                                     color: Theme.surfaceRaised
                                     border.width: Theme.lineHair
-                                    border.color: tileHover.hovered ? Theme.light : Theme.border
+                                    border.color: tileHover.hovered ? Theme.accentText : Theme.border
                                     clip: true
                                     Behavior on border.color { ColorAnimation { duration: Theme.durFast } }
 
@@ -269,7 +269,7 @@ Scope {
                             Accessible.onPressAction: root.go(card.number)
                         }
 
-                        // The number, and a stroke of light under the workspace that is shown
+                        // The number, and a stroke in the colour of the picture under the workspace that is shown
                         Label {
                             anchors { left: parent.left; top: plate.bottom; topMargin: Theme.space1 }
                             textStyle: "caption"
@@ -281,7 +281,7 @@ Scope {
                             width: card.current ? Theme.space5 : 0
                             height: Theme.lineBold
                             radius: height / 2
-                            color: Theme.light
+                            color: Theme.accentText
                             Behavior on width { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                         }
                     }

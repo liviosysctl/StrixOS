@@ -69,7 +69,7 @@ Item {
             id: glow
             function restart() { shine.restart() }
             radius: Theme.radiusMd
-            color: Theme.alpha(Theme.light, 0.16)
+            color: Theme.alpha(Theme.accentText, 0.16)
             opacity: 0
             SequentialAnimation {
                 id: shine

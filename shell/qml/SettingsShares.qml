@@ -17,9 +17,10 @@ Item {
     property var words: n => String(n)
     property int at: -1
 
-    // Steps of the one light: told apart by how bright they are and by the order
-    readonly property var tones: [1, 0.72, 0.52, 0.38, 0.27]
-    function tone(index) { return Theme.alpha(Theme.light, root.tones[Math.min(index, root.tones.length - 1)]) }
+    // The first has the colour of the picture, the next one its partner, the others are steps of the light. The order
+    // and the words under them tell them apart as well
+    readonly property var tones: [Theme.accentText, Theme.second, Theme.alpha(Theme.light, 0.72), Theme.alpha(Theme.light, 0.45), Theme.alpha(Theme.light, 0.27)]
+    function tone(index) { return root.tones[Math.min(index, root.tones.length - 1)] }
 
     /// The strokes the whole disk has, and from which to which each part goes: at least one is its own
     readonly property int strokes: Math.max(1, Math.round((width - 4) / 6))

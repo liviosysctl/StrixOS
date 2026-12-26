@@ -66,6 +66,7 @@ Item {
             corner * (1 - root.squareEnd), root.flushEnd ? 0 : root.hollow)
         property color paint: Theme.smoke(Theme.surface)
         property color ink: Theme.light
+        property color spark: Theme.accentText
         property real rim: Theme.lightPower
         property real pool: root.lies * Theme.lightPower
         property real dots: root.dust * Theme.lightPower
