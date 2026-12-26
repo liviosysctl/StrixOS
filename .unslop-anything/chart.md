@@ -47,5 +47,4 @@ says what is so and gets out of the way.
 - `fixed-text-size`: the desktop is scaled as a whole (Settings, Display), so text has fixed steps.
 
 ## Off limits
-- Aperture (`Ap*.qml`, `Aperture.qml`, `Staff.qml`, `mount/`, `eye/`): the look of the investment slides of Portal 2, on purpose. Nothing of it is used outside, and nothing here is applied to it.
 - StrixUI: changed in its own repository. A part that has to differ gets a sibling in `shell/qml`.
