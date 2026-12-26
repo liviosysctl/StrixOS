@@ -1,7 +1,7 @@
 //! The sign-in of this desktop at Authelia: the device flow (RFC 8628), as on a TV. The service
 //! asks for a code, Livio confirms it in the browser with both factors, the service gets an access
-//! token (for the Strix app and for GLaDOS) and a refresh token that keeps it signed in. Both are
-//! kept in a file only Livio can read.
+//! token for the Strix app and a refresh token that keeps it signed in. Both are kept in a file only
+//! Livio can read.
 
 use crate::config::{Config, state_dir};
 use serde::{Deserialize, Serialize};

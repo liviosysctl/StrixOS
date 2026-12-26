@@ -1,8 +1,7 @@
-//! Where the homelab is: `~/.config/<id>/assistant.toml`. Without the file the assistant runs, but
+//! Where the homelab is: `~/.config/<id>/assistant.toml`. Without the file the service runs, but
 //! cannot sign in. Example:
 //!
 //! ```toml
-//! glados = "https://glados.aperture-labs.ch"
 //! app = "https://app.strix-lab.ch"
 //! issuer = "https://auth.strix-lab.ch"
 //! client = "strix-devices"
@@ -13,8 +12,6 @@ use std::{env, fs, path::PathBuf};
 
 #[derive(Deserialize, Default, Clone, Debug)]
 pub struct Config {
-    /// GLaDOS's service
-    pub glados: Option<String>,
     /// The backend of the Strix app
     pub app: Option<String>,
     /// Authelia
@@ -41,17 +38,6 @@ pub fn file() -> PathBuf {
     base.join(id()).join("assistant.toml")
 }
 
-/// What can be fetched again
-pub fn cache_dir() -> PathBuf {
-    if cfg!(test) {
-        return env::temp_dir().join("assistant-test-cache");
-    }
-    let base = env::var("XDG_CACHE_HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| home().join(".cache"));
-    base.join(id()).join("assistant")
-}
-
 /// Where the sign-in and the last message seen are kept (in the home folder, so they survive
 /// Clean Root)
 pub fn state_dir() -> PathBuf {
@@ -65,13 +51,10 @@ pub fn state_dir() -> PathBuf {
     base.join(id()).join("assistant")
 }
 
-/// What only lives as long as the session: the socket, the cursors, the screens of workplaces
-pub fn runtime_dir() -> Option<PathBuf> {
-    env::var_os("XDG_RUNTIME_DIR").map(|d| PathBuf::from(d).join(id()))
-}
-
+/// It lives as long as the session
 pub fn socket() -> Option<PathBuf> {
-    Some(runtime_dir()?.join("assistant.sock"))
+    let base = PathBuf::from(env::var_os("XDG_RUNTIME_DIR")?);
+    Some(base.join(id()).join("assistant.sock"))
 }
 
 impl Config {
@@ -86,7 +69,6 @@ impl Config {
                 *s = s.trim_end_matches('/').to_string();
             }
         };
-        trim(&mut cfg.glados);
         trim(&mut cfg.app);
         trim(&mut cfg.issuer);
         cfg.id = id();

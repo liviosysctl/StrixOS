@@ -71,11 +71,6 @@ impl Request {
             .find(|(k, _)| k == name)
             .map(|(_, v)| v.as_str())
     }
-
-    /// The body as JSON; an empty object where there is none
-    pub fn json(&self) -> Value {
-        serde_json::from_slice(&self.body).unwrap_or_else(|_| serde_json::json!({}))
-    }
 }
 
 /// `%20` and `+` as what they stand for
@@ -101,71 +96,26 @@ fn plain(text: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// A header has room for plain letters only
-fn escaped(text: &str) -> String {
-    text.bytes()
-        .map(|b| match b {
-            b if b.is_ascii_alphanumeric() || b"-_.".contains(&b) => char::from(b).to_string(),
-            b => format!("%{b:02X}"),
-        })
-        .collect()
-}
-
-pub enum Reply {
-    Json(u16, Value),
-    /// A screen of a workplace, with its number
-    Frame(usize, &'static [u8]),
-    Bytes {
-        name: String,
-        kind: String,
-        bytes: Vec<u8>,
-    },
-}
+/// A status and what is said with it
+pub struct Reply(pub u16, pub Value);
 
 impl Reply {
     pub fn ok(v: Value) -> Self {
-        Self::Json(200, v)
-    }
-
-    /// It is done, and there is nothing to say
-    pub fn nothing() -> Self {
-        Self::Json(204, Value::Null)
+        Self(200, v)
     }
 
     pub fn error(status: u16, sentence: &str) -> Self {
-        Self::Json(status, serde_json::json!({ "error": sentence }))
+        Self(status, serde_json::json!({ "error": sentence }))
     }
 
     pub fn write(self, mut stream: &TcpStream) {
-        let (status, kind, more, bytes) = match self {
-            Self::Frame(number, bytes) => (
-                200,
-                "image/jpeg".into(),
-                format!("X-Frame: {number}\r\n"),
-                bytes.to_vec(),
-            ),
-            Self::Json(204, _) => (204, "text/plain".into(), String::new(), vec![]),
-            Self::Json(status, v) => (
-                status,
-                "application/json".into(),
-                String::new(),
-                v.to_string().into_bytes(),
-            ),
-            Self::Bytes { name, kind, bytes } => (
-                200,
-                kind,
-                format!(
-                    "Content-Disposition: attachment; filename*=UTF-8''{}\r\n",
-                    escaped(&name)
-                ),
-                bytes,
-            ),
-        };
+        let Self(status, said) = self;
+        let body = said.to_string();
         let head = format!(
-            "HTTP/1.1 {status} X\r\nContent-Type: {kind}\r\n{more}Content-Length: {}\r\nConnection: close\r\n\r\n",
-            bytes.len()
+            "HTTP/1.1 {status} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            body.len()
         );
         let _ = stream.write_all(head.as_bytes());
-        let _ = stream.write_all(&bytes);
+        let _ = stream.write_all(body.as_bytes());
     }
 }

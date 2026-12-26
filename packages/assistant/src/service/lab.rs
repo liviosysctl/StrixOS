@@ -1,10 +1,9 @@
-//! What the shell shows of the Strix app: the to-dos, the calendar, the messages of the staff, the
-//! plates of Aperture, the docs and the homelab. Each method is one route of its backend.
+//! What the shell shows of the Strix app: the to-dos, the calendar, the messages of the homelab,
+//! the docs and the machines. Each method is one route of its backend.
 
 use super::{
     Params, Res, Service,
     http::{Call, piece},
-    talks::with,
 };
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -35,13 +34,8 @@ pub fn handle(service: &Arc<Service>, p: &Params) -> Option<Res> {
         "ack" => with(p, "id", |id| {
             service.app(&Call::new("POST", &format!("/messages/{id}/ack")))
         }),
-        // Aperture: the plates of the board, and the facility (every machine of the inventory
-        // with what the monitoring says about it)
-        "board" => get("/board", vec![]),
+        // Every machine of the inventory with what the monitoring says about it
         "homelab" => get("/homelab/assets", vec![]),
-        "board_remove" => with(p, "id", |id| {
-            service.app(&Call::new("DELETE", &format!("/board/{id}")))
-        }),
         "search" => needed(p, &["q"]).and_then(|mut q| {
             q.push(("limit", "8".into()));
             get("/search", q)
@@ -68,6 +62,18 @@ pub fn handle(service: &Arc<Service>, p: &Params) -> Option<Res> {
         }),
         _ => return None,
     })
+}
+
+/// A request about the one thing `name` says, a text or a number, ready to stand in a path
+fn with(p: &Params, name: &str, then: impl FnOnce(&str) -> Res) -> Res {
+    let id = match p.get(name) {
+        Value::Number(n) => n.to_string(),
+        _ => p.need(name)?.to_string(),
+    };
+    if id.is_empty() {
+        return Err(format!("{} needs {name}", p.method));
+    }
+    then(&piece(&id))
 }
 
 /// These have to be given

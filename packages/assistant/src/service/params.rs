@@ -4,16 +4,13 @@ use serde_json::Value;
 
 pub struct Params {
     pub method: String,
-    /// Which connection asks: what a client started ends with it
-    pub client: u64,
     values: Value,
 }
 
 impl Params {
-    pub fn new(method: &str, client: u64, values: Value) -> Self {
+    pub fn new(method: &str, values: Value) -> Self {
         Self {
             method: method.into(),
-            client,
             values,
         }
     }
@@ -22,23 +19,10 @@ impl Params {
         &self.values[name]
     }
 
-    pub fn text(&self, name: &str) -> Option<&str> {
-        self.values[name].as_str()
-    }
-
     pub fn need(&self, name: &str) -> Result<&str, String> {
-        self.text(name)
-            .ok_or_else(|| format!("{} needs {name}", self.method))
-    }
-
-    pub fn number(&self, name: &str) -> Result<i64, String> {
         self.values[name]
-            .as_i64()
+            .as_str()
             .ok_or_else(|| format!("{} needs {name}", self.method))
-    }
-
-    pub fn yes(&self, name: &str) -> bool {
-        self.values[name] == true
     }
 
     /// Everything but these: they stand in the path of the request

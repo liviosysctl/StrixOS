@@ -1,6 +1,6 @@
 //! The sign-in of the session: `status`, `login`, `logout`, and the token every request takes.
 
-use super::{Params, Res, Service, stream};
+use super::{Params, Res, Service};
 use crate::{
     auth::{self, Pending, Poll, Token},
     config,
@@ -34,7 +34,9 @@ impl Account {
 
     fn signed_in(&self) -> Result<Token, String> {
         let slot = self.token.lock().map_err(|_| "broken lock")?;
-        Ok(slot.clone().ok_or("not signed in; run `glados login`")?)
+        Ok(slot
+            .clone()
+            .ok_or("not signed in; sign in in the Strix app")?)
     }
 
     pub fn is_signed_in(&self) -> bool {
@@ -64,8 +66,6 @@ pub fn handle(service: &Arc<Service>, p: &Params) -> Option<Res> {
         "logout" => {
             service.account.set(None);
             auth::forget();
-            // What the staff say from here on is not for this desktop any more
-            stream::set(service, false);
             Ok(service.status())
         }
         _ => return None,
@@ -90,7 +90,7 @@ impl Service {
             Ok(n) => {
                 let mut slot = self.account.token.lock().map_err(|_| "broken lock")?;
                 if slot.is_none() {
-                    return Err("signed out; run `glados login`".into());
+                    return Err("signed out; sign in in the Strix app".into());
                 }
                 // Kept here even when it cannot be written: the old one is used up
                 if let Err(e) = auth::store(&n) {
@@ -105,7 +105,10 @@ impl Service {
             Err(e) if e.rejected => {
                 self.account.set(None);
                 auth::forget();
-                Err(format!("signed out ({}); run `glados login`", e.message))
+                Err(format!(
+                    "signed out ({}); sign in in the Strix app",
+                    e.message
+                ))
             }
             Err(e) => {
                 eprintln!("sign-in server: {}", e.message);
@@ -121,8 +124,7 @@ impl Service {
             "signed_in": token.is_some(),
             "user": token.map(|t| t.user),
             "login": pending,
-            "link": self.link.is_up(),
-            "configured": self.cfg.glados.is_some() && self.cfg.app.is_some() && self.cfg.issuer.is_some(),
+            "configured": self.cfg.app.is_some() && self.cfg.issuer.is_some(),
             "config_file": config::file(),
         })
     }
@@ -159,7 +161,6 @@ impl Service {
                     }
                     eprintln!("signed in as {}", t.user);
                     self.account.set(Some(t));
-                    self.link.reached();
                     break;
                 }
                 Poll::Failed(e) => {

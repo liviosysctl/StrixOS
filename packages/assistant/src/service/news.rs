@@ -1,9 +1,10 @@
-//! The messages of the staff as notifications of the desktop, from the last one seen on.
+//! The messages of the homelab, its alarms and reminders, as notifications of the desktop, from the
+//! last one seen on.
 
 use super::{Service, http::Call};
-use crate::{config, names};
+use crate::config;
 use serde_json::Value;
-use std::{env, fs, path::PathBuf, process::Command, sync::Arc, thread, time::Duration};
+use std::{fs, process::Command, sync::Arc, thread, time::Duration};
 
 pub fn watch(service: &Arc<Service>) {
     let file = config::state_dir().join("last-message");
@@ -41,39 +42,34 @@ fn look(service: &Service, seen: Option<i64>) -> Option<i64> {
     newest.or(seen).or(Some(0))
 }
 
+/// Something is wrong now: the backend says so with the channel, and nowhere else. The two names after
+/// `alarm` stand in messages from before 26.12.2026
+fn is_alarm(m: &Value) -> bool {
+    matches!(m["channel"].as_str(), Some("alarm" | "anger" | "turrets"))
+}
+
 fn notify(m: &Value) {
-    let channel = m["channel"].as_str().unwrap_or("glados");
     let mut body = m["text"].as_str().unwrap_or("").to_string();
     if let Some(d) = m["detail"].as_str().filter(|d| !d.is_empty()) {
         body.push('\n');
         body.push_str(d);
     }
-    let urgency = if matches!(channel, "anger" | "turrets") {
-        "critical"
-    } else {
-        "normal"
-    };
-    let mut cmd = Command::new("notify-send");
-    cmd.args(["--app-name", "GLaDOS", "--urgency", urgency]);
-    // The shell shows the face of who sent it (Staff.qml reads the hint) and opens the talk of the
-    // message; other readers get the portrait as the icon where one is installed
-    cmd.arg(format!("--hint=string:x-strix-staff:{channel}"));
-    if let Some(id) = m["id"].as_i64() {
-        cmd.arg(format!("--hint=string:x-strix-message:{id}"));
-    }
-    if let Some(icon) = portrait(channel) {
-        cmd.arg(format!("--icon={}", icon.display()));
-    }
-    let _ = cmd.args(["--", &names::display(channel), &body]).status();
+    let urgency = if is_alarm(m) { "critical" } else { "normal" };
+    let _ = Command::new("notify-send")
+        .args(["--app-name", "Homelab", "--urgency", urgency])
+        .args(["--", "Homelab", &body])
+        .status();
 }
 
-fn portrait(channel: &str) -> Option<PathBuf> {
-    let data = env::var_os("XDG_DATA_HOME")
-        .map(PathBuf::from)
-        .or_else(|| env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))?;
-    let file = data
-        .join(config::id())
-        .join("icons")
-        .join(format!("{channel}.png"));
-    file.is_file().then_some(file)
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn only_what_is_wrong_is_an_alarm() {
+        assert!(is_alarm(&json!({ "channel": "alarm" })));
+        assert!(!is_alarm(&json!({ "channel": "homelab" })));
+        assert!(!is_alarm(&json!({})));
+    }
 }
