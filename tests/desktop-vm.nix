@@ -258,8 +258,10 @@ pkgs.testers.runNixOSTest {
         machine.succeed("runuser -u alice -- test -w /home/alice/.config/ghostty/config")
 
     with subtest("the Strix window opens"):
-        as_alice("${id}-app")
+        # A part it no longer has leads to the first one, not to an empty page
+        as_alice("${id}-app today")
         alice_until("qs -c ${id} ipc call app isOpen | grep -qx true", timeout=60)
+        assert as_alice("qs -c ${id} ipc call app part").strip() == "store"
         machine.sleep(3)
         machine.screenshot("app")
         press("close-window")

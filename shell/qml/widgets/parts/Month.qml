@@ -1,5 +1,5 @@
 // A month as a grid that fills the room it is given: Monday first, today on the accent, the days of
-// the months beside it left out, a mark under a day with an event.
+// the months beside it left out.
 import QtQuick
 import Strix
 import "../read/words.js" as Words
@@ -11,8 +11,6 @@ Item {
     property date month: new Date()
     property date today: new Date()
     property bool weeks: false
-    /// Days that carry a mark: { "2026-11-24": 2 }, the month counted from 0
-    property var marks: ({})
 
     readonly property date first: new Date(month.getFullYear(), month.getMonth(), 1)
     readonly property int before: (first.getDay() + 6) % 7
@@ -23,8 +21,6 @@ Item {
     readonly property real head: 18
     readonly property real cellH: Math.min(cellW * 1.4, (height - head) / Math.max(5, lines))
     readonly property real pill: Math.min(28, cellW - 1, cellH - 1)
-
-    function key(day) { return month.getFullYear() + "-" + month.getMonth() + "-" + day }
 
     Repeater {
         model: 7
@@ -56,13 +52,12 @@ Item {
             required property int index
             readonly property int at: root.before + index
             readonly property bool now: root.today.getDate() === index + 1 && root.today.getMonth() === root.month.getMonth() && root.today.getFullYear() === root.month.getFullYear()
-            readonly property int events: root.marks[root.key(index + 1)] || 0
             x: root.side + (at % 7) * root.cellW
             y: root.head + Math.floor(at / 7) * root.cellH
             width: root.cellW
             height: root.cellH
             Accessible.role: Accessible.StaticText
-            Accessible.name: (index + 1) + " " + Words.MONTHS[root.month.getMonth()] + (events ? ", " + events + (events === 1 ? " event" : " events") : "")
+            Accessible.name: (index + 1) + " " + Words.MONTHS[root.month.getMonth()]
 
             // Today is a small moon
             Phase { anchors.centerIn: parent; width: root.pill; height: width; visible: day.now; full: 1; glow: 0.8 }
@@ -72,14 +67,6 @@ Item {
                 textStyle: root.pill < 22 ? "micro" : "caption"
                 color: day.now ? Theme.inkOnLight : Theme.text
                 font.weight: day.now ? 600 : 400
-            }
-            Rectangle {
-                visible: day.events > 0 && root.pill >= 17 && !(day.now && root.pill < 22)
-                anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.verticalCenter; bottomMargin: -root.pill / 2 + (root.pill < 22 ? 0 : 3) }
-                width: day.events > 1 ? 8 : 3
-                height: root.pill < 22 ? 2 : 3
-                radius: 1.5
-                color: day.now ? Theme.inkOnLight : Theme.textMuted
             }
         }
     }

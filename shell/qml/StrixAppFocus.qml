@@ -1,4 +1,4 @@
-// The keyboard on what can be pressed and is no button: a card, a row of the tree, an appointment.
+// The keyboard on what can be pressed and is no button: a card, a row of a list.
 // It fills it, Tab and the arrows reach it, Return and Space press it, and a ring shows it. The
 // mouse stays with the thing itself.
 //   Rectangle { TapHandler { onTapped: open() } StrixAppFocus { name: title; onPressed: open() } }

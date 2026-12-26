@@ -254,8 +254,6 @@
 
         # The search service, with the system menu and the command files (10-search in the plan)
         search = pkgs.callPackage ./packages/search { };
-        # The service of the Strix app in the session
-        assistant = pkgs.callPackage ./packages/assistant { };
         desk = pkgs.callPackage ./packages/desk { };
 
         # The link to the phone (the Strix app on Android): its protocol and the desktop's service
@@ -290,7 +288,6 @@
             installer-dev
             theme-engine
             search
-            assistant
             link
             ui
             deploy

@@ -20,8 +20,8 @@ in
   services.fwupd.enable = false;
   services.thermald.enable = false;
 
-  # Nobody works in here: instances are run through the app, and the AI comes over SSH with plain
-  # commands. No terminal of the desktop and no editor.
+  # Nobody works in here: what comes over SSH are plain commands. No terminal of the desktop and no
+  # editor.
   ${id} = {
     apps.terminal.enable = lib.mkDefault false;
     neovim.enable = lib.mkDefault false;

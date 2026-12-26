@@ -263,9 +263,8 @@ in
       builtin = "${self.inputs.strixui}/design-system/themes";
     }).dir;
 
-  # The Strix app: how it reads Markdown, follows links and makes a tree of the docs
+  # The Strix app: what the update and the store say about their jobs
   strix-app = pkgs.runCommand "check-strix-app" { nativeBuildInputs = [ pkgs.nodejs ]; } ''
-    node ${./strix-app.js} ${../shell/qml/StrixAppMarkdown.js} ${../shell/qml/Due.js}
     node ${./strix-app-words.js} ${../shell/qml/StrixAppUpdateWords.js}
     touch $out
   '';
@@ -408,7 +407,7 @@ in
   # The shell loads in Quickshell on a Wayland compositor (Weston without a screen): every file of
   # shell/qml, the QML module of StrixUI, no QML error, also in every page of Settings, the welcome,
   # the news, the frame times and the Strix app once they are opened. PipeWire, Hyprland and D-Bus
-  # are missing here, their warnings are expected.
+  # are missing here, their warnings are expected. Widgets of a kind that is gone are passed over.
   shell =
     let
       cfg = reference.config;
@@ -443,20 +442,29 @@ in
         cp -rL ${
           cfg.environment.etc."xdg/quickshell/${branding.id}-greeter".source
         } $TMPDIR/xdg/quickshell/${branding.id}-greeter
+        # A note between widgets that are gone
+        mkdir -p $HOME/.config/${branding.id}
+        cp ${./fixtures/widgets-gone.json} $HOME/.config/${branding.id}/widgets.json
         weston --backend=headless --socket=wl-check --width=1280 --height=800 > weston.log 2>&1 &
         for _ in $(seq 50); do [ -S $XDG_RUNTIME_DIR/wl-check ] && break; sleep 0.2; done
         export WAYLAND_DISPLAY=wl-check XDG_CONFIG_DIRS=$TMPDIR/xdg QT_QPA_PLATFORM=wayland
         QML_IMPORT_PATH=${ui}/share/${branding.id}-ui/qml \
-          timeout 30 qs -c ${branding.id} > log.txt 2>&1 &
+          timeout 40 qs -c ${branding.id} > log.txt 2>&1 &
         shell=$!
         # What is only built when it opens: every page of Settings, the welcome, the news, the
         # frame times, the Strix app. Their mistakes land in the same log
         sleep 10
+        for _ in $(seq 10); do
+          widgets=$(qs -c ${branding.id} ipc call widgets count 2>> calls.txt | tail -n 1 || true)
+          [ "$widgets" = 1 ] && break
+          sleep 1
+        done
+        [ "$widgets" = 1 ] || { cat log.txt calls.txt; echo "$widgets widgets are left, not the one note"; exit 1; }
         for page in ${lib.concatStringsSep " " settingsPages}; do
           qs -c ${branding.id} ipc call settings open "$page" "" >> calls.txt 2>&1 || true
           sleep 0.5
         done
-        for call in "welcome open" "news open" "frames toggle" "app open today" "app close" "play toggle"; do
+        for call in "welcome open" "news open" "frames toggle" "app open store" "app close" "play toggle"; do
           qs -c ${branding.id} ipc call $call >> calls.txt 2>&1 || true
           sleep 0.5
         done

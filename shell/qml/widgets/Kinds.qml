@@ -30,7 +30,7 @@ Singleton {
         { id: "day", name: "Your day", icon: "calendar" },
         { id: "music", name: "Music and sound", icon: "music" },
         { id: "system", name: "System", icon: "cpu" },
-        { id: "home", name: "Devices and homelab", icon: "server" },
+        { id: "home", name: "Devices", icon: "mouse" },
         { id: "open", name: "Open quickly", icon: "layout-grid" },
         { id: "picture", name: "Pictures", icon: "image" }
     ]
@@ -48,7 +48,7 @@ Singleton {
             text: "What time it is where others are.", words: "time zone city abroad",
             options: [{ key: "zones", name: "Cities", type: "zones" }] },
         { id: "calendar", name: "Calendar", group: "time", icon: "calendar", file: "CalendarWidget.qml", sizes: ["large", "small", "wide", "tall"],
-            text: "Today and its month; days with an event carry a mark.", words: "month date week day",
+            text: "Today and its month.", words: "month date week day",
             options: [{ key: "weeks", name: "Numbers of the weeks", type: "switch" }] },
         { id: "timer", name: "Timer", group: "time", icon: "timer", file: "TimerWidget.qml", sizes: ["small", "wide", "tall", "large"],
             text: "A dial you turn to the minutes you want.", words: "countdown alarm minutes kitchen tea" },
@@ -66,10 +66,6 @@ Singleton {
         { id: "weather", name: "Weather", group: "day", icon: "cloud-sun", file: "WeatherWidget.qml", sizes: ["wide", "small", "tall", "large"],
             text: "Now, the next hours and the week, for a place you set.", words: "forecast temperature rain snow wind",
             options: [{ key: "place", name: "Place", type: "place", hint: "Open-Meteo gets the name you look for and the place, rounded to about 10 km, and nothing else" }, { key: "unit", name: "Degrees", type: "choice", choices: [["c", "Celsius"], ["f", "Fahrenheit"]] }] },
-        { id: "agenda", name: "Next events", group: "day", icon: "calendar-clock", file: "AgendaWidget.qml", sizes: ["wide", "small", "tall", "large"],
-            text: "What comes next in the calendar of the Strix app.", words: "appointments planner schedule meeting" },
-        { id: "todos", name: "To-dos", group: "day", icon: "list-todo", file: "TodosWidget.qml", sizes: ["tall", "small", "wide", "large"],
-            text: "The to-dos of the Strix app, to tick off here.", words: "tasks list planner" },
         { id: "note", name: "Note", group: "day", icon: "sticky-note", file: "NoteWidget.qml", sizes: ["small", "wide", "tall", "large"],
             text: "A few lines you want to keep in sight.", words: "text memo sticky write", keeps: ["text"] },
         // ------------------------------------------------------------ music and sound
@@ -97,11 +93,9 @@ Singleton {
             text: "The battery, or on a PC without one its power profile.", words: "battery energy profile performance saver charge" },
         { id: "version", name: "This system", group: "system", icon: "package", file: "VersionWidget.qml", sizes: ["wide", "small", "tall", "large"],
             text: "The version of Strix, updates that are ready, and how long it runs.", words: "update version uptime kernel generation nixos backup restart" },
-        // ------------------------------------------------------------ devices and homelab
+        // ------------------------------------------------------------ devices
         { id: "devices", name: "Batteries of devices", group: "home", icon: "mouse", file: "DevicesWidget.qml", sizes: ["wide", "small", "tall", "large"],
             text: "How full the mouse, the headphones and the phone are.", words: "battery mouse keyboard headset controller phone bluetooth wireless" },
-        { id: "homelab", name: "Homelab", group: "home", icon: "server", file: "HomelabWidget.qml", sizes: ["wide", "small", "tall", "large"],
-            text: "Which machines of the homelab answer, and what is wrong.", words: "server monitoring uptime machines incident" },
         // ------------------------------------------------------------ open quickly
         { id: "apps", name: "Apps", group: "open", icon: "layout-grid", file: "AppsWidget.qml", sizes: ["wide", "small", "tall", "large"],
             text: "The apps you choose, one press away.", words: "launcher shortcuts favourites start programs",
@@ -117,6 +111,10 @@ Singleton {
         { id: "plate", name: "The plate", group: "picture", icon: "book-open", file: "PlateWidget.qml", sizes: ["wide", "small", "tall", "large"],
             text: "What the picture behind the desktop shows and who made it.", words: "wallpaper art engraving story title artist" }
     ]
+
+    /// Kinds there were once. An entry of one in widgets.json is passed over: it would only say that
+    /// its widget is gone
+    readonly property var gone: ["agenda", "todos", "homelab"]
 
     readonly property var byId: { const out = {}; for (const k of list) out[k.id] = k; return out }
     function of(type) { return byId[type] || null }

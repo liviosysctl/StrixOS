@@ -1,10 +1,8 @@
-// Today as a leaf of a calendar and the month it stands in. Days with an event in the calendar of
-// the Strix app carry a mark, where one is signed in to it; without it the month is just a month.
+// Today as a leaf of a calendar and the month it stands in.
 import QtQuick
 import Quickshell
 import Strix
 import qs.widgets.parts
-import qs.widgets.read
 import "read/words.js" as Words
 
 DeskWidget {
@@ -12,35 +10,16 @@ DeskWidget {
 
     property bool weeks: false
 
-    opens: "Open the calendar"
-    onOpened: Quickshell.execDetached(["uwsm", "app", "--", "strix-planner"])
-
     SystemClock { id: clock; enabled: widget.live; precision: SystemClock.Hours }
-    Use { of: Agenda; when: widget.live && !widget.preview }
     readonly property var now: clock.date
     /// Months turned away from this one
     property int turned: 0
     readonly property date month: new Date(now.getFullYear(), now.getMonth() + turned, 1)
-    onTurnedChanged: if (!preview) Agenda.reach(turned)
     // It comes back to today with the new day
     readonly property int day: now.getDate()
     onDayChanged: turned = 0
 
-    readonly property var marks: {
-        const out = {}
-        for (const e of Agenda.events) {
-            const to = e.all ? new Date(e.end.getTime() - 1) : e.end
-            for (let d = Words.startOf(e.start), i = 0; d <= to && i < 62; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1), i++) {
-                const k = d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate()
-                out[k] = (out[k] || 0) + 1
-            }
-        }
-        return out
-    }
-    readonly property int today: Agenda.of(now).length
-    readonly property string note: Agenda.state === "ready" ? (today === 0 ? "No events" : today === 1 ? "1 event" : today + " events") : Words.MONTHS[now.getMonth()]
-
-    // The leaf: the day of the week, its number, large, and what is on
+    // The leaf: the day of the week, its number, large, and the month
     Item {
         id: leaf
         visible: !widget.large
@@ -53,7 +32,7 @@ DeskWidget {
             anchors.bottom: parent.bottom
             width: parent.width
             elide: Text.ElideRight
-            text: widget.small && Agenda.state === "ready" ? widget.note : Words.MONTHS[widget.now.getMonth()] + (widget.wide && Agenda.state === "ready" ? ", " + widget.note.toLowerCase() : "")
+            text: Words.MONTHS[widget.now.getMonth()]
             textStyle: "caption"
             color: Theme.textMuted
         }
@@ -82,6 +61,5 @@ DeskWidget {
         month: widget.month
         today: widget.now
         weeks: widget.weeks && widget.large
-        marks: widget.marks
     }
 }

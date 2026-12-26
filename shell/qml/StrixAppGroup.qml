@@ -1,6 +1,6 @@
 // A part of a page in the Strix app: its heading, at the right a word on it, a hair line, and what
 // belongs to it under the line. The window is the plate, so nothing here draws another.
-//   StrixAppGroup { title: "To do"; note: "2 due"; StrixAppTodo { … } }
+//   StrixAppGroup { title: "Other versions"; note: "2 kept"; Label { … } }
 import QtQuick
 import Strix
 
