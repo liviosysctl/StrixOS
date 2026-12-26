@@ -13,6 +13,8 @@ Item {
     property var sourceSize: undefined
     /// The size of the discs, 1 for that of the desktop
     property real discs: 1
+    /// How far the sky is turned to the right, as a share of the width
+    property real turned: 0
 
     readonly property var view: Sky.view(root.source)
     readonly property int status: !root.view ? plain.status : ink.status === Image.Ready ? before.status : ink.status
@@ -43,8 +45,8 @@ Item {
             readonly property real size: root.discs * ((root.view || {}).disc || 1)
             property Image ink: ink
             property Image mask: before
-            property vector4d sun: Qt.vector4d(now.sun.x, now.sun.y, now.sun.alt, 0.075 * size)
-            property vector4d moon: Qt.vector4d(now.moon.x, now.moon.y, now.moon.alt, 0.082 * size)
+            property vector4d sun: Qt.vector4d(now.sun.x + root.turned, now.sun.y, now.sun.alt, 0.075 * size)
+            property vector4d moon: Qt.vector4d(now.moon.x + root.turned, now.moon.y, now.moon.alt, 0.082 * size)
             property vector2d face: Qt.vector2d(now.moon.lit, now.moon.edge)
             /// Where the sky ends, where still water begins that mirrors it, whether the disc shows
             /// through the bright gaps of what stands before it, and over how much of the height the

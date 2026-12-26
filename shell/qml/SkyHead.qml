@@ -1,5 +1,6 @@
 // The sky of the desktop at the head of a window: the same plate in the same light, running out into
-// the ground of the window. It shows the part where the sun or the moon stands.
+// the ground of the window. It shows the part where the sun or the moon stands, and one that stands
+// far to the left is turned so far to the right that no title lies on it.
 import QtQuick
 import Strix
 
@@ -10,14 +11,18 @@ Item {
     property real cover: 0.42
     clip: true
 
+    /// Where the light stands in the picture
+    readonly property real at: Math.max(0.455, Theme.lightAt.x)
+
     SkyPlate {
         // Larger than the window, so that the light can stand beside the title and not behind it
         width: root.width * 1.45
         height: width * 9 / 16
-        x: -Math.max(0, Math.min(width - root.width, Theme.lightAt.x * width - 0.66 * root.width))
+        x: -Math.max(0, Math.min(width - root.width, root.at * width - 0.66 * root.width))
         y: -Math.max(0, Math.min(0.62 * height - root.height, Theme.lightAt.y * height - 0.32 * root.height))
         source: Theme.wallpaper()
         discs: 0.69
+        turned: root.at - Theme.lightAt.x
     }
     Rectangle {
         anchors.fill: parent
