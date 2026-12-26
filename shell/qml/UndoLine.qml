@@ -56,6 +56,8 @@ Item {
 
     onActiveChanged: if (!root.active) root.settle()
     Component.onDestruction: root.settle()
+    /// How long it can be taken back, in milliseconds
+    property int life: 7000
     /// How much of the time is left, 1 to 0
     property real rest: 1
     NumberAnimation {
@@ -64,7 +66,7 @@ Item {
         property: "rest"
         from: 1
         to: 0
-        duration: 7000
+        duration: root.life
         paused: running && hover.hovered
         onFinished: root.settle()
     }
