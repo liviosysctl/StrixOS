@@ -30,9 +30,8 @@ in
   # A container does one thing; with 15 of them on one pool, 500 MB of journal each would be 7 GB
   services.journald.settings.Journal.SystemMaxUse = "100M";
 
-  # Nobody works in here: instances are run through the app, and the AI comes over SSH with plain
-  # commands. No terminal of the desktop, no editor, no login on the console (`incus exec`
-  # reaches the container without one).
+  # Nobody works in here: what comes over SSH are plain commands. No terminal of the desktop, no
+  # editor, no login on the console (`incus exec` reaches the container without one).
   ${id} = {
     apps.terminal.enable = lib.mkDefault false;
     neovim.enable = lib.mkDefault false;
