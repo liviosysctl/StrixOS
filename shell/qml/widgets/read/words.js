@@ -47,11 +47,6 @@ function ago(date, now) {
     const n = daysTo(date, now)
     return n === 1 ? "yesterday" : n < 7 ? n + " days ago" : date.getDate() + " " + MONTHS[date.getMonth()] + (date.getFullYear() !== now.getFullYear() ? " " + date.getFullYear() : "")
 }
-/// How long until: "in 25 min", "in 3 h"
-function until(date, now) {
-    const m = Math.round((date.getTime() - now.getTime()) / 60000)
-    return m < 1 ? "now" : m < 60 ? "in " + m + " min" : "in " + Math.round(m / 60) + " h"
-}
 /// The number of the week (ISO 8601)
 function week(date) {
     const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()))
