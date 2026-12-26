@@ -136,10 +136,11 @@ let
   # fzf: a stroke beside the chosen line, no frame
   fzfOptions = [
     "--color=fg:-1,bg:-1,gutter:-1,hl:5,fg+:15,bg+:236,hl+:5:bold,query:-1,prompt:5,pointer:5,marker:4,spinner:4"
-    "--color=info:8,header:8,separator:8,scrollbar:8,border:8,label:4,preview-border:8,preview-scrollbar:8,ellipsis:8"
+    "--color=info:8,header:8,separator:8,scrollbar:8,border:8,label:4,preview-border:8,preview-scrollbar:8"
     "--prompt='● '"
     "--pointer='│'"
     "--marker='│'"
+    "--gutter=' '"
     "--scrollbar='│'"
     "--layout=reverse"
     "--height=45%"

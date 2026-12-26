@@ -292,7 +292,56 @@ end)
 
 -- The line at the bottom: the mode, the file, the position
 with("lualine", function(line)
-  line.setup({ options = { globalstatus = true, disabled_filetypes = { statusline = { "alpha" } } } })
+  -- One quiet row in the colors of the theme: the mode as a word behind the moon of the prompt
+  local function look()
+    local function group(name, bold)
+      local hl = vim.api.nvim_get_hl(0, { name = name, link = false })
+      local ground = vim.api.nvim_get_hl(0, { name = "Normal", link = false }).bg
+      local function hex(color)
+        return color and string.format("#%06x", color) or "NONE"
+      end
+      return { fg = hex(hl.fg), bg = hex(ground), gui = bold and "bold" or nil }
+    end
+    local function mode(name)
+      return { a = group(name, true), b = group("Normal"), c = group("LineNr") }
+    end
+    return {
+      normal = mode("Special"),
+      insert = mode("DiagnosticInfo"),
+      visual = mode("DiagnosticWarn"),
+      replace = mode("DiagnosticError"),
+      command = mode("DiagnosticOk"),
+      inactive = mode("LineNr"),
+    }
+  end
+  line.setup({
+    options = {
+      globalstatus = true,
+      disabled_filetypes = { statusline = { "alpha" } },
+      theme = look,
+      icons_enabled = false,
+      component_separators = "",
+      section_separators = "",
+    },
+    sections = {
+      lualine_a = {
+        {
+          "mode",
+          fmt = function(name)
+            return "● " .. name:sub(1, 1) .. name:sub(2):lower()
+          end,
+        },
+      },
+      lualine_b = { { "filename", path = 1, symbols = { modified = "not saved", readonly = "read only", unnamed = "New file" } } },
+      lualine_c = {
+        "branch",
+        { "diagnostics", symbols = { error = "wrong ", warn = "warning ", info = "note ", hint = "hint " } },
+      },
+      lualine_x = { "filetype" },
+      lualine_y = {},
+      lualine_z = { { "location", color = "LineNr" } },
+    },
+  })
 end)
 
 -- Open files as tabs at the top, once there is more than one
@@ -307,7 +356,14 @@ end)
 
 -- Changed lines marked at the left, in a Git repository
 with("gitsigns", function(signs)
-  signs.setup()
+  local strokes = {
+    add = { text = "│" },
+    change = { text = "│" },
+    delete = { text = "╷" },
+    topdelete = { text = "╵" },
+    changedelete = { text = "│" },
+  }
+  signs.setup({ signs = strokes, signs_staged = strokes })
 end)
 
 -- A bracket or a quote brings its partner

@@ -214,6 +214,44 @@ in
     assert ready desktop && ready laptop.config && ready old;
     ok "hardware-detect";
 
+  # The terminal for real: fzf, bat, delta and less take their colors, and the prompt says what is so
+  terminal-look =
+    let
+      cfg = reference.config;
+      set = name: "export ${name}=${lib.escapeShellArg cfg.environment.variables.${name}}";
+    in
+    pkgs.runCommand "check-terminal-look"
+      {
+        nativeBuildInputs =
+          lib.filter (
+            p:
+            lib.elem (lib.getName p) [
+              "bat"
+              "delta"
+              "eza"
+              "fzf"
+            ]
+          ) cfg.environment.systemPackages
+          ++ [
+            pkgs.zsh
+            pkgs.bashInteractive
+            pkgs.git
+            pkgs.less
+          ];
+      }
+      ''
+        export HOME=$TMPDIR/home GIT_CONFIG_GLOBAL=${cfg.environment.etc.gitconfig.source}
+        mkdir $HOME
+        ${lib.concatMapStringsSep "\n        " set [
+          "BAT_CACHE_PATH"
+          "BAT_THEME"
+          "EZA_COLORS"
+          "FZF_DEFAULT_OPTS"
+          "LESS"
+        ]}
+        zsh -f ${./terminal.zsh} ${../shell/terminal} | tee $out
+      '';
+
   # Over SSH from Ghostty or kitty, TERM must be known on both systems
   terminfo-ghostty-kitty =
     let

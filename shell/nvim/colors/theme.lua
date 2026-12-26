@@ -34,6 +34,11 @@ local function pick(...)
   end
 end
 
+-- A color of the terminal by its number
+local function ansi(number)
+  return (term.palette or {})[number + 1]
+end
+
 local p = {
   bg = c.background,
   surface = c.surface,
@@ -49,19 +54,20 @@ local p = {
   accent_text = pick("accent-text", "accent"),
   accent_soft = pick("accent-soft", "surface"),
   focus = c.focus,
-  error = c.error,
+  error = pick("alert-text", "error"),
   warning = c.warning,
   success = pick("success", "accent"),
-  info = pick("info", "focus"),
+  info = pick("second-text", "info", "focus"),
   selection = term.selection or pick("accent-soft", "surface"),
-  keyword = pick("syntax-keyword", "accent-text", "accent"),
-  string = pick("syntax-string", "text"),
-  number = pick("syntax-number", "warning"),
-  func = pick("syntax-function", "text"),
-  type = pick("syntax-type", "focus"),
-  constant = pick("syntax-constant", "accent-text", "accent"),
-  comment = pick("syntax-comment", "text-muted"),
-  operator = pick("syntax-operator", "text-muted"),
+  -- Code has the colors it has in the terminal (shell/terminal/code.tmTheme)
+  keyword = ansi(5) or pick("accent-text", "accent"),
+  string = ansi(3) or c.warning,
+  number = ansi(6) or pick("success", "accent"),
+  func = ansi(4) or pick("info", "focus"),
+  type = ansi(4) or pick("info", "focus"),
+  constant = ansi(6) or pick("success", "accent"),
+  comment = ansi(8) or c["text-muted"],
+  operator = c.text,
 }
 
 vim.cmd("highlight clear")
@@ -72,9 +78,12 @@ vim.o.background = tokens.appearance == "light" and "light" or "dark"
 vim.o.termguicolors = true
 vim.g.colors_name = "@id@"
 
+-- Ghostty has the same ground, with the light of the picture on it: it shines through
+local ground = vim.env.TERM ~= "xterm-ghostty" and p.bg or nil
+
 local groups = {
-  Normal = { fg = p.text, bg = p.bg },
-  NormalNC = { fg = p.text, bg = p.bg },
+  Normal = { fg = p.text, bg = ground },
+  NormalNC = { fg = p.text, bg = ground },
   NormalFloat = { fg = p.text, bg = p.raised },
   FloatBorder = { fg = p.border, bg = p.raised },
   FloatTitle = { fg = p.text, bg = p.raised, bold = true },
@@ -93,7 +102,7 @@ local groups = {
   IncSearch = { fg = p.on_accent, bg = p.accent },
   CurSearch = { fg = p.on_accent, bg = p.accent },
   Substitute = { fg = p.on_accent, bg = p.accent },
-  MatchParen = { fg = p.accent_text, bold = true, underline = true },
+  MatchParen = { fg = p.accent_text, bg = p.selection, bold = true },
   NonText = { fg = p.faint },
   Whitespace = { fg = p.border },
   SpecialKey = { fg = p.faint },
@@ -131,7 +140,7 @@ local groups = {
   SpellLocal = { undercurl = true, sp = p.info },
   SpellRare = { undercurl = true, sp = p.info },
 
-  Comment = { fg = p.comment, italic = true },
+  Comment = { fg = p.comment },
   Constant = { fg = p.constant },
   String = { fg = p.string },
   Character = { fg = p.string },
@@ -160,7 +169,7 @@ local groups = {
   Tag = { fg = p.keyword },
   Delimiter = { fg = p.operator },
   SpecialComment = { fg = p.comment, bold = true },
-  Underlined = { underline = true },
+  Underlined = { fg = p.info },
   Error = { fg = p.error },
   Todo = { fg = p.bg, bg = p.warning, bold = true },
 
@@ -175,12 +184,12 @@ local groups = {
   DiagnosticUnderlineHint = { undercurl = true, sp = p.muted },
   LspReferenceText = { bg = p.surface },
   LspReferenceRead = { bg = p.surface },
-  LspReferenceWrite = { bg = p.surface, underline = true },
+  LspReferenceWrite = { bg = p.selection },
   LspInlayHint = { fg = p.faint },
 
   ["@variable"] = { fg = p.text },
   ["@variable.builtin"] = { fg = p.constant },
-  ["@variable.parameter"] = { fg = p.text, italic = true },
+  ["@variable.parameter"] = { fg = p.text },
   ["@variable.member"] = { fg = p.text },
   ["@property"] = { fg = p.text },
   ["@constant"] = { link = "Constant" },
@@ -192,16 +201,16 @@ local groups = {
   ["@number"] = { link = "Number" },
   ["@boolean"] = { link = "Boolean" },
   ["@function"] = { link = "Function" },
-  ["@function.builtin"] = { fg = p.func, italic = true },
+  ["@function.builtin"] = { fg = p.func },
   ["@function.call"] = { fg = p.func },
   ["@function.method"] = { fg = p.func },
   ["@constructor"] = { fg = p.type },
   ["@keyword"] = { link = "Keyword" },
-  ["@keyword.return"] = { fg = p.keyword, bold = true },
+  ["@keyword.return"] = { fg = p.keyword },
   ["@operator"] = { link = "Operator" },
   ["@punctuation"] = { fg = p.operator },
   ["@type"] = { link = "Type" },
-  ["@type.builtin"] = { fg = p.type, italic = true },
+  ["@type.builtin"] = { fg = p.type },
   ["@attribute"] = { fg = p.constant },
   ["@tag"] = { fg = p.keyword },
   ["@tag.attribute"] = { fg = p.type },
@@ -209,8 +218,8 @@ local groups = {
   ["@comment"] = { link = "Comment" },
   ["@markup.heading"] = { fg = p.text, bold = true },
   ["@markup.strong"] = { bold = true },
-  ["@markup.italic"] = { italic = true },
-  ["@markup.link"] = { fg = p.info, underline = true },
+  ["@markup.italic"] = { fg = p.text },
+  ["@markup.link"] = { fg = p.info },
   ["@markup.raw"] = { fg = p.string },
   ["@markup.list"] = { fg = p.accent_text },
   ["@diff.plus"] = { fg = p.success },

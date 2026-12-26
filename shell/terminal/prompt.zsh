@@ -200,7 +200,8 @@ _moon_env() {
     env=${name:-nix}
     [[ $env == (nix-shell|nix-shell-env|shell) ]] && env=nix
     env=${env%-env}
-  elif [[ $PATH == /nix/store/* ]]; then env=nix
+  # `nix shell` says nothing but puts its programs first; an app that starts a terminal may do that too
+  elif [[ $PATH == /nix/store/* ]] && (( SHLVL > 1 )); then env=nix
   fi
 }
 
@@ -243,6 +244,8 @@ _moon_draw() {
   esac
   local -a parts=(${(j:  :)left} $place ${(j:  :)right})
   PROMPT="$_moon[mark]$_moon[air]${(j:  :)parts}"$'\n'"$moon "
+  # Where the prompt is expanded, the name of a branch or a folder must not run as a command
+  [[ -n $_moon[subst] ]] && PROMPT=${PROMPT//(#m)[\$\`\\]/\\$MATCH}
   PROMPT2="$_moon[faint]$_moon[stroke]$_moon[off] "
 }
 
@@ -288,6 +291,7 @@ _moon_lasted() {
 
 _moon_precmd() {
   local -i code=$?
+  [[ -o prompt_subst ]] && _moon[subst]=1 || _moon[subst]=
   emulate -L zsh -o extended_glob
   if [[ -n $_moon[shown] && $PROMPT != *$_moon[mark]* ]]; then
     # Somebody set a prompt of their own

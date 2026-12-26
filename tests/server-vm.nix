@@ -62,8 +62,8 @@ pkgs.testers.runNixOSTest {
     with subtest("the terminal of the desktop, without its theme engine"):
         machine.fail("systemctl cat ${id}-theme.service")
         machine.succeed("${ssh} alice@localhost 'echo $SHELL' | grep -q zsh")
-        # The prompt in the colors of shell/starship.toml
-        machine.succeed("${ssh} -t alice@localhost 'TERM=xterm-256color zsh -i -c \"echo \\$STARSHIP_CONFIG\"' | grep -q -- '-starship.toml'")
+        # The prompt of shell/terminal names the host over SSH
+        machine.succeed("${ssh} -t alice@localhost 'TERM=xterm-256color zsh -i -c \"_moon_precmd; print -P \\$PROMPT\"' | grep -q machine")
         machine.succeed("${ssh} alice@localhost fastfetch --pipe | grep -q Kernel")
 
     with subtest("an activation goes back unless it is confirmed"):

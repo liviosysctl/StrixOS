@@ -43,8 +43,8 @@ in
     assert !cfg.documentation.enable;
     ok "server";
 
-  # The terminal of the desktop, without the theme engine: the prompt in the colors of
-  # shell/starship.toml, fastfetch without the owl
+  # The terminal of the desktop, without the theme engine: the same prompt (shell/terminal),
+  # fastfetch without the mark
   server-terminal =
     let
       cfg = server.config;
@@ -52,8 +52,8 @@ in
     in
     assert cfg.programs.zsh.enable && lib.getName cfg.users.defaultUserShell == "zsh";
     assert !(cfg.${id} ? theme) && !(cfg.systemd.services ? "${id}-theme");
-    assert lib.hasInfix "starship.toml" cfg.programs.zsh.promptInit;
-    assert !lib.hasInfix ''"logo"'' fastfetch && lib.hasInfix ''"modules"'' fastfetch;
+    assert lib.hasInfix "prompt.zsh" cfg.programs.zsh.promptInit;
+    assert (builtins.fromJSON fastfetch).logo.type == "none" && lib.hasInfix ''"modules"'' fastfetch;
     assert cfg.programs.neovim.enable;
     ok "server-terminal";
 
@@ -82,7 +82,7 @@ in
     # Nobody works in a container: no terminal of the desktop, no editor, no console login
     assert lib.getName ctr.users.defaultUserShell == "bash-interactive";
     assert !ctr.programs.neovim.enable && !ctr.programs.nix-index.enable;
-    assert !(lib.hasInfix "starship" ctr.programs.bash.promptInit);
+    assert !(lib.hasInfix "prompt.bash" ctr.programs.bash.promptInit);
     assert !ctr.systemd.services.console-getty.enable;
     ok "server-efficiency";
 

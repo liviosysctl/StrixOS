@@ -52,7 +52,7 @@ _moon_precmd() {
   [[ -n $_moon_branch ]] && line+="  $second\${_moon_head}$off"
   [[ -n $_moon_doing ]] && line+="  $alert$_moon_doing$off"
   if [[ -n ${VIRTUAL_ENV-} ]]; then env=${VIRTUAL_ENV##*/}
-  elif [[ -n ${IN_NIX_SHELL-} || $PATH == /nix/store/* ]]; then env=nix
+  elif [[ -n ${IN_NIX_SHELL-} || ($PATH == /nix/store/* && $SHLVL -gt 1) ]]; then env=nix
   fi
   [[ -n $env ]] && line+="  ${faint}in$off ${env//[^[:alnum:]._-]/}"
   # 141: a pager was left before the end
