@@ -11,7 +11,9 @@
 let
   branding = import ../../branding.nix;
   cfg = config.${branding.id}.search;
-  search = pkgs.callPackage ../../packages/search { };
+  search = pkgs.callPackage ../../packages/search {
+    inherit (config.${branding.id}.theme) albums;
+  };
 in
 {
   options.${branding.id}.search = {

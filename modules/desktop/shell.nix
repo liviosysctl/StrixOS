@@ -115,7 +115,7 @@ let
 
   # The sounds of the desktop, a set for each album (packages/sounds)
   sounds = pkgs.callPackage ../../packages/sounds {
-    inherit (config.${id}.theme) albums;
+    albums = map (album: album.id) config.${id}.theme.albums;
   };
 
   # PATH for user services that start programs: the user's profiles, the setuid wrappers, the system

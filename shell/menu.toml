@@ -112,14 +112,7 @@ symbol = "swatch-book"
 words = ["album", "wallpaper", "default", "dusk", "evening", "weather", "etching", "print"]
 run = ["qs", "-c", "{id}", "ipc", "call", "theme", "set", "nocturne"]
 
-[[action]]
-id = "theme-tides"
-title = "Tides"
-group = "theme"
-symbol = "swatch-book"
-words = ["album", "wallpaper", "sea", "waves", "ships", "storm", "painting"]
-run = ["qs", "-c", "{id}", "ipc", "call", "theme", "set", "tides"]
-
+# The other albums come here while the system is built (packages/search)
 [[action]]
 id = "next-wallpaper"
 title = "Next wallpaper"

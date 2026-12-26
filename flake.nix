@@ -253,7 +253,7 @@
         ui = pkgs.callPackage ./packages/ui { src = strixui; };
 
         # The search service, with the system menu and the command files (10-search in the plan)
-        search = pkgs.callPackage ./packages/search { };
+        search = pkgs.callPackage ./packages/search { inherit (themes) albums; };
         desk = pkgs.callPackage ./packages/desk { };
 
         # The link to the phone (the Strix app on Android): its protocol and the desktop's service

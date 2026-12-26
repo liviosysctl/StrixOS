@@ -80,7 +80,7 @@ let
     lib.concatMapStrings (album: ''
       ${themeCommand} cursor ${album} ${bibata} $out/share/icons/${branding.name}-${album}-cursor \
         --themes ${config.system.build.themes} --name ${lib.escapeShellArg "${branding.name} ${album}"}
-    '') config.${id}.theme.albums
+    '') (map (album: album.id) config.${id}.theme.albums)
   );
   # After every change of the session's colors, with the names of the files that changed: only the
   # programs that read one of them hear of it

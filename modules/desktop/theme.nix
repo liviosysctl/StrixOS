@@ -260,10 +260,10 @@ in
     };
 
     albums = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      readOnly = true;
+      type = lib.types.listOf lib.types.attrs;
+      default = [ ];
       internal = true;
-      description = "The ids of the albums of the distribution, in the order of the theme picker.";
+      description = "The albums of the distribution as StrixUI lists them (id, name, description, plates), in the order of the theme picker.";
     };
 
     defaultLook = lib.mkOption {
@@ -291,7 +291,7 @@ in
           package = command;
           grubTheme = themes.grubTheme defaultSelection;
           inherit (themes) logos;
-          albums = map (album: album.id) themes.albums;
+          inherit (themes) albums;
           defaultLook = lib.optionalAttrs (resolved.error == null) {
             inherit (resolved) theme variant;
             inherit (themes.data.${resolved.theme}.variants.${resolved.variant}) colors;
