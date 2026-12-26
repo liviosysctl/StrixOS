@@ -31,6 +31,7 @@ Item {
     /// What a control has grown by under the pointer (SettingsBin): the row neither turns over nor gets
     /// higher for that, or the control would run away from the pointer
     readonly property real spare: Array.from(slot.children).reduce((sum, c) => sum + (c.grown || 0), 0)
+    readonly property bool grows: Array.from(slot.children).some(c => c.grown !== undefined)
     /// Its controls, at the right; under the words where the row is too narrow for both
     default property alias control: slot.data
     /// What belongs to it over the whole width, under it
@@ -150,7 +151,8 @@ Item {
         }
         Row {
             id: slot
-            x: root.stacked ? words.x : parent.width - width - arrow.room
+            // One that grows stays at the right end: what stands after it must not slide from under the pointer
+            x: root.stacked && !root.grows ? words.x : parent.width - width - arrow.room
             y: root.stacked ? words.y + words.height + Theme.space2 : Math.round((main.height - height) / 2)
             spacing: Theme.space2
         }
