@@ -1,12 +1,12 @@
-// What fills the disk as one bar, the parts beside each other and the free room at the end, and
-// under it what each part is. A part under the pointer lights up with its name.
+// What fills the disk as strokes, the parts beside each other and the free room at the end, and
+// under them what each part is. A part under the pointer lights up with its name.
 import QtQuick
 import Strix
 
 Item {
     id: root
 
-    /// [{ name, bytes, room }] in the order of the bar (SettingsUse)
+    /// [{ name, bytes, room }] in the order of the strokes (SettingsUse)
     property var parts: []
     /// The whole disk, what is used of it and what can still be written, in bytes
     property real size: 1
@@ -17,9 +17,24 @@ Item {
     property var words: n => String(n)
     property int at: -1
 
-    // Steps of the one tone the theme writes in: told apart by their light and by the order
-    readonly property var tones: [0.86, 0.62, 0.44, 0.3, 0.18]
-    function tone(index) { return Theme.alpha(Theme.text, root.tones[Math.min(index, root.tones.length - 1)]) }
+    // Steps of the one light: told apart by how bright they are and by the order
+    readonly property var tones: [1, 0.72, 0.52, 0.38, 0.27]
+    function tone(index) { return Theme.alpha(Theme.light, root.tones[Math.min(index, root.tones.length - 1)]) }
+
+    /// The strokes the whole disk has, and from which to which each part goes: at least one is its own
+    readonly property int strokes: Math.max(1, Math.round((width - 4) / 6))
+    readonly property var spans: {
+        const out = []
+        let sum = 0, from = 0
+        // Until it is measured, what is used is one part
+        for (const p of root.parts.length > 0 ? root.parts : [{ room: root.used }]) {
+            sum += p.room
+            const to = Math.max(from + 1, Math.round(root.strokes * sum / root.size))
+            out.push({ from: from, to: to })
+            from = to
+        }
+        return out
+    }
 
     implicitHeight: body.height + 2 * Theme.space4
 
@@ -41,42 +56,42 @@ Item {
             }
         }
 
-        Rectangle {
+        Item {
             id: bar
             width: parent.width
-            height: Theme.space4
-            radius: Theme.radiusSm
-            color: Theme.surfaceSunken
-            border.width: Theme.lineHair
-            border.color: Theme.border
-            Row {
-                x: 2
-                y: 2
-                height: parent.height - 4
-                spacing: 2
-                Repeater {
-                    // Until it is measured, what is used is one part
-                    model: root.parts.length > 0 ? root.parts : [{ name: "Used", room: root.used }]
-                    Rectangle {
-                        required property var modelData
-                        required property int index
-                        width: Math.max(2, Math.round((bar.width - 4) * modelData.room / root.size) - 2)
+            height: Theme.space5
+            Ruler { anchors.fill: parent; still: 1; high: -0.1 }
+            Repeater {
+                model: root.spans
+                Ruler {
+                    id: part
+                    required property var modelData
+                    required property int index
+                    anchors.fill: parent
+                    still: 1
+                    // Between two strokes: it is always whole ones that are lit
+                    low: (modelData.from - 0.5) / root.strokes
+                    high: (modelData.to - 0.5) / root.strokes
+                    ink: root.parts.length > 0 ? root.tone(index) : Theme.alpha(Theme.light, 0.52)
+                    dim: "transparent"
+                    opacity: root.at < 0 || root.at === index ? 1 : 0.4
+                    Behavior on opacity { NumberAnimation { duration: Theme.durFast } }
+                    Item {
+                        x: part.width * part.low
+                        width: part.width * (part.high - part.low)
                         height: parent.height
-                        radius: 2
-                        color: root.parts.length > 0 ? root.tone(index) : Theme.alpha(Theme.text, 0.44)
-                        opacity: root.at < 0 || root.at === index ? 1 : 0.4
-                        Behavior on opacity { NumberAnimation { duration: Theme.durFast } }
-                        HoverHandler { onHoveredChanged: root.at = hovered ? index : root.at === index ? -1 : root.at }
+                        HoverHandler { onHoveredChanged: root.at = hovered ? part.index : root.at === part.index ? -1 : root.at }
                     }
                 }
             }
         }
 
-        Label {
-            visible: root.parts.length === 0
-            textStyle: "caption"
-            color: Theme.textMuted
-            text: root.measuring ? "Measuring what takes the room" : " "
+        SettingsWait {
+            visible: root.parts.length === 0 && root.measuring
+            width: parent.width
+            text: "Measuring what takes the room"
+            rows: 3
+            row: Theme.space5
         }
         Grid {
             visible: root.parts.length > 0

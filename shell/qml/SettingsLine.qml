@@ -31,15 +31,24 @@ Item {
     readonly property real start: 0
     readonly property real reach: width - 48
 
-    Rectangle {
-        visible: root.marks.length > 0
-        x: root.start
-        y: 36
-        width: root.reach + 40
-        height: Theme.lineHair
-        color: Theme.borderStrong
+    // As bright as the screen is then: dimmed it is darker, switched off it is dark
+    readonly property real run: root.width
+    function share(name) {
+        const step = root.steps.find(s => s.word === name && s.seconds > 0)
+        return step ? root.reach * root.at(step.seconds) / root.run : 1
     }
-    Rectangle { visible: root.marks.length > 0; x: root.start; y: 36 - Theme.space1; width: Theme.lineBold; height: 2 * Theme.space1; color: Theme.textMuted }
+    readonly property real dark: Math.min(root.share("Off"), root.share("Sleep"))
+    readonly property real dimmed: Math.min(root.share("Dim"), root.dark)
+    component Strokes: Ruler {
+        visible: root.marks.length > 0
+        x: root.start - 2
+        y: 36 - height / 2
+        width: root.run + 4
+        height: Theme.space3
+        still: 1
+    }
+    Strokes { high: root.dimmed }
+    Strokes { low: root.dimmed; high: root.dark; ink: Theme.alpha(Theme.light, 0.42); dim: "transparent" }
     Label {
         x: root.start
         y: root.marks.length > 0 ? 48 : (root.height - height) / 2

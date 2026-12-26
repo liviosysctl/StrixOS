@@ -33,9 +33,10 @@ SettingsPage {
             measuring: use.measuring
             words: use.bytes
         }
-        SettingsEmpty {
+        SettingsWait {
             visible: page.info === null
-            title: "Reading the disk"
+            width: parent.width
+            text: "Reading the disk"
         }
     }
 

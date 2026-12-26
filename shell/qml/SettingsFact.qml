@@ -1,4 +1,4 @@
-// A fact of this machine on the first page of Settings: what, how much, and as a hair line how full.
+// A fact of this machine on the first page of Settings: what, how much, and as fine strokes how full.
 import QtQuick
 import Strix
 
@@ -25,18 +25,13 @@ Column {
             elide: Text.ElideRight
         }
     }
-    Rectangle {
+    Rectangle { visible: root.share < 0; width: parent.width; height: Theme.lineHair; color: Theme.rowLine }
+    Ruler {
+        visible: root.share >= 0
         width: parent.width
-        height: Theme.lineHair
-        color: Theme.border
-        Rectangle {
-            visible: root.share >= 0
-            width: Math.round(parent.width * Math.min(1, root.share))
-            height: Theme.lineBold
-            y: -Theme.lineHair / 2
-            radius: height / 2
-            color: root.share > 0.9 ? Theme.warning : Theme.text
-            opacity: 0.8
-        }
+        height: Theme.space3
+        still: 1
+        high: Math.min(1, root.share)
+        ink: root.share > 0.9 ? Theme.warning : Theme.light
     }
 }
