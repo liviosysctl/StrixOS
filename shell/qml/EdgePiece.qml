@@ -35,9 +35,15 @@ EdgeForm {
     width: root.upright ? root.deep : root.along
     height: root.upright ? root.along : root.deep
 
+    // It comes out of the edge of the screen with the piece, as what lies in a drawer does, and is never
+    // seen outside it
     Item {
         id: inner
-        anchors.fill: parent
+        x: root.side === Edges.Left ? root.deep - root.reach : 0
+        y: root.side === Edges.Top ? root.deep - root.reach : 0
+        width: root.upright ? root.reach : root.along
+        height: root.upright ? root.along : root.reach
+        clip: root.deep < root.reach
         opacity: root.out ? 1 : 0
         visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: root.out ? Theme.durBase : Theme.durFast } }
