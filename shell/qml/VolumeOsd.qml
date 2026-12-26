@@ -121,7 +121,7 @@ Scope {
             side: Edges.Right
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
             out: root.shown
-            framed: !(ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen)
+            framed: Play.framed && !(ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen)
             span: measure.height + 2 * Theme.space3
 
             Column {

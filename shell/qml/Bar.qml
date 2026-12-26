@@ -211,7 +211,7 @@ Scope {
             implicitHeight: Theme.barHeight
             // The windows keep the same distance from the bar as from the frame, whose depth is part of
             // the gap they have to every side (gaps_out in hyprland.lua)
-            exclusiveZone: Theme.barHeight - deep.foot
+            exclusiveZone: Theme.barHeight - deep.frame
             color: "transparent"
 
             /// A button of the bar, with its name under it for whoever does not know the symbol. What it
@@ -257,7 +257,9 @@ Scope {
                 EdgeForm {
                     id: deep
                     side: Edges.Top
-                    foot: deep.frame
+                    // Without the frame (Play) it comes out of the edge itself
+                    foot: Play.framed ? deep.frame : 0
+                    Behavior on foot { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                     // The curve is long where there is room for it, and gives way to the buttons where not
                     readonly property real most: Math.max(leftRow.implicitWidth, rightRow.implicitWidth)
                     readonly property real curve: Math.max(shortest, Math.min(160, bar.width / 12, half + shortest - most))

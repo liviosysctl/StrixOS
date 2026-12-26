@@ -17,8 +17,10 @@ Item {
     property bool out: false
     property real span: 0
     readonly property real reach: Theme.barHeight
-    /// Off where there is no frame to come out of: over a window in full screen
-    property bool framed: true
+    /// Off where there is no frame to come out of: over a window in full screen, and during a game (Play)
+    property bool framed: Play.framed
+    /// How deep the frame is
+    readonly property alias frame: form.frame
     /// What stands in it; gone while it rests
     default property alias content: inner.data
     /// How far the buttons stand from its edge
@@ -26,7 +28,7 @@ Item {
     /// How far its curves reach over its ends
     readonly property real over: form.over
 
-    readonly property real foot: root.framed ? form.frame : 0
+    readonly property real foot: root.framed ? root.frame : 0
     /// How far it stands out of the frame
     property real rise: root.out ? root.reach - root.foot : 0
     readonly property real deep: root.foot + root.rise

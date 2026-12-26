@@ -22,6 +22,10 @@ EdgeForm {
     runs: Math.min(240, 0.16 * root.whole)
     lies: 0
     dust: 0
+    // Nothing that is only to be seen stands around a game
+    opacity: Play.framed ? 1 : 0
+    visible: opacity > 0
+    Behavior on opacity { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
     width: root.upright ? root.frame : root.along
     height: root.upright ? root.along : root.frame
     x: root.side === Edges.Left || !parent ? 0 : (parent.width - width) / (root.upright ? 1 : 2)

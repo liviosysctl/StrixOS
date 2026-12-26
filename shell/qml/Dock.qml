@@ -118,7 +118,7 @@ Scope {
                 anchors.bottom: parent.bottom
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: dock.openWidth + 2 * Theme.space3
-                height: win.out ? dock.openHeight + Theme.space2 : dock.foot
+                height: win.out ? dock.openHeight + Theme.space2 : dock.frame
                 HoverHandler { id: edgeHover }
                 Keys.onPressed: event => Popups.key(event)
 
