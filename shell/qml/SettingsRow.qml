@@ -45,6 +45,9 @@ Item {
     /// A list hangs open under the control: the words stay beside its first line
     readonly property bool tall: !root.stacked && slot.height > 2 * Theme.control
 
+    /// Where the middle of its words is: for what is drawn beside them
+    readonly property real middle: words.y + words.height / 2
+
     /// The keyboard is on the row itself
     readonly property alias reached: press.visualFocus
     /// Gives it the keyboard
