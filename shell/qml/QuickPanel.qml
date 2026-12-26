@@ -10,7 +10,7 @@ import Strix
 Panel {
     id: root
 
-    /// The window it hangs in under the bar, with the `place` the bar gave it; null for a plate of its own
+    /// The window it hangs in under the bar; null for a plate of its own
     property var under: null
     /// Opens a page of Settings and closes the panel
     signal settings(string page)
@@ -25,6 +25,6 @@ Panel {
         active: root.under !== null
         anchors.fill: parent
         z: -1
-        sourceComponent: Hang { at: root.under.place; from: root.under; radius: root.radius; slide: root.under.slide }
+        sourceComponent: Hang { from: root.under; radius: root.radius; slide: root.under.slide }
     }
 }

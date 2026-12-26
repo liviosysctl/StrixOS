@@ -226,7 +226,7 @@ pkgs.testers.runNixOSTest {
         config = as_alice("hyprctl -j getoption general:gaps_out")
         print(config)
         # gaps_out of shell/hypr/hyprland.lua
-        assert '"8 8 8 8"' in config, config
+        assert '"16 16 16 16"' in config, config
         binds = as_alice("hyprctl -j binds")
         assert binds.count('"description"') >= 50, binds[:500]
         print(as_alice("hyprctl -j getoption general:col.active_border"))
@@ -250,18 +250,21 @@ pkgs.testers.runNixOSTest {
         image = Image.open(machine.out_dir / "desktop.png").convert("RGB")
         colors = len(image.getcolors(1 << 24) or [])
         assert colors > 200, f"the screen has {colors} colors, the wallpaper is missing"
-        # A piece in the middle of each side of the screen (Bar, Dock, Sides), in the ground of the
-        # theme with a little light on it, and the picture beside it up to the edge
+        # The frame (Frame): a long stretch in the middle of each side of the screen, in the ground of
+        # the theme with a little light on it, and the picture in the four corners
         _, ground = border_of(shown())
         w, h = image.size
-        for side, at, beside in [
-            ("top", (w // 2, 1), (20, 1, w // 5, 2)), ("bottom", (w // 2, h - 2), (20, h - 2, w // 3, h - 1)),
-            ("left", (1, h // 2), (1, h // 16, 2, h // 3)), ("right", (w - 2, h // 2), (w - 2, h // 16, w - 1, h // 3)),
-        ]:
-            found = image.getpixel(at)
-            assert all(abs(int(ground[i:i + 2], 16) - part) <= 12 for i, part in zip((1, 3, 5), found)), f"no piece at the {side}: {found} at {at}, the ground is {ground}"
-            colors = len(image.crop(beside).getcolors(1 << 24) or [])
-            assert colors > 12, f"the picture does not reach the edge at the {side}: {colors} colors beside the piece"
+        for side, points in {
+            "top": [(w * part // 10, 3) for part in (3, 5, 7)], "bottom": [(w * part // 10, h - 4) for part in (3, 5, 7)],
+            "left": [(3, h * part // 10) for part in (3, 5, 7)], "right": [(w - 4, h * part // 10) for part in (3, 5, 7)],
+        }.items():
+            for at in points:
+                found = image.getpixel(at)
+                assert all(abs(int(ground[i:i + 2], 16) - part) <= 12 for i, part in zip((1, 3, 5), found)), f"no frame at the {side}: {found} at {at}, the ground is {ground}"
+        a, b = w // 20, h // 20
+        for corner in [(0, 0, a, b), (w - a, 0, w, b), (0, h - b, a, h), (w - a, h - b, w, h)]:
+            colors = len(image.crop(corner).getcolors(1 << 24) or [])
+            assert colors > 12, f"the picture does not reach the corner {corner}: {colors} colors"
         # What the desktop starts with: a plate of the first album, the theme is that plate's
         first = session("state")
         assert first["album"] and first["plate"], first

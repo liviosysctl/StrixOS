@@ -18,10 +18,6 @@ Singleton {
     property string screen: ""
     readonly property bool open: root.current !== ""
 
-    /// The windows of the pieces at the left and the right of the screens (Sides). They belong to
-    /// whatever is open here, so a press on one does what it is for and is not used up by closing
-    property var sides: []
-
     /// What the session panel asks when it opens: "log-out", "restart" or "shut-down" (SessionPanel)
     property string question: ""
     function ask(what) {

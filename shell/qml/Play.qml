@@ -24,6 +24,9 @@ Singleton {
         else if (root.manual === false) linger.restart()
     }
     Timer { id: linger; interval: 20000; onTriggered: root.active = root.wanted }
+    /// The frame around the picture (Frame) is there. While one plays nothing stands around the game that is
+    /// only to be seen; a window in full screen covers it by itself
+    readonly property bool framed: !manual && !gamemode
     onManualChanged: if (!manual && !wanted) { linger.stop(); root.active = false }
 
     // Whether the workspace in front has a window in full screen
