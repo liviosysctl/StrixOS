@@ -134,12 +134,13 @@ FocusScope {
             delegate: Tile { shelf: root; view: grid }
         }
         // Nothing found
-        Column {
+        Contours {
             anchors.centerIn: grid
+            width: Math.min(implicitWidth, grid.width)
+            height: Math.min(implicitHeight, grid.height)
             visible: root.found.length === 0
-            spacing: Theme.space1
-            Label { anchors.horizontalCenter: parent.horizontalCenter; text: "No widget is called that"; textStyle: "heading" }
-            Label { anchors.horizontalCenter: parent.horizontalCenter; text: "Try “time”, “music” or “disk”."; textStyle: "caption"; color: Theme.textMuted }
+            title: "No widget is called that"
+            text: "Try “time”, “music” or “disk”."
         }
         // More below
         Rectangle {
