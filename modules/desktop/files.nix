@@ -49,6 +49,8 @@ in
     # (udisks2, mounted without a password by the admins, see the polkit rule below) and
     # thumbnails of pictures and videos. Its colors come from the theme like every GTK app's
     services.gvfs.enable = true;
+    # Said outright: Amberol opens folders too, and stands before it in the alphabet
+    xdg.mime.defaultApplications."inode/directory" = lib.mkIf (!cfg.live) "org.gnome.Nautilus.desktop";
     services.udisks2.enable = true;
     services.tumbler.enable = !cfg.live;
     environment.pathsToLink = lib.mkIf (!cfg.live) [ "/share/thumbnailers" ];
