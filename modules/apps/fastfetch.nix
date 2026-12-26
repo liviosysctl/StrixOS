@@ -41,7 +41,8 @@ let
           args+=(--logo-type kitty-direct)
         fi
         ;;
-      linux | dumb) args+=(--logo-type none) ;;
+      # Its font lacks the short strokes too
+      linux | dumb) args+=(--logo-type none --bar-char-elapsed "|" --bar-char-total ".") ;;
     esac
     # Mark and text side by side need about 90 columns: in less (half a screen) the mark goes on top
     cols=$(${pkgs.coreutils}/bin/stty size 2>/dev/null </dev/tty | ${pkgs.coreutils}/bin/cut -d " " -f 2)
