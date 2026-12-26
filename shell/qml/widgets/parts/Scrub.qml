@@ -1,4 +1,4 @@
-// How far a track is, to be pulled where the player lets one jump. The clock of the track runs only
+// How far a track is, as a ruler (StrixUI), to be pulled where the player lets one jump. The clock of the track runs only
 // while it plays and somebody can see it.
 import QtQuick
 import Strix
@@ -17,36 +17,24 @@ Item {
 
     visible: length > 0
     implicitWidth: 136
-    implicitHeight: 26
+    implicitHeight: 34
 
     // The position moves by itself in the player; the shell is told only of jumps
     Timer { interval: 1000; running: root.live && !!root.player && root.player.isPlaying && root.length > 0; repeat: true; triggeredOnStart: true; onTriggered: root.player.positionChanged() }
 
-    Rectangle {
+    Ruler {
         id: track
-        y: 4
         width: parent.width
-        height: 2
-        radius: 1
-        color: Theme.alpha(Theme.text, 0.25)
-        Rectangle { width: parent.width * root.at; height: parent.height; radius: 1; color: Theme.text }
-        Rectangle {
-            visible: root.jumps
-            x: parent.width * root.at - width / 2
-            anchors.verticalCenter: parent.verticalCenter
-            width: 8
-            height: 8
-            radius: 4
-            color: Theme.text
-            opacity: touch.containsMouse || touch.pressed ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: Theme.durFast } }
-        }
+        height: 20
+        high: root.at
+        swell: touch.pressed ? 0.4 : touch.containsMouse ? 0.2 : 0
+        Behavior on swell { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
     }
     MouseArea {
         id: touch
         enabled: root.jumps
         width: parent.width
-        height: 12
+        height: track.height
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         preventStealing: true

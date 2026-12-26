@@ -22,10 +22,10 @@ DeskWidget {
     padding: there && whole ? 0 : Theme.space4
 
     component Buttons: Row {
-        spacing: Theme.space1
-        Act { iconName: "skip-back"; what: "Back"; enabled: widget.sample || !!widget.player && widget.player.canGoPrevious; onClicked: widget.player.previous() }
-        Act { iconName: widget.plays ? "pause" : "play"; what: widget.plays ? "Pause" : "Play"; enabled: widget.sample || !!widget.player && widget.player.canTogglePlaying; onClicked: widget.player.togglePlaying() }
-        Act { iconName: "skip-forward"; what: "Next"; enabled: widget.sample || !!widget.player && widget.player.canGoNext; onClicked: widget.player.next() }
+        spacing: Theme.space2
+        Act { anchors.verticalCenter: parent.verticalCenter; iconName: "skip-back"; what: "Back"; enabled: widget.sample || !!widget.player && widget.player.canGoPrevious; onClicked: widget.player.previous() }
+        PlayButton { width: Theme.control + Theme.space2; playing: widget.plays; enabled: widget.sample || !!widget.player && widget.player.canTogglePlaying; onClicked: widget.player.togglePlaying() }
+        Act { anchors.verticalCenter: parent.verticalCenter; iconName: "skip-forward"; what: "Next"; enabled: widget.sample || !!widget.player && widget.player.canGoNext; onClicked: widget.player.next() }
     }
     component Art: Item {
         id: art
@@ -61,7 +61,7 @@ DeskWidget {
         radius: widget.radius
         Strip {
             radius: widget.radius
-            height: widget.small ? 60 : 120
+            height: widget.small ? 60 : 124
             Column {
                 visible: opacity > 0
                 opacity: widget.small && widget.answersNow ? 0 : 1
@@ -77,9 +77,9 @@ DeskWidget {
                 opacity: widget.large || widget.answersNow ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: Theme.durFast } }
                 x: widget.large ? parent.width - width + Theme.space2 : (parent.width - width) / 2
-                y: widget.large ? Theme.space3 + 24 : (parent.height - height) / 2
+                y: widget.large ? Theme.space3 + 20 : (parent.height - height) / 2
             }
-            Scrub { visible: widget.large; anchors { bottom: parent.bottom; bottomMargin: Theme.space3 } width: parent.width; player: widget.player; live: widget.live && widget.large }
+            Scrub { visible: widget.large; anchors { bottom: parent.bottom; bottomMargin: Theme.space2 } width: parent.width; player: widget.player; live: widget.live && widget.large }
         }
         HoverHandler { id: near }
     }
@@ -101,7 +101,7 @@ DeskWidget {
                 Label { width: parent.width; elide: Text.ElideRight; wrapMode: Text.Wrap; maximumLineCount: 2; text: widget.title; textStyle: "heading" }
                 Label { width: parent.width; elide: Text.ElideRight; text: widget.artist; textStyle: "caption"; color: Theme.textMuted }
             }
-            Scrub { anchors { bottom: keys.top; bottomMargin: widget.tall ? Theme.space2 : 0 } width: parent.width; player: widget.player; live: widget.live && !widget.whole }
+            Scrub { anchors { bottom: keys.top; bottomMargin: widget.tall ? Theme.space1 : 0 } width: parent.width; player: widget.player; live: widget.live && !widget.whole }
             Buttons { id: keys; x: widget.tall ? (parent.width - width) / 2 : -Theme.space2; anchors { bottom: parent.bottom; bottomMargin: -Theme.space2 } }
         }
     }

@@ -34,7 +34,8 @@ DeskWidget {
         Act { visible: !!widget.audio; anchors.right: parent.right; anchors.rightMargin: -Theme.space2; y: 24; iconName: widget.muted ? "volume-x" : "volume-2"; what: widget.muted ? "Sound on" : "Mute"; onClicked: widget.audio.muted = !widget.audio.muted }
         WheelHandler { target: null; onWheel: event => widget.turn(event.angleDelta.y > 0 ? 0.02 : -0.02) }
     }
-    component Loud: Level {
+    component Loud: Slider {
+        valueText: ""
         from: 0
         to: 1
         enabled: !!widget.audio
@@ -71,7 +72,7 @@ DeskWidget {
                 height: 30
                 readonly property string title: (modelData.properties || {})["application.name"] || widget.name(modelData)
                 Label { width: parent.width * 0.4; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight; text: app.title }
-                Level { anchors { right: parent.right; verticalCenter: parent.verticalCenter } width: parent.width * 0.56; Accessible.name: "Volume of " + app.title; from: 0; to: 1; value: app.modelData.audio ? app.modelData.audio.volume : 0; onMoved: app.modelData.audio.volume = value }
+                Slider { valueText: ""; anchors { right: parent.right; verticalCenter: parent.verticalCenter } width: parent.width * 0.56; Accessible.name: "Volume of " + app.title; from: 0; to: 1; value: app.modelData.audio ? app.modelData.audio.volume : 0; onMoved: app.modelData.audio.volume = value }
             }
         }
         Label { visible: widget.apps.length === 0; height: 30; text: "No app plays"; textStyle: "caption"; color: Theme.textMuted }
@@ -107,7 +108,7 @@ DeskWidget {
             width: parent.width
             height: visible ? 48 : 0
             Label { width: parent.width; elide: Text.ElideRight; text: "Microphone, " + widget.name(widget.source).replace(/^Microphone,? */, ""); textStyle: "caption"; color: Theme.textMuted }
-            Level { y: 18; width: parent.width - 36; from: 0; to: 1; opacity: widget.heard && widget.heard.muted ? 0.5 : 1; value: widget.heard ? widget.heard.volume : 0; onMoved: widget.heard.volume = value; Accessible.name: "Microphone" }
+            Slider { valueText: ""; y: 18; width: parent.width - 36; from: 0; to: 1; opacity: widget.heard && widget.heard.muted ? 0.5 : 1; value: widget.heard ? widget.heard.volume : 0; onMoved: widget.heard.volume = value; Accessible.name: "Microphone" }
             Act { y: 18; anchors { right: parent.right; rightMargin: -Theme.space2 } iconName: widget.heard && widget.heard.muted ? "" : "mic"; sign: iconName === "" ? "mic-off" : ""; what: widget.heard && widget.heard.muted ? "Microphone on" : "Microphone off"; onClicked: widget.heard.muted = !widget.heard.muted }
         }
         Label { y: speak.y + speak.height + (speak.visible ? Theme.space3 : 0); text: "Apps"; textStyle: "caption"; color: Theme.textMuted }
