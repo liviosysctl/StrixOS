@@ -11,7 +11,7 @@
       "url": "https://example.org/someone/strix-theme-odd",
       "name": "Odd",
       "rev": "0000000000000000000000000000000000000000",
-      "themes": ["saturnus", "ghost", "../etc"],
+      "themes": ["nocturne", "ghost", "../etc"],
       "problem": "cannot fetch: repository not found"
     }
   ]

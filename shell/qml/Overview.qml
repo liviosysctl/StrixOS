@@ -1,5 +1,5 @@
-// The overview (Super O): every workspace of the screen with the focus as a small plate of the
-// god, the windows on it where they stand, each with a picture of what it shows. A click on a
+// The overview (Super O): every workspace of the screen with the focus as a small picture
+// of the desktop, the windows on it where they stand, each with a picture of what it shows. A click on a
 // workspace goes there, a click on a window goes to it, a window dragged onto another workspace
 // moves there. The arrows choose a workspace, Enter goes, 1 to 0 go at once, Esc closes.
 // There is always one empty workspace more to drag a window onto.
@@ -161,7 +161,7 @@ Scope {
                         // Made as it opens: the change of `open` has passed already
                         Component.onCompleted: card.arrive()
 
-                        // The plate: the god's picture, dim, as the desktop of this workspace
+                        // The plate: the picture, dim, as the desktop of this workspace
                         Rectangle {
                             id: plate
                             width: parent.width

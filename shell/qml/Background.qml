@@ -61,7 +61,6 @@ Variants {
         onWantedChanged: change(wanted)
 
         Item {
-            id: god
             width: window.width
             height: window.height
 

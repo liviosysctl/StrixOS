@@ -150,8 +150,7 @@ ShellRoot {
             }
         }
 
-        // The lens of the desktop; it thinks while the login is checked. The gods carry their ring
-        // in the picture
+        // The lens of the desktop; it thinks while the login is checked
         Lens {
             area: wallpaper
             source: wallpaper.item ? wallpaper.item.source : ""
@@ -166,7 +165,7 @@ ShellRoot {
             spacing: Theme.space3
             width: 320
 
-            // The mark in the colours of the machine's god, as wide as the hour under it, with the
+            // The mark in the colours of the machine's album, as wide as the hour under it, with the
             // owl of the lock screen
             Owl {
                 id: owl

@@ -1,4 +1,4 @@
-// What the desktop does besides showing the god, as set in Settings, kept in
+// What the desktop does besides showing the picture, as set in Settings, kept in
 // ~/.config/strix/desktop.json and watched, so an undo in Settings › History comes back at once:
 //   clock    date and time on the picture, with what is playing under it (Background; Themes)
 //   sounds   the sounds of the desktop (Sounds; Sound)

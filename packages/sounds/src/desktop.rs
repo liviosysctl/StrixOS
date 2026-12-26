@@ -1,8 +1,8 @@
-//! The sounds of the desktop, the same set for every god in its own key. They are calm: each one
+//! The sounds of the desktop, the same set for every album in its own key. They are calm: each one
 //! takes 20 ms or more to rise, so none begins with a click; what sounds lies below 2 kHz, so
 //! none is bright. They are made of three things: wood struck with felt (a marimba played softly),
 //! glass that blooms, and air (a breath, a whistle that slides). All of them stand on two notes of
-//! the god's key, its root and the fifth above: what opens or arrives goes up, what closes or
+//! the album's key, its root and the fifth above: what opens or arrives goes up, what closes or
 //! leaves goes down, what wants to be seen comes twice.
 //!
 //!   lock        the fifth, then the root under it, on wood: a door drawn shut
@@ -51,7 +51,7 @@ pub struct Sound {
     pub loudness: f32,
     /// How long it is, in seconds
     pub seconds: f32,
-    /// Writes it in the key of a god: the samples, and the root of the key in Hz
+    /// Writes it in the key of an album: the samples, and the root of the key in Hz
     make: fn(&mut [f32], f32),
 }
 
@@ -519,7 +519,7 @@ pub fn tail(sound: &Sound) -> f32 {
     if sound.loudness <= SMALL { 0.08 } else { 0.25 }
 }
 
-/// A take of a sound in the key of a god, counted from 1: made, heard in its room, faded out
+/// A take of a sound in the key of an album, counted from 1: made, heard in its room, faded out
 /// over its tail, and set to its loudness. A take after the first stands a hair higher or lower
 pub fn render(sound: &Sound, root: f32, take: u32) -> Vec<f32> {
     let length = sound.seconds + tail(sound);
@@ -552,7 +552,7 @@ pub fn render(sound: &Sound, root: f32, take: u32) -> Vec<f32> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::GODS;
+    use crate::KEYS;
 
     /// The transform of Fourier, in place: a power of two of values, real and imaginary parts
     fn fourier(re: &mut [f32], im: &mut [f32]) {
@@ -702,25 +702,25 @@ mod tests {
 
     #[test]
     fn every_sound_is_quiet() {
-        for (god, root) in GODS {
+        for root in KEYS {
             for sound in SOUNDS {
                 let name = sound.name;
                 let samples = render(sound, root, 1);
                 let (loudest, heard) = (peak(&samples), loudness(&samples));
-                assert!(loudest <= CEILING + 1e-4, "{god} {name}: {loudest}");
+                assert!(loudest <= CEILING + 1e-4, "{root} {name}: {loudest}");
                 // As loud as it is meant to be: only the ceiling holds it back, by 3 dB at most
                 let held = (loudest - CEILING).abs() < 1e-4;
                 let short = sound.loudness - heard;
                 assert!(
                     short.abs() < 0.1 || (held && (0.0..3.0).contains(&short)),
-                    "{god} {name}: {heard} dB, meant to be {} dB",
+                    "{root} {name}: {heard} dB, meant to be {} dB",
                     sound.loudness
                 );
             }
         }
         // Nothing asks louder than what wants to be seen, and what is heard often asks least
         assert!(SOUNDS.iter().all(|sound| sound.loudness <= SEEN));
-        assert!(SEEN - SMALL >= 10.0);
+        const { assert!(SEEN - SMALL >= 10.0) };
     }
 
     #[test]
@@ -733,7 +733,7 @@ mod tests {
 
     #[test]
     fn every_sound_begins_and_ends_in_silence() {
-        for (god, root) in GODS {
+        for root in KEYS {
             for sound in SOUNDS {
                 let name = sound.name;
                 let samples = render(sound, root, 1);
@@ -744,10 +744,10 @@ mod tests {
                 // The first and the last millisecond stay under a twentieth of the loudest sample
                 let edge = (0.001 * RATE) as usize;
                 let quiet = 0.05 * peak(&samples);
-                assert!(peak(&samples[..edge]) < quiet, "{god} {name} starts loud");
+                assert!(peak(&samples[..edge]) < quiet, "{root} {name} starts loud");
                 assert!(
                     peak(&samples[samples.len() - edge..]) < quiet,
-                    "{god} {name} is cut off"
+                    "{root} {name} is cut off"
                 );
                 assert!(samples[0].abs() < 1e-4 && samples[samples.len() - 1].abs() < 1e-4);
             }
@@ -756,10 +756,10 @@ mod tests {
 
     #[test]
     fn no_sound_begins_with_a_click() {
-        for (god, root) in GODS {
+        for root in KEYS {
             for sound in SOUNDS {
                 let seconds = rise(&render(sound, root, 1));
-                assert!(seconds >= 0.008, "{god} {}: {seconds} s", sound.name);
+                assert!(seconds >= 0.008, "{root} {}: {seconds} s", sound.name);
             }
         }
     }
@@ -782,20 +782,20 @@ mod tests {
 
     #[test]
     fn no_sound_is_bright() {
-        for (god, root) in GODS {
+        for root in KEYS {
             for sound in SOUNDS {
                 let name = sound.name;
                 let samples = render(sound, root, 1);
                 let (hiss, bright) = (above(&samples, 4000.0), above(&samples, 2000.0));
-                assert!(hiss < 0.01, "{god} {name}: {hiss} above 4 kHz");
-                assert!(bright < 0.1, "{god} {name}: {bright} above 2 kHz");
+                assert!(hiss < 0.01, "{root} {name}: {hiss} above 4 kHz");
+                assert!(bright < 0.1, "{root} {name}: {bright} above 2 kHz");
             }
         }
     }
 
     #[test]
     fn every_sound_is_told_from_every_other() {
-        for (god, root) in GODS {
+        for root in KEYS {
             let maps: Vec<Vec<f32>> = SOUNDS
                 .iter()
                 .map(|sound| map(&render(sound, root, 1)))
@@ -805,7 +805,7 @@ mod tests {
                     let apart = apart(&maps[i], &maps[j]);
                     assert!(
                         apart >= 0.3,
-                        "{god}: {} and {} are too alike ({apart})",
+                        "{root}: {} and {} are too alike ({apart})",
                         one.name,
                         other.name
                     );
@@ -816,7 +816,7 @@ mod tests {
 
     /// cargo test -- --ignored --nocapture
     #[test]
-    #[ignore = "prints what every sound measures: in the key of Saturnus, then over all keys"]
+    #[ignore = "prints what every sound measures: in the first key, then over all keys"]
     fn the_table_of_the_sounds() {
         println!(
             "sound       seconds   peak  rms dB  loudness  rise ms  >2 kHz  >4 kHz   peak in all keys  nearest"
@@ -827,7 +827,7 @@ mod tests {
             let rms = 10.0 * (power / samples.len() as f32).log10();
             // Over the eight keys: the lowest and the highest peak, and the sound most like it
             let (mut least, mut most, mut nearest) = (1.0f32, 0.0f32, ("", 1.0f32));
-            for (_, root) in GODS {
+            for root in KEYS {
                 let own = render(sound, root, 1);
                 (least, most) = (least.min(peak(&own)), most.max(peak(&own)));
                 for (j, other) in SOUNDS.iter().enumerate() {

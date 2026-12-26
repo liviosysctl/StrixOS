@@ -176,7 +176,7 @@ fn the_top_level_and_menus() {
             "Theme picker",
             "Keep this plate",
             "Light or dark",
-            "Saturnus"
+            "Nocturne"
         ]
     );
     let night = i.get("setting:display/night-light").unwrap();
@@ -209,7 +209,7 @@ fn setting_values_from_commands_and_their_timeout() {
     assert!(start.elapsed().as_millis() < 2500);
     assert_eq!(
         i.get("setting:appearance/theme").unwrap().value.as_deref(),
-        Some("Saturnus")
+        Some("Nocturne")
     );
     // a command that is too slow leaves the value empty instead of holding up the index
     assert_eq!(i.get("setting:sound/output").unwrap().value, None);

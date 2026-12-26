@@ -1,5 +1,5 @@
 # The design system for the desktop, from the flake input strixui: the QML
-# module (import Strix, import Strix.Shell), the wallpapers of the gods, the tokens
+# module (import Strix, import Strix.Shell), the pictures of the albums, the tokens
 # and the fonts. Only data, nothing is compiled.
 #
 #   share/<id>-ui/qml       the QML modules, for QML_IMPORT_PATH
@@ -15,6 +15,10 @@
 let
   branding = import ../../branding.nix;
   ds = "${src}/design-system";
+  # The picture of every plate of every album
+  pictures = lib.concatMap (album: map (plate: plate.file) album.plates) (
+    lib.importJSON "${ds}/albums.json"
+  );
 in
 stdenvNoCC.mkDerivation {
   pname = "${branding.id}-ui";
@@ -46,7 +50,10 @@ stdenvNoCC.mkDerivation {
   installCheckPhase = ''
     # The shaders (the light on a plate, the cut of an engraving) are compiled in the design system
     # and come along as they are, and with the plates what the sky of each needs
-    for file in qml/Strix/qmldir qml/Strix/Theme.qml qml/Strix/Shell/qmldir qml/Strix/{engrave,lit}.frag.qsb assets/Wallpapers/saturnus.jpg assets/Skies/index.json; do
+    for file in qml/Strix/qmldir qml/Strix/Theme.qml qml/Strix/Shell/qmldir qml/Strix/{engrave,lit}.frag.qsb \
+      ${
+        lib.escapeShellArgs (map (file: "assets/Wallpapers/${file}") pictures)
+      } assets/Skies/index.json; do
       test -s $out/share/${branding.id}-ui/$file || { echo "missing: $file"; exit 1; }
     done
     test "$(ls $out/share/fonts/truetype/*.ttf | wc -l)" -ge 6

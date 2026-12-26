@@ -1,5 +1,5 @@
 // The lock screen: the login after a restart (shell/greeter), only the password asked. Like the
-// login it shows the machine's theme (/run/strix/theme, the god of the machine, its plate and
+// login it shows the machine's theme (/run/strix/theme, the album of the machine, its plate and
 // colours) and lays one picture over all screens, each showing its part; the column stands on the
 // left, the word at the right. Every screen takes the password, the field shows what is typed.
 // The lens thinks while the password is checked, and looks back meanwhile. The owl over the clock
@@ -47,6 +47,8 @@ Scope {
     function unlocked() {
         root.leaving = false
         // The desktop's theme back while the lock still covers it, so the wallpaper changes unseen
+        // and the colours stand at once
+        Theme.settled = false
         if (root.themeFile) root.themeFile.reload()
         sessionLock.locked = false
         root.active = false
@@ -58,6 +60,7 @@ Scope {
         // The machine's theme, as at the login; without it the desktop's stays
         machineTheme.reload()
         try {
+            Theme.settled = false
             Theme.apply(JSON.parse(machineTheme.text()))
         } catch (e) {
             console.warn("lock: no theme of the machine: " + e)
@@ -213,7 +216,7 @@ Scope {
                     }
 
                     // The lens of the desktop, where it stands in the picture: it thinks while the
-                    // password is checked. The gods carry their ring in the picture
+                    // password is checked
                     Lens {
                         area: wall
                         source: wall.source
@@ -247,7 +250,7 @@ Scope {
                         layer.effect: columnCut.effect
                         Component.onCompleted: columnCut.play(owl.width / 2, owl.height / 2)
 
-                        // The mark in the colours of the god shown, as wide as the hour under it. Its
+                        // The mark in the colours of the album shown, as wide as the hour under it. Its
                         // owl blinks now and then, sleeps while nobody is there, wakes at the first key
                         // or move, and has both eyes open at the right password while the lock fades
                         Owl {

@@ -1,6 +1,6 @@
 # The desktop in a VM: log in through the login of Strix (Quickshell in cage), Hyprland starts as a UWSM session with the
 # configuration of Strix and the shell on it, Super Return opens Ghostty, the window border has
-# the color of the theme, `strix-theme set janus` changes it while Hyprland runs, the lock screen
+# the color of the theme, `strix-theme set nocturne:light` changes it while Hyprland runs, the lock screen
 # locks and takes the password, Search and the cheat sheet open, the session's theme moves on by
 # itself and stays when kept, the theme picker opens and sets the machine's theme through polkit,
 # Settings opens at a page and a row and stores a default app. Everything of the shell that opens is
@@ -496,8 +496,8 @@ pkgs.testers.runNixOSTest {
         memory("after everything was opened")
 
     with subtest("a theme switch reaches the running desktop"):
-        print(machine.succeed("${id}-theme set janus"))
-        color = border_of("janus")[1].lstrip("#")
+        print(machine.succeed("${id}-theme set nocturne:light"))
+        color = border_of("nocturne:light")[1].lstrip("#")
         try:
             machine.wait_until_succeeds(
                 f"runuser -u alice -- env {env} hyprctl -j getoption general:col.inactive_border | grep -qi {color}",
@@ -509,20 +509,20 @@ pkgs.testers.runNixOSTest {
             print(machine.execute("journalctl -b --no-pager _UID=$(id -u alice) -t strix-theme -t ${id}-theme-reload | tail -n 30")[1])
             print(machine.execute("journalctl -b --no-pager --user-unit ${id}-theme-session | tail -n 30")[1])
             raise
-        assert shown() == "janus:dark", shown()
-        expect_border("janus")
+        assert shown() == "nocturne:light", shown()
+        expect_border("light")
 
     with subtest("the session's theme moves on and stays when kept"):
         machine.wait_for_unit("${id}-theme-session.service", "alice")
         state = session("state")
-        assert state["theme"] == "janus", state
-        assert state["system"] == "janus:dark", state
+        assert state["theme"] == "nocturne", state
+        assert state["system"] == "nocturne:light", state
+        before = state["plate"]
         state = session("next")
-        god = state["theme"]
-        assert god != "janus", state
-        print(f"the session moved on to {god}")
+        assert state["album"] == "nocturne" and state["plate"] != before, state
+        print(f"the session moved on to {state['plate']}")
         expect_border("next")
-        machine.succeed("${id}-theme current | grep -x janus:dark")
+        machine.succeed("${id}-theme current | grep -x nocturne:light")
         state = session("keep", '{"keep": true}')
         assert state["keep"], state
         machine.succeed("grep -q true /home/alice/.local/state/${id}/theme-session.json")
@@ -549,10 +549,10 @@ pkgs.testers.runNixOSTest {
         machine.send_key("esc")
         alice_until("qs -c ${id} ipc call theme isOpen | grep -qx false", timeout=300)
         # The choice by hand goes through pkexec and the polkit rule, without a password
-        state = session("set", '{"theme": "mars"}')
-        assert state["theme"] == "mars", state
-        machine.succeed("${id}-theme current | grep -x mars:dark")
-        expect_border("mars")
+        state = session("set", '{"theme": "nocturne:dark", "plate": "sunset"}')
+        assert [state[key] for key in ("theme", "variant", "plate")] == ["nocturne", "dark", "sunset"], state
+        machine.succeed("${id}-theme current | grep -x nocturne:dark")
+        expect_border("chosen")
         memory("after the picker")
         # Any other pkexec still asks
         machine.fail("runuser -u alice -- pkexec --disable-internal-agent true")

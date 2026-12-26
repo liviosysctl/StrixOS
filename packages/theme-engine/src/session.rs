@@ -519,6 +519,7 @@ impl Session {
                     "variants": theme.variant_ids(),
                     "cycle": cycle.contains(&theme.id),
                     "accent": variant.map(|v| v.color("accent").hex()),
+                    "second": variant.and_then(|v| v.colors.get("second")).map(|c| c.hex()),
                     "background": variant.map(|v| v.color("background").hex()),
                     "dir": theme.dir.to_string_lossy(),
                 })

@@ -48,8 +48,9 @@ in
 
     programs.dconf = {
       enable = true;
-      # Every god is dark: GTK and libadwaita apps follow. adw-gtk3 makes GTK 3 apps look like
-      # libadwaita and read the same named colors, so both take the god's colors from gtk.css
+      # Both variants of an album have light text on dark: GTK and libadwaita apps follow. adw-gtk3
+      # makes GTK 3 apps look like libadwaita and read the same named colors, so both take the
+      # colors of the plate from gtk.css
       profiles.user.databases = [
         {
           settings."org/gnome/desktop/interface" = {

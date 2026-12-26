@@ -635,7 +635,7 @@ impl Daemon {
         self.to_phones(&Message::Media { media: state }).await;
     }
 
-    /// Hands the theme engine's colours to the phones whenever the god changes.
+    /// Hands the theme engine's colours to the phones whenever the plate changes.
     async fn follow_theme(self: Arc<Self>) {
         let path = paths::theme();
         let mut seen: Option<SystemTime> = None;

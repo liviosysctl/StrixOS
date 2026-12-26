@@ -74,7 +74,7 @@ id = "theme"
 title = "Theme"
 group = "style"
 symbol = "palette"
-words = ["theme", "picker", "look", "colours", "wallpaper", "god"]
+words = ["theme", "picker", "look", "colours", "wallpaper", "picture", "album"]
 
 [[action]]
 id = "theme-picker"
@@ -90,7 +90,7 @@ id = "keep-theme"
 title = "Keep this plate"
 group = "theme"
 symbol = "lock"
-words = ["pin", "stop", "change", "cycle", "rotate", "god"]
+words = ["pin", "stop", "change", "cycle", "rotate", "picture"]
 keys = "K"
 scope = "picker"
 run = ["qs", "-c", "{id}", "ipc", "call", "theme", "keep"]
@@ -105,68 +105,12 @@ keys = "Super L"
 run = ["qs", "-c", "{id}", "ipc", "call", "theme", "variant"]
 
 [[action]]
-id = "theme-saturnus"
-title = "Saturnus"
+id = "theme-nocturne"
+title = "Nocturne"
 group = "theme"
 symbol = "swatch-book"
-words = ["god", "wallpaper", "red", "default", "saturn", "time", "sickle"]
-run = ["qs", "-c", "{id}", "ipc", "call", "theme", "set", "saturnus"]
-
-[[action]]
-id = "theme-janus"
-title = "Janus"
-group = "theme"
-symbol = "swatch-book"
-words = ["god", "wallpaper", "patina", "green", "door"]
-run = ["qs", "-c", "{id}", "ipc", "call", "theme", "set", "janus"]
-
-[[action]]
-id = "theme-apollo"
-title = "Apollo"
-group = "theme"
-symbol = "swatch-book"
-words = ["god", "wallpaper", "antique", "gold", "brass", "sun"]
-run = ["qs", "-c", "{id}", "ipc", "call", "theme", "set", "apollo"]
-
-[[action]]
-id = "theme-mars"
-title = "Mars"
-group = "theme"
-symbol = "swatch-book"
-words = ["god", "wallpaper", "rust", "war"]
-run = ["qs", "-c", "{id}", "ipc", "call", "theme", "set", "mars"]
-
-[[action]]
-id = "theme-vulcanus"
-title = "Vulcanus"
-group = "theme"
-symbol = "swatch-book"
-words = ["god", "wallpaper", "olive", "forge", "smith", "fire"]
-run = ["qs", "-c", "{id}", "ipc", "call", "theme", "set", "vulcanus"]
-
-[[action]]
-id = "theme-neptunus"
-title = "Neptunus"
-group = "theme"
-symbol = "swatch-book"
-words = ["god", "wallpaper", "sea", "water", "blue", "trident"]
-run = ["qs", "-c", "{id}", "ipc", "call", "theme", "set", "neptunus"]
-
-[[action]]
-id = "theme-pluto"
-title = "Pluto"
-group = "theme"
-symbol = "swatch-book"
-words = ["god", "wallpaper", "heather", "plum", "violet", "underworld"]
-run = ["qs", "-c", "{id}", "ipc", "call", "theme", "set", "pluto"]
-
-[[action]]
-id = "theme-bacchus"
-title = "Bacchus"
-group = "theme"
-symbol = "swatch-book"
-words = ["god", "wallpaper", "claret", "wine"]
-run = ["qs", "-c", "{id}", "ipc", "call", "theme", "set", "bacchus"]
+words = ["album", "wallpaper", "default", "dusk", "evening", "weather", "etching", "print"]
+run = ["qs", "-c", "{id}", "ipc", "call", "theme", "set", "nocturne"]
 
 [[action]]
 id = "next-wallpaper"

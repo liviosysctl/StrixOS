@@ -49,7 +49,7 @@ in
       type = lib.types.bool;
       default = true;
       description = ''
-        The welcome at the first login: Wi-Fi, the god, the phone, Tailscale and the keys. Search
+        The welcome at the first login: Wi-Fi, the picture, the phone, Tailscale and the keys. Search
         ("Welcome") opens it again.
       '';
     };

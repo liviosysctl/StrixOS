@@ -2,9 +2,9 @@
 # git and the path, as powerline bars. It needs a Nerd Font, which Ghostty has.
 #
 # The colors are the palette "strix" below. The theme engine writes this file again with the
-# palette in the colors of the session's god ($XDG_RUNTIME_DIR/<id>/theme/starship.toml): the
+# palette in the colors of the session's plate ($XDG_RUNTIME_DIR/<id>/theme/starship.toml): the
 # bars run from the surface to the accent, the path in the accent. The palette here is
-# Saturnus, the default, for shells without a graphical session.
+# that of Nocturne, the default, for shells without a graphical session.
 
 add_newline = true
 format = "[░▒▓](bar)$os$time[](fg:bar bg:host)$hostname$localip[](fg:host bg:user)$username[](fg:user bg:level)$shlvl$sudo[](fg:level bg:git)$git_branch$git_status$package$docker_context[](fg:git bg:path)$directory[](fg:path)$line_break$character[ ](fg:text)"
@@ -91,24 +91,24 @@ Unknown = "󱄅"
 format = "[  $version ](fg:git_text bg:git)"
 
 [palettes.strix]
-# Written anew per god by the theme engine (adapters::starship); these are Saturnus
-accent_text = "#f2556a"
-bar = "#1b1917"
-bar_text = "#a09a8f"
+# Written anew per plate by the theme engine (adapters::starship); these are Nocturne
+accent_text = "#c19f66"
+bar = "#181513"
+bar_text = "#b3a69c"
 error = "#ff6b78"
-git = "#a50d26"
-git_text = "#ffffff"
-host = "#2f2c28"
-host_text = "#ece6da"
+git = "#b19057"
+git_text = "#080706"
+host = "#26221f"
+host_text = "#f3e9df"
 level = "#d9a441"
 level_text = "#0b0a09"
-mode = "#f2556a"
-path = "#c8102e"
-path_text = "#ffffff"
-text = "#ece6da"
-text_muted = "#a09a8f"
-user = "#712829"
-user_text = "#ece6da"
+mode = "#c19f66"
+path = "#c19f66"
+path_text = "#080706"
+text = "#f3e9df"
+text_muted = "#b3a69c"
+user = "#c19f66"
+user_text = "#f3e9df"
 warning = "#d9a441"
 
 [shlvl]

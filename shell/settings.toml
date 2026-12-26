@@ -96,15 +96,15 @@ words = ["add", "queue", "jobs", "cups"]
 id = "themes"
 title = "Themes"
 symbol = "palette"
-words = ["theme", "look", "god", "colours", "wallpaper", "background", "appearance"]
+words = ["theme", "look", "colours", "wallpaper", "background", "appearance", "album"]
 
 [[row]]
 id = "theme"
 page = "themes"
 title = "Picture"
-description = "The album and the plate on the desktop, and the god the machine starts with"
+description = "The album and the plate on the desktop, and what the machine starts with"
 type = "choice"
-words = ["album", "plate", "wallpaper", "background", "colours", "look", "god", "picker"]
+words = ["album", "plate", "wallpaper", "background", "colours", "look", "picker"]
 value = ["{id}-theme", "current"]
 
 [[row]]

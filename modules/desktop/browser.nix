@@ -81,7 +81,7 @@ in
     # for most cards; Intel's newer ones need this one.
     hardware.graphics.extraPackages = lib.mkIf (!cfg.live) [ pkgs.intel-media-driver ];
 
-    # Zen takes the god's colors from the session's zen-userChrome.css and zen-userContent.css,
+    # Zen takes the colors of the plate from the session's zen-userChrome.css and zen-userContent.css,
     # linked into chrome/ of every profile, and its settings from zen-user.js, linked as user.js.
     # As with GTK, a file of the user's own stays. Zen makes its profile at its first start, so
     # the path unit links it then; Zen reads the files when it starts, so they show from the

@@ -2,7 +2,7 @@
 # m245-poc stays on its versions until the module is over.
 #
 #   nix flake update                      nixpkgs, disko, StrixUI (the design system
-#                                         and the god themes) and the other inputs
+#                                         and the albums) and the other inputs
 #   cargo update (packages/theme-engine)  the crates of the theme engine
 #   cargo update (packages/search)        the crates of the search service
 #   cargo update (packages/desk)          the crates of the commands of the desktop

@@ -8,16 +8,8 @@ let
   configs = self.nixosConfigurations;
   iso = configs."${branding.id}-iso".config;
   reference = configs."${branding.id}-reference";
-  gods = [
-    "apollo"
-    "bacchus"
-    "janus"
-    "mars"
-    "neptunus"
-    "pluto"
-    "saturnus"
-    "vulcanus"
-  ];
+  # The albums of StrixUI, each a theme
+  albums = map (album: album.id) (lib.importJSON "${self.inputs.strixui}/design-system/albums.json");
 
   # A check passes if this derivation can be evaluated at all.
   ok = name: pkgs.runCommand "check-${name}" { } "touch $out";
@@ -254,7 +246,7 @@ in
     assert fixed iso;
     ok "systemd-tools";
 
-  # Every god theme of StrixUI passes the engine's check, and the engine's own
+  # Every album of StrixUI, with the colors of each plate, passes the engine's check, and the engine's own
   # tests pass (they run while it is built), the theme repositories' included
   themes =
     (import ../lib/themes.nix {
@@ -314,13 +306,13 @@ in
       ''
         export HOME=$TMPDIR XDG_RUNTIME_DIR=$TMPDIR/run QT_QPA_PLATFORM=offscreen
         mkdir -p -m 0700 $XDG_RUNTIME_DIR
-        THEMES_DIR=${themes} ${engine} show janus > tokens.json
+        THEMES_DIR=${themes} ${engine} show nocturne:light > tokens.json
         cp ${./ui-load.qml} shell.qml
         TOKENS=$PWD/tokens.json GALLERY=file://${ui}/share/${branding.id}-ui/qml/gallery.qml \
           QML_IMPORT_PATH=${ui}/share/${branding.id}-ui/qml \
           timeout 60 quickshell -p $PWD/shell.qml > log.txt 2>&1 || true
         cat log.txt
-        grep -q "STRIX-RESULT gallery=1 theme=janus" log.txt
+        grep -q "STRIX-RESULT gallery=1 theme=nocturne:light" log.txt
         if grep -E "ERROR|WARN.*qml|\.qml:[0-9]+" log.txt; then
           echo "QML problems, see above"
           exit 1
@@ -329,7 +321,7 @@ in
       '';
 
   # The desktop: the Hyprland configuration of the reference machine, every part
-  # checked by Hyprland itself (--verify-config), with the colors the engine writes for a god;
+  # checked by Hyprland itself (--verify-config), with the colors the engine writes;
   # the session, the login and the theme follower are there
   desktop =
     let
@@ -345,7 +337,7 @@ in
           cp -L ${hypr}/hyprland.lua ${hypr}/machine.lua ${hypr}/bindings.lua ${hypr}/theme.lua ${name}/
           # theme.lua reads the session's colors, which the session service writes
           mkdir -p $XDG_RUNTIME_DIR/${branding.id}/theme
-          THEMES_DIR=${themes} ${engine} render hyprland janus > $XDG_RUNTIME_DIR/${branding.id}/theme/hyprland.lua
+          THEMES_DIR=${themes} ${engine} render hyprland nocturne > $XDG_RUNTIME_DIR/${branding.id}/theme/hyprland.lua
           for part in machine theme bindings hyprland; do
             log=$(Hyprland --verify-config -c $PWD/${name}/$part.lua 2>&1) || { echo "$log"; echo "FAIL ${name} $part.lua"; exit 1; }
             echo "$log" | grep -q "config ok" || { echo "$log"; echo "FAIL ${name} $part.lua"; exit 1; }
@@ -380,7 +372,7 @@ in
     assert reference'.services.logind.settings.Login.HandleLidSwitch == "suspend";
     assert reference'.services.logind.settings.Login.HandleLidSwitchDocked == "ignore";
     assert reference'.environment.etc."xdg/${branding.id}/lid".text == "suspend\n";
-    # GTK apps take the god's colors
+    # GTK apps take the colors of the plate
     assert lib.any (lib.hasInfix "gtk-4.0/gtk.css") reference'.systemd.user.tmpfiles.rules;
     # and so does Zen, which is told to read the stylesheets of its profile
     assert reference'.systemd.user.services ? "${branding.id}-zen-colors";
@@ -514,9 +506,9 @@ in
       names = map (p: p.name) cfg.boot.plymouth.themePackages;
       unit = "${branding.id}-theme-boot";
     in
-    assert cfg.boot.plymouth.theme == "${branding.id}-saturnus-dark";
-    assert lib.all (name: lib.elem name names) (map (god: "${branding.id}-${god}-dark") gods);
-    assert lib.all (name: lib.elem name names) (map (god: "${branding.id}-${god}-light") gods);
+    assert cfg.boot.plymouth.theme == "${branding.id}-nocturne-dark";
+    assert lib.all (name: lib.elem name names) (map (album: "${branding.id}-${album}-dark") albums);
+    assert lib.all (name: lib.elem name names) (map (album: "${branding.id}-${album}-light") albums);
     assert cfg.boot.initrd.systemd.services ? ${unit};
     assert lib.elem "plymouth-start.service" cfg.boot.initrd.systemd.services.${unit}.before;
     assert
@@ -542,19 +534,29 @@ in
         } ${branding.id}-theme | tee $out
       '';
 
-  # Another default theme changes the splash, its default variant is used
+  # Another default theme changes the splash, its default variant is used. A theme that is not
+  # there (any more), in the configuration of a machine that named one before it was retired, means
+  # the first album, light or dark as it was written, with one warning and never an error
   theme-default =
     let
       with' =
         default:
         (reference.extendModules { modules = [ { ${branding.id}.theme.default = default; } ]; }).config;
+      gone = with' "retired:light";
+      about = lib.filter (lib.hasInfix "theme.default") gone.warnings;
     in
-    assert (with' "janus").boot.plymouth.theme == "${branding.id}-janus-dark";
-    assert (with' "pluto:dark").boot.plymouth.theme == "${branding.id}-pluto-dark";
-    ok "theme-default";
+    assert (with' "nocturne:light").boot.plymouth.theme == "${branding.id}-nocturne-light";
+    assert (with' "nocturne").boot.plymouth.theme == "${branding.id}-nocturne-dark";
+    assert !lib.any (lib.hasInfix "theme.default") (with' "nocturne").warnings;
+    assert (with' "retired").boot.plymouth.theme == "${branding.id}-nocturne-dark";
+    assert gone.boot.plymouth.theme == "${branding.id}-nocturne-light";
+    assert gone.systemd.services."${branding.id}-theme".environment.DEFAULT_THEME == "nocturne:light";
+    assert lib.length about == 1;
+    assert lib.hasInfix "there is no theme \"retired\"" (lib.head about);
+    builtins.seq gone.system.build.toplevel.drvPath (ok "theme-default");
 
   # Theme repositories: mkSystem finds themes.json beside apps.json, the copied
-  # themes join the gods and pass the engine's check. A theme with a god's id, a
+  # themes join the albums and pass the engine's check. A theme with an album's id, a
   # missing folder or a bad id is left out with a warning, never an error.
   theme-repos =
     let
@@ -568,8 +570,8 @@ in
     assert reference.config.${branding.id}.theme.repos.file == null;
     assert cfg.${branding.id}.theme.repos.file != null;
     assert lib.elem "${branding.id}-lucifer-dark" names;
-    # Every god in its dark and its light variant, and the theme of the repository
-    assert lib.length names == 2 * lib.length gods + 1;
+    # Every album in its dark and its light variant, and the theme of the repository
+    assert lib.length names == 2 * lib.length albums + 1;
     cfg.system.build.themes;
 
   # strix-update with the theme repositories: when it fetches, when it rebuilds, that a theme
@@ -640,12 +642,12 @@ in
     assert !(server.systemd.services ? "${branding.id}-store-index");
     cfg.system.build.distroTools.store;
 
-  # A default theme that does not exist stops the build
-  theme-default-unknown = mustFail "theme-default-unknown" (toplevelWith {
-    ${branding.id}.theme.default = "nope";
+  # What cannot be the name of a theme stops the build, and so does a variant an album lacks
+  theme-default-unreadable = mustFail "theme-default-unreadable" (toplevelWith {
+    ${branding.id}.theme.default = "No theme";
   });
   theme-default-unknown-variant = mustFail "theme-default-unknown-variant" (toplevelWith {
-    ${branding.id}.theme.default = "janus:sepia";
+    ${branding.id}.theme.default = "nocturne:sepia";
   });
 
   # The ISO: console colors and the command, but no splash and so no EFI variable
@@ -744,7 +746,7 @@ in
     assert
       cfg.systemd.paths."${branding.id}-grub-theme".pathConfig.PathChanged
       == "/run/${branding.id}/theme/tokens.json";
-    assert lib.hasSuffix "${branding.id}-saturnus-dark" iso.isoImage.grubTheme.name;
+    assert lib.hasSuffix "${branding.id}-nocturne-dark" iso.isoImage.grubTheme.name;
     # What runs after GRUB is installed finds its tools with no PATH at all, as under
     # switch-to-configuration. There is no ESP here, so the scripts may fail, but never for a
     # missing command.

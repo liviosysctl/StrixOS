@@ -44,7 +44,7 @@ hl.config({
         -- A game that asks for it may show a picture at once instead of waiting for the screen
         allow_tearing = true,
         -- The border is of the dark sheet the shell is cut from, lighter around the window in focus.
-        -- Saturnus until the theme engine has written theme.lua
+        -- Nocturne until the theme engine has written theme.lua
         col = { active_border = "rgb(847f78)", inactive_border = "rgb(0b0a09)" },
     },
     decoration = {

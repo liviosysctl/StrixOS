@@ -1,4 +1,4 @@
-// The sounds of the desktop (packages/sounds, a set in the key of each god): calm, short and quiet.
+// The sounds of the desktop (packages/sounds, a set in the key of each album): calm, short and quiet.
 // What sounds, and who says so:
 //   lock, unlock          the lock screen comes and goes (Lock)
 //   error                 a wrong password, there and in the password window (Lock, Authenticate)
@@ -81,8 +81,8 @@ Singleton {
         const theirs = root.gameTakes[name] || 0
         const count = theirs || root.takes[name] || 1
         const take = 1 + Math.floor(Math.random() * count)
-        const god = Theme.order.indexOf(Theme.current) >= 0 ? Theme.current : "saturnus"
-        const folder = theirs ? root.game : root.dir + "/" + god
+        const album = Theme.ownAlbums[Theme.current] ? Theme.current : Theme.ownAlbumOrder[0]
+        const folder = theirs ? root.game : root.dir + "/" + album
         return folder + "/" + name + (take > 1 ? "-" + take : "") + ".wav"
     }
 

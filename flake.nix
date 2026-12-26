@@ -7,7 +7,7 @@
       url = "github:nix-community/disko";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # The design system: the eight god themes, the albums of plates, the QML module, wallpapers and
+    # The design system: the albums and their colors, the QML module, wallpapers and
     # fonts. Only data, so not read as a flake. Moves with every update (update.yml). Follows the
     # branch nocturne while the new look (rounder glass with grain, albums, the lens) is tried.
     strixui = {
@@ -330,7 +330,7 @@
           inherit self pkgs;
           cleanRoot = true;
         };
-        # A server: networkd, SSH with keys only, the terminal in the colors of its god
+        # A server: networkd, SSH with keys only, the terminal in the colors of its theme
         server = import ./tests/server-vm.nix { inherit self pkgs; };
         # What the Strix app starts: installing, removing, going back, and an update that is killed
         jobs = import ./tests/jobs-vm.nix { inherit self pkgs; };

@@ -1,6 +1,6 @@
-//! `sounds OUT_DIR`: writes the sounds of the desktop into OUT_DIR/<god>/<sound>.wav, 48 kHz,
-//! 16 bit, mono. Every god has its own key, a note of the pentatonic scale of C, so each one sounds
-//! a little different and none clashes with another.
+//! `sounds OUT_DIR ALBUM...`: writes the sounds of the desktop into OUT_DIR/<album>/<sound>.wav,
+//! 48 kHz, 16 bit, mono. Every album has its own key, a note of the pentatonic scale of C, so each
+//! one sounds a little different and none clashes with another.
 //!
 //! They answer what happens on the desktop (desktop.rs lists them): locking, a message, a switch, a
 //! device that comes or goes. They are calm, short and quiet on purpose: they confirm, they do not
@@ -39,16 +39,16 @@ pub fn takes(name: &str) -> u32 {
         .map_or(1, |(_, count)| *count)
 }
 
-/// The themes of StrixUI and their notes, in Hz
-const GODS: [(&str, f32); 8] = [
-    ("saturnus", 392.00), // G4
-    ("janus", 440.00),    // A4
-    ("apollo", 659.26),   // E5
-    ("mars", 587.33),     // D5
-    ("vulcanus", 329.63), // E4
-    ("neptunus", 293.66), // D4
-    ("pluto", 261.63),    // C4
-    ("bacchus", 523.25),  // C5
+/// The keys the albums get in their order, in Hz; after the last one it starts again
+const KEYS: [f32; 8] = [
+    392.00, // G4
+    440.00, // A4
+    587.33, // D5
+    329.63, // E4
+    659.26, // E5
+    293.66, // D4
+    523.25, // C5
+    261.63, // C4
 ];
 
 /// The file of a take: the first is the sound's own name
@@ -90,15 +90,15 @@ fn write(dir: &Path, name: &str, samples: &[f32]) -> Result<(), ExitCode> {
     })
 }
 
-fn make(out: &str) -> Result<(), ExitCode> {
+fn make(out: &str, albums: &[String]) -> Result<(), ExitCode> {
     let made = |dir: &Path| {
         fs::create_dir_all(dir).map_err(|e| {
             eprintln!("sounds: {}: {e}", dir.display());
             ExitCode::FAILURE
         })
     };
-    for (god, pitch) in GODS {
-        let dir = Path::new(out).join(god);
+    for (album, pitch) in albums.iter().zip(KEYS.into_iter().cycle()) {
+        let dir = Path::new(out).join(album);
         made(&dir)?;
         for sound in desktop::SOUNDS {
             for take in 1..=takes(sound.name) {
@@ -113,12 +113,20 @@ fn make(out: &str) -> Result<(), ExitCode> {
     Ok(())
 }
 
+fn usage() -> ExitCode {
+    eprintln!("Usage: sounds OUT_DIR ALBUM...");
+    ExitCode::from(64)
+}
+
 fn main() -> ExitCode {
-    let Some(out) = std::env::args().nth(1) else {
-        eprintln!("Usage: sounds OUT_DIR");
-        return ExitCode::from(64);
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let [out, albums @ ..] = args.as_slice() else {
+        return usage();
     };
-    match make(&out) {
+    if albums.is_empty() {
+        return usage();
+    }
+    match make(out, albums) {
         Ok(()) => ExitCode::SUCCESS,
         Err(code) => code,
     }

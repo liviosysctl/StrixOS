@@ -1,8 +1,8 @@
-# Neovim, the editor of the terminal, in the colors of the god (shell/nvim).
+# Neovim, the editor of the terminal, in the colors of the plate (shell/nvim).
 #
 # The colorscheme <id> reads tokens.json of the theme engine, the session's
 # first, else the machine's, and every open Neovim takes the new colors when
-# the god changes. It is installed system-wide (/etc/xdg/nvim), so a user's
+# the plate changes. It is installed system-wide (/etc/xdg/nvim), so a user's
 # own init.lua still runs; a colorscheme chosen there wins.
 #
 # Beside the colors it is set up for a first day in Neovim (plugin/editor.lua):

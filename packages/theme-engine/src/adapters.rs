@@ -410,6 +410,13 @@ fn starship_colors(variant: &Variant) -> [(&'static str, Rgb); 18] {
     let on_accent = variant.color("on-accent");
     let accent = variant.color("accent");
     let warning = variant.color("warning");
+    // On the way to the accent, as far as the text on it can still be read
+    let strong = extra_or(variant, "border-strong", "border");
+    let user = [0.4, 0.3, 0.2, 0.1]
+        .map(|amount| strong.mix(accent, amount))
+        .into_iter()
+        .find(|color| text.contrast(*color) >= 4.5)
+        .unwrap_or(strong);
     [
         ("accent_text", extra_or(variant, "accent-text", "accent")),
         ("bar", extra_or(variant, "surface-raised", "surface")),
@@ -426,7 +433,7 @@ fn starship_colors(variant: &Variant) -> [(&'static str, Rgb); 18] {
         ("path_text", on_accent),
         ("text", text),
         ("text_muted", variant.color("text-muted")),
-        ("user", extra_or(variant, "border-active", "border")),
+        ("user", user),
         ("user_text", text),
         ("warning", warning),
     ]
@@ -826,6 +833,26 @@ mod tests {
         let border = variant.color("border").hex();
         assert!(four.contains(&format!("--border-color: {border};")));
         assert!(four.contains(&format!("--sidebar-border-color: {border};")));
+    }
+
+    #[test]
+    fn the_prompt_can_be_read_on_a_bright_accent() {
+        let mut variant = good().variants["dark"].clone();
+        let mut set = |name: &str, hex: &str| {
+            variant
+                .colors
+                .insert(name.into(), Color::parse(hex).unwrap());
+        };
+        set("accent", "#d5a276");
+        set("on-accent", "#080706");
+        set("border-strong", "#5d5650");
+        let colors: std::collections::BTreeMap<_, _> =
+            starship_colors(&variant).into_iter().collect();
+        for part in ["user", "path", "git"] {
+            let text = colors[format!("{part}_text").as_str()];
+            assert!(text.contrast(colors[part]) >= 4.5, "{part}");
+        }
+        assert_ne!(colors["user"], colors["path"]);
     }
 
     #[test]

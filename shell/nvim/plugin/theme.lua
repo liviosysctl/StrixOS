@@ -10,7 +10,7 @@ if vim.g.colors_name == nil then
   pcall(vim.cmd.colorscheme, "@id@")
 end
 
--- The theme engine writes tokens.json anew when the god changes (every 10
+-- The theme engine writes tokens.json anew when the plate changes (every 10
 -- minutes unless kept, or by hand). Every open Neovim takes the new colors at
 -- once, as long as it still shows the colorscheme of @name@.
 local pending = false

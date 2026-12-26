@@ -113,8 +113,10 @@ let
 
   qmlPath = "/run/current-system/sw/share/${id}-ui/qml";
 
-  # The sounds of the desktop, a set for each god (packages/sounds)
-  sounds = pkgs.callPackage ../../packages/sounds { };
+  # The sounds of the desktop, a set for each album (packages/sounds)
+  sounds = pkgs.callPackage ../../packages/sounds {
+    inherit (config.${id}.theme) albums;
+  };
 
   # PATH for user services that start programs: the user's profiles, the setuid wrappers, the system
   sessionPath = lib.concatStringsSep ":" [
