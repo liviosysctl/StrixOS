@@ -21,4 +21,4 @@ Every plate is an engraving from a public collection. The full list with titles,
 
 ## The fonts in the banner
 
-Cormorant Garamond and Hanken Grotesk, both under the SIL Open Font License, shipped with StrixUI (`design-system/fonts/`, with their licence files).
+Cormorant Garamond and Hanken Grotesk, both under the SIL Open Font License. StrixUI shipped them until its look of December 2026.

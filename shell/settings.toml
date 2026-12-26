@@ -209,7 +209,7 @@ words = ["animation", "animations", "reduced motion", "reduce", "transitions", "
 id = "sound"
 title = "Sound"
 symbol = "volume-2"
-words = ["audio", "volume", "speakers", "headphones", "microphone", "mute", "voice"]
+words = ["audio", "volume", "speakers", "headphones", "microphone", "mute"]
 
 [[row]]
 id = "output"
