@@ -11,6 +11,7 @@
 // through the plates, Enter applies, K keeps, L turns dark to light and back, Esc closes.
 // It is built when it opens and gone once it has faded out.
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -211,12 +212,18 @@ Scope {
                             backdrop.upper = !backdrop.upper
                         }
                     }
-                    Wallpaper { id: lower; anchors.fill: parent; dim: true; sourceSize: Qt.size(0, 720) }
-                    Wallpaper {
-                        id: over
+                    // In the light of the hour, as the desktop will show it
+                    component Behind: SkyPlate {
                         anchors.fill: parent
-                        dim: true
                         sourceSize: Qt.size(0, 720)
+                        layer.enabled: true
+                        layer.effect: MultiEffect { blurEnabled: true; blurMax: 8; blur: 3 / 8 }
+                        // look: colour because black over a picture takes its light and not its hue
+                        Rectangle { anchors.fill: parent; color: "black"; opacity: 1 - Theme.dimWallpaper }
+                    }
+                    Behind { id: lower }
+                    Behind {
+                        id: over
                         opacity: backdrop.upper ? 1 : 0
                         Behavior on opacity { NumberAnimation { duration: Theme.durSlow; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut } }
                     }
