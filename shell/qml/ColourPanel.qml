@@ -37,13 +37,13 @@ Surface {
         width: parent.width - 2 * Theme.space4
         height: root.colour ? Math.max(ways.height, grid.height) : none.height
 
-        Label {
+        Contours {
             id: none
             visible: !root.colour
             width: parent.width
+            height: 180
+            title: "No colours yet"
             text: "The colours you pick from the screen stay here."
-            color: Theme.textMuted
-            wrapMode: Text.WordWrap
         }
 
         Column {
@@ -92,16 +92,24 @@ Surface {
             }
             Repeater {
                 model: root.all
-                Rectangle {
+                // A piece of the colour, as in Swatches: the marked one comes nearer, and its name stands at the left
+                Raised {
                     id: swatch
                     required property var modelData
                     required property int index
                     readonly property bool marked: root.at === index
+                    readonly property color own: modelData.hex
+                    z: marked ? 1 : 0
                     width: grid.side
                     height: grid.side
-                    radius: Theme.radiusMd
-                    color: modelData.hex
-                    border { width: Theme.lineHair; color: Theme.border }
+                    air: 0
+                    rise: 0
+                    radius: Theme.radiusSm + 1
+                    near: Theme.mix(own, Theme.light, 0.1)
+                    far: Theme.mix(own, Theme.surfaceSunken, 0.3)
+                    hair: Theme.alpha(Theme.light, 0.16)
+                    scale: marked ? 1.15 : 1
+                    Behavior on scale { enabled: !Theme.reducedMotion; NumberAnimation { duration: Theme.durFlip; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSpring } }
                     Accessible.role: Accessible.Button
                     Accessible.name: "Copy " + modelData.hex
                     Accessible.onPressAction: Captures.copyColour(modelData[Captures.format])

@@ -16,7 +16,7 @@ Surface {
     elevation: "panel"
     stage: true
     implicitWidth: 2 * Theme.space4 + 4 * 164 + 3 * Theme.space2
-    implicitHeight: grid.y + (all.length > 0 ? grid.height : Theme.space5) + Theme.space4
+    implicitHeight: grid.y + (all.length > 0 ? grid.height : none.height) + Theme.space4
 
     Label { x: Theme.space4; y: Theme.space4; height: Theme.control; verticalAlignment: Text.AlignVCenter; text: "Last pictures"; textStyle: "label" }
     Row {
@@ -26,12 +26,15 @@ Surface {
         Button { visible: root.all.length > 0; variant: "quiet"; iconName: "folder"; text: "Folder"; onClicked: { Popups.close(); Captures.showFolder(root.all[0].path) } }
         Button { iconName: "monitor"; text: "Take this screen"; onClicked: Captures.soon("screen") }
     }
-    Label {
+    Contours {
+        id: none
         visible: root.all.length === 0
         x: Theme.space4
         y: grid.y
+        width: parent.width - 2 * x
+        height: 200
+        title: "No pictures yet"
         text: "Screenshots you take stay here."
-        color: Theme.textMuted
     }
 
     Grid {

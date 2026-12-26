@@ -41,7 +41,7 @@ Surface {
             }
         }
         Rectangle { width: parent.width; height: Theme.lineHair; color: Theme.border }
-        Label { visible: root.all.length === 0; text: "Recordings you make stay here."; color: Theme.textMuted }
+        Contours { visible: root.all.length === 0; width: parent.width; height: 180; title: "No recordings yet"; text: "Recordings you make stay here." }
         Column {
             visible: root.all.length > 0
             width: parent.width
