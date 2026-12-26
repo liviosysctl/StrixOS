@@ -25,6 +25,8 @@ Column {
         if (root.settings && root.settings.window) root.settings.window.confirm(question, done)
         else done()
     }
+    /// Says what was done, with the way back where there is one
+    function say(text, undo) { if (root.settings && root.settings.window) root.settings.window.say(text, undo) }
     /// A form or a field that had the keyboard is gone: the window takes it back
     function release() { if (root.settings && root.settings.window) root.settings.window.release() }
     /// A command that needs root, in the terminal of Settings: one at a time, so whatever starts one
