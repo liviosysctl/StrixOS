@@ -10,6 +10,15 @@ Every album has two variants: `dark`, and `light`, the same colours on dark grey
 
 **A theme that is gone means the default.** A machine whose configuration names a theme there is no more gets the default album, light or dark as it was written, and the build says so in one warning. The same goes for a choice stored in `/var/lib/strix/theme/selection` and for the one a session remembers. Only a name that cannot be read (`My Theme!`) or a variant that never existed is an error. `strix-theme set` refuses a name it does not know, because there someone reads the answer.
 
+| Album | Pictures |
+|---|---|
+| `nocturne` | Nocturne: dusk and weather in etching, lithotint and mezzotint; the default |
+| `alps` | Alpenglow: mountains in the last and the first light |
+| `tides` | Tides: the sea in paint and print, from a flat calm to a storm |
+| `sky` | Firmament: auroras, comets and eclipses, drawn at the telescope |
+
+A new album in StrixUI is a theme here without a change: the picker, Settings, the boot splash, the pointer, the sounds and Search take the albums from `design-system/albums.json`.
+
 ## Switching
 
 ```sh
