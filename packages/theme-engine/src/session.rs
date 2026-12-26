@@ -641,6 +641,8 @@ pub fn write_output(
     if let (Some((album, plate)), Some(map)) = (plate, tokens.as_object_mut()) {
         map.insert("album".into(), json!(album));
         map.insert("plate".into(), json!(plate));
+        // The caption is that of the first picture; the shell knows those of the plates itself
+        map.remove("caption");
     }
     let tokens = serde_json::to_string_pretty(&tokens).map_err(|e| e.to_string())? + "\n";
     let shader = dir.join("ghostty.glsl");
@@ -984,6 +986,7 @@ mod tests {
         assert!(session.tick(Duration::from_secs(600), &mut first).unwrap());
         assert_eq!(shown(&session), ("nocturne", "nocturne", "sunset"));
         assert_eq!(tokens(&base)["theme"], "nocturne");
+        assert!(tokens(&base).get("caption").is_none());
         assert_eq!(tokens(&base)["colors"]["accent"], "#8a4b1f");
         // Another album by name: its first plate. The change stays in it
         session
