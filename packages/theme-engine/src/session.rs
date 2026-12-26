@@ -23,7 +23,7 @@
 //! {"id": 4, "method": "keep", "params": {"keep": true}}
 //! {"id": 5, "method": "next"}
 //! {"id": 6, "method": "variant", "params": {"variant": "light"}}  light or dark, for every theme
-//! {"id": 7, "method": "effect", "params": {"effect": false}}  the marbling of the terminal
+//! {"id": 7, "method": "effect", "params": {"effect": false}}  the light in the terminal
 //! {"id": 8, "method": "plate", "params": {"album": "nocturne", "plate": "tower"}}
 //! {"event": "changed", "data": <state>}                after every change
 //! ```
@@ -33,6 +33,7 @@ use crate::albums::Albums;
 use crate::browser::Browser;
 use crate::shader;
 use crate::system;
+use crate::terminal;
 use crate::theme::{Catalog, Selection, Theme, Variant};
 use serde_json::{Value, json};
 use std::fs;
@@ -136,9 +137,6 @@ pub struct Settings {
     /// pkexec and the theme command, for `set`
     pub pkexec: PathBuf,
     pub command: Option<PathBuf>,
-    /// The prompt's configuration (PROMPT_BASE, shell/starship.toml): written again with the
-    /// palette of the theme as starship.toml
-    pub prompt: Option<PathBuf>,
     /// The shape and the settings of the browser (BROWSER_BASE, then BROWSER_USER): browser.toml
     /// of the distribution and the user's own, which changes single lines of it
     pub browser: Vec<PathBuf>,
@@ -159,7 +157,7 @@ pub struct Session {
     /// The variant the user asked for (light or dark): every theme that has it is shown in it
     pub wish: Option<String>,
     pub cycle: Cycle,
-    /// The effect of the terminal (the marbling behind the text) is on
+    /// The effect of the terminal (its light, shader.rs) is on
     pub effect: bool,
 }
 
@@ -296,7 +294,6 @@ impl Session {
             &self.settings.dir,
             theme,
             variant,
-            self.settings.prompt.as_deref(),
             &self.settings.browser,
             self.effect,
             (!self.plate.is_empty()).then_some((&self.album, &self.plate)),
@@ -620,17 +617,15 @@ fn read_state(file: &Path) -> Stored {
 }
 
 /// Every file of the session for one variant of a theme: tokens.json, hyprland.lua, ghostty (with
-/// the effect of the terminal, ghostty.glsl, when `effect`, and the see-through selection,
-/// ghostty-selection.glsl), btop.theme, the GTK and Zen files, mpv.conf, lazygit.yml, the palettes
-/// of Qt (qt6.conf, qt5.conf), shell.sh and, with the prompt's configuration `prompt`,
-/// starship.toml. A file that would stay the same is not touched; the names of the others are
-/// returned. tokens.json is the last, so whoever watches it finds the others already new.
+/// its tabs, ghostty.css, and the light in the terminal, ghostty.glsl, when `effect`), btop.theme,
+/// the GTK and Zen files, mpv.conf, lazygit.yml and the palettes of Qt (qt6.conf, qt5.conf). A file
+/// that would stay the same is not touched; the names of the others are returned. tokens.json is the
+/// last, so whoever watches it finds the others already new.
 /// `plate` is the album and the plate on the desktop; tokens.json names them for the shell.
 pub fn write_output(
     dir: &Path,
     theme: &Theme,
     variant: &Variant,
-    prompt: Option<&Path>,
     browser: &[PathBuf],
     effect: bool,
     plate: Option<(&String, &String)>,
@@ -646,20 +641,16 @@ pub fn write_output(
     }
     let tokens = serde_json::to_string_pretty(&tokens).map_err(|e| e.to_string())? + "\n";
     let shader = dir.join("ghostty.glsl");
-    let selection = dir.join("ghostty-selection.glsl");
-    let mut ghostty = adapters::ghostty(theme, variant);
-    // Ghostty runs its shaders in this order: the effect, then the selection on top
+    let tabs = dir.join("ghostty.css");
+    let mut ghostty = terminal::ghostty(theme, variant);
+    ghostty.push_str(&format!("gtk-custom-css = {}\n", tabs.display()));
     if effect {
         ghostty.push_str(&shader::ghostty_lines(&shader));
     }
-    ghostty.push_str(&shader::selection_lines(&selection));
     let files = [
         ("hyprland.lua", adapters::hyprland(theme, variant)),
         ("ghostty.glsl", shader::GHOSTTY.to_string()),
-        (
-            "ghostty-selection.glsl",
-            shader::selection(variant.terminal.selection),
-        ),
+        ("ghostty.css", terminal::tabs(theme, variant)),
         ("ghostty", ghostty),
         ("btop.theme", adapters::btop(theme, variant)),
         ("gtk3.css", adapters::gtk3(theme, variant)),
@@ -677,20 +668,9 @@ pub fn write_output(
         ("lazygit.yml", adapters::lazygit(theme, variant)),
         ("qt6.conf", adapters::qt_colors(theme, variant, true)),
         ("qt5.conf", adapters::qt_colors(theme, variant, false)),
-        ("shell.sh", adapters::shell_env(theme, variant)),
     ];
-    // The prompt never stops a change of theme: without its base, starship.toml keeps the last
-    // theme and the shells fall back to shell/starship.toml as it is
-    let prompt = prompt.and_then(|path| match fs::read_to_string(path) {
-        Ok(base) => Some(adapters::starship(theme, variant, &base)),
-        Err(e) => {
-            eprintln!("cannot read {}: {e}", path.display());
-            None
-        }
-    });
     let files = files
         .into_iter()
-        .chain(prompt.map(|text| ("starship.toml", text)))
         .chain(std::iter::once(("tokens.json", tokens)));
     fs::create_dir_all(dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
     let _ = fs::set_permissions(dir, fs::Permissions::from_mode(0o755));
@@ -947,7 +927,6 @@ mod tests {
             hook: None,
             pkexec: PathBuf::from("/nonexistent/pkexec"),
             command: None,
-            prompt: Some(base.join("starship.toml")),
             browser: vec![base.join("browser.toml"), base.join("own/browser.toml")],
         }
     }
@@ -1151,7 +1130,6 @@ mod tests {
         let base = scratch("cycle");
         let s = settings(&base);
         fs::write(base.join("selection"), "tides\n").unwrap();
-        fs::write(base.join("starship.toml"), "palette = \"strix\"\n").unwrap();
         let mut session = Session::new(s).unwrap();
         assert_eq!(session.theme, "tides");
         assert_eq!(session.system, "tides:dark");
@@ -1159,11 +1137,7 @@ mod tests {
         assert!(tokens.contains("\"theme\": \"tides\""), "{tokens}");
         assert!(base.join("session/hyprland.lua").is_file());
         assert!(base.join("session/ghostty").is_file());
-        let prompt = fs::read_to_string(base.join("session/starship.toml")).unwrap();
-        assert!(
-            prompt.contains("[palettes.strix]\n# The colors of"),
-            "{prompt}"
-        );
+        assert!(base.join("session/ghostty.css").is_file());
         assert!(base.join("session/btop.theme").is_file());
         assert!(base.join("session/mpv.conf").is_file());
         assert!(base.join("session/lazygit.yml").is_file());
@@ -1244,10 +1218,10 @@ mod tests {
             "custom-shader = {}",
             dir.join("ghostty.glsl").display()
         )));
-        // The selection stays see-through without the effect
+        // The tabs keep their look without it
         assert!(ghostty.contains(&format!(
-            "custom-shader = {}",
-            dir.join("ghostty-selection.glsl").display()
+            "gtk-custom-css = {}",
+            dir.join("ghostty.css").display()
         )));
         // The plate stays and so does the time until the next one
         assert_eq!(session.plate, "battersea");

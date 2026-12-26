@@ -1,14 +1,12 @@
-# fastfetch with the owl of the distro, for every user (/etc/xdg/fastfetch/config.jsonc).
-# The logo is the owl in flight, as an image, without its moon: a terminal is glass over a print, a
-# busy ground; the layout is the one of the
-# configuration Strix grew out of: three ruled sections (Hardware, Software, Uptime / Age), keys
-# with a symbol in the colors of the terminal, which follow the theme. In a narrow terminal the owl
-# goes above the text.
+# fastfetch as the system card of the distro, for every user (/etc/xdg/fastfetch/config.jsonc): the
+# mark of the distro as an image, beside it what this machine is, in four quiet groups. No symbols and
+# no frames; how full memory and disk are stands as strokes of a ruler, as on the desktop. The colors
+# are the terminal's, by number, so they follow the theme. In a narrow terminal the mark goes above
+# the text.
 # `fastfetch` is a wrapper that reads the current theme from tokens.json (the session's, else the
-# machine's) and passes its owl; without one it shows the default theme. Ghostty shows
-# the image through the kitty image protocol, also over SSH. Whoever has an own fastfetch config gets it as is.
-# The owls come from the theme engine: a machine without it (a server) has the same layout with
-# the logo of fastfetch.
+# machine's) and passes its mark; without one it shows the default theme. Ghostty shows the image
+# through the kitty image protocol, also over SSH. Whoever has an own fastfetch config gets it as is.
+# The marks come from the logo package: a machine without it (a server) has the text alone.
 {
   config,
   lib,
@@ -32,7 +30,7 @@ let
       exec ${real} "$@"
     fi
     args=()
-    # Ghostty and kitty read the owl straight from its file; over SSH that file is on the other
+    # Ghostty and kitty read the mark straight from its file; over SSH that file is on the other
     # machine, so the picture itself goes through the connection. The console of the kernel shows
     # none.
     case "''${TERM:-}" in
@@ -43,9 +41,10 @@ let
           args+=(--logo-type kitty-direct)
         fi
         ;;
-      linux | dumb) args+=(--logo-type none) ;;
+      # Its font lacks the short strokes too
+      linux | dumb) args+=(--logo-type none --bar-char-elapsed "|" --bar-char-total ".") ;;
     esac
-    # Owl and text side by side need about 90 columns: in less (half a screen) the owl goes on top
+    # Mark and text side by side need about 90 columns: in less (half a screen) the mark goes on top
     cols=$(${pkgs.coreutils}/bin/stty size 2>/dev/null </dev/tty | ${pkgs.coreutils}/bin/cut -d " " -f 2)
     if [ -n "$cols" ] && [ "$cols" -lt 90 ]; then
       args+=(--logo-position top --logo-padding-top 0)
@@ -54,7 +53,7 @@ let
       [ -r "$dir/tokens.json" ] || continue
       if read -r name variant < <(${lib.getExe pkgs.jq} -er \
         '[.theme, .variant] | join(" ")' "$dir/tokens.json" 2>/dev/null); then
-        logo=${logos}/$name-$variant-flight-none.png
+        logo=${logos}/$name-$variant.png
         [ -f "$logo" ] && args+=(--logo "$logo")
       fi
       break
@@ -62,15 +61,9 @@ let
     exec ${real} "''${args[@]}" "$@"
   '';
 
-  rule = title: {
-    type = "custom";
-    key = title;
-    keyColor = "cyan";
-    format = " ";
-  };
   entry =
-    type: key: keyColor: extra:
-    { inherit type key keyColor; } // extra;
+    type: key: extra:
+    { inherit type key; } // extra;
 in
 lib.mkIf config.${id}.apps.terminal.enable {
   # The wrapper first: its bin/fastfetch wins over the one of the package
@@ -86,7 +79,7 @@ lib.mkIf config.${id}.apps.terminal.enable {
           meta.mainProgram = "fastfetch";
         }
       else
-        # Without the owl no image support either (ImageMagick and its codecs), and no shell
+        # Without the mark no image support either (ImageMagick and its codecs), and no shell
         # completions: they run Python, another 140 MB
         pkgs.fastfetch-unwrapped.overrideAttrs (old: {
           postInstall = (old.postInstall or "") + ''
@@ -97,45 +90,88 @@ lib.mkIf config.${id}.apps.terminal.enable {
   ];
 
   environment.etc."xdg/fastfetch/config.jsonc".text = builtins.toJSON (
-    lib.optionalAttrs themed {
-      logo = {
-        type = "auto";
-        source = "${logos}/${look.theme or ""}-${look.variant or ""}-flight-none.png";
-        # In cells, which are 10 by 22 pixels in Ghostty's font: this is the shape of the picture
-        width = 36;
-        height = 10;
-        # In the middle of the 19 lines beside it
-        padding = {
-          top = 4;
-          right = 3;
-        };
-      };
+    {
+      logo =
+        if !themed then
+          { type = "none"; }
+        else
+          {
+            type = "auto";
+            source = "${logos}/${look.theme or ""}-${look.variant or ""}.png";
+            # In cells; the mark is square, and a cell is about twice as high as wide
+            width = 28;
+            # In the middle of the lines beside it
+            padding = {
+              top = 3;
+              left = 2;
+              right = 6;
+            };
+          };
     }
     // {
-      display.separator = ": ";
+      display = {
+        separator = "";
+        key.width = 14;
+        color.keys = "90";
+        # How full something is, as strokes of a ruler, then the figures
+        percent = {
+          type = [ "bar" ];
+          color = {
+            green = "magenta";
+            yellow = "magenta";
+            red = "red";
+          };
+        };
+        bar = {
+          width = 24;
+          char = {
+            elapsed = "╷";
+            total = "╷";
+          };
+          border = {
+            left = "";
+            right = "";
+          };
+          color = {
+            elapsed = "auto";
+            total = "90";
+          };
+        };
+        size.binaryPrefix = "si";
+        size.ndigits = 0;
+      };
       modules = [
-        (rule "───────────── Hardware ─────────────")
-        (entry "host" "󰌢 Machine" "yellow" { })
-        (entry "cpu" "󰻠 CPU" "yellow" { })
-        (entry "gpu" "󰢮 GPU" "yellow" { })
-        (entry "memory" "󰍛 RAM" "yellow" { })
-        (entry "disk" "󰋊 Disk /" "red" { folders = "/"; })
-        (entry "disk" "󰋊 Disk /boot" "red" { folders = "/boot"; })
+        # The name stands where the values do, in the color of the picture
+        (entry "os" " " { format = "{#1;35}{name}{#} {version-id}"; })
+        (entry "title" " " { format = "{#34}{host-name}{#}"; })
         "break"
-        (rule "───────────── Software ─────────────")
-        (entry "os" "󱄅 OS" "blue" { format = "{pretty-name} {arch}"; })
-        (entry "kernel" "󰌽 Kernel" "blue" { })
-        (entry "packages" "󰏗 Packages" "green" { })
-        (entry "wm" "󰍹 WM" "green" { })
-        (entry "shell" "󰆍 Shell" "green" { })
-        (entry "terminal" "󰞷 Terminal" "green" { })
-        "break"
-        (rule "─────────── Uptime / Age ───────────")
-        (entry "command" "󰃭 OS Age" "magenta" {
-          # Birth time of /, the day of the installation
-          text = "birth_install=$(stat -c %W /); current=$(date +%s); echo $(( (current - birth_install) / 86400 )) days";
+        (entry "host" "Machine" { format = "{name}"; })
+        (entry "cpu" "Processor" { format = "{name}, {cores-logical} threads"; })
+        (entry "gpu" "Graphics" { format = "{name}"; })
+        (entry "memory" "Memory" { format = "{percentage-bar}  {used} of {total}"; })
+        (entry "disk" "Disk" {
+          folders = "/";
+          format = "{size-percentage-bar}  {size-used} of {size-total}";
         })
-        (entry "uptime" "󰅐 Uptime" "magenta" { })
+        "break"
+        (entry "kernel" "Kernel" { format = "{release}"; })
+        (entry "wm" "Desktop" { format = "{pretty-name} {version}"; })
+        (entry "shell" "Shell" { format = "{pretty-name} {version}"; })
+        (entry "terminal" "Terminal" { format = "{pretty-name} {version}"; })
+        (entry "packages" "Packages" { format = "{all}"; })
+        "break"
+        (entry "uptime" "Awake for" { format = "{formatted}"; })
+        (entry "command" "Installed" {
+          # Birth time of /, the day of the installation
+          text = "age=$(( ($(date +%s) - $(stat -c %W /)) / 86400 )); [ $age -gt 0 ] && echo $age days ago || echo today";
+        })
+        "break"
+        # The colors in use here: the picture, its partner, done, look here, wrong
+        {
+          type = "custom";
+          key = " ";
+          format = "{#35}│││{#34}│││{#32}│││{#33}│││{#31}│││{#90}│││{#}";
+        }
       ];
     }
   );

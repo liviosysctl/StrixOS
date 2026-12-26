@@ -3,6 +3,7 @@
 
 use crate::browser::{Browser, Pref};
 use crate::color::Rgb;
+use crate::terminal;
 use crate::theme::{FORMAT, PALETTE_NAMES, Theme, Variant};
 use crate::zen;
 use serde_json::{Map, Value, json};
@@ -37,9 +38,9 @@ pub fn tokens(theme: &Theme, variant: &Variant) -> Value {
         "terminal": {
             "background": terminal.background.hex(),
             "foreground": terminal.foreground.hex(),
-            "cursor": terminal.cursor.hex(),
-            "selection": terminal.selection.hex(),
-            "palette": terminal.palette.iter().map(|c| c.hex()).collect::<Vec<_>>(),
+            "cursor": terminal::light(variant).hex(),
+            "selection": terminal::selection(variant).hex(),
+            "palette": terminal::palette(variant).map(|c| c.hex()),
         },
     })
 }
@@ -79,7 +80,7 @@ pub fn folders(variant: &Variant) -> &'static str {
 }
 
 /// An extra color by name, else a required one (themes from outside may lack the extras)
-fn extra_or(variant: &Variant, extra: &str, required: &str) -> Rgb {
+pub fn extra_or(variant: &Variant, extra: &str, required: &str) -> Rgb {
     variant
         .colors
         .get(extra)
@@ -112,28 +113,6 @@ pub fn hyprland(theme: &Theme, variant: &Variant) -> String {
         ground = bare(ground),
         behind = bare(behind),
     )
-}
-
-/// ghostty: the terminal colors as a Ghostty config file
-pub fn ghostty(theme: &Theme, variant: &Variant) -> String {
-    let t = &variant.terminal;
-    let mut out = format!(
-        "# The colors of {} ({}:{}), written by the theme engine.\n\
-         background = {}\nforeground = {}\ncursor-color = {}\n\
-         selection-background = {}\nselection-foreground = {}\n",
-        theme.name,
-        theme.id,
-        variant.id,
-        t.background.hex(),
-        t.foreground.hex(),
-        t.cursor.hex(),
-        t.selection.hex(),
-        t.foreground.hex(),
-    );
-    for (index, color) in t.palette.iter().enumerate() {
-        out.push_str(&format!("palette = {index}={}\n", color.hex()));
-    }
-    out
 }
 
 /// mpv.conf: the video player in the colors of the theme. The window behind the picture, the
@@ -177,10 +156,11 @@ pub fn mpv(theme: &Theme, variant: &Variant) -> String {
 }
 
 /// lazygit.yml: the colors of lazygit, read after its settings. The frame of the active pane and
-/// the search stand in the accent, the other frames in the stronger of the two line colors (the
-/// weaker one is lost on the ground of the terminal), the chosen line on the raised surface.
+/// the search stand in the color of the picture, the other frames in the stronger of the two line
+/// colors (the weaker one is lost on the ground of the terminal), the chosen line on the raised
+/// surface, what is copied on the second color, and what is not staged in the alert as in git.
 pub fn lazygit(theme: &Theme, variant: &Variant) -> String {
-    let accent_text = extra_or(variant, "accent-text", "accent").hex();
+    let accent_text = terminal::accent(variant).hex();
     let row = |name: &str, color: Rgb, bold: bool| {
         let bold = if bold { ", bold" } else { "" };
         format!("    {name}: [\"{}\"{bold}]\n", color.hex())
@@ -196,8 +176,9 @@ pub fn lazygit(theme: &Theme, variant: &Variant) -> String {
         "    searchingActiveBorderColor: [\"{accent_text}\", bold]\n"
     ));
     out.push_str(&row(
+        // The titles in the frames have this colour too, so it has to be readable
         "inactiveBorderColor",
-        extra_or(variant, "border-strong", "border"),
+        extra_or(variant, "text-faint", "text-muted"),
         false,
     ));
     out.push_str(&row("optionsTextColor", variant.color("text-muted"), false));
@@ -213,15 +194,19 @@ pub fn lazygit(theme: &Theme, variant: &Variant) -> String {
     ));
     out.push_str(&row(
         "cherryPickedCommitBgColor",
-        variant.color("accent"),
+        terminal::second(variant),
         false,
     ));
     out.push_str(&row(
         "cherryPickedCommitFgColor",
-        variant.color("on-accent"),
+        variant.color("background"),
         false,
     ));
-    out.push_str(&row("unstagedChangesColor", variant.color("error"), false));
+    out.push_str(&row(
+        "unstagedChangesColor",
+        terminal::alert(variant),
+        false,
+    ));
     out.push_str(&row("defaultFgColor", variant.color("text"), false));
     out
 }
@@ -294,98 +279,61 @@ pub fn qt_colors(theme: &Theme, variant: &Variant, qt6: bool) -> String {
     )
 }
 
-/// shell.sh: what the tools of the terminal take from the environment, read by the shells before
-/// every prompt. Folders in listings (eza, ls) and what fzf marks stand in the accent.
-pub fn shell_env(theme: &Theme, variant: &Variant) -> String {
-    let accent = extra_or(variant, "accent-text", "accent");
-    let muted = variant.color("text-muted");
-    let ansi = |c: Rgb| format!("38;2;{};{};{}", c.r, c.g, c.b);
-    let fzf = [
-        ("fg", variant.color("text-muted")),
-        ("fg+", variant.color("text")),
-        ("bg+", extra_or(variant, "surface-raised", "surface")),
-        ("hl", accent),
-        ("hl+", accent),
-        ("pointer", accent),
-        ("marker", accent),
-        ("prompt", accent),
-        ("spinner", accent),
-        ("info", extra_or(variant, "text-faint", "text-muted")),
-        ("border", variant.color("border")),
-        ("header", muted),
-    ]
-    .map(|(name, color)| format!("{name}:{}", color.hex()))
-    .join(",");
-    format!(
-        "# The colors of {} ({}:{}), written by the theme engine.\n\
-         export EZA_COLORS='di=1;{dir}:da={date}'\n\
-         export LS_COLORS='di=1;{dir}'\n\
-         export FZF_DEFAULT_OPTS='--color={fzf}'\n",
-        theme.name,
-        theme.id,
-        variant.id,
-        dir = ansi(accent),
-        date = ansi(muted),
-    )
-}
-
 /// btop.theme: the system monitor in the colors of the theme. The boxes and lines are the
-/// borders, figures that need attention the accent; loads run from quiet text to the accent,
-/// temperatures from success over warning to error.
+/// borders. Loads run from faint text to the color of the picture, memory and what comes in to its
+/// second color, temperatures from the second color over the warning to the alert.
 pub fn btop(theme: &Theme, variant: &Variant) -> String {
     let background = variant.color("background");
     let text = variant.color("text");
     let muted = variant.color("text-muted");
     let faint = extra_or(variant, "text-faint", "text-muted");
+    let line = extra_or(variant, "border-strong", "border");
     let border = variant.color("border");
     let raised = extra_or(variant, "surface-raised", "surface");
-    let accent = variant.color("accent");
-    let accent_text = extra_or(variant, "accent-text", "accent");
-    let success = extra_or(variant, "success", "accent");
+    let accent = terminal::accent(variant);
+    let second = terminal::second(variant);
     let warning = variant.color("warning");
-    let error = variant.color("error");
-    let info = extra_or(variant, "info", "text-muted");
-    let palette = &variant.terminal.palette;
+    let alert = terminal::alert(variant);
     let rows: [(&str, Rgb); 45] = [
         ("main_bg", background),
         ("main_fg", text),
         ("title", text),
-        ("hi_fg", accent_text),
+        ("hi_fg", accent),
         ("selected_bg", raised),
         ("selected_fg", text),
         ("inactive_fg", faint),
         ("graph_text", muted),
         ("meter_bg", border),
-        ("proc_misc", accent_text),
-        ("cpu_box", border),
-        ("mem_box", border),
-        ("net_box", border),
-        ("proc_box", border),
+        ("proc_misc", second),
+        ("cpu_box", line),
+        ("mem_box", line),
+        ("net_box", line),
+        ("proc_box", line),
         ("div_line", border),
-        ("temp_start", success),
+        ("temp_start", second),
         ("temp_mid", warning),
-        ("temp_end", error),
+        ("temp_end", alert),
         ("cpu_start", faint),
         ("cpu_mid", muted),
         ("cpu_end", accent),
         ("free_start", faint),
         ("free_mid", muted),
-        ("free_end", success),
+        ("free_end", second),
         ("cached_start", faint),
         ("cached_mid", muted),
-        ("cached_end", info),
+        ("cached_end", second),
         ("available_start", faint),
         ("available_mid", muted),
-        ("available_end", palette[6]),
+        ("available_end", second),
         ("used_start", faint),
         ("used_mid", muted),
         ("used_end", accent),
         ("download_start", faint),
         ("download_mid", muted),
-        ("download_end", info),
+        ("download_end", second),
         ("upload_start", faint),
         ("upload_mid", muted),
-        ("upload_end", accent_text),
+        ("upload_end", accent),
         ("process_start", faint),
         ("process_mid", muted),
         ("process_end", accent),
@@ -399,77 +347,6 @@ pub fn btop(theme: &Theme, variant: &Variant) -> String {
     );
     for (name, color) in rows {
         out.push_str(&format!("theme[{name}]=\"{}\"\n", color.hex()));
-    }
-    out
-}
-
-/// The palette of the prompt (shell/starship.toml), by its names: the bars run from the surface
-/// to the accent, the path last and in the accent itself
-fn starship_colors(variant: &Variant) -> [(&'static str, Rgb); 18] {
-    let text = variant.color("text");
-    let on_accent = variant.color("on-accent");
-    let accent = variant.color("accent");
-    let warning = variant.color("warning");
-    // On the way to the accent, as far as the text on it can still be read
-    let strong = extra_or(variant, "border-strong", "border");
-    let user = [0.4, 0.3, 0.2, 0.1]
-        .map(|amount| strong.mix(accent, amount))
-        .into_iter()
-        .find(|color| text.contrast(*color) >= 4.5)
-        .unwrap_or(strong);
-    [
-        ("accent_text", extra_or(variant, "accent-text", "accent")),
-        ("bar", extra_or(variant, "surface-raised", "surface")),
-        ("bar_text", variant.color("text-muted")),
-        ("error", variant.color("error")),
-        ("git", extra_or(variant, "accent-pressed", "accent")),
-        ("git_text", on_accent),
-        ("host", variant.color("border")),
-        ("host_text", text),
-        ("level", warning),
-        ("level_text", variant.color("background")),
-        ("mode", extra_or(variant, "accent-text", "accent")),
-        ("path", accent),
-        ("path_text", on_accent),
-        ("text", text),
-        ("text_muted", variant.color("text-muted")),
-        ("user", user),
-        ("user_text", text),
-        ("warning", warning),
-    ]
-}
-
-/// starship.toml: the prompt's configuration `base` (shell/starship.toml) with its palette
-/// `strix` in the colors of the theme. The rest of `base` stays as it is.
-pub fn starship(theme: &Theme, variant: &Variant, base: &str) -> String {
-    let mut palette = format!(
-        "[palettes.strix]\n# The colors of {} ({}:{}), written by the theme engine\n",
-        theme.name, theme.id, variant.id
-    );
-    for (name, color) in starship_colors(variant) {
-        palette.push_str(&format!("{name} = \"{}\"\n", color.hex()));
-    }
-    let mut out = String::new();
-    let mut inside = false;
-    let mut written = false;
-    for line in base.lines() {
-        let header = line.trim_start().starts_with('[');
-        if header {
-            inside = line.trim() == "[palettes.strix]";
-            if inside {
-                out.push_str(&palette);
-                written = true;
-                continue;
-            }
-        }
-        if !inside {
-            out.push_str(line);
-            out.push('\n');
-        }
-    }
-    if !written {
-        out.push('\n');
-        out.push_str(&palette);
     }
     out
 }
@@ -700,7 +577,7 @@ pub fn zen_prefs(theme: &Theme, variant: &Variant, browser: &Browser) -> String 
 /// like the terminal, at the price of ANSI white and black matching them.
 pub fn console_palette(variant: &Variant) -> [u8; 48] {
     let terminal = &variant.terminal;
-    let mut colors = terminal.palette;
+    let mut colors = terminal::palette(variant);
     colors[0] = terminal.background;
     colors[7] = terminal.foreground;
     let mut bytes = [0u8; 48];
@@ -787,7 +664,7 @@ pub fn names(themes: &[Theme]) -> Vec<String> {
 pub fn palette_lines(variant: &Variant) -> Vec<String> {
     PALETTE_NAMES
         .iter()
-        .zip(variant.terminal.palette.iter())
+        .zip(terminal::palette(variant))
         .map(|(name, color)| format!("{name:<15}{color}"))
         .collect()
 }
@@ -836,49 +713,6 @@ mod tests {
     }
 
     #[test]
-    fn the_prompt_can_be_read_on_a_bright_accent() {
-        let mut variant = good().variants["dark"].clone();
-        let mut set = |name: &str, hex: &str| {
-            variant
-                .colors
-                .insert(name.into(), Color::parse(hex).unwrap());
-        };
-        set("accent", "#d5a276");
-        set("on-accent", "#080706");
-        set("border-strong", "#5d5650");
-        let colors: std::collections::BTreeMap<_, _> =
-            starship_colors(&variant).into_iter().collect();
-        for part in ["user", "path", "git"] {
-            let text = colors[format!("{part}_text").as_str()];
-            assert!(text.contrast(colors[part]) >= 4.5, "{part}");
-        }
-        assert_ne!(colors["user"], colors["path"]);
-    }
-
-    #[test]
-    fn starship_replaces_only_the_palette() {
-        let theme = good();
-        let variant = theme.variant("dark").unwrap();
-        let base = "palette = \"strix\"\n\n[directory]\nstyle = \"fg:path_text bg:path\"\n\n[palettes.strix]\npath = \"#c8102e\"\nold = \"#123456\"\n\n[time]\nformat = \"x\"\n";
-        let toml = starship(&theme, variant, base);
-        assert!(
-            toml.starts_with("palette = \"strix\"\n\n[directory]\n"),
-            "{toml}"
-        );
-        assert!(toml.contains("path = \"#c8102e\"\n"), "{toml}");
-        assert!(toml.contains("path_text = \"#ffffff\"\n"), "{toml}");
-        assert!(!toml.contains("old ="), "{toml}");
-        assert!(toml.contains("[time]\nformat = \"x\"\n"), "{toml}");
-        assert_eq!(toml.matches("[palettes.strix]").count(), 1);
-        // a base without the palette gets it at the end
-        let bare = starship(&theme, variant, "palette = \"strix\"\n");
-        assert!(
-            bare.starts_with("palette = \"strix\"\n\n[palettes.strix]\n"),
-            "{bare}"
-        );
-    }
-
-    #[test]
     fn mpv_and_lazygit_take_the_accent() {
         let theme = good();
         let variant = &theme.variants["dark"];
@@ -900,13 +734,13 @@ mod tests {
             lazygit.contains("gui:\n  theme:\n    activeBorderColor: [\"#"),
             "{lazygit}"
         );
-        let frame = extra_or(variant, "border-strong", "border").hex();
+        let frame = extra_or(variant, "text-faint", "text-muted").hex();
         assert!(lazygit.contains(&format!("    inactiveBorderColor: [\"{frame}\"]\n")));
-        assert!(lazygit.contains("    cherryPickedCommitBgColor: [\"#c8102e\"]\n"));
+        assert!(lazygit.contains("    activeBorderColor: [\"#c8102e\", bold]\n"));
     }
 
     #[test]
-    fn qt_and_the_shell_take_the_colors() {
+    fn qt_takes_the_colors() {
         let theme = good();
         let variant = &theme.variants["dark"];
         let qt6 = qt_colors(&theme, variant, true);
@@ -922,17 +756,10 @@ mod tests {
             .find(|l| l.starts_with("disabled_colors="))
             .unwrap();
         assert_eq!(line.split(", ").count(), 21);
-        let shell = shell_env(&theme, variant);
-        assert!(shell.contains("export EZA_COLORS='di=1;38;2;"), "{shell}");
-        assert!(
-            shell.contains("export FZF_DEFAULT_OPTS='--color=fg:#"),
-            "{shell}"
-        );
-        assert!(!shell.contains('"'));
     }
 
     #[test]
-    fn hyprland_and_ghostty() {
+    fn hyprland_and_btop() {
         let theme = good();
         let variant = theme.variant("dark").unwrap();
         let lua = hyprland(&theme, variant);
@@ -942,12 +769,6 @@ mod tests {
         // no surface-sunken in the test theme: the background
         assert!(lua.contains("background_color = 0x000000"), "{lua}");
         assert!(lua.starts_with("-- The colors of Test (test:dark)"));
-        let ghostty = ghostty(&theme, variant);
-        assert!(ghostty.contains("background = #000000\n"));
-        assert!(ghostty.contains("cursor-color = #c8102e\n"));
-        assert!(ghostty.contains("palette = 1=#c8102e\n"));
-        assert!(ghostty.contains("palette = 15=#ffffff\n"));
-        assert_eq!(ghostty.matches("palette = ").count(), 16);
         let btop = btop(&theme, variant);
         assert!(btop.contains("theme[main_bg]=\"#000000\"\n"));
         assert!(btop.contains("theme[cpu_end]=\"#c8102e\"\n"));
@@ -1093,8 +914,10 @@ mod tests {
         assert_eq!(value["colors"]["shade"], "#00000080");
         assert_eq!(value["colors"].as_object().unwrap().len(), 11);
         assert_eq!(value["terminal"]["palette"].as_array().unwrap().len(), 16);
-        assert_eq!(value["terminal"]["palette"][1], "#c8102e");
-        assert_eq!(value["terminal"]["selection"], "#3a3a3a");
+        // The numbers of the terminal carry the tokens (terminal.rs)
+        let error = theme.variants["dark"].color("error").hex();
+        assert_eq!(value["terminal"]["palette"][1], error);
+        assert_eq!(value["terminal"]["palette"][5], "#c8102e");
     }
 
     #[test]
@@ -1105,7 +928,7 @@ mod tests {
         variant.terminal.foreground = Rgb::new(250, 251, 252);
         let bytes = console_palette(variant);
         assert_eq!(&bytes[0..3], &[1, 2, 3]);
-        assert_eq!(&bytes[3..6], &[200, 16, 46]);
+        assert_eq!(&bytes[15..18], &[200, 16, 46]);
         assert_eq!(&bytes[21..24], &[250, 251, 252]);
         assert_eq!(&bytes[45..48], &[255, 255, 255]);
     }
@@ -1153,6 +976,6 @@ mod tests {
         let theme = good();
         let lines = palette_lines(&theme.variants["dark"]);
         assert_eq!(lines.len(), 16);
-        assert_eq!(lines[1], "red            #c8102e");
+        assert_eq!(lines[5], "magenta        #c8102e");
     }
 }

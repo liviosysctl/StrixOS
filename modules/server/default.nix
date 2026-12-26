@@ -1,6 +1,6 @@
 # The server (lib.mkServer): a machine without a screen, reached over SSH, with the terminal of the
-# desktop. No theme engine: nothing switches themes there, the prompt keeps the colors of
-# shell/starship.toml. Where it runs is the target, chosen by mkServer (targets/):
+# desktop. No theme engine: the prompt (shell/terminal) takes its colors by number from the terminal
+# one connects with. Where it runs is the target, chosen by mkServer (targets/):
 #   bare-metal       a machine of its own: boot loader, disk layout, the care of disks
 #   incus-container  a system container in Incus: no boot loader, no disks, no hardware
 #   incus-vm         a virtual machine in Incus, where a kernel of its own is needed

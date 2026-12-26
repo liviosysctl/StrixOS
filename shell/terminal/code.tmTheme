@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Code in the terminal, for bat and delta (modules/apps/terminal.nix). A colour here is a number of the terminal's
+     palette, written as #NN000000 (packages/theme-engine/src/terminal.rs says what each one means); #00000001 is the
+     text as it is. So code follows the theme like everything else there. -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>name</key><string>Code</string>
+  <key>settings</key>
+  <array>
+    <dict><key>settings</key><dict>
+      <key>background</key><string>#00000001</string>
+      <key>foreground</key><string>#00000001</string>
+      <key>gutterForeground</key><string>#08000000</string>
+      <key>lineHighlight</key><string>#00000001</string>
+    </dict></dict>
+    <dict><key>scope</key><string>comment, punctuation.definition.comment</string>
+      <key>settings</key><dict><key>foreground</key><string>#08000000</string></dict></dict>
+    <dict><key>scope</key><string>string, punctuation.definition.string, constant.other.symbol, markup.raw</string>
+      <key>settings</key><dict><key>foreground</key><string>#03000000</string></dict></dict>
+    <dict><key>scope</key><string>constant.numeric, constant.language, constant.character, constant.other, support.constant</string>
+      <key>settings</key><dict><key>foreground</key><string>#06000000</string></dict></dict>
+    <dict><key>scope</key><string>keyword, storage, storage.type, storage.modifier, entity.name.tag, support.type.property-name.toml, punctuation.definition.tag</string>
+      <key>settings</key><dict><key>foreground</key><string>#05000000</string></dict></dict>
+    <dict><key>scope</key><string>keyword.operator, punctuation, meta.brace</string>
+      <key>settings</key><dict><key>foreground</key><string>#00000001</string></dict></dict>
+    <dict><key>scope</key><string>entity.name.function, support.function, variable.function, entity.name.type, entity.name.class, entity.name.struct, entity.name.enum, entity.other.attribute-name, support.type, support.class, storage.type.numeric, meta.mapping.key string, entity.name.tag.yaml</string>
+      <key>settings</key><dict><key>foreground</key><string>#04000000</string></dict></dict>
+    <dict><key>scope</key><string>markup.heading, entity.name.section, markup.heading punctuation.definition.heading</string>
+      <key>settings</key><dict><key>foreground</key><string>#05000000</string><key>fontStyle</key><string>bold</string></dict></dict>
+    <dict><key>scope</key><string>markup.bold</string>
+      <key>settings</key><dict><key>fontStyle</key><string>bold</string></dict></dict>
+    <dict><key>scope</key><string>markup.underline.link, markup.list punctuation, punctuation.definition.list_item</string>
+      <key>settings</key><dict><key>foreground</key><string>#04000000</string></dict></dict>
+    <dict><key>scope</key><string>markup.inserted</string>
+      <key>settings</key><dict><key>foreground</key><string>#02000000</string></dict></dict>
+    <dict><key>scope</key><string>markup.deleted, invalid</string>
+      <key>settings</key><dict><key>foreground</key><string>#01000000</string></dict></dict>
+    <dict><key>scope</key><string>markup.changed</string>
+      <key>settings</key><dict><key>foreground</key><string>#03000000</string></dict></dict>
+  </array>
+</dict>
+</plist>

@@ -15,6 +15,7 @@ mod repos;
 mod session;
 mod shader;
 mod system;
+mod terminal;
 mod theme;
 mod zen;
 
@@ -93,7 +94,7 @@ The theme of a desktop session (a user service):
 Environment: THEMES_DIR, STATE_DIR, RUNTIME_DIR, DEFAULT_THEME, PLYMOUTH_PREFIX,
 PLYMOUTH_BASE_CONF, PLYMOUTH_THEMES, PLYMOUTH_CONF, EFI_VARIABLE, EFIVARS_DIR,
 CONSOLE_DEVICE, REPOS_FILE, BUILTIN_THEMES, GIT, THEME_REPOS_ALLOW_LOCAL (tests),
-SESSION_DIR, SESSION_STATE, SESSION_SOCKET, CYCLE_PERIOD, SESSION_HOOK, PKEXEC, PROMPT_BASE,
+SESSION_DIR, SESSION_STATE, SESSION_SOCKET, CYCLE_PERIOD, SESSION_HOOK, PKEXEC,
 THEME_COMMAND.
 ";
 
@@ -455,7 +456,7 @@ fn apply_tokens(config: &Config, theme: &Theme, variant: &Variant) -> Outcome {
     // The files of the desktop first: programs that follow tokens.json reload them on its change
     let files = [
         ("hyprland.lua", adapters::hyprland(theme, variant)),
-        ("ghostty", adapters::ghostty(theme, variant)),
+        ("ghostty", terminal::ghostty(theme, variant)),
         ("btop.theme", adapters::btop(theme, variant)),
         ("tokens.json", json),
     ];
@@ -768,7 +769,7 @@ fn render(config: &Config, kind: &str, text: &str, themes: Option<&Path>) -> Res
         "plymouth" => adapters::plymouth_colors(variant),
         "palette" => adapters::palette_lines(variant).join("\n") + "\n",
         "hyprland" => adapters::hyprland(theme, variant),
-        "ghostty" => adapters::ghostty(theme, variant),
+        "ghostty" => terminal::ghostty(theme, variant),
         "btop" => adapters::btop(theme, variant),
         "gtk3" => adapters::gtk3(theme, variant),
         "gtk4" => adapters::gtk4(theme, variant),
@@ -1089,7 +1090,6 @@ fn session_settings(config: &Config) -> Result<session::Settings, String> {
         hook: text("SESSION_HOOK").map(PathBuf::from),
         pkexec: PathBuf::from(text("PKEXEC").unwrap_or_else(|| "pkexec".into())),
         command: text("THEME_COMMAND").map(PathBuf::from),
-        prompt: text("PROMPT_BASE").map(PathBuf::from),
         browser: ["BROWSER_BASE", "BROWSER_USER"]
             .into_iter()
             .filter_map(text)

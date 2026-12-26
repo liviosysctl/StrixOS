@@ -118,7 +118,7 @@ let
     pointer=0
     if setting cursor-theme "$cursor"; then pointer=1; fi
 
-    case $changed in *" ghostty "* | *" ghostty.glsl "* | *" ghostty-selection.glsl "*)
+    case $changed in *" ghostty "* | *" ghostty.glsl "* | *" ghostty.css "*)
       reread ghostty &
     esac
     case $changed in *" btop.theme "*)
@@ -176,8 +176,6 @@ in
         SESSION_HOOK = "${sessionHook}";
         PKEXEC = "/run/wrappers/bin/pkexec";
         THEME_COMMAND = themeCommand;
-        # The prompt's configuration, written again in the colors of the plate (modules/apps/prompt.nix)
-        PROMPT_BASE = "${../../shell/starship.toml}";
         # The shape and the settings of Zen: the file of ${branding.name}, then the user's own
         BROWSER_BASE = "${../../shell/browser.toml}";
         BROWSER_USER = "%E/${id}/browser.toml";
