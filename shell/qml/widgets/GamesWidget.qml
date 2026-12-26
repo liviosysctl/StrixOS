@@ -53,7 +53,7 @@ DeskWidget {
                 opacity: card.hovered || card.visualFocus ? 1 : 0
                 visible: opacity > 0
                 Behavior on opacity { NumberAnimation { duration: Theme.durFast } }
-                Icon { anchors.centerIn: parent; name: "play"; size: 24; color: Theme.light; tinted: false }
+                Icon { anchors.centerIn: parent; name: "play"; size: 24; color: Theme.accentText; tinted: false }
             }
         }
         Label { visible: game.words; y: card.height + 6; width: parent.width; height: 30; verticalAlignment: Text.AlignTop; lineHeight: 15; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; text: !game.it ? "" : card.hovered ? widget.hours(game.it.minutes) + " played" : game.it.name; textStyle: "caption"; color: card.hovered ? Theme.text : Theme.textMuted }

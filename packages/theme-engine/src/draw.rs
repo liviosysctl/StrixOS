@@ -208,7 +208,7 @@ pub fn grub(dir: &Path, theme: &Theme, variant: &Variant, grub: &Grub) -> Result
     let hex = |names: &[&str]| pick(variant, names).hex();
     let background = hex(&["background"]);
 
-    // The god's picture covers the screen; the background colour lies over it, almost solid
+    // The picture of the album covers the screen; the background colour lies over it, almost solid
     // behind the column and thinning out to the right, so the menu reads like the lock screen
     let picture = match grub.wallpaper {
         Some(file) => {

@@ -17,6 +17,16 @@ pub struct Color {
     pub alpha: Option<u8>,
 }
 
+/// A channel of sRGB as light
+fn linear(value: u8) -> f64 {
+    let c = f64::from(value) / 255.0;
+    if c <= 0.04045 {
+        c / 12.92
+    } else {
+        ((c + 0.055) / 1.055).powf(2.4)
+    }
+}
+
 impl Rgb {
     pub const fn new(r: u8, g: u8, b: u8) -> Self {
         Rgb { r, g, b }
@@ -24,15 +34,7 @@ impl Rgb {
 
     /// Relative luminance after WCAG 2.x (sRGB, D65).
     pub fn luminance(self) -> f64 {
-        fn channel(value: u8) -> f64 {
-            let c = f64::from(value) / 255.0;
-            if c <= 0.04045 {
-                c / 12.92
-            } else {
-                ((c + 0.055) / 1.055).powf(2.4)
-            }
-        }
-        0.2126 * channel(self.r) + 0.7152 * channel(self.g) + 0.0722 * channel(self.b)
+        0.2126 * linear(self.r) + 0.7152 * linear(self.g) + 0.0722 * linear(self.b)
     }
 
     /// Contrast ratio after WCAG 2.x, from 1.0 (same) to 21.0 (black on white).
@@ -40,6 +42,19 @@ impl Rgb {
         let (a, b) = (self.luminance(), other.luminance());
         let (light, dark) = if a > b { (a, b) } else { (b, a) };
         (light + 0.05) / (dark + 0.05)
+    }
+
+    /// Lightness, green to red and blue to yellow in OKLab, where distances are what the eye sees.
+    pub fn oklab(self) -> [f64; 3] {
+        let [r, g, b] = [self.r, self.g, self.b].map(linear);
+        let l = (0.412_221_470_8 * r + 0.536_332_536_3 * g + 0.051_445_993_1 * b).cbrt();
+        let m = (0.211_903_498_2 * r + 0.680_699_545_1 * g + 0.107_396_956_6 * b).cbrt();
+        let s = (0.088_302_461_9 * r + 0.281_718_837_6 * g + 0.629_978_700_5 * b).cbrt();
+        [
+            0.210_454_255_3 * l + 0.793_617_785 * m - 0.004_072_046_8 * s,
+            1.977_998_495_1 * l - 2.428_592_205 * m + 0.450_593_709_9 * s,
+            0.025_904_037_1 * l + 0.782_771_766_2 * m - 0.808_675_766 * s,
+        ]
     }
 
     /// "#rrggbb", lowercase.

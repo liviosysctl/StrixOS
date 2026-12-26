@@ -1,5 +1,5 @@
-# A GRUB theme for one theme variant, in the look of StrixUI: the god's
-# wallpaper darkened towards the left, the wordmark with the motto in the letters of the titles and the
+# A GRUB theme for one theme variant, in the look of StrixUI: the first
+# picture of the album darkened towards the left, the wordmark with the motto in the letters of the titles and the
 # mark, and a boot menu whose chosen row is raised, with round corners. The
 # theme engine writes the pieces (draw grub), rsvg-convert draws the picture
 # with the fonts of StrixUI. GRUB draws text from bitmap fonts (.pf2), made
@@ -15,14 +15,16 @@
 }:
 
 {
-  # Name of the folder, e.g. strix-saturnus-dark
+  # Name of the folder, e.g. strix-nocturne-dark
   name,
   # <theme>:<variant>
   selection,
   # The theme engine and the checked themes folder (lib/themes.nix)
   engine,
   themes,
-  # StrixUI: fonts and the wallpapers of the gods
+  # The picture behind the menu, for a theme that does not bring its own (lib/themes.nix), or null
+  picture ? null,
+  # StrixUI: the fonts
   strixui,
 }:
 
@@ -53,24 +55,14 @@ runCommand name
     FONTCONFIG_FILE = fontsConf;
   }
   ''
-    # A theme from a theme repository brings its own wallpaper; the gods have theirs in StrixUI
-    tokens=$(${lib.getExe engine} render tokens ${lib.escapeShellArg selection} --themes ${themes})
-    dir=$(jq -r .dir <<<"$tokens")
-    theme=$(jq -r .theme <<<"$tokens")
-    variant=$(jq -r .variant <<<"$tokens")
-    wallpaper=()
-    if [ -f "$dir/wallpaper.jpg" ]; then
-      wallpaper=(--wallpaper "$dir/wallpaper.jpg")
-    elif [ "$variant" = light ] && [ -f ${strixui}/src/wallpapers/$theme-light.jpg ]; then
-      # The light variant of a god has its own plate
-      wallpaper=(--wallpaper ${strixui}/src/wallpapers/$theme-light.jpg)
-    elif [ -f ${strixui}/src/wallpapers/$theme.jpg ]; then
-      wallpaper=(--wallpaper ${strixui}/src/wallpapers/$theme.jpg)
-    fi
+    # A theme from a theme repository brings its own wallpaper
+    picture=$(${lib.getExe engine} render tokens ${lib.escapeShellArg selection} --themes ${themes} | jq -r .dir)/wallpaper.jpg
+    [ -f "$picture" ] || picture=${lib.escapeShellArg (toString picture)}
 
     ${lib.getExe engine} draw grub $out ${lib.escapeShellArg selection} --themes ${themes} \
       --name ${lib.escapeShellArg branding.name} --motto ${lib.escapeShellArg branding.motto} \
-      --font-name ${lib.escapeShellArg "${fontName} Regular"} "''${wallpaper[@]}"
+      --font-name ${lib.escapeShellArg "${fontName} Regular"} \
+      ''${picture:+--wallpaper "$picture"}
     # PNG, not JPEG: the GRUB of the ISO is built without the jpeg module
     (cd $out && rsvg-convert background.svg -o background.png)
     rm -f $out/background.svg $out/wallpaper.jpg

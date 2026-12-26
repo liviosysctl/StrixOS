@@ -1,7 +1,7 @@
 //! The pointer in the colours of a theme: a copy of an Xcursor theme (Bibata) whose dark body
 //! takes a deep shade of the accent and whose light rim the text colour of the theme. Made once
-//! per god when the system is built (`cursor`); the session hook switches Hyprland to the one of
-//! the god shown.
+//! per album when the system is built (`cursor`); the session hook switches Hyprland to the one of
+//! the album shown.
 //!
 //! An Xcursor file is a table of chunks; an image chunk holds premultiplied ARGB pixels. The
 //! pixels are recoloured by their lightness, so the soft edges stay soft, and only the sizes a
@@ -114,7 +114,7 @@ pub fn recolor_file(data: &[u8], paint: Paint, sizes: &[u32]) -> Result<Vec<u8>,
         out.extend_from_slice(chunk.bytes);
         if chunk.kind == IMAGE {
             let header = word(chunk.bytes, 0)? as usize;
-            for pixel in out[start + header..].chunks_exact_mut(4) {
+            for pixel in out[start + header..].as_chunks_mut::<4>().0 {
                 let value = u32::from_le_bytes([pixel[0], pixel[1], pixel[2], pixel[3]]);
                 pixel.copy_from_slice(&recolor_pixel(value, paint).to_le_bytes());
             }

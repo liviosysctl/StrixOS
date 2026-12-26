@@ -58,7 +58,7 @@ DeskWidget {
                 enabled: widget.typing
                 wrapMode: TextEdit.Wrap
                 color: Theme.text
-                selectionColor: Theme.alpha(Theme.light, 0.3)
+                selectionColor: Theme.alpha(Theme.accentText, 0.3)
                 selectedTextColor: Theme.text
                 font.family: Theme.styles[widget.style].family
                 font.pixelSize: widget.size

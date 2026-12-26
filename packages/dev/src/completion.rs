@@ -31,9 +31,6 @@ run "$file"
 
 const COMMANDS: &str = "apply current help list repos set show status";
 const REPOS: &str = "add check list remove update";
-const GODS: [&str; 8] = [
-    "apollo", "bacchus", "janus", "mars", "neptunus", "pluto", "saturnus", "vulcanus",
-];
 
 /// What a shell printed as candidates: sorted, in one line
 fn sorted(lines: impl Iterator<Item = String>) -> String {
@@ -147,46 +144,46 @@ impl Check<'_> {
 }
 
 pub fn run(package: &Path, name: &str) -> Result<bool, String> {
-    let variants = |god: &&str| {
-        [
-            god.to_string(),
-            format!("{god}:dark"),
-            format!("{god}:light"),
-        ]
-    };
-    let gods = GODS.iter().flat_map(variants).collect::<Vec<_>>().join(" ");
-    let janus = "janus janus:dark janus:light";
     let mut check = Check {
         package,
         name,
         failed: false,
     };
 
+    // Every theme with its variants, as the command itself lists them
+    let command = package.join("bin").join(name);
+    let names = check.ask(&command.to_string_lossy(), &["list", "--names"])?;
+    let themes = sorted(names.iter().map(|line| match line.split_once('\t') {
+        Some((theme, _)) => theme.to_string(),
+        None => line.clone(),
+    }));
+    let nocturne = "nocturne nocturne:dark nocturne:light";
+
     check.bash("", COMMANDS)?;
     check.bash("s", "set show status")?;
-    check.bash("set ", &gods)?;
-    check.bash("set ja", janus)?;
+    check.bash("set ", &themes)?;
+    check.bash("set noc", nocturne)?;
     // bash replaces only the part after ':', so only that part comes back
-    check.bash("set janus:", "dark light")?;
-    check.bash("set janus:d", "dark")?;
-    check.bash("show sat", "saturnus saturnus:dark saturnus:light")?;
+    check.bash("set nocturne:", "dark light")?;
+    check.bash("set nocturne:d", "dark")?;
+    check.bash("show noct", nocturne)?;
     check.bash("list ", "")?;
-    check.bash("set saturnus ", "")?;
+    check.bash("set nocturne ", "")?;
     check.bash("repos ", REPOS)?;
     check.bash("repos u", "update")?;
 
     check.zsh(&[], COMMANDS)?;
-    check.zsh(&["set"], &gods)?;
-    check.zsh(&["show"], &gods)?;
+    check.zsh(&["set"], &themes)?;
+    check.zsh(&["show"], &themes)?;
     check.zsh(&["list"], "")?;
     check.zsh(&["repos"], REPOS)?;
     check.zsh(&["repos", "check"], "/folders")?;
 
     check.fish("", COMMANDS)?;
-    check.fish("set ja", janus)?;
-    check.fish("set janus:", "janus:dark janus:light")?;
-    check.fish("show ", &gods)?;
-    check.fish("set saturnus ", "")?;
+    check.fish("set noc", nocturne)?;
+    check.fish("set nocturne:", "nocturne:dark nocturne:light")?;
+    check.fish("show ", &themes)?;
+    check.fish("set nocturne ", "")?;
     check.fish("repos ", REPOS)?;
 
     // What each shell loads is well-formed
@@ -215,7 +212,10 @@ mod tests {
     #[test]
     fn a_described_name_ends_at_the_first_plain_colon() {
         assert_eq!(described("list:Themes and their variants"), "list");
-        assert_eq!(described("janus\\:dark:Janus · Dark"), "janus:dark");
+        assert_eq!(
+            described("nocturne\\:dark:Nocturne · Dark"),
+            "nocturne:dark"
+        );
         assert_eq!(described("/folders"), "/folders");
     }
 

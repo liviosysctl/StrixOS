@@ -4,14 +4,14 @@ use super::*;
 
 fn themes() -> Vec<String> {
     [
-        "janus\tJanus (Dark)",
-        "janus:dark\tJanus · Dark",
-        "janus:light\tJanus · Light",
+        "tides\tTides (Dark)",
+        "tides:dark\tTides · Dark",
+        "tides:light\tTides · Light",
     ]
     .into_iter()
     .chain([
-        "saturnus\tSaturnus (Dark)",
-        "saturnus:dark\tSaturnus · Dark",
+        "nocturne\tNocturne (Dark)",
+        "nocturne:dark\tNocturne · Dark",
     ])
     .map(str::to_string)
     .collect()
@@ -30,10 +30,10 @@ fn bash_completes_commands_themes_and_repos() {
         "list current show status set apply repos help"
     );
     assert_eq!(bash("strix-theme s"), "show status set");
-    assert_eq!(bash("strix-theme set ja"), "janus janus:dark janus:light");
-    assert_eq!(bash("strix-theme show sat"), "saturnus saturnus:dark");
+    assert_eq!(bash("strix-theme set ti"), "tides tides:dark tides:light");
+    assert_eq!(bash("strix-theme show noc"), "nocturne nocturne:dark");
     assert_eq!(bash("strix-theme list "), "");
-    assert_eq!(bash("strix-theme set saturnus "), "");
+    assert_eq!(bash("strix-theme set nocturne "), "");
     assert_eq!(bash("strix-theme repos "), "list add remove update check");
     assert_eq!(bash("strix-theme repos u"), "update");
     assert_eq!(bash("strix-theme repos check "), "");
@@ -41,11 +41,11 @@ fn bash_completes_commands_themes_and_repos() {
 
 #[test]
 fn bash_gets_only_what_follows_the_colon() {
-    assert_eq!(bash("strix-theme set janus:"), "dark light");
-    assert_eq!(bash("strix-theme set janus:d"), "dark");
+    assert_eq!(bash("strix-theme set tides:"), "dark light");
+    assert_eq!(bash("strix-theme set tides:d"), "dark");
     // Without ':' among the word breaks bash replaces the whole word
-    let whole = candidates("bash", &["strix-theme set janus:d", " \t\n"], themes).unwrap();
-    assert_eq!(whole, ["janus:dark"]);
+    let whole = candidates("bash", &["strix-theme set tides:d", " \t\n"], themes).unwrap();
+    assert_eq!(whole, ["tides:dark"]);
 }
 
 #[test]
@@ -66,7 +66,7 @@ fn zsh_gets_descriptions_and_escaped_colons() {
     assert_eq!(commands[0], "list:Themes and their variants");
     assert_eq!(commands.len(), 8);
     let found = candidates("zsh", &["set"], themes).unwrap();
-    assert_eq!(found[1], "janus\\:dark:Janus · Dark");
+    assert_eq!(found[1], "tides\\:dark:Tides · Dark");
     assert_eq!(
         candidates("zsh", &["repos", "check"], themes).unwrap(),
         ["/folders"]
@@ -78,13 +78,13 @@ fn zsh_gets_descriptions_and_escaped_colons() {
 fn fish_gets_every_name_with_its_description() {
     let found = candidates("fish", &["strix-theme set ja"], themes).unwrap();
     assert_eq!(found.len(), 5);
-    assert_eq!(found[1], "janus:dark\tJanus · Dark");
+    assert_eq!(found[1], "tides:dark\tTides · Dark");
     assert_eq!(
         candidates("fish", &["strix-theme "], themes).unwrap().len(),
         8
     );
     assert!(
-        candidates("fish", &["strix-theme set saturnus "], themes)
+        candidates("fish", &["strix-theme set nocturne "], themes)
             .unwrap()
             .is_empty()
     );

@@ -92,7 +92,7 @@ fn fits(before: &[&str], themes: impl FnOnce() -> Vec<String>) -> Fits {
 }
 
 /// The line up to the cursor as words, split at spaces only (bash itself would also split at
-/// ':' and break up "janus:dark"). After a space the word being typed is empty.
+/// ':' and break up "tides:dark"). After a space the word being typed is empty.
 fn typed(line: &str) -> Vec<&str> {
     let mut words: Vec<&str> = line.split_whitespace().collect();
     if line.is_empty() || line.ends_with(char::is_whitespace) {

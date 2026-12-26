@@ -20,6 +20,6 @@ Item {
         width: Math.max(4, Math.round((root.to - root.from) * parent.width))
         height: 3
         radius: 1.5
-        color: Theme.text
+        color: Theme.accentText
     }
 }

@@ -16,9 +16,9 @@ Chip {
     /// The window of the bar, which the panel hangs from, and the name of its screen
     required property var window
     required property string screenName
-    /// How wide the panel is, and where the bar says it hangs (Bar.hang)
+    /// How wide the panel is, and where on the screen the bar says it hangs (Bar.hangRight)
     readonly property int wide: 280
-    required property var place
+    required property real place
 
     /// The app whose menu is shown, and the way into its submenus (the last one is shown)
     property var item: null
@@ -54,8 +54,8 @@ Chip {
         // Its right edge at the right edge of the button. It begins over the lower edge of the bar, with
         // room for the curves beside it (Hang)
         anchor.adjustment: PopupAdjustment.None
-        readonly property real beside: Math.min(Theme.space6, root.place.x)
-        anchor.rect.x: root.place.x - beside
+        readonly property real beside: Math.min(Theme.space6, root.place)
+        anchor.rect.x: root.place - beside
         anchor.rect.y: root.window.height - ground.foot
         implicitWidth: root.wide + 2 * Theme.space6
         implicitHeight: ground.foot + trayPlate.height
@@ -88,7 +88,7 @@ Chip {
             height: rows.implicitHeight + 2 * Theme.space2
             elevation: "none"
             inset: Theme.space2
-            Hang { id: ground; at: root.place; from: panel; radius: trayPlate.radius; slide: Theme.space2 * (1 - presence.shown) }
+            Hang { id: ground; from: panel; radius: trayPlate.radius; slide: Theme.space2 * (1 - presence.shown) }
             opacity: presence.shown
             transform: Translate { y: -Theme.space2 * (1 - presence.shown) }
             focus: true
@@ -98,7 +98,7 @@ Chip {
                 name: "tray"
                 names: root.visible ? ["tray"] : []
                 open: root.open
-                windows: [root.window, panel].concat(Popups.sides)
+                windows: [root.window, panel]
                 first: trayPlate
                 arrows: true
                 here: root.screenName === Popups.here()

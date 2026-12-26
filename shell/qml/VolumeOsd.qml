@@ -1,6 +1,6 @@
-// The answer to the volume and brightness keys: the piece at the right side of the screen grows into an
-// upright measure (EdgePiece) and sinks back by itself after 1.5 seconds. It is a window of its own over
-// everything, so it grows out of the edge over a film in full screen too. Volume follows the default
+// The answer to the volume and brightness keys: an upright measure grows out of the frame at the right
+// side of the screen (EdgePiece) and sinks back by itself after 1.5 seconds. It is a window of its own
+// over everything, so over a film in full screen it grows out of the edge. Volume follows the default
 // output of PipeWire; brightness goes through here (ipc: osd brightness 5%+), because the backlight
 // tells nobody it changed.
 // What a key or an action did that nothing else shows is said in words (Pill) at the bottom centre.
@@ -106,13 +106,13 @@ Scope {
 
     // Keys pressed again keep it up; it grows from where it stands (motion.md)
     PanelWindow {
-        visible: piece.deep > 0
+        visible: piece.rise > 0
         WlrLayershell.namespace: "strix-osd"
         WlrLayershell.layer: WlrLayer.Overlay
         exclusionMode: ExclusionMode.Ignore
         anchors.right: true
         implicitWidth: piece.reach
-        implicitHeight: piece.span + 2 * piece.hollow
+        implicitHeight: piece.span + 2 * piece.over
         color: "transparent"
         mask: Region {}
 
@@ -121,8 +121,7 @@ Scope {
             side: Edges.Right
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
             out: root.shown
-            // Out of the edge itself: the piece that rests there is under it, or nothing in full screen
-            rest: 0
+            framed: Play.framed && !(ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen)
             span: measure.height + 2 * Theme.space3
 
             Column {
@@ -187,12 +186,20 @@ Scope {
                 id: said
                 anchors.centerIn: parent
                 spacing: Theme.space2
-                Item {
+                readonly property bool cup: Pill.iconName === "coffee"
+                Icon { visible: !said.cup; anchors.verticalCenter: parent.verticalCenter; name: Pill.iconName; color: Theme.text }
+                Loader {
+                    active: said.cup
+                    visible: active
                     anchors.verticalCenter: parent.verticalCenter
-                    width: Pill.piece !== "" ? 28 : Theme.icon
-                    height: width
-                    Icon { visible: !drawn.there; anchors.centerIn: parent; name: Pill.iconName; color: Theme.text }
-                    Drawing { id: drawn; anchors.fill: parent; needed: Pill.piece !== ""; piece: Pill.piece }
+                    sourceComponent: Cup {
+                        id: cup
+                        size: 24
+                        full: Pill.on
+                        color: full ? Theme.accentText : Theme.text
+                        Component.onCompleted: again()
+                        Connections { target: Pill; function onSaid() { cup.again() } }
+                    }
                 }
                 Label { text: Pill.text; textStyle: "label"; color: Theme.text; anchors.verticalCenter: parent.verticalCenter }
             }

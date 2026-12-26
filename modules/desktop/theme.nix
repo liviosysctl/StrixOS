@@ -10,7 +10,8 @@
 # The choice is stored in /var/lib/<id>/theme/selection. At every boot the
 # <id>-theme service applies it again.
 #
-# The themes of the distribution are the eight gods of StrixUI (flake input).
+# The themes of the distribution are the albums of StrixUI (flake input): each a set of pictures
+# in the colors of one theme, where a picture may have colors of its own (theme-session.nix).
 # Themes from outside come from theme repositories, listed in themes.json next
 # to the machine configuration: `<id>-theme repos` fetches, checks and copies
 # them into themes/ beside it, this module only reads those copies.
@@ -104,7 +105,7 @@ let
     GIT = lib.getExe pkgs.gitMinimal;
     STATE_DIR = stateDir;
     RUNTIME_DIR = runtimeDir;
-    DEFAULT_THEME = cfg.default;
+    DEFAULT_THEME = themes.selection;
   }
   // lib.optionalAttrs splash {
     PLYMOUTH_PREFIX = themes.plymouthPrefix;
@@ -209,11 +210,12 @@ in
       type = lib.types.str;
       default = import ../../themes/default.nix;
       defaultText = lib.literalExpression "import ./themes/default.nix";
-      example = "janus";
+      example = "nocturne:light";
       description = ''
         The theme in use until another one is chosen with `${branding.id}-theme set`,
         as `<theme>` or `<theme>:<variant>`. Also the theme of the boot splash
-        before anything is chosen.
+        before anything is chosen. A theme that is not there (any more) is replaced
+        by the default album, with a warning.
       '';
     };
 
@@ -257,6 +259,13 @@ in
       description = "The mark in the colors of every variant, as <theme>-<variant>.png (packages/logo).";
     };
 
+    albums = lib.mkOption {
+      type = lib.types.listOf lib.types.attrs;
+      default = [ ];
+      internal = true;
+      description = "The albums of the distribution as StrixUI lists them (id, name, description, plates), in the order of the theme picker.";
+    };
+
     defaultLook = lib.mkOption {
       type = lib.types.attrs;
       readOnly = true;
@@ -274,11 +283,15 @@ in
             message = "${branding.id}.theme.default: ${toString resolved.error}";
           }
         ];
+        warnings = lib.optional (
+          resolved.error == null && resolved.warning != null
+        ) "${branding.id}.theme.default: ${resolved.warning}";
 
         ${branding.id}.theme = {
           package = command;
           grubTheme = themes.grubTheme defaultSelection;
           inherit (themes) logos;
+          inherit (themes) albums;
           defaultLook = lib.optionalAttrs (resolved.error == null) {
             inherit (resolved) theme variant;
             inherit (themes.data.${resolved.theme}.variants.${resolved.variant}) colors;

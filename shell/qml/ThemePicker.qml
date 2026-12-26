@@ -1,11 +1,11 @@
 // The theme picker (AlbumPicker in StrixUI) over the dimmed desktop: the albums as slanted cards
-// to leaf through, under them the plates of the album that is looked at. Nocturne is one album,
-// the gods are another, and the themes from theme repositories are a third while there are any.
+// to leaf through, under them the plates of the album that is looked at with their colours. The
+// themes from theme repositories are one more album while there are any.
 // Leafing changes nothing; Enter, the button or a press on the middle card applies.
 // The session's theme service (strix-theme session, Backend "theme") runs the cycle and the
-// choice. A plate of an album sets the machine's theme to the plate's, which the boot splash
-// follows too, and shows the plate; a god (and a theme from a repository) is the machine's theme
-// with its own plate.
+// choice. A plate of another album sets the machine's theme to that album, which the boot splash
+// follows too, and shows the plate; a theme from a repository is the machine's theme with its own
+// picture.
 //
 // Super G opens it (ipc: theme picker). Left and Right leaf through the albums, Up and Down
 // through the plates, Enter applies, K keeps, L turns dark to light and back, Esc closes.
@@ -37,8 +37,9 @@ Scope {
     /// plate with its own picture
     readonly property var outside: {
         const all = (root.state && root.state.themes) || []
-        const plates = all.filter(t => Theme.order.indexOf(t.id) < 0).map(t => ({
-            id: t.id, title: t.name, short: t.description || "", credit: "", theme: t.id, lens: [0.5, 0.5], light: false,
+        const plates = all.filter(t => Theme.ownAlbumOrder.indexOf(t.id) < 0).map(t => ({
+            id: t.id, title: t.name, short: t.description || "", credit: "", theme: t.id, accent: t.accent, second: t.second || "",
+            lens: [0.5, 0.5], light: false,
             address: "file://" + t.dir + "/wallpaper.jpg"
         }))
         return plates.length ? [{ id: "outside", name: "From repositories", description: "Themes of the connected theme repositories", plates: plates }] : []
@@ -77,33 +78,18 @@ Scope {
             root.applying = false
             root.open = false
         }
-        // A god and a theme from a repository are the machine's theme with its own plate
-        if (x.id === x.theme) {
-            service.call("set", { theme: x.theme }, after)
-            return
-        }
-        // A plate of an album: the machine's theme follows the plate first, so the boot splash
-        // and the next session show its colours too, then the session shows the plate
-        const show = () => service.call("plate", { album: album, plate: x.id }, after)
-        if (root.state && root.state.system.split(":")[0] !== x.theme) service.call("set", { theme: x.theme }, show)
-        else show()
+        // A theme from a repository is the machine's theme with its own picture
+        if (!Theme.ownAlbums[album]) service.call("set", { theme: x.id }, after)
+        else if (root.state && root.state.system.split(":")[0] === album) service.call("plate", { album: album, plate: x.id }, after)
+        // The machine's theme goes along, so the boot splash and the next session show it too
+        else service.call("set", { theme: album, plate: x.id }, after)
     }
 
-    /// By the name of a theme, an album ("album:nocturne") or a plate ("nocturne/venice")
+    /// By the name of a theme, an album or a plate ("nocturne/venice")
     function choose(id, from) {
-        if (id.startsWith("album:")) {
-            const album = id.slice(6)
-            if (Theme.albums[album]) root.apply(album, album === Theme.album ? Theme.plate : Theme.albums[album].plates[0].id, from)
-        } else if (id.indexOf("/") > 0) {
-            root.apply(id.split("/")[0], id.split("/")[1], from)
-        } else {
-            const album = Theme.albumOfTheme(id)
-            if (album) root.apply(album, id, from)
-            else {
-                root.applying = false
-                service.call("set", { theme: id }, s => { Sounds.play("theme"); root.take(s) })
-            }
-        }
+        const [name, plate] = id.replace("album:", "").split("/")
+        if (Theme.ownAlbums[name]) root.apply(name, plate || (name === Theme.album ? Theme.plate : ""), from)
+        else service.call("set", { theme: name }, s => { Sounds.play("theme"); root.take(s) })
     }
 
     function variant(kind) {

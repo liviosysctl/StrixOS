@@ -1,6 +1,6 @@
 # The desktop in a VM: log in through the login of Strix (Quickshell in cage), Hyprland starts as a UWSM session with the
 # configuration of Strix and the shell on it, Super Return opens Ghostty, the window border has
-# the color of the theme, `strix-theme set janus` changes it while Hyprland runs, the lock screen
+# the color of the theme, `strix-theme set nocturne:light` changes it while Hyprland runs, the lock screen
 # locks and takes the password, Search and the cheat sheet open, the session's theme moves on by
 # itself and stays when kept, the theme picker opens and sets the machine's theme through polkit,
 # Settings opens at a page and a row and stores a default app. Everything of the shell that opens is
@@ -226,7 +226,7 @@ pkgs.testers.runNixOSTest {
         config = as_alice("hyprctl -j getoption general:gaps_out")
         print(config)
         # gaps_out of shell/hypr/hyprland.lua
-        assert '"8 8 8 8"' in config, config
+        assert '"16 16 16 16"' in config, config
         binds = as_alice("hyprctl -j binds")
         assert binds.count('"description"') >= 50, binds[:500]
         print(as_alice("hyprctl -j getoption general:col.active_border"))
@@ -250,18 +250,21 @@ pkgs.testers.runNixOSTest {
         image = Image.open(machine.out_dir / "desktop.png").convert("RGB")
         colors = len(image.getcolors(1 << 24) or [])
         assert colors > 200, f"the screen has {colors} colors, the wallpaper is missing"
-        # A piece in the middle of each side of the screen (Bar, Dock, Sides), in the ground of the
-        # theme with a little light on it, and the picture beside it up to the edge
+        # The frame (Frame): a long stretch in the middle of each side of the screen, in the ground of
+        # the theme with a little light on it, and the picture in the four corners
         _, ground = border_of(shown())
         w, h = image.size
-        for side, at, beside in [
-            ("top", (w // 2, 1), (20, 1, w // 5, 2)), ("bottom", (w // 2, h - 2), (20, h - 2, w // 3, h - 1)),
-            ("left", (1, h // 2), (1, h // 16, 2, h // 3)), ("right", (w - 2, h // 2), (w - 2, h // 16, w - 1, h // 3)),
-        ]:
-            found = image.getpixel(at)
-            assert all(abs(int(ground[i:i + 2], 16) - part) <= 12 for i, part in zip((1, 3, 5), found)), f"no piece at the {side}: {found} at {at}, the ground is {ground}"
-            colors = len(image.crop(beside).getcolors(1 << 24) or [])
-            assert colors > 12, f"the picture does not reach the edge at the {side}: {colors} colors beside the piece"
+        for side, points in {
+            "top": [(w * part // 10, 3) for part in (3, 5, 7)], "bottom": [(w * part // 10, h - 4) for part in (3, 5, 7)],
+            "left": [(3, h * part // 10) for part in (3, 5, 7)], "right": [(w - 4, h * part // 10) for part in (3, 5, 7)],
+        }.items():
+            for at in points:
+                found = image.getpixel(at)
+                assert all(abs(int(ground[i:i + 2], 16) - part) <= 12 for i, part in zip((1, 3, 5), found)), f"no frame at the {side}: {found} at {at}, the ground is {ground}"
+        a, b = w // 20, h // 20
+        for corner in [(0, 0, a, b), (w - a, 0, w, b), (0, h - b, a, h), (w - a, h - b, w, h)]:
+            colors = len(image.crop(corner).getcolors(1 << 24) or [])
+            assert colors > 12, f"the picture does not reach the corner {corner}: {colors} colors"
         # What the desktop starts with: a plate of the first album, the theme is that plate's
         first = session("state")
         assert first["album"] and first["plate"], first
@@ -496,8 +499,8 @@ pkgs.testers.runNixOSTest {
         memory("after everything was opened")
 
     with subtest("a theme switch reaches the running desktop"):
-        print(machine.succeed("${id}-theme set janus"))
-        color = border_of("janus")[1].lstrip("#")
+        print(machine.succeed("${id}-theme set nocturne:light"))
+        color = border_of("nocturne:light")[1].lstrip("#")
         try:
             machine.wait_until_succeeds(
                 f"runuser -u alice -- env {env} hyprctl -j getoption general:col.inactive_border | grep -qi {color}",
@@ -509,20 +512,20 @@ pkgs.testers.runNixOSTest {
             print(machine.execute("journalctl -b --no-pager _UID=$(id -u alice) -t strix-theme -t ${id}-theme-reload | tail -n 30")[1])
             print(machine.execute("journalctl -b --no-pager --user-unit ${id}-theme-session | tail -n 30")[1])
             raise
-        assert shown() == "janus:dark", shown()
-        expect_border("janus")
+        assert shown() == "nocturne:light", shown()
+        expect_border("light")
 
     with subtest("the session's theme moves on and stays when kept"):
         machine.wait_for_unit("${id}-theme-session.service", "alice")
         state = session("state")
-        assert state["theme"] == "janus", state
-        assert state["system"] == "janus:dark", state
+        assert state["theme"] == "nocturne", state
+        assert state["system"] == "nocturne:light", state
+        before = state["plate"]
         state = session("next")
-        god = state["theme"]
-        assert god != "janus", state
-        print(f"the session moved on to {god}")
+        assert state["album"] == "nocturne" and state["plate"] != before, state
+        print(f"the session moved on to {state['plate']}")
         expect_border("next")
-        machine.succeed("${id}-theme current | grep -x janus:dark")
+        machine.succeed("${id}-theme current | grep -x nocturne:light")
         state = session("keep", '{"keep": true}')
         assert state["keep"], state
         machine.succeed("grep -q true /home/alice/.local/state/${id}/theme-session.json")
@@ -549,10 +552,10 @@ pkgs.testers.runNixOSTest {
         machine.send_key("esc")
         alice_until("qs -c ${id} ipc call theme isOpen | grep -qx false", timeout=300)
         # The choice by hand goes through pkexec and the polkit rule, without a password
-        state = session("set", '{"theme": "mars"}')
-        assert state["theme"] == "mars", state
-        machine.succeed("${id}-theme current | grep -x mars:dark")
-        expect_border("mars")
+        state = session("set", '{"theme": "nocturne:dark", "plate": "sunset"}')
+        assert [state[key] for key in ("theme", "variant", "plate")] == ["nocturne", "dark", "sunset"], state
+        machine.succeed("${id}-theme current | grep -x nocturne:dark")
+        expect_border("chosen")
         memory("after the picker")
         # Any other pkexec still asks
         machine.fail("runuser -u alice -- pkexec --disable-internal-agent true")

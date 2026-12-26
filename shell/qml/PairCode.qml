@@ -1,5 +1,5 @@
 // The QR code that pairs a phone (PhoneLink, packages/link), solid, in the colours of the text and the
-// background of the theme. Its modules are the darker of the two in every god and variant: a reader
+// background of the theme. Its modules are the darker of the two in every theme and variant: a reader
 // looks for dark modules on a light ground and does not find a code drawn the other way round.
 // Settings › Phone and the welcome show it.
 import QtQuick

@@ -1,5 +1,6 @@
 #version 440
-// The light of the hour on an engraving (SkyPlate). ink: the drawing, 0 black to 1 paper. mask: 1 where trees and
+// The light of the hour on a picture (SkyPlate). ink: the drawing, 0 black to 1 paper; the brightness
+// is the ink, and the colour of a painting tints the light that falls on it. mask: 1 where trees and
 // shore stand before the sky. Everything is a colour that falls on the ink, so the lines of the plate
 // stay what they are.
 // sun and moon: xy the place in the picture, z the height in degrees, w the radius of the disc in
@@ -26,7 +27,8 @@ float soft(vec2 p) {
     return mix(mix(rnd(i), rnd(i + vec2(1, 0)), f.x), mix(rnd(i + vec2(0, 1)), rnd(i + vec2(1, 1)), f.x), f.y);
 }
 
-vec3 light(vec2 uv, float ink, float cover) {
+vec3 light(vec2 uv, vec3 drawn, float cover) {
+    float ink = dot(drawn, vec3(0.2126, 0.7152, 0.0722));
     float h = sun.z, horizon = land.x, shore = land.y;
     float day = smoothstep(-3.0, 16.0, h);
     float low = smoothstep(-7.0, 1.0, h) * (1.0 - smoothstep(3.0, 15.0, h));
@@ -55,7 +57,8 @@ vec3 light(vec2 uv, float ink, float cover) {
     l += CREAM * way * moonlight * 0.80 * rip * exp(-pow((uv.x - moon.x) * A / (0.050 + 0.28 * down), 2.0));
     // Trees and shore stand against the light
     l *= mix(1.0, mix(mix(0.74, 0.90, day), 0.50, max(low, ember)), cover * (1.0 - 0.65 * water));
-    vec3 c = vec3(0.028, 0.026, 0.025) + ink * l;
+    // The ink times its colour: what is drawn in grey stays as grey as its light
+    vec3 c = vec3(0.028, 0.026, 0.025) + drawn * l;
 
     // Through the gaps in the leaves the discs show
     float before = cover * (1.0 - 0.60 * land.z * smoothstep(0.30, 0.75, ink) * (1.0 - smoothstep(horizon - 0.135, horizon - 0.055, uv.y)));
@@ -88,5 +91,5 @@ vec3 light(vec2 uv, float ink, float cover) {
 }
 
 void main() {
-    fragColor = vec4(light(qt_TexCoord0, texture(ink, qt_TexCoord0).r, texture(mask, qt_TexCoord0).r), 1.0) * qt_Opacity;
+    fragColor = vec4(light(qt_TexCoord0, texture(ink, qt_TexCoord0).rgb, texture(mask, qt_TexCoord0).r), 1.0) * qt_Opacity;
 }

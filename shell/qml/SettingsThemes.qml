@@ -15,7 +15,8 @@ SettingsPage {
     /// The album that is looked at: the one on the desktop until another is chosen
     property string looked: ""
     readonly property string album: Theme.albums[page.looked] ? page.looked : Theme.album
-    readonly property string god: page.now ? String(page.now.system || "").split(":")[0] : ""
+    /// The theme the machine starts with
+    readonly property var machine: Theme.albums[page.now ? String(page.now.system || "").split(":")[0] : ""] || null
 
     status: Theme.aboutPlate ? Theme.aboutPlate.title + ", " + Theme.aboutPlate.short : ""
     aside: Button { effect: "brackets"; text: "Browse full screen"; onClicked: { page.settings.open = false; page.picker.show() } }
@@ -30,7 +31,7 @@ SettingsPage {
 
     SettingsGroup {
         title: "Picture"
-        note: page.god !== "" && Theme.gods[page.god] ? "The start screen of the machine follows the colours: now " + Theme.gods[page.god].name + "." : ""
+        note: page.machine ? "The start screen of the machine follows the album: now " + page.machine.name + "." : ""
         aside: SettingsSegments {
             visible: Theme.albumOrder.length > 1
             model: Theme.albumOrder.map(a => Theme.albums[a].name)

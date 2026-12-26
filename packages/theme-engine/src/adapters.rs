@@ -17,15 +17,15 @@ pub fn tokens(theme: &Theme, variant: &Variant) -> Value {
         .map(|(name, color)| (name.clone(), Value::String(color.hex())))
         .collect();
     let terminal = &variant.terminal;
-    // The caption of the picture under it, for a theme from outside (the gods have theirs in
-    // StrixUI)
-    let plate = std::fs::read_to_string(theme.dir.join("wallpaper.toml"))
+    // The caption of the picture under it, for a theme from outside (the plates of an album have
+    // theirs in StrixUI)
+    let caption = std::fs::read_to_string(theme.dir.join("wallpaper.toml"))
         .ok()
         .and_then(|text| text.parse::<toml::Table>().ok())
         .and_then(|table| table.get("caption")?.as_str().map(str::to_string));
     json!({
         "format": FORMAT,
-        "plate": plate,
+        "caption": caption,
         "theme": theme.id,
         "name": theme.name,
         "description": theme.description,
@@ -33,6 +33,7 @@ pub fn tokens(theme: &Theme, variant: &Variant) -> Value {
         "variant-name": variant.name,
         "appearance": variant.appearance.as_str(),
         "dir": theme.dir.to_string_lossy(),
+        "folders": folders(variant),
         "colors": colors,
         "terminal": {
             "background": terminal.background.hex(),
@@ -42,6 +43,40 @@ pub fn tokens(theme: &Theme, variant: &Variant) -> Value {
             "palette": terminal::palette(variant).map(|c| c.hex()),
         },
     })
+}
+
+/// The colors Papirus draws its folders in, by their names there (the front of the folder)
+const FOLDERS: [(&str, Rgb); 17] = [
+    ("blue", Rgb::new(0x52, 0x94, 0xe2)),
+    ("bluegrey", Rgb::new(0x60, 0x7d, 0x8b)),
+    ("brown", Rgb::new(0xae, 0x8e, 0x6c)),
+    ("carmine", Rgb::new(0xa3, 0x00, 0x02)),
+    ("darkcyan", Rgb::new(0x45, 0xab, 0xb7)),
+    ("deeporange", Rgb::new(0xeb, 0x66, 0x37)),
+    ("green", Rgb::new(0x87, 0xb1, 0x58)),
+    ("grey", Rgb::new(0x8e, 0x8e, 0x8e)),
+    ("indigo", Rgb::new(0x5c, 0x6b, 0xc0)),
+    ("nordic", Rgb::new(0x81, 0xa1, 0xc1)),
+    ("orange", Rgb::new(0xee, 0x92, 0x3a)),
+    ("palebrown", Rgb::new(0xd1, 0xbf, 0xae)),
+    ("paleorange", Rgb::new(0xee, 0xca, 0x8f)),
+    ("pink", Rgb::new(0xf0, 0x62, 0x92)),
+    ("red", Rgb::new(0xe2, 0x52, 0x52)),
+    ("teal", Rgb::new(0x16, 0xa0, 0x85)),
+    ("violet", Rgb::new(0x7e, 0x57, 0xc2)),
+];
+
+/// The folders of Papirus nearest to the accent. Their hue counts more than how light they are.
+pub fn folders(variant: &Variant) -> &'static str {
+    let [l, a, b] = variant.color("accent").oklab();
+    let away = |color: Rgb| {
+        let [x, y, z] = color.oklab();
+        ((l - x) / 2.0).powi(2) + (a - y).powi(2) + (b - z).powi(2)
+    };
+    FOLDERS
+        .iter()
+        .min_by(|(_, x), (_, y)| away(*x).total_cmp(&away(*y)))
+        .map_or("grey", |(name, _)| name)
 }
 
 /// An extra color by name, else a required one (themes from outside may lack the extras)
@@ -637,8 +672,25 @@ pub fn palette_lines(variant: &Variant) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::color::Color;
     use crate::theme::tests::good;
     use std::collections::BTreeSet;
+
+    #[test]
+    fn the_folders_come_near_the_accent() {
+        let mut variant = good().variants["dark"].clone();
+        for (accent, folders) in [
+            ("#c19f66", "brown"),
+            ("#5ea2ac", "darkcyan"),
+            ("#d98854", "orange"),
+            ("#80ac7b", "green"),
+            ("#8c94ca", "nordic"),
+        ] {
+            let color = Color::parse(accent).unwrap();
+            variant.colors.insert("accent".into(), color);
+            assert_eq!(super::folders(&variant), folders, "{accent}");
+        }
+    }
 
     #[test]
     fn gtk_follows_the_variant() {
@@ -883,10 +935,10 @@ mod tests {
 
     #[test]
     fn plymouth_conf_replaces_the_theme() {
-        let conf = "[Daemon]\nShowDelay=0\nTheme=os-saturnus-dark\nDeviceTimeout=8\n";
+        let conf = "[Daemon]\nShowDelay=0\nTheme=os-nocturne-dark\nDeviceTimeout=8\n";
         assert_eq!(
-            plymouth_conf(conf, "os-janus-light"),
-            "[Daemon]\nShowDelay=0\nTheme=os-janus-light\nDeviceTimeout=8\n"
+            plymouth_conf(conf, "os-tides-light"),
+            "[Daemon]\nShowDelay=0\nTheme=os-tides-light\nDeviceTimeout=8\n"
         );
         // Spaces around = and a second Theme= line
         let conf = "[Daemon]\nTheme = a\nTheme=b\n";

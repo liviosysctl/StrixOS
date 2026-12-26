@@ -16,7 +16,7 @@ ShellRoot {
         interval: 1500
         running: true
         onTriggered: {
-            console.log("STRIX-RESULT gallery=" + gallery.status + " theme=" + Theme.current + " accent=" + Theme.accent)
+            console.log("STRIX-RESULT gallery=" + gallery.status + " theme=" + Theme.current + ":" + Theme.variant + " accent=" + Theme.accent)
             Qt.exit(0)
         }
     }

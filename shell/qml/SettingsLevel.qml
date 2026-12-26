@@ -35,7 +35,7 @@ Item {
                 width: Theme.lineBold
                 height: root.height
                 radius: width / 2
-                color: lit && index > root.strokes * 0.95 ? Theme.warning : Theme.text
+                color: lit && index > root.strokes * 0.95 ? Theme.warning : lit ? Theme.mix(Theme.light, Theme.accentText, index / root.strokes) : Theme.text
                 opacity: lit ? 0.85 : 0.14
             }
         }

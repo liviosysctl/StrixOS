@@ -18,5 +18,5 @@ the words of one row came out a little different from one opening of the page to
 open and which row is in sight, the test asks the shell itself.
 
 `desktop/masks.txt` lists the parts left out because they change from run to run, like the
-clock in the bar. The lock screen shows another god at every lock, and the desktop its clock:
+clock in the bar. The desktop shows its clock and turns its plates:
 those shots are better left without a reference.

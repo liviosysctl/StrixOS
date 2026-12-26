@@ -60,7 +60,7 @@ Item {
             Accessible.name: (index + 1) + " " + Words.MONTHS[root.month.getMonth()]
 
             // Today is a small moon
-            Phase { anchors.centerIn: parent; width: root.pill; height: width; visible: day.now; full: 1; glow: 0.8 }
+            Phase { anchors.centerIn: parent; width: root.pill; height: width; visible: day.now; full: 1; glow: 0.9; ink: LightFall.glow; halo: Theme.accentText }
             Label {
                 anchors.centerIn: parent
                 text: String(day.index + 1)

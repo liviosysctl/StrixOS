@@ -64,7 +64,7 @@ T.AbstractButton {
             radius: root.radius + Theme.space1
             color: "transparent"
             border.width: Theme.lineBold
-            border.color: Theme.light
+            border.color: Theme.accentText
             visible: root.chosen && !root.visualFocus
         }
         FocusRing { target: root; targetRadius: root.radius }

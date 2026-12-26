@@ -33,18 +33,18 @@ end
 
 hl.config({
     general = {
-        -- The grid of the shell: windows float over the picture, two steps of four from each other,
-        -- from the bar and from the edges of the screen. The tabs of the shell at the sides and at the
-        -- bottom (EdgePiece.qml) stay inside that gap
+        -- The grid of the shell: windows float over the picture, two steps of four from each other, from
+        -- the bar and from the frame, which is itself two steps deep (Frame.qml): four steps from every
+        -- side of the screen, so none lies on it
         gaps_in = 4,
-        gaps_out = 8,
+        gaps_out = 16,
         border_size = 1,
         layout = "dwindle",
         resize_on_border = true,
         -- A game that asks for it may show a picture at once instead of waiting for the screen
         allow_tearing = true,
         -- The border is of the dark sheet the shell is cut from, lighter around the window in focus.
-        -- Saturnus until the theme engine has written theme.lua
+        -- Nocturne until the theme engine has written theme.lua
         col = { active_border = "rgb(847f78)", inactive_border = "rgb(0b0a09)" },
     },
     decoration = {
@@ -156,7 +156,7 @@ hl.layer_rule({
     -- parts stay clear (blur.proportional, above). Search dims the picture and leaves it sharp.
     name = "shell-glass",
     match = {
-        namespace = "^strix-(bar|side|dock|notifications|osd|clipboard|cheatsheet|switcher|theme-picker|authenticate|overview|welcome|news)$",
+        namespace = "^strix-(bar|dock|notifications|osd|clipboard|cheatsheet|switcher|theme-picker|authenticate|overview|welcome|news)$",
     },
     blur = true,
     blur_popups = true,

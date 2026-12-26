@@ -24,7 +24,7 @@ Scope {
     readonly property var steps: [
         { id: "hello", title: "Welcome" },
         { id: "network", title: "The network" },
-        { id: "god", title: "The god" },
+        { id: "picture", title: "The picture" },
         { id: "phone", title: "The phone" },
         { id: "tailnet", title: "Tailscale" },
         { id: "keys", title: "The keys" }
@@ -125,7 +125,7 @@ Scope {
                         height: Theme.space1 + 2
                         width: index === root.step ? 4 * height : height
                         radius: height / 2
-                        color: index === root.step ? Theme.light : index < root.step ? Theme.textMuted : Theme.border
+                        color: index === root.step ? Theme.accentText : index < root.step ? Theme.textMuted : Theme.border
                         Behavior on width { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSpring } }
                         Behavior on color { ColorAnimation { duration: Theme.durBase } }
                         HoverHandler { cursorShape: Qt.PointingHandCursor }
@@ -150,7 +150,7 @@ Scope {
                     id: pages
                     width: scroll.width
                     height: Math.max(scroll.height, current.implicitHeight)
-                    readonly property Item current: [hello, network, god, phone, tailnet, learn][root.step]
+                    readonly property Item current: [hello, network, picture, phone, tailnet, learn][root.step]
                     // A new step comes in from the side it lies on
                     transform: Translate { id: stepShift }
                     ParallelAnimation {
@@ -203,9 +203,9 @@ Scope {
                         }
                     }
 
-                    // ------------------------------------------------ god
+                    // ------------------------------------------------ picture
                     Column {
-                        id: god
+                        id: picture
                         visible: root.step === 2
                         width: parent.width
                         spacing: Theme.space2
@@ -219,19 +219,23 @@ Scope {
                             wrapMode: Text.WordWrap
                             textStyle: "body"
                             color: Theme.textMuted
-                            text: "The desktop shows old prints: Nocturne has twelve views of dusk and weather, and every "
-                                + "Roman god has an album too. Super G opens the picker any time."
+                            text: "The desktop shows old pictures from an album and takes its colours from the one that hangs. "
+                                + "Super G opens the picker any time."
                         }
                         SettingRow {
                             width: parent.width
                             last: true
                             title: Theme.aboutPlate ? Theme.aboutPlate.title : Theme.about.name
                             text: Theme.aboutPlate ? Theme.aboutPlate.short : ""
-                            // One filled button on a page: the one that leads on
-                            Button {
-                                text: "Choose"
-                                enabled: !!root.picker
-                                onClicked: root.picker.show()
+                            Row {
+                                spacing: Theme.space4
+                                PlateColours { anchors.verticalCenter: parent.verticalCenter; plate: Theme.aboutPlate }
+                                // One filled button on a page: the one that leads on
+                                Button {
+                                    text: "Choose"
+                                    enabled: !!root.picker
+                                    onClicked: root.picker.show()
+                                }
                             }
                         }
                         // Whether it stays: two ways to have it, both in sight

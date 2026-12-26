@@ -21,7 +21,7 @@ says what is so and gets out of the way.
 - Signature: one light for everything. The sun and the moon stand in the sky of the print where they stand outside, and every plate catches their light on the edge that looks at them.
 
 ## Brand
-- Color: one accent, that of the plate or the god on the desktop (`Theme.accent`). It marks what is wrong or waits for the person. What is chosen or on lies in the light (`Theme.light`, `Lit`). Status has its own colours and always a word.
+- Color: one accent, that of the picture on the desktop (`Theme.accent`). It marks what is wrong or waits for the person. What is chosen or on lies in the light (`Theme.light`, `Lit`). Status has its own colours and always a word.
 - Type: Barlow for the interface, Big Shoulders for figures and names, IBM Plex Mono for what is typed. The styles of `Label`, no sizes of its own.
 - Keep: the prints, the light, the tall letters, the owl.
 - Style: none. StrixUI is the system.
@@ -38,7 +38,7 @@ says what is so and gets out of the way.
 `tests/look.js` checks what a program can see of this (`nix build .#checks.x86_64-linux.look`). What stood when it came is in `tests/look-baseline.txt`, which may only get shorter. An exception stands beside its line: `// look: gradient because the end of a list fades where it goes on`.
 
 ## Accepted
-- One dark sheet: the bar and the panels that hang from it are one piece in one colour, and in the middle of each other side of the screen is a piece of the same form (`EdgeForm`). (Livio, the brand)
+- One dark sheet: the frame, the bar and the panels that hang from it are one piece in one colour. The frame is only to be seen: a long thin stretch in the middle of each side, no button and no tab, and the corners belong to the picture (`Frame`, `EdgeForm`). (Livio, the brand)
 - default-font, a condensed face beside the sans: Big Shoulders carries figures, names and the title of a view, nothing else. (Livio, the brand)
 - Prints under content: the desktop, the lock screen, the greeter and the pictures of the themes show an old print. Everywhere else a print is out of place. (Livio, the brand)
 - The light on the edge of a plate, the dots in it and its shadow: StrixUI draws them in `Surface` and `Lit`. A file here gives its rows and wells that same light, never one of its own.

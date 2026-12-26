@@ -48,16 +48,16 @@ id = "theme"
 page = "appearance"
 title = "Theme"
 type = "choice"
-words = ["colours", "look", "god"]
-value = ["printf", "Saturnus\n"]
+words = ["colours", "look", "album"]
+value = ["printf", "Nocturne\n"]
 
 [[row]]
 id = "change-theme"
 page = "appearance"
 title = "Change theme"
-description = "Another god every 10 minutes"
+description = "Another picture every 10 minutes"
 type = "choice"
-words = ["cycle", "rotate", "interval", "god", "wallpaper"]
+words = ["cycle", "rotate", "interval", "picture", "wallpaper"]
 value = "Every 10 minutes"
 
 [[row]]
@@ -98,7 +98,7 @@ page = "lock-screen"
 title = "Wallpaper"
 description = "Another theme at each lock"
 type = "choice"
-words = ["god", "theme", "change", "rotate", "random"]
+words = ["picture", "theme", "change", "rotate", "random"]
 value = "Another theme at each lock"
 
 [[row]]

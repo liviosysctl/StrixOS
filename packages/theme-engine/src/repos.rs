@@ -68,7 +68,7 @@ pub struct Repo {
     /// Why the newest commit was not taken, from the last update
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub problem: Option<String>,
-    /// Its themes take part in the session's cycle of gods; off until someone turns it on
+    /// Its themes change among themselves on the desktop; off until someone turns it on
     #[serde(default)]
     pub cycle: bool,
 }
@@ -709,7 +709,7 @@ impl Updater<'_> {
         Ok(repo)
     }
 
-    /// Lets the themes of a repository take part in the session's cycle, or not
+    /// Lets the themes of a repository change among themselves, or not
     pub fn set_cycle(&self, text: &str, on: bool) -> Result<Repo, String> {
         let mut file = self.store.load()?;
         let repo = file
@@ -896,7 +896,7 @@ mod tests {
     }
 
     fn builtin() -> Vec<String> {
-        vec!["saturnus".into(), "janus".into()]
+        vec!["nocturne".into(), "tides".into()]
     }
 
     #[test]
@@ -988,7 +988,7 @@ mod tests {
         );
 
         fs::write(dir.join("strix-themes.toml"), "layout = 2\nname = \"\"\n").unwrap();
-        theme(&dir, "janus");
+        theme(&dir, "tides");
         theme(&dir, "taken");
         theme(&dir, "Bad_Id");
         theme(&dir, "extra");
@@ -1015,7 +1015,7 @@ mod tests {
         assert!(has("layout must be 1"), "{fails:?}");
         assert!(has("name is missing"));
         assert!(has("description is missing"));
-        assert!(has("themes/janus: janus is a built-in theme"));
+        assert!(has("themes/tides: tides is a built-in theme"));
         assert!(has(
             "themes/taken: taken is already a theme of the repository Other"
         ));
@@ -1146,7 +1146,7 @@ mod tests {
     #[test]
     fn a_failing_repository_is_not_added() {
         let (base, store, fetcher) = setup("refused");
-        let origin = origin(&base, &["saturnus"]);
+        let origin = origin(&base, &["nocturne"]);
         let tmp = base.join("tmp");
         let builtin = builtin();
         let up = Updater {
@@ -1157,7 +1157,7 @@ mod tests {
             scratch: &tmp,
         };
         let error = up.add(&origin.to_string_lossy()).unwrap_err();
-        assert!(error.contains("saturnus is a built-in theme"), "{error}");
+        assert!(error.contains("nocturne is a built-in theme"), "{error}");
         assert!(!store.file.exists());
         assert!(
             up.add(&base.join("nothing").to_string_lossy())

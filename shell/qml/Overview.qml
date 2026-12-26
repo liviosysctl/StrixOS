@@ -1,5 +1,5 @@
-// The overview (Super O): every workspace of the screen with the focus as a small plate of the
-// god, the windows on it where they stand, each with a picture of what it shows. A click on a
+// The overview (Super O): every workspace of the screen with the focus as a small picture
+// of the desktop, the windows on it where they stand, each with a picture of what it shows. A click on a
 // workspace goes there, a click on a window goes to it, a window dragged onto another workspace
 // moves there. The arrows choose a workspace, Enter goes, 1 to 0 go at once, Esc closes.
 // There is always one empty workspace more to drag a window onto.
@@ -161,7 +161,7 @@ Scope {
                         // Made as it opens: the change of `open` has passed already
                         Component.onCompleted: card.arrive()
 
-                        // The plate: the god's picture, dim, as the desktop of this workspace
+                        // The plate: the picture, dim, as the desktop of this workspace
                         Rectangle {
                             id: plate
                             width: parent.width
@@ -170,7 +170,7 @@ Scope {
                             radius: Theme.radiusLg
                             color: Theme.background
                             border.width: Theme.lineHair
-                            border.color: root.dragOver === card.number ? Theme.light : hover.hovered || card.marked ? Theme.alpha(Theme.text, 0.5) : Theme.glassEdge
+                            border.color: root.dragOver === card.number ? Theme.accentText : hover.hovered || card.marked ? Theme.alpha(Theme.text, 0.5) : Theme.glassEdge
                             clip: true
                             Behavior on border.color { ColorAnimation { duration: Theme.durFast } }
 
@@ -207,7 +207,7 @@ Scope {
                                     radius: Theme.radiusSm
                                     color: Theme.surfaceRaised
                                     border.width: Theme.lineHair
-                                    border.color: tileHover.hovered ? Theme.light : Theme.border
+                                    border.color: tileHover.hovered ? Theme.accentText : Theme.border
                                     clip: true
                                     Behavior on border.color { ColorAnimation { duration: Theme.durFast } }
 
@@ -269,7 +269,7 @@ Scope {
                             Accessible.onPressAction: root.go(card.number)
                         }
 
-                        // The number, and a stroke of light under the workspace that is shown
+                        // The number, and a stroke in the colour of the picture under the workspace that is shown
                         Label {
                             anchors { left: parent.left; top: plate.bottom; topMargin: Theme.space1 }
                             textStyle: "caption"
@@ -281,7 +281,7 @@ Scope {
                             width: card.current ? Theme.space5 : 0
                             height: Theme.lineBold
                             radius: height / 2
-                            color: Theme.light
+                            color: Theme.accentText
                             Behavior on width { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                         }
                     }

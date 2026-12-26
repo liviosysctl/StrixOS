@@ -1,8 +1,8 @@
 // The plate of the current theme behind everything, on every screen, in the light of the hour
 // (SkyPlate). When the plate changes, the new one fades in over the old (motion.md); while something
-// covers the desktop (the lock screen, the theme picker) it changes at once. It reaches the edge of the
-// screen on all sides. The clock of the desktop (DesktopClock) and the widgets stand on it, and in the
-// middle of every side a piece of the shell grows over it (EdgePiece).
+// covers the desktop (the lock screen, the theme picker) it changes at once. It reaches the corners of the
+// screen; in the middle of every side a stretch of the frame lies on it (Frame), under the clock of the
+// desktop (DesktopClock) and the widgets.
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -61,7 +61,6 @@ Variants {
         onWantedChanged: change(wanted)
 
         Item {
-            id: god
             width: window.width
             height: window.height
 
@@ -109,12 +108,17 @@ Variants {
                 }
             }
 
+            Repeater {
+                model: [Edges.Top, Edges.Right, Edges.Bottom, Edges.Left]
+                Frame { required property int modelData; side: modelData }
+            }
+
             // Over the picture
             DesktopClock {
                 anchors.fill: parent
                 screen: window.modelData
             }
-            // The widgets on their grid, clear of the pieces at the four sides: every screen has its
+            // The widgets on their grid, clear of the bar, the frame and the dock: every screen has its
             // grid and its part of the one layout (DeskBoard)
             DeskWidgets {
                 anchors.fill: parent
