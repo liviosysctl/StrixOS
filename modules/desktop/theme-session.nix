@@ -96,6 +96,16 @@ let
       [ "$(${lib.getExe pkgs.dconf} read "/org/gnome/desktop/interface/$1")" != "'$2'" ] || return 1
       ${lib.getExe pkgs.dconf} write "/org/gnome/desktop/interface/$1" "'$2'" || true
     }
+    # They read their colors anew at SIGUSR2. One that is just starting has no handler for it yet,
+    # and the signal would end it: it is asked a moment later, for it has read the colors before.
+    # nixpkgs runs them through a wrapper, so the process is .ghostty-wrappe
+    reread() {
+      for try in 1 2 3 4 5 6 7 8 9 10; do
+        mapfile -t asked < <(${pkgs.procps}/bin/pkill -e -H -USR2 -u "$UID" "^\.?$1")
+        [ "''${#asked[@]}" -lt "$(${pkgs.procps}/bin/pgrep -c -u "$UID" "^\.?$1")" ] || break
+        sleep 1
+      done
+    }
     icons=Papirus-Dark
     if [ -n "$folders" ] && [ -d "${iconThemes}/share/icons/${branding.name}-$folders" ]; then
       icons="${branding.name}-$folders"
@@ -108,12 +118,11 @@ let
     pointer=0
     if setting cursor-theme "$cursor"; then pointer=1; fi
 
-    # nixpkgs runs them through a wrapper, so the process is .ghostty-wrappe
     case $changed in *" ghostty "* | *" ghostty.glsl "* | *" ghostty-selection.glsl "*)
-      ${pkgs.procps}/bin/pkill -USR2 '^\.?ghostty' || true
+      reread ghostty &
     esac
     case $changed in *" btop.theme "*)
-      ${pkgs.procps}/bin/pkill -USR2 '^\.?btop' || true
+      reread btop &
     esac
     # Hyprland's socket may not answer in time while it is busy (software rendering): try for
     # up to two minutes; this runs beside the session service and holds nothing up
@@ -129,6 +138,7 @@ let
     if [ $pointer = 1 ]; then
       ${config.programs.hyprland.package}/bin/hyprctl setcursor "$cursor" 24 || true
     fi
+    wait
   '';
 in
 {
