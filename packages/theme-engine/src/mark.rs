@@ -4,8 +4,8 @@
 //! the eye in the night is awake. Nocte vigilat.
 //!
 //! Of the same owl there are a flight over the moon for large pictures, the word with the moon for
-//! the point of its i, mark and word together, the letter for the icon of the app, the brow alone,
-//! for the lens of the desktop, and the waking eye, for staying awake.
+//! the point of its i, mark and word together, the letter for the icon of the app, and the brow alone,
+//! for the lens of the desktop.
 //!
 //! Drawn are only the light and the accent, what is dark is a hole. Under the mark and the moon
 //! lies the night, a disc in the background of the theme: almost solid, so the mark keeps its
@@ -21,7 +21,7 @@ const ACCENT: &str = "#c8102e";
 const NIGHT: f64 = 0.85;
 
 /// What `render` knows by name
-pub const NAMES: [&str; 18] = [
+pub const NAMES: [&str; 15] = [
     "mark",
     "mark-half",
     "mark-closed",
@@ -37,9 +37,6 @@ pub const NAMES: [&str; 18] = [
     "letter",
     "letter-small",
     "brow",
-    "eye",
-    "eye-off",
-    "eye-small",
 ];
 
 pub struct Mark {
@@ -48,19 +45,14 @@ pub struct Mark {
     /// the moon
     night: Option<[u32; 3]>,
     /// What its picture shows: left, top, width, height. The drawings touch all four edges, but
-    /// the letter and the large eye have the room around them an icon has, and the brow that of its
-    /// lens
+    /// the letter has the room around it an icon has, and the brow that of its lens
     view: [u32; 4],
-    /// The colours of the theme for what stands on its ground, and for the accent
-    ink: [&'static str; 2],
 }
 
 impl Mark {
     /// The drawing `render` knows by this name. The mark has the frames in which the waking eye
     /// blinks, both eyes open (awake), and a small form with fewer and stronger parts for 40
-    /// pixels and below. The owl in flight has no moon for a busy ground, and half a moon. The eye
-    /// tells whether the desktop stays awake: off it has no accent. Its small form stands among
-    /// line icons while it does, so only its point speaks and the brow is as quiet as they are.
+    /// pixels and below. The owl in flight has no moon for a busy ground, and half a moon.
     pub fn named(name: &str) -> Option<Mark> {
         const LENS: Option<[u32; 3]> = Some([500, 500, 469]);
         const SMALL: Option<[u32; 3]> = Some([500, 500, 475]);
@@ -92,20 +84,12 @@ impl Mark {
             "letter" => (include_str!("mark/letter.svg"), None, SQUARE),
             "letter-small" => (include_str!("mark/letter-small.svg"), None, SQUARE),
             "brow" => (include_str!("mark/brow.svg"), None, [26, 26, 948, 948]),
-            "eye" | "eye-off" => (include_str!("mark/eye.svg"), None, SQUARE),
-            "eye-small" => (include_str!("mark/eye-small.svg"), None, SQUARE),
             _ => return None,
-        };
-        let ink = match name {
-            "eye-off" => ["text", "text"],
-            "eye-small" => ["text-muted", "accent"],
-            _ => ["text", "accent"],
         };
         Some(Mark {
             drawing,
             night,
             view,
-            ink,
         })
     }
 
@@ -118,7 +102,7 @@ impl Mark {
         } else {
             (text, background)
         };
-        let [ground, accent] = self.ink.map(|name| variant.color(name).hex());
+        let [ground, accent] = ["text", "accent"].map(|name| variant.color(name).hex());
         let forms = self
             .drawing
             .split_once('>')
@@ -171,8 +155,7 @@ mod tests {
         let variant = &good().variants["dark"];
         for name in NAMES {
             let svg = Mark::named(name).unwrap().svg(variant, "");
-            let bare = ["flight-none", "word", "letter", "letter-small", "brow"].contains(&name)
-                || name.starts_with("eye");
+            let bare = ["flight-none", "word", "letter", "letter-small", "brow"].contains(&name);
             assert_eq!(svg.contains("fill-opacity=\"0.85\""), !bare, "{name}");
         }
     }
@@ -197,18 +180,6 @@ mod tests {
         // A sleeping mark shows no accent
         let closed = Mark::named("mark-closed").unwrap().svg(&variant, "");
         assert!(!closed.contains("#546d85"));
-
-        // The eye that is on has the accent, the one that is off only the colour of the text
-        let on = Mark::named("eye").unwrap().svg(&variant, "");
-        assert_eq!(on.matches("#546d85").count(), 1);
-        let off = Mark::named("eye-off").unwrap().svg(&variant, "");
-        assert_eq!(off, on.replace("#546d85", "#e0e4ea"));
-
-        // Among the line icons of the bar the brow is as quiet as they are
-        let small = Mark::named("eye-small").unwrap().svg(&variant, "");
-        assert_eq!(small.matches("#546d85").count(), 1);
-        assert_eq!(small.matches(r##"fill="#808080""##).count(), 2);
-        assert!(!small.contains("#e0e4ea"));
 
         // Dark text on a light ground: the light of the mark is still the light one
         variant

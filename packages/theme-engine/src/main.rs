@@ -52,8 +52,7 @@ Build and boot:
                           mark-small, mark-small-closed (for 40 pixels and below),
                           flight, flight-half, flight-none (large pictures), word,
                           side, stacked (mark and word), letter, letter-small (the
-                          icon of the app), brow (for the lens), eye, eye-off,
-                          eye-small (staying awake; eye-small among line icons)
+                          icon of the app), brow (for the lens)
   complete DIR --base BASE [--wallpaper FILE]
                           Fill in what the theme in DIR leaves out from the theme
                           in BASE and write it back as a full theme.toml; without
