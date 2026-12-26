@@ -4,11 +4,11 @@
 // stay what they are.
 // sun and moon: xy the place in the picture, z the height in degrees, w the radius of the disc in
 // heights of the picture; face: how much of the moon is lit, and the angle of its bright edge;
-// land: the horizon, where still water begins that mirrors the sky (2 without water), and how much of
-// the discs shows through the bright gaps in what stands before them
+// land: the horizon, where still water begins that mirrors the sky (2 without water), how much of the
+// discs shows through the bright gaps in what stands before them, and how softly the water begins
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;
-layout(std140, binding = 0) uniform buf { mat4 qt_Matrix; float qt_Opacity; vec4 sun; vec4 moon; vec2 face; vec3 land; };
+layout(std140, binding = 0) uniform buf { mat4 qt_Matrix; float qt_Opacity; vec4 sun; vec4 moon; vec2 face; vec4 land; };
 layout(binding = 1) uniform sampler2D ink;
 layout(binding = 2) uniform sampler2D mask;
 
@@ -34,7 +34,7 @@ vec3 light(vec2 uv, float ink, float cover) {
     float night = 1.0 - smoothstep(-13.0, -3.0, h);
     float moonlight = smoothstep(-1.0, 7.0, moon.z) * (0.12 + 0.88 * face.x * face.x) * night;
     // The water gives back the sky above it, a little darker
-    float water = smoothstep(shore, shore + 0.02, uv.y);
+    float water = smoothstep(shore, shore + land.w, uv.y);
     vec2 q = vec2(uv.x * A, mix(uv.y, 2.0 * shore - uv.y, water));
     vec2 ds = q - vec2(sun.x * A, sun.y), dm = q - vec2(moon.x * A, moon.y);
     float rs = length(ds), rm = length(dm);

@@ -46,9 +46,10 @@ Item {
             property vector4d sun: Qt.vector4d(now.sun.x, now.sun.y, now.sun.alt, 0.075 * size)
             property vector4d moon: Qt.vector4d(now.moon.x, now.moon.y, now.moon.alt, 0.082 * size)
             property vector2d face: Qt.vector2d(now.moon.lit, now.moon.edge)
-            /// Where the sky ends, where still water begins that mirrors it, and whether the disc shows
-            /// through the bright gaps of what stands before it
-            property vector3d land: Qt.vector3d((root.view || {}).horizon || 0.635, (root.view || {}).shore || 2, (root.view || {}).gaps || 0)
+            /// Where the sky ends, where still water begins that mirrors it, whether the disc shows
+            /// through the bright gaps of what stands before it, and over how much of the height the
+            /// shore passes into the water
+            property vector4d land: Qt.vector4d((root.view || {}).horizon || 0.635, (root.view || {}).shore || 2, (root.view || {}).gaps || 0, (root.view || {}).mist || 0.02)
             fragmentShader: Qt.resolvedUrl("sky.frag.qsb")
         }
     }
