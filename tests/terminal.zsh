@@ -81,6 +81,19 @@ TERM=xterm-256color NO_COLOR=1; _moon_setup; _moon_draw
 want 'NO_COLOR' "${${(%)PROMPT}//$'\e'\[(0|1|22)#m}" $'[^\e]#'
 unset NO_COLOR; _moon_setup
 
+# After Ctrl C zsh calls no hook before the next prompt; it has to be whole all the same
+zmodload zsh/zpty
+print -r -- "source $dir/prompt.zsh
+probe() { print -r -- \$PROMPT > \$HOME/shown }
+zle -N probe; bindkey '^X' probe" > $HOME/.zshrc
+zpty typed 'TERM=xterm-256color zsh -i'
+sleep 1
+zpty -w -n typed 'half a line'; sleep 0.3
+zpty -w -n typed $'\x03'; sleep 0.5
+zpty -w -n typed $'\x18'; sleep 0.5
+zpty -d typed
+want 'the prompt after Ctrl C' "$(<$HOME/shown)" $'*observatory*●*'
+
 # A name with a command in it stays a name
 cd $repo; git checkout -qb '$(touch${IFS}'$HOME'/ran)`touch${IFS}'$HOME'/ran`%n'
 for opt in no_prompt_subst prompt_subst; do

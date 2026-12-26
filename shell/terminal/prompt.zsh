@@ -18,7 +18,8 @@
 #
 # A prompt set in ~/.zshrc wins: as soon as PROMPT is no longer this one, all of it steps aside.
 
-zmodload zsh/datetime zsh/system
+# Without the line editor loaded, add-zle-hook-widget says nothing and does nothing
+zmodload zsh/datetime zsh/system zsh/zle
 autoload -Uz add-zsh-hook add-zle-hook-widget
 
 typeset -gA _moon
@@ -315,7 +316,7 @@ _moon_precmd() {
       print -rP -- $'\r\e[K'$line
     fi
   fi
-  _moon[began]= _moon[reads]= _moon[went]=$went
+  _moon[began]= _moon[reads]= _moon[shrunk]= _moon[went]=$went
   _moon_git
   # A line of air above, but not at the top of a new window
   _moon[air]=${_moon[shown]:+$'\n'}
@@ -326,6 +327,9 @@ _moon_precmd() {
 # The prompt that is done becomes a stroke
 _moon_shrink() {
   [[ $PROMPT == *$_moon[mark]* ]] || return 0
+  _moon[shrunk]=1
+  # What was only suggested was not typed
+  [[ -n $WIDGET ]] && POSTDISPLAY=
   local start= end=
   # The marks of Ghostty, so that its keys still jump from prompt to prompt
   (( $+_ghostty_state )) && start=$'%{\e]133;A;cl=line\a%}' end=$'%{\e]133;B\a%}'
@@ -335,16 +339,26 @@ _moon_shrink() {
 
 _moon_finish() { [[ $CONTEXT == start ]] && _moon_shrink }
 
+# After Ctrl C zsh calls no precmd: the prompt is still the stroke when the next line begins
+_moon_begin() {
+  [[ $CONTEXT == start && -n $_moon[shrunk] ]] || return 0
+  _moon_precmd
+  (( $+_ghostty_state )) && PROMPT=$'%{\e]133;A;cl=line\a%}'$PROMPT$'%{\e]133;B\a%}'
+  zle .reset-prompt
+}
+
 _moon_setup
 add-zsh-hook preexec _moon_preexec
 add-zsh-hook precmd _moon_precmd
 # First, so that it sees how the command ended whatever other hooks do
 precmd_functions=(_moon_precmd ${precmd_functions:#_moon_precmd})
+add-zle-hook-widget line-init _moon_begin
 add-zle-hook-widget line-finish _moon_finish
+zle -N _moon_shrink
 # Ctrl C on a half written line leaves a stroke as well, unless somebody has a trap of their own
 if (( ! $+functions[TRAPINT] )); then
   TRAPINT() {
-    zle && _moon_shrink
+    zle && zle _moon_shrink
     return $(( 128 + $1 ))
   }
 fi
