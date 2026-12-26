@@ -34,15 +34,20 @@ Variants {
         /// The screen in its pixels
         readonly property size pixels: Qt.size(Math.ceil(modelData.width * modelData.devicePixelRatio),
             Math.ceil(modelData.height * modelData.devicePixelRatio))
+        /// How wide the frame is beside the picture and under it; at the top it is as high as the bar
+        readonly property int frame: Theme.space2
         /// The picture is decoded no larger than it is seen. A screen that shows a plate (2560 by
         /// 1440, all of them) at its size or larger asks for the file as it is: one decoded picture
         /// of 14 MB then serves every screen and the lock screen (Lock)
-        /// How wide the frame is beside the picture and under it; at the top it is as high as the bar
-        readonly property int frame: Theme.space2
         readonly property bool whole: Math.max(pixels.width / 2560, pixels.height / 1440) >= 1
 
         function change(picture) {
-            if (picture.toString() === base.source.toString()) return
+            if (picture.toString() === base.source.toString()) {
+                // Back to what is there while another one was on its way
+                window.next = fadeIn.running ? picture : ""
+                if (!fadeIn.running && incoming.source.toString() !== picture.toString()) incoming.clear()
+                return
+            }
             if (root.quiet) {
                 incoming.clear()
                 base.source = picture
