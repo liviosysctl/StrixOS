@@ -1,6 +1,6 @@
-// One result of Search, as SearchHit in StrixUI draws it, with two differences. An app shows its own
-// icon, by which one finds it before reading its name, and the second line says something of its own:
-// what an app or a command does, where a setting stands. "Apps" under every app said nothing.
+// One result of Search in one line, as SearchHit in StrixUI draws it, with two differences. An app
+// shows its own icon, by which one finds it before reading its name, and at the right stands something
+// of its own: what an app or a command does, where a setting is. "Apps" beside every app said nothing.
 //   SearchRow { hit: modelData; selected: index === root.selected; glide: true; onClicked: root.activate(hit) }
 import QtQuick
 import QtQuick.Templates as T
@@ -18,6 +18,8 @@ T.ItemDelegate {
     property bool selected: false
     /// The selected look comes from a Glide that moves between the rows
     property bool glide: false
+    /// Where its words begin
+    property real edge: 20
 
     readonly property bool lit: root.hovered || root.selected
     readonly property bool command: root.hit.kind === "command"
@@ -45,56 +47,56 @@ T.ItemDelegate {
     HoverHandler { cursorShape: Qt.PointingHandCursor }
 
     implicitWidth: 552
-    implicitHeight: Theme.control + Theme.space3
-    // The icon stands in the middle of the column of the symbols, which is that of the field above
-    leftPadding: Theme.space2 - (Theme.space5 - Theme.icon) / 2
-    rightPadding: Theme.space2
+    implicitHeight: 46
+    leftPadding: root.edge
+    rightPadding: root.edge
     hoverEnabled: true
     text: root.hit.title
     // The chosen result shows its keys being pressed
     onSelectedChanged: if (selected) caps.strike()
 
-    contentItem: Row {
-        spacing: Theme.space1
+    // The picture, the name, and at the right where it stands or what it does, and its keys
+    contentItem: Item {
         Loader {
             id: sign
-            width: Theme.space5
-            height: Theme.space5
+            width: Theme.icon
+            height: width
             anchors.verticalCenter: parent.verticalCenter
             sourceComponent: root.picture !== "" ? appIcon : symbolIcon
         }
-        Column {
-            width: parent.width - sign.width - tail.width - 2 * parent.spacing
-            anchors.verticalCenter: parent.verticalCenter
-            Label {
-                width: parent.width
-                textFormat: Text.StyledText
-                text: (root.command ? "<font color='" + Theme.accentText + "'>$ </font>" : "") + root.marked(root.text, root.hit.hits || [])
-                color: root.command || root.lit ? Theme.text : Theme.textMuted
-                elide: Text.ElideRight
-            }
-            Label {
-                visible: text !== ""
-                width: parent.width
-                text: root.about
-                textStyle: "caption"
-                color: Theme.textMuted
-                elide: Text.ElideRight
-            }
+        Label {
+            id: name
+            anchors { left: sign.right; leftMargin: Theme.space3 + 2; verticalCenter: parent.verticalCenter }
+            width: Math.min(implicitWidth, parent.width - x - (tail.width > 0 ? tail.width + Theme.space3 : 0))
+            textFormat: Text.StyledText
+            textStyle: "value"
+            // One finds it by its name: that stands a little larger than what is said about it
+            font.pixelSize: Theme.styles.value.pixelSize + 1
+            text: (root.command ? "<font color='" + Theme.accentText + "'>$ </font>" : "") + root.marked(root.text, root.hit.hits || [])
+            color: root.lit ? Theme.text : Theme.alpha(Theme.text, 0.86)
+            elide: Text.ElideRight
+        }
+        Label {
+            anchors { left: name.right; leftMargin: Theme.space5; right: tail.left; rightMargin: tail.width > 0 ? Theme.space4 : 0; verticalCenter: parent.verticalCenter }
+            horizontalAlignment: Text.AlignRight
+            text: root.about
+            textStyle: "caption"
+            color: root.lit ? Theme.textMuted : Theme.alpha(Theme.textMuted, 0.75)
+            elide: Text.ElideRight
         }
         Row {
             id: tail
             spacing: Theme.space2
-            anchors.verticalCenter: parent.verticalCenter
+            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
             Label {
                 // An app with actions: Enter starts it, Tab goes in
                 visible: root.selected && root.hit.enter === true
                 text: root.hit.kind === "app" ? "Tab ›" : "›"
-                textStyle: "micro"
+                textStyle: "caption"
                 color: Theme.textMuted
                 anchors.verticalCenter: parent.verticalCenter
             }
-            KeyCaps { id: caps; keys: root.hit.keys || root.hit.value || ""; ink: Theme.textFaint; anchors.verticalCenter: parent.verticalCenter }
+            KeyCaps { id: caps; keys: root.hit.keys || root.hit.value || ""; ink: Theme.textMuted; anchors.verticalCenter: parent.verticalCenter }
         }
     }
 
@@ -102,7 +104,9 @@ T.ItemDelegate {
         id: appIcon
         Image {
             source: root.picture
-            sourceSize: Qt.size(Theme.space5 * Screen.devicePixelRatio, Theme.space5 * Screen.devicePixelRatio)
+            // The pictures of apps carry air around them, the symbols none
+            anchors { fill: parent; margins: -3 }
+            sourceSize: Qt.size(48, 48)
             fillMode: Image.PreserveAspectFit
         }
     }
@@ -113,9 +117,11 @@ T.ItemDelegate {
         }
     }
 
+    leftInset: Theme.space2
+    rightInset: Theme.space2
     background: Rectangle {
         radius: Theme.radiusMd
-        color: root.hovered && !(root.glide && root.selected) || root.selected && !root.glide ? Theme.surfaceRaised : "transparent"
+        color: root.selected && !root.glide ? Theme.chosen : root.hovered && !root.selected ? Theme.rowOver : "transparent"
         Behavior on color { ColorAnimation { duration: Theme.durFast } }
         // A press nearby runs past it
         Echo { radius: parent.radius }

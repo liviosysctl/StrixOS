@@ -167,23 +167,21 @@ Scope {
                 function onOpenChanged() { if (presence.open) board.engraveFrom(0.5, 0) }
             }
             elevation: "panel"
-            // The field and the rows stand one step inside: corners parallel to theirs
-            inset: Theme.space2
             // Opening: drops 8px into place from 97% while the scrim fades (motion.md)
             opacity: presence.shown
             scale: 0.97 + 0.03 * presence.shown
             transformOrigin: Item.Top
             transform: Translate { y: -Theme.space2 * (1 - presence.shown) }
             width: Math.min(1120, parent.width - 2 * Theme.space6)
-            height: column.implicitHeight + 2 * Theme.space2
+            height: column.implicitHeight + 2 * Theme.space4
             anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: parent.height * 0.14 }
 
             MouseArea { anchors.fill: parent }
 
             Column {
                 id: column
-                anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space2 }
-                spacing: Theme.space2
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space4 }
+                spacing: Theme.space3
 
                 Item {
                     width: parent.width
@@ -199,7 +197,7 @@ Scope {
                     }
                     Segmented {
                         id: choice
-                        x: body.beside + Theme.space2
+                        x: body.beside + Theme.space5
                         model: root.kinds.map(k => ({ text: k.text, enabled: k.id === "" || root.has(k.id) }))
                         onActivated: index => {
                             root.turnTo(root.kinds[index].id)
@@ -282,7 +280,7 @@ Scope {
                     ClipPreview {
                         id: preview
                         visible: root.marked !== null
-                        x: body.beside + Theme.space2
+                        x: body.beside + Theme.space5
                         width: parent.width - x
                         height: parent.height
                         entry: presence.present ? root.marked : null

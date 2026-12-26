@@ -219,27 +219,26 @@ Scope {
                 function onOpenChanged() { if (presence.open) panel.engraveFrom(0.5, 0) }
             }
             elevation: "panel"
-            // The field and the rows stand one step inside; grown into the browser it has the
-            // corners of a window
-            inset: Theme.space2 * (1 - root.grown)
             opacity: presence.shown
             scale: 0.97 + 0.03 * presence.shown
             transformOrigin: Item.Top
             transform: Translate { y: -Theme.space2 * (1 - presence.shown) }
-            // The search: 640 wide, near the top. The browser: where a tiled window stands, a
+            // The search: 780 wide, near the top. The browser: where a tiled window stands, a
             // gap of two steps from the bar and the edges of the screen
             readonly property int gap: 2 * Theme.space1
+            /// Where the words of the field and of every row begin
+            readonly property real edge: root.mix(20, 0)
             /// The strip of the browser's tabs and the height of its rows
             readonly property int side: 264
             readonly property int row: Theme.control + Theme.space2 - Theme.lineBold
             /// As wide as its columns of results need, no wider than the screen allows
             property real searchWidth: Math.min(parent.width - 2 * Theme.space7,
-                Math.max(640, list.cols * 400 + 2 * Theme.space2))
+                Math.max(780, list.cols * 460))
             Behavior on searchWidth { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
             x: root.mix((parent.width - searchWidth) / 2, gap)
-            y: root.mix(parent.height * 0.14, Theme.barHeight + gap)
+            y: root.mix(parent.height * 0.17, Theme.barHeight + gap)
             width: root.mix(searchWidth, parent.width - 2 * gap)
-            height: root.mix(column.implicitHeight + 2 * Theme.space2, parent.height - Theme.barHeight - 2 * gap)
+            height: root.mix(column.implicitHeight + Theme.space2, parent.height - Theme.barHeight - 2 * gap)
 
             MouseArea { anchors.fill: parent }
 
@@ -270,14 +269,15 @@ Scope {
 
             Column {
                 id: column
-                x: Theme.space2 + (panel.side + Theme.space2) * root.grown
-                y: Theme.space2
-                width: parent.width - x - Theme.space2
-                spacing: Theme.space2
+                x: (panel.side + 2 * Theme.space2) * root.grown
+                y: Theme.space2 * root.grown
+                width: parent.width - x - Theme.space2 * root.grown
+                spacing: Theme.space2 * root.grown
 
                 Row {
-                    spacing: Theme.space2
-                    width: parent.width
+                    spacing: Theme.space3
+                    width: parent.width - 2 * panel.edge
+                    x: panel.edge
                     // The strip, back, forward and again come out in front of the field, as Zen has them
                     Row {
                         id: steps
@@ -296,23 +296,32 @@ Scope {
                     Label {
                         visible: root.trail.length > 0
                         anchors.verticalCenter: parent.verticalCenter
-                        textStyle: "aside"
-                        color: Theme.accentText
+                        textStyle: "title"
+                        color: Theme.light
                         text: root.trail.map(t => t.title).filter(t => t).join(" › ")
                     }
                     SearchField {
                         id: input
                         width: parent.width - x
                         Accessible.name: "Search"
+                        size: root.mix(66, Theme.control)
+                        textStyle: root.grown > 0 ? "body" : "title"
+                        ruled: root.grown > 0
                         KeyCaps { keys: "Esc" }
                         onTextChanged: root.refresh(text)
                         onAccepted: root.accept()
                     }
                 }
 
+                Rectangle { visible: root.grown === 0; width: parent.width; height: Theme.lineHair; color: Theme.rowLine }
+                Item { visible: root.grown === 0; width: 1; height: Theme.space2 }
+
                 // The answer to a calculation; Enter copies it
                 ListRow {
                     visible: root.answer !== null && root.grown < 1
+                    leftPadding: panel.edge
+                    rightPadding: panel.edge
+                    height: list.rowHeight
                     opacity: 1 - root.grown
                     width: parent.width
                     selected: root.selected === -1
@@ -325,7 +334,7 @@ Scope {
                 Label {
                     visible: root.away && root.grown === 0
                     width: parent.width
-                    leftPadding: Theme.space3
+                    leftPadding: panel.edge
                     bottomPadding: Theme.space2
                     wrapMode: Text.WordWrap
                     color: Theme.textMuted
@@ -335,6 +344,9 @@ Scope {
                 // Nothing found: the web, in the browser this panel grows into
                 ListRow {
                     visible: root.web && root.grown < 1
+                    leftPadding: panel.edge
+                    rightPadding: panel.edge
+                    height: list.rowHeight
                     opacity: 1 - root.grown
                     width: parent.width
                     selected: true
@@ -348,7 +360,7 @@ Scope {
                 // column. Nothing scrolls
                 Item {
                     id: list
-                    readonly property int rowHeight: Theme.control + Theme.space3
+                    readonly property int rowHeight: 46
                     /// The rows that fit between the field and the bottom of the screen
                     readonly property int fit: Math.max(4, Math.floor((overlay.height - panel.y - Theme.space7
                         - Theme.control - 4 * Theme.space2 - (root.answer || root.web ? panel.row : 0)) / rowHeight))
@@ -372,6 +384,7 @@ Scope {
 
                     // The selection glides from hit to hit
                     Glide {
+                        inset: root.grown === 0 ? Theme.space2 : 0
                         target: list.chosen
                         visible: root.selected >= 0 && !!target
                     }
@@ -385,7 +398,8 @@ Scope {
                             required property int index
                             x: Math.floor(index / list.rows) * list.colWidth
                             y: (index % list.rows) * list.rowHeight
-                            width: list.colWidth - Theme.space1
+                            width: list.colWidth
+                            edge: panel.edge
                             height: list.rowHeight
                             // The letters it was found by change while it stays
                             hit: list.byId[modelData.id] || modelData
@@ -413,7 +427,8 @@ Scope {
                 // What does not fit: counted, and typing narrows it
                 Label {
                     visible: root.grown < 1 && root.results.length > list.shown.length
-                    x: Theme.space2
+                    x: panel.edge
+                    topPadding: Theme.space2
                     textStyle: "caption"
                     color: Theme.textMuted
                     text: (root.results.length - list.shown.length) + " more. Type to narrow them down."
