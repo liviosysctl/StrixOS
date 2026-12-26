@@ -35,26 +35,28 @@ DeskWidget {
         property bool words: true
         property real corner: Theme.radiusMd
         visible: !!it
-        Accessible.role: Accessible.Button
-        Accessible.name: it ? "Play " + it.name : ""
-        Accessible.onPressAction: Games.play(it.id)
-        Rectangle { width: parent.width; height: art.height; radius: game.corner; color: Theme.alpha(Theme.surfaceSunken, 0.55); border.width: Theme.lineHair; border.color: Theme.glassEdge }
-        Label { visible: !art.shown; x: Theme.space2; y: Theme.space2; width: parent.width - 2 * x; height: art.height - 2 * y; wrapMode: Text.Wrap; elide: Text.ElideRight; text: game.it ? game.it.name : ""; textStyle: "label"; verticalAlignment: Text.AlignTop }
-        Picture { id: art; width: parent.width; height: parent.height - (game.words ? 36 : 0); radius: game.corner; source: game.it && game.it.cover ? "file://" + game.it.cover : "" }
-        // The answer to the pointer: the sign to play over the picture
-        Rectangle {
+        // Under the pointer the cover gives way a little and the light comes out around it
+        FrameCard {
+            id: card
             width: parent.width
-            height: art.height
+            height: parent.height - (game.words ? 36 : 0)
             radius: game.corner
-            color: Theme.alpha(Theme.background, tap.pressed ? 0.7 : 0.55)
-            opacity: over.hovered ? 1 : 0
-            visible: opacity > 0
-            Behavior on opacity { NumberAnimation { duration: Theme.durFast } }
-            Icon { anchors.centerIn: parent; name: "play"; size: 24; color: Theme.text }
+            Accessible.name: game.it ? "Play " + game.it.name : ""
+            onClicked: Games.play(game.it.id)
+            Label { visible: !art.shown; x: Theme.space2; y: Theme.space2; width: parent.width - 2 * x; height: parent.height - 2 * y; wrapMode: Text.Wrap; elide: Text.ElideRight; text: game.it ? game.it.name : ""; textStyle: "label"; verticalAlignment: Text.AlignTop }
+            Picture { id: art; anchors.fill: parent; radius: game.corner; source: game.it && game.it.cover ? "file://" + game.it.cover : "" }
+            // What a press does: the sign to play over the picture
+            Rectangle {
+                anchors.fill: parent
+                radius: game.corner
+                color: Theme.alpha(Theme.background, card.down ? 0.7 : 0.55)
+                opacity: card.hovered || card.visualFocus ? 1 : 0
+                visible: opacity > 0
+                Behavior on opacity { NumberAnimation { duration: Theme.durFast } }
+                Icon { anchors.centerIn: parent; name: "play"; size: 24; color: Theme.light; tinted: false }
+            }
         }
-        Label { visible: game.words; y: art.height + 6; width: parent.width; height: 30; verticalAlignment: Text.AlignTop; lineHeight: 15; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; text: !game.it ? "" : over.hovered ? widget.hours(game.it.minutes) + " played" : game.it.name; textStyle: "caption"; color: over.hovered ? Theme.text : Theme.textMuted }
-        HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
-        TapHandler { id: tap; gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: Games.play(game.it.id) }
+        Label { visible: game.words; y: card.height + 6; width: parent.width; height: 30; verticalAlignment: Text.AlignTop; lineHeight: 15; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; text: !game.it ? "" : card.hovered ? widget.hours(game.it.minutes) + " played" : game.it.name; textStyle: "caption"; color: card.hovered ? Theme.text : Theme.textMuted }
     }
 
     // Small: the last one, its picture up to the edges

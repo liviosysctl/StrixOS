@@ -27,19 +27,18 @@ DeskWidget {
         Act { iconName: "refresh-cw"; what: "Another plate"; onClicked: Plates.call("next") }
         Act { iconName: Plates.kept ? "lock" : ""; sign: Plates.kept ? "" : "lock-open"; what: Plates.kept ? "Let it change again" : "Keep this plate"; onClicked: Plates.call("keep", { keep: !Plates.kept }) }
     }
-    component Hung: Item {
+    // The light is out under the one that hangs, and under the one the pointer is on
+    component Hung: FrameCard {
         id: hung
         required property var modelData
         readonly property bool here: !!widget.plate && widget.plate.id === modelData.id
-        Accessible.role: Accessible.Button
+        enabled: widget.changes
+        radius: Theme.radiusSm
+        lit: here || hovered || visualFocus
         Accessible.name: modelData.title
-        Accessible.onPressAction: hang()
-        function hang() { if (!here) Plates.call("plate", { album: Theme.album, plate: modelData.id }) }
+        onClicked: if (!here) Plates.call("plate", { album: Theme.album, plate: modelData.id })
         Picture { anchors.fill: parent; radius: Theme.radiusSm; source: Theme.plateFile(Theme.album, hung.modelData.id) }
-        Rectangle { anchors { fill: parent; margins: -2 } radius: Theme.radiusSm + 2; color: "transparent"; border.width: hung.here ? 2 : 1; border.color: hung.here ? Theme.text : Theme.alpha(Theme.text, over.hovered ? 0.6 : 0); Behavior on border.color { ColorAnimation { duration: Theme.durFast } } }
-        HoverHandler { id: over; enabled: widget.changes && !hung.here; cursorShape: Qt.PointingHandCursor }
-        TapHandler { enabled: widget.changes; onTapped: hung.hang() }
-        ToolTip { visible: over.hovered; text: hung.modelData.title + ", " + hung.modelData.short }
+        ToolTip { visible: hung.hovered && !hung.here; text: hung.modelData.title + ", " + hung.modelData.short }
     }
 
     // Small, wide and tall: the label, the album at the foot

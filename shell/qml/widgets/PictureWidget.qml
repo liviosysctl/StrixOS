@@ -1,4 +1,5 @@
-// A photo, or the photos of a folder one after another, up to the edges of the plate.
+// A photo, or the photos of a folder up to the edges of the plate: the next one stands on the back, and the card turns
+// over to it.
 import QtQuick
 import Quickshell
 import Strix
@@ -35,14 +36,34 @@ DeskWidget {
         action: folder.state === "none" ? "Choose" : "Choose another"
         onTriggered: widget.setup()
     }
-    Picture {
-        id: picture
+    readonly property string source: list.length ? "file://" + encodeURI(list[at] || list[0]).replace(/#/g, "%23").replace(/\?/g, "%3F") : preview ? Theme.wallpapers + "nocturne-trees.jpg" : ""
+    onSourceChanged: turn()
+    Component.onCompleted: turn()
+    /// The side one does not see gets the next picture. The card turns when it is read (`look`), so none turns to an
+    /// empty side. The first one comes on the front
+    function turn() {
+        const seen = card.turned ? back : front
+        if (String(seen.source) === "" || !live) { seen.source = source; return }
+        if (String(seen.source) !== source) { (card.turned ? front : back).source = source; look() }
+    }
+    function look() {
+        const seen = card.turned ? back : front, next = card.turned ? front : back
+        if (String(next.source) === source && String(seen.source) !== source && (next.shown || next.failed)) card.turned = !card.turned
+    }
+    FlipCard {
+        id: card
         anchors.fill: parent
         visible: widget.shows
+        // It is looked at; what can be done stands on the strip
+        enabled: false
         radius: widget.radius
-        source: widget.list.length ? "file://" + encodeURI(widget.list[widget.at] || widget.list[0]).replace(/#/g, "%23").replace(/\?/g, "%3F") : widget.preview ? Theme.wallpapers + "nocturne-trees.jpg" : ""
-        HoverHandler { id: over }
+        beam: false
+        glows: false
+        turned: false
+        front: Picture { id: front; anchors.fill: parent; radius: widget.radius; onShownChanged: widget.look(); onFailedChanged: widget.look() }
+        back: Picture { id: back; anchors.fill: parent; radius: widget.radius; onShownChanged: widget.look(); onFailedChanged: widget.look() }
     }
+    HoverHandler { id: over; enabled: widget.shows }
     // Under the pointer: which one it is, and on to the next
     Strip {
         visible: opacity > 0
