@@ -5,10 +5,10 @@
 //   notify                a message (Notifs); urgent a critical one, capture one of Capture, timer
 //                         the timer of the desktop when it is over
 //   record, recorded      a recording of the screen starts and stops (Notifs, from Capture)
-//   done                  a to-do ticked off (StrixApp), a file that reached the phone
+//   done                  what an update brought comes up (News), a file that reached the phone
 //                         (PhoneLink)
-//   add, remove           something the owner made or took away: a to-do, an event, a note, an
-//                         entry of the clipboard, a file of the inbox; undoing it adds it again
+//   add, remove           something the owner made or took away: a widget, an entry of the
+//                         clipboard, a file of the inbox; undoing it adds it again
 //   copy                  something went to the clipboard from the shell (Clipboard, SearchPanel)
 //   theme                 the owner chose another plate or theme (ThemePicker), not its own turn
 //                         every ten minutes

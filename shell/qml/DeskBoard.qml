@@ -8,6 +8,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
+import qs.widgets
 
 Singleton {
     id: root
@@ -24,10 +25,11 @@ Singleton {
     /// The file as it was when it could not be read as a layout: set aside before anything is written
     property string spoiled: ""
 
-    /// Entries as the grid needs them: each with an id of its own, also where one wrote them by hand
+    /// Entries as the grid needs them: each with an id of its own, also where one wrote them by hand,
+    /// and none of a kind that is gone (Kinds): the others stay where they stood
     function named(list) {
         const taken = {}
-        return list.filter(e => e && typeof e === "object" && e.type).map(e => {
+        return list.filter(e => e && typeof e === "object" && e.type && (e.source || !Kinds.gone.includes(e.type))).map(e => {
             const wish = String(e.id || e.type)
             let id = wish
             for (let n = 2; taken[id]; n++) id = wish + "-" + n

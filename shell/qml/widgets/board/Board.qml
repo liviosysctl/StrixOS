@@ -45,7 +45,7 @@ FocusScope {
     property string sheetFor: ""
     /// The shelf is unfolded; it folds to its line when a widget is touched, to give the room back
     property bool unfolded: true
-    /// Something on a widget is being typed into (a note, a new to-do)
+    /// Something on a widget is being typed into (a note)
     property bool writing: false
     /// The keys are in use: only then the ring of the focus shows
     property bool byKeys: false

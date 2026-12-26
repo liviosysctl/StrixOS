@@ -1,6 +1,6 @@
 // The line at the foot of a surface that says what was taken away and brings it back: for seven
 // seconds, longer while the pointer is on it, with a click or Ctrl Z. What is taken away leaves the
-// list at once; where that cannot be turned back (the clipboard history, a deleted to-do) it is
+// list at once; where that cannot be turned back (the clipboard history) it is
 // really gone only when the line is.
 //   UndoLine { id: undo; active: root.open }
 //   undo.offer("Forgot “git log”", () => { … bring it back … }, () => { … delete it … })

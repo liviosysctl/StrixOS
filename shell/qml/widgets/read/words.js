@@ -36,14 +36,8 @@ function span(seconds) {
 }
 function percent(share) { return String(Math.round(100 * share)) }
 function clock(date) { return String(date.getHours()).padStart(2, "0") + ":" + String(date.getMinutes()).padStart(2, "0") }
-function startOf(date) { return new Date(date.getFullYear(), date.getMonth(), date.getDate()) }
 /// Whole days from one date to another, by the calendar
 function daysTo(from, to) { return Math.round((Date.UTC(to.getFullYear(), to.getMonth(), to.getDate()) - Date.UTC(from.getFullYear(), from.getMonth(), from.getDate())) / 86400000) }
-/// "Today", "Tomorrow", "Friday", "24 December"
-function day(date, now) {
-    const n = daysTo(now, date)
-    return n === 0 ? "Today" : n === 1 ? "Tomorrow" : n === -1 ? "Yesterday" : n > 1 && n < 7 ? DAYS[date.getDay()] : date.getDate() + " " + MONTHS[date.getMonth()] + (date.getFullYear() !== now.getFullYear() && Math.abs(n) > 300 ? " " + date.getFullYear() : "")
-}
 /// How long ago, or since when: "just now", "20 min ago", "yesterday", "12 December"
 function ago(date, now) {
     const s = (now.getTime() - date.getTime()) / 1000

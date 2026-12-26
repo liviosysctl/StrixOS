@@ -1,0 +1,6 @@
+[
+  { "id": "homelab", "type": "homelab", "col": 0, "row": 0, "w": 4, "h": 2 },
+  { "id": "todos", "type": "todos", "col": 4, "row": 0, "w": 2, "h": 4 },
+  { "id": "note", "type": "note", "col": 6, "row": 0, "w": 3, "h": 2, "props": { "text": "It stays here" } },
+  { "id": "agenda", "type": "agenda", "col": 0, "row": 2, "w": 4, "h": 2, "screen": "DP-1" }
+]
