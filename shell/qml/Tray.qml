@@ -16,6 +16,9 @@ Chip {
     /// The window of the bar, which the panel hangs from, and the name of its screen
     required property var window
     required property string screenName
+    /// How wide the panel is, and where the bar says it hangs (Bar.hang)
+    readonly property int wide: 280
+    required property var place
 
     /// The app whose menu is shown, and the way into its submenus (the last one is shown)
     property var item: null
@@ -48,12 +51,15 @@ Chip {
 
         visible: presence.present
         anchor.window: root.window
-        // Its right edge at the right edge of the button, inside the screen
-        anchor.rect.x: Math.max(Theme.space2, Math.min(root.window.width - width - Theme.space2,
-            root.mapToItem(null, root.width, 0).x - width))
-        anchor.rect.y: root.window.height
-        implicitWidth: 280
-        implicitHeight: rows.implicitHeight + 3 * Theme.space2
+        // Its right edge at the right edge of the button. It begins over the lower edge of the bar, with
+        // room for the curves beside it (Hang)
+        anchor.adjustment: PopupAdjustment.None
+        readonly property real beside: Math.min(Theme.space6, root.place.x)
+        anchor.rect.x: root.place.x - beside
+        anchor.rect.y: root.window.height - ground.foot
+        implicitWidth: root.wide + 2 * Theme.space6
+        implicitHeight: ground.foot + trayPlate.height
+        mask: Region { x: panel.beside; y: ground.foot; width: trayPlate.width; height: trayPlate.height }
         color: "transparent"
 
         Presence { id: presence; open: root.open }
@@ -76,11 +82,13 @@ Chip {
                 target: presence
                 function onOpenChanged() { if (presence.open) trayPlate.engraveFrom(1, 0) }
             }
-            y: Theme.space2
-            width: parent.width
-            height: parent.height - Theme.space2
-            elevation: "panel"
+            x: panel.beside
+            y: ground.foot
+            width: root.wide
+            height: rows.implicitHeight + 2 * Theme.space2
+            elevation: "none"
             inset: Theme.space2
+            Hang { id: ground; at: root.place; from: panel; radius: trayPlate.radius; slide: Theme.space2 * (1 - presence.shown) }
             opacity: presence.shown
             transform: Translate { y: -Theme.space2 * (1 - presence.shown) }
             focus: true

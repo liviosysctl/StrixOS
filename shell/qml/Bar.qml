@@ -1,6 +1,7 @@
-// The top bar (TopBar in StrixUI): the upper side of the frame around the picture, its buttons on it
-// without plates, those that belong together close (ChipGroup). Everything in it is a button that
-// answers the pointer, and none needs a hint.
+// The top bar: the piece in the middle of the upper side (EdgePiece), its buttons on it without plates,
+// those that belong together close (ChipGroup). The workspaces stand in the middle of the screen, so
+// both halves are as long as the longer one needs, and it grows and shrinks with what is in it. Its
+// panels grow out of its lower edge (Hang). Everything in it is a button that answers the pointer.
 // Left: search, the clock (a click shows the month under it), CPU and memory (the system
 // monitor). While the clock of the desktop is in view (no window on the workspace), the bar leaves
 // the time to it and keeps only the symbol of the calendar. What is playing is in the dock.
@@ -46,13 +47,6 @@ Scope {
     readonly property string drop: root.drops.indexOf(Popups.current) >= 0 ? Popups.current : ""
     // Hidden, the bar takes what hangs from it along
     onShownChanged: if (!shown && Popups.current !== "media") Popups.close()
-
-    /// A share as a figure of two places: a figure space in front of a single digit keeps the
-    /// button as wide as it was
-    function figure(share) {
-        const percent = Math.round(share * 100)
-        return (percent < 10 ? "\u2007" : "") + percent + "%"
-    }
 
     function settings(page) {
         Popups.close()
@@ -217,12 +211,28 @@ Scope {
             exclusiveZone: Theme.barHeight
             color: "transparent"
 
-            /// A button of the bar, with its name under it for whoever does not know the symbol
+            /// A button of the bar, with its name under it for whoever does not know the symbol. What it
+            /// says may get longer or shorter: it grows with the bar and shows no more than has room
             component NamedChip: Chip {
                 id: chip
                 property string name
                 plate: false
+                Behavior on implicitWidth { NumberAnimation { duration: Theme.durSlow; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                Component.onCompleted: contentItem.clip = true
                 Hint { of: chip; text: chip.name }
+            }
+
+            /// A share in percent, with room for two digits: the bar would grow and shrink with every step
+            component Figure: Label {
+                id: figure
+                property real share: 0
+                textStyle: "value"
+                text: Math.round(share * 100) + "%"
+                horizontalAlignment: Text.AlignRight
+                width: Math.max(implicitWidth, Math.ceil(room.advanceWidth))
+                anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+                Behavior on color { ColorAnimation { duration: Theme.durFast } }
+                TextMetrics { id: room; font: figure.font; text: "00%" }
             }
 
             // Everything that is seen, on one stage: a press runs across the bar (StrixUI,
@@ -233,253 +243,265 @@ Scope {
                 focus: true
                 Keys.onPressed: event => Popups.key(event)
 
-                // The picture between the buttons is the desktop: a click there folds back what
-                // is open
+                // Beside the piece is the picture: a press there folds back what is open
                 MouseArea {
                     anchors.fill: parent
                     onPressed: Popups.close()
                 }
 
-                // Every part of the bar is a button that stands on the frame, as high as every control,
-                // two steps from the edge of the screen. Those that belong together stand close (ChipGroup)
-                Row {
-                    id: leftRow
-                    anchors { left: parent.left; leftMargin: Theme.space2; bottom: parent.bottom }
-                    spacing: Theme.space1
+                EdgePiece {
+                    id: piece
+                    side: Edges.Top
+                    anchors { top: parent.top; horizontalCenter: parent.horizontalCenter }
+                    span: Math.min(bar.width - 2 * hollow, workspaces.implicitWidth
+                        + 2 * (Math.max(leftRow.implicitWidth, rightRow.implicitWidth) + Theme.space2 + inset))
+                    // Where a panel goes on with its side it has no corner
+                    squareStart: calendarWindow.place.start ? calendarPresence.shown : 0
+                    squareEnd: dropWindow.place.end ? dropPresence.shown : 0
+                    Behavior on squareEnd { enabled: dropPresence.shown === 1; NumberAnimation { duration: Theme.durFast } }
 
-                    ChipGroup {
-                        id: leftGroup
-                        NamedChip {
-                            name: "Search"
-                            iconName: "search"
-                            onClicked: { Popups.close(); Quickshell.execDetached(["qs", "-c", "strix", "ipc", "call", "search", "toggle"]) }
-                        }
-                        NamedChip {
-                            id: clockButton
-                            name: iconName !== "" ? "Calendar" : ""
-                            open: bar.calendarHere
-                            iconName: bar.clockOnDesktop ? "calendar" : ""
-                            text: bar.clockOnDesktop ? "" : Qt.formatDateTime(clock.date, "ddd d MMM  HH:mm")
-                            onClicked: Popups.toggle("calendar", bar.modelData.name)
-                            Behavior on implicitWidth { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                        }
-                        // CPU and memory are one button: the system monitor (btop, strix-monitor)
-                        NamedChip {
-                            id: load
-                            name: "System monitor"
-                            onClicked: { Popups.close(); Quickshell.execDetached(["strix-monitor"]) }
-                            Icon { name: "cpu"; color: load.symbolInk; hovered: load.hovered; anchors.verticalCenter: parent.verticalCenter }
-                            Label { textStyle: "value"; text: root.figure(root.cpu); anchors.verticalCenter: parent.verticalCenter }
-                            Icon { name: "memory-stick"; color: load.symbolInk; hovered: load.hovered; anchors.verticalCenter: parent.verticalCenter }
-                            Label { textStyle: "value"; text: root.figure(root.memory); anchors.verticalCenter: parent.verticalCenter }
+                    // Those that belong together stand close (ChipGroup)
+                    Row {
+                        id: leftRow
+                        anchors { left: parent.left; leftMargin: piece.inset; verticalCenter: parent.verticalCenter }
+                        spacing: Theme.space1
+
+                        ChipGroup {
+                            id: leftGroup
+                            NamedChip {
+                                name: "Search"
+                                iconName: "search"
+                                onClicked: { Popups.close(); Quickshell.execDetached(["qs", "-c", "strix", "ipc", "call", "search", "toggle"]) }
+                            }
+                            NamedChip {
+                                id: clockButton
+                                name: iconName !== "" ? "Calendar" : ""
+                                open: bar.calendarHere
+                                iconName: bar.clockOnDesktop ? "calendar" : ""
+                                text: bar.clockOnDesktop ? "" : Qt.formatDateTime(clock.date, "ddd d MMM  HH:mm")
+                                onClicked: Popups.toggle("calendar", bar.modelData.name)
+                            }
+                            // CPU and memory are one button: the system monitor (btop, strix-monitor)
+                            NamedChip {
+                                id: load
+                                name: "System monitor"
+                                onClicked: { Popups.close(); Quickshell.execDetached(["strix-monitor"]) }
+                                Icon { name: "cpu"; color: load.symbolInk; hovered: load.hovered; anchors.verticalCenter: parent.verticalCenter }
+                                Figure { share: root.cpu }
+                                Icon { name: "memory-stick"; color: load.symbolInk; hovered: load.hovered; anchors.verticalCenter: parent.verticalCenter }
+                                Figure { share: root.memory }
+                            }
                         }
                     }
-                }
 
-                // The workspaces from the first one on
-                Workspaces {
-                    anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
-                    count: Math.max(5, ...Hyprland.workspaces.values.map(w => w.id))
-                    current: (Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1) - 1
-                    used: Hyprland.workspaces.values.filter(w => w.id > 0).map(w => w.id - 1)
-                    onActivated: index => Hyprland.dispatch("hl.dsp.focus({ workspace = " + (index + 1) + " })")
-                    // The wheel goes to the desktop before or after
-                    WheelHandler {
-                        acceptedDevices: PointerDevice.Mouse
-                        onWheel: event => {
-                            const to = parent.current + (event.angleDelta.y > 0 ? -1 : 1)
-                            if (event.angleDelta.y === 0) return
-                            if (to >= 0 && to < parent.count) parent.activated(to)
+                    // The workspaces from the first one on
+                    Workspaces {
+                        id: workspaces
+                        anchors.centerIn: parent
+                        count: Math.max(5, ...Hyprland.workspaces.values.map(w => w.id))
+                        current: (Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1) - 1
+                        used: Hyprland.workspaces.values.filter(w => w.id > 0).map(w => w.id - 1)
+                        onActivated: index => Hyprland.dispatch("hl.dsp.focus({ workspace = " + (index + 1) + " })")
+                        // The wheel goes to the desktop before or after
+                        WheelHandler {
+                            acceptedDevices: PointerDevice.Mouse
+                            onWheel: event => {
+                                const to = parent.current + (event.angleDelta.y > 0 ? -1 : 1)
+                                if (event.angleDelta.y === 0) return
+                                if (to >= 0 && to < parent.count) parent.activated(to)
+                            }
                         }
                     }
-                }
 
-                Row {
-                    id: rightRow
-                    anchors { right: parent.right; rightMargin: Theme.space2; bottom: parent.bottom }
-                    spacing: Theme.space1
+                    Row {
+                        id: rightRow
+                        anchors { right: parent.right; rightMargin: piece.inset; verticalCenter: parent.verticalCenter }
+                        spacing: Theme.space1
 
-                    // The state of the machine
-                    ChipGroup {
-                        id: stateGroup
-                        // The keyboard layout, when there is more than one to tell apart: a click
-                        // switches to the next one, like Alt Shift
-                        NamedChip {
-                            name: "Next keyboard layout"
-                            visible: root.layout !== ""
-                            // look: capitals because a layout is known by its code, as on the caps of the keys
-                            text: root.layout.slice(0, 2).toUpperCase()
-                            onClicked: Quickshell.execDetached(["hyprctl", "switchxkblayout", "all", "next"])
-                        }
-                        // A newer version is there: the mark drops what changed and installs it
-                        NamedChip {
-                            id: upd
-                            name: "A newer version is ready"
-                            visible: root.updateReady
-                            iconName: "download"
-                            on: true
-                            open: bar.dropHere === "update"
-                            onClicked: Popups.toggle("update", bar.modelData.name)
-                        }
-                        NamedChip {
-                            id: net
-                            name: "Network"
-                            iconName: root.networkIcon
-                            text: root.network.length > 20 ? root.network.slice(0, 19) + "…" : root.network
-                            faint: root.network === "Offline"
-                            open: bar.dropHere === "wifi"
-                            onClicked: Popups.toggle("wifi", bar.modelData.name)
-                        }
-                        NamedChip {
-                            id: bt
-                            name: "Bluetooth"
-                            visible: root.adapter !== null
-                            iconName: "bluetooth"
-                            text: root.btConnected > 0 ? String(root.btConnected) : ""
-                            faint: !(root.adapter && root.adapter.enabled)
-                            open: bar.dropHere === "bluetooth"
-                            onClicked: Popups.toggle("bluetooth", bar.modelData.name)
-                        }
-                        NamedChip {
-                            id: phone
-                            name: "Phone"
-                            visible: PhoneLink.devices.length > 0
-                            // a microphone that is live shows as one
-                            iconName: PhoneLink.microphone ? "mic" : "smartphone"
-                            text: PhoneLink.phone && PhoneLink.phone.battery !== null && PhoneLink.phone.battery !== undefined
-                                ? PhoneLink.phone.battery + "%" : ""
-                            faint: PhoneLink.phone === null
-                            open: bar.dropHere === "phone"
-                            onClicked: Popups.toggle("phone", bar.modelData.name)
-                            // What the phone left in the inbox and nobody has looked at yet
-                            Badge {
-                                anchors.verticalCenter: parent.verticalCenter
-                                visible: PhoneLink.inbox.unread > 0
-                                kind: "count"
-                                text: String(PhoneLink.inbox.unread)
+                        // The state of the machine
+                        ChipGroup {
+                            id: stateGroup
+                            // The keyboard layout, when there is more than one to tell apart: a click
+                            // switches to the next one, like Alt Shift
+                            NamedChip {
+                                name: "Next keyboard layout"
+                                visible: root.layout !== ""
+                                // look: capitals because a layout is known by its code, as on the caps of the keys
+                                text: root.layout.slice(0, 2).toUpperCase()
+                                onClicked: Quickshell.execDetached(["hyprctl", "switchxkblayout", "all", "next"])
                             }
-                        }
-                        NamedChip {
-                            id: vol
-                            name: "Sound"
-                            iconName: root.volumeIcon
-                            text: root.muted ? "" : Math.round(root.volume * 100) + "%"
-                            faint: root.muted
-                            open: bar.dropHere === "sound"
-                            onClicked: Popups.toggle("sound", bar.modelData.name)
-                            // The middle button mutes, scrolling turns the volume in steps of 5 %
-                            TapHandler {
-                                acceptedButtons: Qt.MiddleButton
-                                onTapped: if (root.sink && root.sink.audio) root.sink.audio.muted = !root.sink.audio.muted
+                            // A newer version is there: the mark drops what changed and installs it
+                            NamedChip {
+                                id: upd
+                                name: "A newer version is ready"
+                                visible: root.updateReady
+                                iconName: "download"
+                                on: true
+                                open: bar.dropHere === "update"
+                                onClicked: Popups.toggle("update", bar.modelData.name)
                             }
-                            WheelHandler {
-                                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                                onWheel: event => {
-                                    if (!root.sink || !root.sink.audio) return
-                                    const step = event.angleDelta.y > 0 ? 0.05 : event.angleDelta.y < 0 ? -0.05 : 0
-                                    root.sink.audio.muted = false
-                                    root.sink.audio.volume = Math.max(0, Math.min(1, root.sink.audio.volume + step))
+                            NamedChip {
+                                id: net
+                                name: "Network"
+                                iconName: root.networkIcon
+                                text: root.network.length > 20 ? root.network.slice(0, 19) + "…" : root.network
+                                faint: root.network === "Offline"
+                                open: bar.dropHere === "wifi"
+                                onClicked: Popups.toggle("wifi", bar.modelData.name)
+                            }
+                            NamedChip {
+                                id: bt
+                                name: "Bluetooth"
+                                visible: root.adapter !== null
+                                iconName: "bluetooth"
+                                text: root.btConnected > 0 ? String(root.btConnected) : ""
+                                faint: !(root.adapter && root.adapter.enabled)
+                                open: bar.dropHere === "bluetooth"
+                                onClicked: Popups.toggle("bluetooth", bar.modelData.name)
+                            }
+                            NamedChip {
+                                id: phone
+                                name: "Phone"
+                                visible: PhoneLink.devices.length > 0
+                                // a microphone that is live shows as one
+                                iconName: PhoneLink.microphone ? "mic" : "smartphone"
+                                text: PhoneLink.phone && PhoneLink.phone.battery !== null && PhoneLink.phone.battery !== undefined
+                                    ? PhoneLink.phone.battery + "%" : ""
+                                faint: PhoneLink.phone === null
+                                open: bar.dropHere === "phone"
+                                onClicked: Popups.toggle("phone", bar.modelData.name)
+                                // What the phone left in the inbox and nobody has looked at yet
+                                Badge {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    visible: PhoneLink.inbox.unread > 0
+                                    kind: "count"
+                                    text: String(PhoneLink.inbox.unread)
                                 }
                             }
-                        }
-                        NamedChip {
-                            id: bat
-                            name: "Power"
-                            visible: root.hasBattery
-                            iconName: root.charging ? "battery-charging" : "battery-medium"
-                            text: Math.round(root.charge * 100) + "%"
-                            open: bar.dropHere === "power"
-                            onClicked: Popups.toggle("power", bar.modelData.name)
-                            // Scrolling turns the brightness of the screen, with its mark on the screen
-                            WheelHandler {
-                                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                                onWheel: event => {
-                                    if (event.angleDelta.y !== 0)
-                                        Quickshell.execDetached(["qs", "-c", "strix", "ipc", "call", "osd", "brightness", event.angleDelta.y > 0 ? "5%+" : "5%-"])
+                            NamedChip {
+                                id: vol
+                                name: "Sound"
+                                iconName: root.volumeIcon
+                                faint: root.muted
+                                open: bar.dropHere === "sound"
+                                onClicked: Popups.toggle("sound", bar.modelData.name)
+                                Figure { visible: !root.muted; share: root.volume; color: vol.ink }
+                                // The middle button mutes, scrolling turns the volume in steps of 5 %
+                                TapHandler {
+                                    acceptedButtons: Qt.MiddleButton
+                                    onTapped: if (root.sink && root.sink.audio) root.sink.audio.muted = !root.sink.audio.muted
+                                }
+                                WheelHandler {
+                                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                                    onWheel: event => {
+                                        if (!root.sink || !root.sink.audio) return
+                                        const step = event.angleDelta.y > 0 ? 0.05 : event.angleDelta.y < 0 ? -0.05 : 0
+                                        root.sink.audio.muted = false
+                                        root.sink.audio.volume = Math.max(0, Math.min(1, root.sink.audio.volume + step))
+                                    }
                                 }
                             }
-                        }
-                        // While a recording runs: a dot that blinks with the seconds, and the
-                        // time; a click stops it
-                        NamedChip {
-                            id: rec
-                            name: "Stop the recording"
-                            visible: root.recording
-                            onClicked: { Popups.close(); Quickshell.execDetached(["strix-capture", "stop"]) }
-                            Rectangle {
-                                width: Theme.space2
-                                height: Theme.space2
-                                radius: width / 2
-                                color: Theme.error
-                                anchors.verticalCenter: parent.verticalCenter
-                                // One picture a second: a soft pulse would draw the bar, and all
-                                // that is recorded with it, at the full rate of the screen
-                                opacity: Theme.reducedMotion || root.recordingSeconds % 2 === 0 ? 1 : 0.35
-                            }
-                            Label {
-                                id: since
-                                textStyle: "value"
-                                // One width for the time and for Stop, so the bar beside it stands still
-                                TextMetrics { id: widest; font: since.font; text: "00:00" }
-                                width: Math.max(Math.ceil(widest.advanceWidth), implicitWidth)
-                                color: rec.hovered ? Theme.text : Theme.error
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: rec.hovered ? "Stop"
-                                    : Math.floor(root.recordingSeconds / 60) + ":" + ("0" + root.recordingSeconds % 60).slice(-2)
-                            }
-                        }
-                        // An app listens to the microphone: the mark says so, a click shows the sound panel
-                        NamedChip {
-                            name: "An app listens to the microphone"
-                            visible: root.listening
-                            iconName: "mic"
-                            on: true
-                            onClicked: Popups.toggle("sound", bar.modelData.name)
-                        }
-                    }
-                    // The tray, staying awake, the messages and the way out
-                    ChipGroup {
-                        id: wayGroup
-                        Tray {
-                            plate: false
-                            window: bar
-                            screenName: bar.modelData.name
-                        }
-                        NamedChip {
-                            name: root.awake ? "Let the desktop rest again" : "Stay awake"
-                            // A theme without drawings keeps the cup
-                            iconName: eye.there ? "" : "coffee"
-                            on: root.awake
-                            onClicked: { Popups.close(); Sounds.switched(!root.awake); root.stayAwake(!root.awake) }
-                            // In the room of a symbol, so nothing beside it moves
-                            Item {
-                                visible: eye.there
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: Theme.icon
-                                height: Theme.icon
-                                Drawing {
-                                    id: eye
-                                    anchors.centerIn: parent
-                                    width: 18
-                                    height: 18
-                                    piece: "-eye-small"
-                                    needed: root.awake
+                            NamedChip {
+                                id: bat
+                                name: "Power"
+                                visible: root.hasBattery
+                                iconName: root.charging ? "battery-charging" : "battery-medium"
+                                text: Math.round(root.charge * 100) + "%"
+                                open: bar.dropHere === "power"
+                                onClicked: Popups.toggle("power", bar.modelData.name)
+                                // Scrolling turns the brightness of the screen, with its mark on the screen
+                                WheelHandler {
+                                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                                    onWheel: event => {
+                                        if (event.angleDelta.y !== 0)
+                                            Quickshell.execDetached(["qs", "-c", "strix", "ipc", "call", "osd", "brightness", event.angleDelta.y > 0 ? "5%+" : "5%-"])
+                                    }
                                 }
                             }
+                            // While a recording runs: a dot that blinks with the seconds, and the
+                            // time; a click stops it
+                            NamedChip {
+                                id: rec
+                                name: "Stop the recording"
+                                visible: root.recording
+                                onClicked: { Popups.close(); Quickshell.execDetached(["strix-capture", "stop"]) }
+                                Rectangle {
+                                    width: Theme.space2
+                                    height: Theme.space2
+                                    radius: width / 2
+                                    color: Theme.error
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    // One picture a second: a soft pulse would draw the bar, and all
+                                    // that is recorded with it, at the full rate of the screen
+                                    opacity: Theme.reducedMotion || root.recordingSeconds % 2 === 0 ? 1 : 0.35
+                                }
+                                Label {
+                                    id: since
+                                    textStyle: "value"
+                                    // One width for the time and for Stop, so the bar beside it stands still
+                                    TextMetrics { id: widest; font: since.font; text: "00:00" }
+                                    width: Math.max(Math.ceil(widest.advanceWidth), implicitWidth)
+                                    color: rec.hovered ? Theme.text : Theme.error
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: rec.hovered ? "Stop"
+                                        : Math.floor(root.recordingSeconds / 60) + ":" + ("0" + root.recordingSeconds % 60).slice(-2)
+                                }
+                            }
+                            // An app listens to the microphone: the mark says so, a click shows the sound panel
+                            NamedChip {
+                                name: "An app listens to the microphone"
+                                visible: root.listening
+                                iconName: "mic"
+                                on: true
+                                onClicked: Popups.toggle("sound", bar.modelData.name)
+                            }
                         }
-                        NamedChip {
-                            name: "Notifications"
-                            iconName: "bell"
-                            text: Notifs.count > 0 ? String(Notifs.count) : ""
-                            open: bar.messagesHere
-                            onClicked: Popups.toggle("notifications", bar.modelData.name)
-                        }
-                        NamedChip {
-                            id: powerButton
-                            name: "Log out or shut down"
-                            iconName: "power"
-                            open: bar.dropHere === "session"
-                            onClicked: Popups.toggle("session", bar.modelData.name)
+                        // The tray, staying awake, the messages and the way out
+                        ChipGroup {
+                            id: wayGroup
+                            Tray {
+                                id: tray
+                                plate: false
+                                window: bar
+                                place: bar.hangRight(wayGroup.x + tray.x + tray.width, tray.wide)
+                                screenName: bar.modelData.name
+                            }
+                            NamedChip {
+                                name: root.awake ? "Let the desktop rest again" : "Stay awake"
+                                // A theme without drawings keeps the cup
+                                iconName: eye.there ? "" : "coffee"
+                                on: root.awake
+                                onClicked: { Popups.close(); Sounds.switched(!root.awake); root.stayAwake(!root.awake) }
+                                // In the room of a symbol, so nothing beside it moves
+                                Item {
+                                    visible: eye.there
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: Theme.icon
+                                    height: Theme.icon
+                                    Drawing {
+                                        id: eye
+                                        anchors.centerIn: parent
+                                        width: 18
+                                        height: 18
+                                        piece: "-eye-small"
+                                        needed: root.awake
+                                    }
+                                }
+                            }
+                            NamedChip {
+                                name: "Notifications"
+                                iconName: "bell"
+                                text: Notifs.count > 0 ? String(Notifs.count) : ""
+                                open: bar.messagesHere
+                                onClicked: Popups.toggle("notifications", bar.modelData.name)
+                            }
+                            NamedChip {
+                                id: powerButton
+                                name: "Log out or shut down"
+                                iconName: "power"
+                                open: bar.dropHere === "session"
+                                onClicked: Popups.toggle("session", bar.modelData.name)
+                            }
                         }
                     }
                 }
@@ -494,23 +516,34 @@ Scope {
                 return !workspace || workspace.toplevels.values.length === 0
             }
 
+            /// Where a panel hangs that is `wide` and would like to begin at `x`, from the left end of the
+            /// piece on: under it, and flush with its end where there is no room between them for the two
+            /// curves. { x, start, end }: its place on the screen, and which end it is flush with
+            function hang(x, wide) {
+                const from = (bar.width - piece.goal) / 2, room = piece.radius + piece.hollow
+                if (x < room) return { x: from, start: true, end: false }
+                if (piece.goal - x - wide < room) return { x: from + piece.goal - wide, start: false, end: true }
+                return { x: Math.round(from + x), start: false, end: false }
+            }
+            /// The same for one that ends where a button does that ends at `end` in the right row
+            function hangRight(end, wide) { return bar.hang(piece.goal - piece.inset - rightRow.width + end - wide, wide) }
+
             // The calendar under the clock, folded back like a quick panel
             readonly property bool calendarHere: Popups.shows("calendar", bar.modelData.name)
             PopupWindow {
                 id: calendarWindow
                 visible: root.shown && calendarPresence.present
                 anchor.window: bar
-                // The month grows out of the frame under the clock, at the left edge of the buttons there.
-                // The window is larger than it, as that of the quick panels below
+                // The month grows out of the bar at its left end, under the clock. The window is larger
+                // than it, as that of the quick panels below: room for the curves beside it
                 anchor.adjustment: PopupAdjustment.None
-                // A step over the edge of the frame, so that both are one piece
-                readonly property real plateX: leftRow.x + leftGroup.x - Theme.space1
-                readonly property real left: Math.min(Theme.space7, plateX)
-                anchor.rect.x: plateX - left
-                anchor.rect.y: bar.height
-                implicitWidth: left + monthPlate.width + Theme.space7
-                implicitHeight: monthPlate.height + Theme.space7
-                mask: Region { x: calendarWindow.left; width: monthPlate.width; height: monthPlate.height }
+                readonly property var place: bar.hang(0, monthPlate.width)
+                readonly property real left: Math.min(Theme.space6, place.x)
+                anchor.rect.x: place.x - left
+                anchor.rect.y: bar.height - ground.foot
+                implicitWidth: left + monthPlate.width + Theme.space6
+                implicitHeight: ground.foot + monthPlate.height
+                mask: Region { x: calendarWindow.left; y: ground.foot; width: monthPlate.width; height: monthPlate.height }
                 color: "transparent"
 
                 Presence { id: calendarPresence; open: bar.calendarHere }
@@ -525,11 +558,12 @@ Scope {
                 Surface {
                     id: monthPlate
                     x: calendarWindow.left
+                    y: ground.foot
                     stage: true
-                    width: Math.max(month.width + 2 * Theme.space3, leftGroup.width)
+                    width: month.width + 2 * Theme.space3
                     height: month.height + 2 * Theme.space3
-                    squareTopLeft: true
-                    elevation: "panel"
+                    elevation: "none"
+                    Hang { id: ground; at: calendarWindow.place; from: calendarWindow; radius: monthPlate.radius; slide: Theme.space2 * (1 - calendarPresence.shown) }
                     // The month stands one step and a half inside, its arrows near the corner
                     inset: Theme.space3
                     opacity: calendarPresence.shown
@@ -576,8 +610,8 @@ Scope {
             readonly property bool messagesHere: Popups.shows("notifications", bar.modelData.name)
             Binding {
                 target: root.messages
-                property: "beside"
-                value: [bar]
+                property: "bar"
+                value: bar
                 when: bar.messagesHere
             }
 
@@ -590,33 +624,31 @@ Scope {
                 readonly property Item group: bar.dropShowing === "session" ? wayGroup : stateGroup
 
                 visible: root.shown && dropPresence.present
-                // Flush under the bar, its right edge that of the buttons and as wide as they are at
-                // least; one that runs into the frame goes a step over its edge
                 anchor.window: bar
                 readonly property real plateWidth: Math.max(body.implicitWidth, group.width)
-                readonly property real plateX: Math.max(Theme.space2, rightRow.x + group.x + group.width - plateWidth + (joins === "right" ? Theme.space1 : 0))
-                /// The room around it for its shadow, as far as the screen goes. Only the panel takes
-                /// the pointer, so a click beside it reaches what is there and folds it back. It
+                readonly property var place: bar.hangRight(group.x + group.width, plateWidth)
+                /// The room around it for the curves beside it, as far as the screen goes. Only the panel
+                /// takes the pointer, so a click beside it reaches what is there and folds it back. It
                 /// stands where it is told: a window close to the edge would be pushed away from it
                 anchor.adjustment: PopupAdjustment.None
-                readonly property real left: Math.min(Theme.space7, plateX)
-                readonly property real right: Math.min(Theme.space7, bar.modelData.width - plateX - plateWidth)
-                readonly property real below: Math.max(0, Math.min(Theme.space7, bar.modelData.height - bar.height - body.height))
-                anchor.rect.x: plateX - left
-                anchor.rect.y: bar.height
+                readonly property real left: Math.min(Theme.space6, place.x)
+                readonly property real right: Math.min(Theme.space6, bar.width - place.x - plateWidth)
+                /// It begins over the lower edge of the bar, whose light it covers (Hang)
+                readonly property real foot: Theme.lineBold
+                anchor.rect.x: place.x - left
+                anchor.rect.y: bar.height - foot
                 implicitWidth: left + plateWidth + right
-                implicitHeight: body.height + below
-                mask: Region { x: dropWindow.left; width: dropWindow.plateWidth; height: dropWindow.body.height }
+                implicitHeight: foot + body.height
+                mask: Region { x: dropWindow.left; y: dropWindow.foot; width: dropWindow.plateWidth; height: dropWindow.body.height }
                 color: "transparent"
-                /// The panel hangs from the bar with both sides free; that of the last button runs into
-                /// the frame at the edge of the screen
-                readonly property string joins: bar.dropShowing === "session" ? "right" : "hang"
+                readonly property real slide: Theme.space2 * (1 - dropPresence.shown)
 
                 Presence { id: dropPresence; open: bar.dropHere !== "" }
 
                 Stage {
                     id: dropStage
                     x: dropWindow.left
+                    y: dropWindow.foot
                     width: dropWindow.plateWidth
                     height: dropWindow.body.height
                     opacity: dropPresence.shown
@@ -637,7 +669,7 @@ Scope {
                     transform: [dropTurn.scaling, dropShift]
                     Translate {
                         id: dropShift
-                        y: -Theme.space2 * (1 - dropPresence.shown)
+                        y: -dropWindow.slide
                     }
                     layer.enabled: dropCut.running
                     layer.effect: dropCut.effect
@@ -647,7 +679,7 @@ Scope {
                     UpdatePanel {
                         id: updateDrop
                         width: dropStage.width
-                        joins: dropWindow.joins
+                        under: dropWindow
                         visible: bar.dropShowing === "update"
                         update: root.update
                         onDone: Popups.close()
@@ -655,7 +687,7 @@ Scope {
                     WifiPanel {
                         id: wifiDrop
                         width: dropStage.width
-                        joins: dropWindow.joins
+                        under: dropWindow
                         visible: bar.dropShowing === "wifi"
                         active: bar.dropHere === "wifi"
                         onSettings: page => root.settings(page)
@@ -663,7 +695,7 @@ Scope {
                     BluetoothPanel {
                         id: btDrop
                         width: dropStage.width
-                        joins: dropWindow.joins
+                        under: dropWindow
                         visible: bar.dropShowing === "bluetooth"
                         active: bar.dropHere === "bluetooth"
                         onSettings: page => root.settings(page)
@@ -671,21 +703,21 @@ Scope {
                     PhonePanel {
                         id: phoneDrop
                         width: dropStage.width
-                        joins: dropWindow.joins
+                        under: dropWindow
                         visible: bar.dropShowing === "phone"
                         onSettings: page => root.settings(page)
                     }
                     SoundPanel {
                         id: soundDrop
                         width: dropStage.width
-                        joins: dropWindow.joins
+                        under: dropWindow
                         visible: bar.dropShowing === "sound"
                         onSettings: page => root.settings(page)
                     }
                     PowerPanel {
                         id: powerDrop
                         width: dropStage.width
-                        joins: dropWindow.joins
+                        under: dropWindow
                         visible: bar.dropShowing === "power"
                         active: bar.dropHere === "power"
                         awake: root.awake
@@ -695,7 +727,7 @@ Scope {
                     SessionPanel {
                         id: sessionDrop
                         width: dropStage.width
-                        joins: dropWindow.joins
+                        under: dropWindow
                         visible: bar.dropShowing === "session"
                         onDone: Popups.close()
                         onSettings: page => root.settings(page)

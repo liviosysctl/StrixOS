@@ -1,0 +1,83 @@
+// A piece that grows out of an edge: out of a side of the screen, or out of a piece that is there already.
+// Its corners towards the picture are round, at its foot it runs out into the edge in a hollow curve. A thin
+// one has the same two curves, they only meet before they have come round. The light of the sky falls on it
+// as on every plate (lit.frag of StrixUI, whose measures these are).
+#version 440
+layout(location = 0) in vec2 qt_TexCoord0;
+layout(location = 0) out vec4 fragColor;
+layout(std140, binding = 0) uniform buf {
+    mat4 qt_Matrix; float qt_Opacity;
+    float side;     // of the edge: 0 top, 1 right, 2 bottom, 3 left
+    vec2 size;      // of what is drawn, in pixels
+    vec2 body;      // the length of the piece along the edge, and how far it reaches into the picture
+    float middle;   // of the piece along the edge, in pixels of what is drawn
+    float foot;     // how far the edge lies inside of what is drawn
+    vec4 ends;      // corner and hollow at the one end, corner and hollow at the other
+    vec4 paint;     // the colour of the plate
+    vec2 from;      // where the light stands, in pixels of what is drawn
+    vec4 ink;       // its colour
+    vec2 pointer;
+    float rim; float pool; float dots; float near;
+};
+
+// Along the edge from the middle of the piece, and from the edge into the picture
+vec2 onEdge(vec2 p) {
+    if (side < 0.5) return vec2(p.x - middle, p.y - foot);
+    if (side < 1.5) return vec2(p.y - middle, size.x - foot - p.x);
+    if (side < 2.5) return vec2(p.x - middle, size.y - foot - p.y);
+    return vec2(p.y - middle, p.x - foot);
+}
+
+// How far a point is from the outline, below zero inside. Exact beside the outline, which is all that is looked at
+float form(vec2 p) {
+    vec2 q = onEdge(p);
+    float r = q.x < 0.0 ? ends.x : ends.z, f = q.x < 0.0 ? ends.y : ends.w;
+    float a = abs(q.x) - body.x * 0.5, v = q.y, high = body.y;
+    // A side that goes straight on over the edge: a panel at the end of the piece it hangs from
+    if (f < 0.5) {
+        if (a > -r && v > high - r) return length(vec2(a + r, v - high + r)) - r;
+        return max(a, v - high);
+    }
+    float s = r + f, drop = max(s - high, 0.0), run = sqrt(max(s * s - drop * drop, 0.0));
+    vec2 corner = vec2(-r * run / s, high - r), hollow = vec2(f * run / s, f), at = vec2(a, v);
+    if (a <= corner.x) return v - high;
+    if (a >= hollow.x) return v;
+    if (drop > 0.0) {
+        vec2 way = hollow - corner;
+        return way.x * (v - corner.y) > way.y * (a - corner.x) ? length(at - corner) - r : f - length(at - hollow);
+    }
+    if (v > corner.y) return length(at - corner) - r;
+    if (v < hollow.y) return f - length(at - hollow);
+    return a;
+}
+float rnd(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+
+void main() {
+    vec2 p = qt_TexCoord0 * size;
+    float d = form(p);
+    vec2 e = vec2(0.75, 0.0);
+    vec2 n = vec2(form(p + e.xy) - form(p - e.xy), form(p + e.yx) - form(p - e.yx));
+    n = n / max(length(n), 1e-4);
+    vec2 way = from - p; float far = length(way); way /= max(far, 1.0);
+    float faces = max(dot(n, way), 0.0);
+    float falls = 0.42 + 0.58 / (1.0 + pow(far / 620.0, 2.0));
+    float line = smoothstep(-1.75, -0.75, d) * (1.0 - smoothstep(-0.6, 0.1, d));
+    float inside = 1.0 - smoothstep(-0.8, 0.0, d);
+    float l = rim * line * (0.10 + 0.80 * pow(faces, 1.4) * falls);
+    // The light that lies on the plate beside that edge. It fades towards the foot, where the piece is
+    // one with what it grows out of
+    vec2 q = onEdge(p), o = onEdge(from);
+    vec2 b = vec2(clamp(o.x, -0.5 * body.x, 0.5 * body.x), clamp(o.y, 0.0, body.y));
+    float reach = 70.0 + 0.55 * min(body.x, body.y);
+    float lies = exp(-length(q - b) / reach) * falls * smoothstep(0.0, min(56.0, body.y), q.y);
+    l += pool * inside * lies * 0.15;
+    // The dots, from the middle of the edge on. A thin tab has no room for them
+    vec2 g = fract(q / 8.0) - 0.5;
+    float dot8 = (1.0 - smoothstep(0.075, 0.150, length(g))) * smoothstep(12.0, 36.0, body.y);
+    vec2 w = p - pointer;
+    l += inside * dot8 * (dots * lies * 0.26 + near * 0.24 * exp(-dot(w, w) / 9800.0));
+    l += (rnd(p) - 0.5) * 0.006 * inside * step(0.001, pool);
+    l = max(l, 0.0);
+    float ground = paint.a * (1.0 - smoothstep(-0.5, 0.5, d));
+    fragColor = vec4(paint.rgb * ground + ink.rgb * l, max(ground, l)) * qt_Opacity;
+}

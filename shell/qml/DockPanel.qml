@@ -31,7 +31,7 @@ Item {
     readonly property alias item: body.item
 
     /// The middle of the tool in the window, where it stands once the dock is out
-    readonly property real source: window && window.dock ? (window.width - window.dock.openWidth) / 2 + Theme.space1 + from.x + from.width / 2 : 0
+    readonly property real source: window && window.dock ? (window.width - window.dock.openWidth) / 2 + window.dock.inset + from.x + from.width / 2 : 0
 
     onWindowChanged: if (root.window && root.window.adopt) root.window.adopt(root)
     Component.onDestruction: if (root.window && root.window.forget) root.window.forget(root)
