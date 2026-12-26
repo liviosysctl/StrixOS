@@ -122,14 +122,15 @@ DeskWidget {
         x: air
         y: air
         width: widget.wide ? parent.width / 2 - air : parent.width - 2 * air
-        height: widget.tall ? 168 : widget.large ? 124 : parent.height - 2 * air
+        height: widget.tall ? 168 : widget.large ? 116 : parent.height - 2 * air
         // Its corners run along with those of the plate
         radius: widget.radius - air
         pane: 0.68
         running: over.hovered && widget.live
         ink: Theme.mix(Theme.surface, Theme.light, widget.clear)
-        second: Theme.mix(Theme.surface, LightFall.ember, widget.clear)
-        Reading { width: parent.width; caption: widget.name; value: widget.said ? widget.degrees(widget.said.now.heat) : "" }
+        // By day the red of the sun, by night the pale back of the moon
+        second: Theme.mix(Theme.surface, widget.said && !widget.said.now.day ? Theme.textMuted : LightFall.ember, widget.clear)
+        Reading { y: widget.large ? -Theme.space2 : 0; width: parent.width; caption: widget.name; value: widget.said ? widget.degrees(widget.said.now.heat) : "" }
         Column {
             // Large: beside the figure
             x: widget.large ? 96 : 0
@@ -137,9 +138,13 @@ DeskWidget {
             anchors.bottomMargin: -Theme.space2
             width: parent.width - x
             Label { width: parent.width; elide: Text.ElideRight; text: widget.words; textStyle: "body" }
-            Label { width: parent.width; elide: Text.ElideRight; text: widget.old ? "Asked " + Words.ago(new Date(widget.said.at), clock.date) : widget.large && widget.said ? "Feels like " + widget.degrees(widget.said.now.feels) : widget.span_; textStyle: "caption"; color: Theme.mix(Theme.textMuted, Theme.text, 0.6) }
+            Label { width: parent.width; elide: Text.ElideRight; text: widget.old ? "Asked " + Words.ago(new Date(widget.said.at), clock.date) : widget.span_; textStyle: "caption"; color: Theme.mix(Theme.textMuted, Theme.text, 0.6) }
         }
-        beside: Glyph { anchors { right: parent.right; top: parent.top; margins: Theme.space1 } size: 28; name: widget.sign; color: Theme.text }
+        beside: Item {
+            anchors { fill: parent; margins: Theme.space1 }
+            Glyph { anchors.right: parent.right; size: 28; name: widget.sign; color: Theme.text }
+            Label { visible: widget.large; anchors { right: parent.right; bottom: parent.bottom } text: widget.said ? "Feels like " + widget.degrees(widget.said.now.feels) : ""; textStyle: "caption"; color: Theme.textMuted }
+        }
     }
     // The hours: beside it, or large under it
     Row {
@@ -154,7 +159,7 @@ DeskWidget {
         visible: (widget.tall || widget.large) && !!widget.said
         ranges: widget.large
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.space4 }
-        height: parent.height - Theme.space4 - glass.y - glass.height - (widget.large ? 88 + Theme.space3 : 0) - Theme.space3
+        height: parent.height - Theme.space4 - glass.y - glass.height - (widget.large ? 88 + Theme.space1 : 0) - Theme.space3
         count: Math.max(2, widget.large ? Math.min(6, Math.floor((height + 2) / 26)) : Math.floor((height + 8) / 32))
     }
 }

@@ -35,6 +35,7 @@ DeskWidget {
         enabled: widget.changes
         radius: Theme.radiusSm
         lit: here || hovered || visualFocus
+        second: Theme.light
         Accessible.name: modelData.title
         onClicked: if (!here) Plates.call("plate", { album: Theme.album, plate: modelData.id })
         Picture { anchors.fill: parent; radius: Theme.radiusSm; source: Theme.plateFile(Theme.album, hung.modelData.id) }
@@ -46,8 +47,9 @@ DeskWidget {
         visible: !widget.large
         width: widget.wide ? (parent.width - Theme.space5) / 2 : parent.width
         height: parent.height
-        Words_ { width: parent.width; y: -4 }
-        Label { visible: !widget.changes || widget.small; anchors.bottom: parent.bottom; width: parent.width; elide: Text.ElideRight; text: (widget.album ? widget.album.name : "") + (widget.at >= 0 ? ", " + (widget.at + 1) + " of " + widget.plates.length : ""); textStyle: "caption"; color: Theme.textMuted }
+        Words_ { id: title; width: parent.width; y: -4 }
+        // A long title takes its line
+        Label { visible: (!widget.changes || widget.small) && title.height < parent.height - height; anchors.bottom: parent.bottom; width: parent.width; elide: Text.ElideRight; text: (widget.album ? widget.album.name : "") + (widget.at >= 0 ? ", " + (widget.at + 1) + " of " + widget.plates.length : ""); textStyle: "caption"; color: Theme.textMuted }
         Ways { x: -Theme.space2; anchors { bottom: parent.bottom; bottomMargin: -Theme.space2 } opacity: widget.small ? 0 : 1; enabled: !widget.small }
     }
     Grid {
@@ -57,7 +59,7 @@ DeskWidget {
         width: widget.wide ? (parent.width - Theme.space5) / 2 : parent.width
         readonly property int across: widget.wide ? 2 : widget.tall ? 2 : 3
         readonly property real side: (width - (across - 1) * Theme.space2) / across
-        readonly property real room: widget.wide ? parent.height : parent.height - (widget.tall ? 128 + 38 : 84)
+        readonly property real room: widget.wide ? parent.height : parent.height - (widget.tall ? Math.max(128, title.height + Theme.space2) + 38 : 84)
         // As many lines as the album needs, while a plate stays high enough to be seen
         readonly property int lines: widget.wide ? 2 : Math.max(1, Math.min(Math.ceil(widget.plates.length / across), Math.floor((room + Theme.space2) / (44 + Theme.space2))))
         readonly property real high: Math.min(side, (room - (lines - 1) * Theme.space2) / lines)

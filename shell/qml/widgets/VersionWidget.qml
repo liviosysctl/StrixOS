@@ -21,7 +21,7 @@ DeskWidget {
         const out = [["Running", Machine.uptime > 0 ? Words.span(Machine.uptime) : ""], ["Kernel", Machine.kernel.replace(/-.*$/, "")]]
         if (Machine.generation) out.push(["Generation", String(Machine.generation)])
         if (Machine.backup) out.push(["Backup", !Machine.backup.ok ? "Failed" : Machine.backup.at ? Words.ago(Machine.backup.at, clock.date) : "Not yet"])
-        else if (Machine.built) { const p = Machine.built.split("-").map(Number); out.push(["Packages", Words.ago(new Date(p[0], p[1] - 1, p[2]), clock.date)]) }
+        else if (Machine.built) { const p = Machine.built.split("-").map(Number); out.push(["Packages", Words.ago(new Date(p[0], p[1] - 1, p[2]), clock.date).replace(/(\d [A-Z][a-z]{2})[a-z]+/, "$1")]) }
         return out
     }
     function word(change) { return typeof change === "string" ? change : change.subject || change.title || change.message || "" }
