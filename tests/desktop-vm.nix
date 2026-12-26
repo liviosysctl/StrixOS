@@ -259,7 +259,7 @@ pkgs.testers.runNixOSTest {
             "left": [(3, h * part // 10) for part in (3, 5, 7)], "right": [(w - 4, h * part // 10) for part in (3, 5, 7)],
         }.items():
             for at in points:
-                found = image.getpixel(at)
+                found = list(image.crop((at[0], at[1], at[0] + 1, at[1] + 1)).tobytes())
                 assert all(abs(int(ground[i:i + 2], 16) - part) <= 12 for i, part in zip((1, 3, 5), found)), f"no frame at the {side}: {found} at {at}, the ground is {ground}"
         a, b = w // 20, h // 20
         for corner in [(0, 0, a, b), (w - a, 0, w, b), (0, h - b, a, h), (w - a, h - b, w, h)]:
