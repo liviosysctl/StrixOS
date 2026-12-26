@@ -69,6 +69,10 @@ DeskWidget {
         }
     }
 
+    // Light goes around the plate as long as the time runs: once a minute, a step with every second, as a hand
+    // does. Moving all the time it would have the whole desktop drawn anew at the full rate of the screen
+    Beam { parent: widget; radius: widget.radius; running: widget.runs && widget.live; at: Theme.reducedMotion ? 0 : 1 - widget.rest % 60 / 60 }
+
     // Beside the dial
     Item {
         visible: widget.wide

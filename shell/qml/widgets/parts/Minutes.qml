@@ -1,5 +1,5 @@
-// The kitchen timer of the design system (Dial) for the desktop: its strokes stand in the ink and take
-// the accent only while the time runs, so a timer at rest does not call. Sixty strokes round the rim,
+// The kitchen timer of the design system (Dial) for the desktop: its strokes stand in the ink and in the
+// light of the hour while the time runs, so a timer at rest does not call. Sixty strokes round the rim,
 // one for each minute of an hour; while it stands a press or a drag on the rim sets the minutes
 // (`turned`), a press in the middle is `pressed`. With the keyboard the arrows set the minutes, Space
 // and Return press. What stands in the middle is its content.
@@ -15,7 +15,7 @@ Item {
     property bool running: false
     /// What one turn of the face holds, in seconds
     property int turn: 3600
-    readonly property color lit: running ? Theme.accent : Theme.text
+    readonly property color lit: running ? Theme.light : Theme.text
     signal turned(int seconds)
     signal pressed()
     default property alias content: middle.data

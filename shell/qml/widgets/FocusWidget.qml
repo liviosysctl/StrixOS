@@ -25,26 +25,25 @@ DeskWidget {
     readonly property string next: Focus.phase !== "work" ? "Then round " + (Focus.phase === "long" || Focus.round >= rounds ? 1 : Focus.round + 1)
         : Focus.round >= rounds ? "Then " + rest + " min off" : "Then " + brief + " min off"
 
-    // The rounds: done, the one that runs, those to come
+    // The rounds as moons: full when done, the one that runs fills up, those to come are new
     component Rounds: Row {
-        spacing: Theme.space1
+        spacing: Theme.space2
         Repeater {
             model: widget.rounds
-            Rectangle {
+            Phase {
                 required property int index
                 readonly property bool done: index + 1 < Focus.round || (index + 1 === Focus.round && Focus.phase !== "work")
                 readonly property bool now: index + 1 === Focus.round && Focus.phase === "work"
                 anchors.verticalCenter: parent.verticalCenter
-                width: now ? 18 : 8
-                height: 8
-                radius: 4
-                color: done ? Theme.text : "transparent"
-                border.width: 1
-                border.color: done || now ? Theme.text : Theme.alpha(Theme.text, 0.45)
-                Behavior on width { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                width: Theme.space3
+                full: done ? 1 : now ? widget.passed : 0
+                ring: Theme.alpha(Theme.text, now ? 1 : 0.45)
+                glow: now && Focus.running ? 1 : 0.3
             }
         }
     }
+    // Light goes around the plate while a stretch runs, as with the timer
+    Beam { parent: widget; radius: widget.radius; running: Focus.running && widget.live && !widget.preview; at: Theme.reducedMotion ? 0 : 1 - Focus.left % 60 / 60 }
     component Go: Button {
         iconName: Focus.running ? "pause" : "play"
         text: Focus.running ? "Pause" : Focus.active ? "Go on" : "Start"
@@ -93,7 +92,7 @@ DeskWidget {
         anchors { top: head.bottom; topMargin: Theme.space3 }
         width: parent.width
         spacing: Theme.space4
-        Rounds { height: 8 }
+        Rounds { height: Theme.space3 }
         // The strokes take the room there is
         Store { width: parent.width; strokes: Math.max(48, widget.height - 32 - way.y - 24 - 24 - Theme.control - Theme.space5); high: 2; value: widget.passed; note: widget.next }
     }
