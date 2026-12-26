@@ -1,5 +1,6 @@
 // The weather at a place: now, the next hours and the week. The place is set in the options; until
-// then nothing is asked anywhere (read/Weather.qml says what is asked, and of whom).
+// then nothing is asked anywhere (read/Weather.qml says what is asked, and of whom). What is now stands on
+// frosted glass with a light behind it, as strong as the sky there is clear; it turns while the pointer is on it.
 import QtQuick
 import Quickshell
 import Strix
@@ -52,11 +53,14 @@ DeskWidget {
     readonly property var hours: {
         if (!said) return []
         const from = clock.date.getTime(), next = said.hours.filter(h => h.at > from)
-        return next.filter((h, i) => i % (wide ? 3 : 2) === 0).slice(0, large ? Math.floor((width - 32) / 48) : 4)
+        return next.filter((h, i) => i % (wide ? 3 : 2) === 0).slice(0, large ? Math.floor((width - 40) / 48) : 4)
     }
     readonly property bool old: !!said && !preview && clock.date.getTime() - said.at > 3 * 3600000
     readonly property string words: said ? Weather.words(said.now.code) : ""
     readonly property string sign: said ? Weather.symbol(said.now.code, said.now.day) : ""
+    /// How much of the light the clouds let through
+    readonly property real clear: { const c = said ? said.now.code : 3; return c === 0 ? 0.8 : c === 1 ? 0.7 : c === 2 ? 0.55 : c === 3 ? 0.4 : 0.3 }
+    padding: said ? 0 : Theme.space4
     readonly property string span_: today ? degrees(today.high) + " / " + degrees(today.low) : ""
 
     Nothing {
@@ -68,14 +72,6 @@ DeskWidget {
         onTriggered: widget.setup()
     }
 
-    component Now: Item {
-        Reading { width: parent.width; caption: widget.name; value: widget.said ? widget.degrees(widget.said.now.heat) : ""; textStyle: "emblem" }
-        Glyph { id: big; anchors { right: parent.right; rightMargin: widget.wide ? Theme.space4 : 0 } y: 41; size: 36; name: widget.sign; color: Theme.text }
-    }
-    component Words_: Column {
-        Label { width: parent.width; elide: Text.ElideRight; text: widget.words; textStyle: "body" }
-        Label { width: parent.width; elide: Text.ElideRight; text: widget.old ? "Asked " + Words.ago(new Date(widget.said.at), clock.date) : widget.span_ + (widget.large ? ", feels like " + widget.degrees(widget.said ? widget.said.now.feels : 0) : ""); textStyle: "caption"; color: Theme.textMuted }
-    }
     // Its lines stand on those of the figure beside it where there is one
     component Hour: Item {
         id: hour
@@ -118,31 +114,47 @@ DeskWidget {
         }
     }
 
-    Item {
-        anchors.fill: parent
+    HoverHandler { id: over; enabled: !widget.preview }
+    GlassCard {
+        id: glass
         visible: !!widget.said
-        Now { id: now; width: widget.wide ? (parent.width - Theme.space5) / 2 : parent.width; height: 86 }
-        Words_ {
-            id: words
-            // Large: beside the figure, so the week has room under the hours
-            x: widget.large ? 104 : 0
-            y: widget.wide || widget.small ? parent.height - height : widget.large ? 46 : 96
-            width: now.width - (widget.large ? x + 48 : 0)
+        readonly property real air: widget.small ? 0 : Theme.space2
+        x: air
+        y: air
+        width: widget.wide ? parent.width / 2 - air : parent.width - 2 * air
+        height: widget.tall ? 168 : widget.large ? 124 : parent.height - 2 * air
+        // Its corners run along with those of the plate
+        radius: widget.radius - air
+        pane: 0.68
+        running: over.hovered && widget.live
+        ink: Theme.mix(Theme.surface, Theme.light, widget.clear)
+        second: Theme.mix(Theme.surface, LightFall.ember, widget.clear)
+        Reading { width: parent.width; caption: widget.name; value: widget.said ? widget.degrees(widget.said.now.heat) : "" }
+        Column {
+            // Large: beside the figure
+            x: widget.large ? 96 : 0
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: -Theme.space2
+            width: parent.width - x
+            Label { width: parent.width; elide: Text.ElideRight; text: widget.words; textStyle: "body" }
+            Label { width: parent.width; elide: Text.ElideRight; text: widget.old ? "Asked " + Words.ago(new Date(widget.said.at), clock.date) : widget.large && widget.said ? "Feels like " + widget.degrees(widget.said.now.feels) : widget.span_; textStyle: "caption"; color: Theme.mix(Theme.textMuted, Theme.text, 0.6) }
         }
-        Row {
-            visible: widget.wide
-            anchors.right: parent.right
-            width: (parent.width - Theme.space5) / 2
-            Repeater { model: widget.wide ? widget.hours : []; Hour { width: (widget.width - 32 - Theme.space5) / 2 / widget.hours.length } }
-        }
-        Row {
-            id: strip
-            visible: widget.large
-            y: 100
-            width: parent.width
-            Repeater { model: widget.large ? widget.hours : []; Hour { width: strip.width / widget.hours.length } }
-        }
-        Days { visible: widget.tall; anchors.bottom: parent.bottom; width: parent.width; height: parent.height - 96 - 38 - Theme.space5; count: Math.max(2, Math.floor((height + 8) / 32)) }
-        Days { visible: widget.large; ranges: true; anchors.bottom: parent.bottom; width: parent.width; height: parent.height - 100 - 88 - Theme.space2; count: Math.min(6, Math.max(2, Math.floor((height + 2) / 26))) }
+        beside: Glyph { anchors { right: parent.right; top: parent.top; margins: Theme.space1 } size: 28; name: widget.sign; color: Theme.text }
+    }
+    // The hours: beside it, or large under it
+    Row {
+        id: strip
+        visible: (widget.wide || widget.large) && !!widget.said
+        x: widget.wide ? parent.width / 2 + Theme.space3 : Theme.space4
+        y: widget.wide ? Theme.space4 : glass.y + glass.height + Theme.space3
+        width: parent.width - x - (widget.wide ? Theme.space3 : Theme.space4)
+        Repeater { model: strip.visible ? widget.hours : []; Hour { width: strip.width / widget.hours.length } }
+    }
+    Days {
+        visible: (widget.tall || widget.large) && !!widget.said
+        ranges: widget.large
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.space4 }
+        height: parent.height - Theme.space4 - glass.y - glass.height - (widget.large ? 88 + Theme.space3 : 0) - Theme.space3
+        count: Math.max(2, widget.large ? Math.min(6, Math.floor((height + 2) / 26)) : Math.floor((height + 8) / 32))
     }
 }
