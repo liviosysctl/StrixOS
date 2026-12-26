@@ -163,12 +163,13 @@ pkgs.testers.runNixOSTest {
         return f"{state['theme']}:{state['variant']}"
 
     def border_of(theme):
-        return json.loads(machine.succeed(f"${id}-theme show {theme}"))["colors"]["border-active"]
+        return json.loads(machine.succeed(f"${id}-theme show {theme}"))["colors"]["background"]
 
     def expect_border(name):
-        """The window in front is framed in the active border of the theme the session shows.
-        Hyprland reads that color as sRGB and writes it with a plain gamma of 2.2, which moves dark
-        values by up to 9 of 255: #c8102e of Saturnus is #c71732 on the screen."""
+        """The window in front is framed in the ground of the theme the session shows, as the frame
+        of the shell is. All of them are dark and close to each other, so the compositor has to hold
+        that very color; on the screen Hyprland writes it with a plain gamma of 2.2, which moves dark
+        values by up to 9 of 255."""
         for _ in range(90):
             color = border_of(shown())
             window = json.loads(as_alice("hyprctl -j activewindow"))
@@ -176,7 +177,8 @@ pkgs.testers.runNixOSTest {
             # The border is the one pixel around the window
             where = (window["at"][0] - 1, window["at"][1] + window["size"][1] // 2)
             found = "#%02x%02x%02x" % Image.open(machine.out_dir / f"{name}.png").convert("RGB").getpixel(where)
-            if all(abs(int(color[i:i + 2], 16) - int(found[i:i + 2], 16)) <= 10 for i in (1, 3, 5)):
+            held = color.lstrip("#") in as_alice("hyprctl -j getoption general:col.active_border").lower()
+            if held and all(abs(int(color[i:i + 2], 16) - int(found[i:i + 2], 16)) <= 10 for i in (1, 3, 5)):
                 print(f"{name}: the border of {window['class']} is {found}, the theme says {color}")
                 return
             machine.sleep(2)
@@ -219,7 +221,7 @@ pkgs.testers.runNixOSTest {
         config = as_alice("hyprctl -j getoption general:gaps_out")
         print(config)
         # gaps_out of shell/hypr/hyprland.lua
-        assert '"8 8 8 8"' in config, config
+        assert '"0 8 8 8"' in config, config
         binds = as_alice("hyprctl -j binds")
         assert binds.count('"description"') >= 50, binds[:500]
         print(as_alice("hyprctl -j getoption general:col.active_border"))
