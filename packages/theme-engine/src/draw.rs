@@ -96,12 +96,8 @@ pub fn png(width: u32, height: u32, rgba: &[u8]) -> Vec<u8> {
     out
 }
 
-fn solid(color: Rgb, alpha: u8, width: u32) -> Vec<u8> {
-    png(
-        width,
-        1,
-        &[color.r, color.g, color.b, alpha].repeat(width as usize),
-    )
+fn solid(color: Rgb, alpha: u8) -> Vec<u8> {
+    png(1, 1, &[color.r, color.g, color.b, alpha])
 }
 
 /// How much of the pixel (x, y) lies inside a rounded square of `size` with corner radius `r`
@@ -122,24 +118,29 @@ fn coverage(x: u32, y: u32, size: f64, r: f64) -> f64 {
     f64::from(inside) / f64::from(STEPS * STEPS)
 }
 
-/// A box with a 1px border and rounded corners, cut into GRUB's nine pieces
+/// A box with a 1px border and corners of the radius `k`, cut into GRUB's nine pieces
 /// (`<prefix>_nw.png` .. `<prefix>_se.png`)
-fn pieces(dir: &Path, prefix: &str, fill: (Rgb, f64), border: Rgb) -> Result<(), String> {
-    const K: u32 = 4;
-    let size = K * 2 + 1;
+fn pieces(
+    dir: &Path,
+    prefix: &str,
+    k: u32,
+    fill: (Rgb, f64),
+    border: (Rgb, f64),
+) -> Result<(), String> {
+    let size = k * 2 + 1;
     let mut pixels = vec![[0u8; 4]; (size * size) as usize];
     for y in 0..size {
         for x in 0..size {
-            let outer = coverage(x, y, f64::from(size), f64::from(K));
+            let outer = coverage(x, y, f64::from(size), f64::from(k));
             let inner = coverage(
                 x.wrapping_sub(1),
                 y.wrapping_sub(1),
                 f64::from(size - 2),
-                f64::from(K - 1),
+                f64::from(k - 1),
             );
             let inner = if x == 0 || y == 0 { 0.0 } else { inner };
             // The fill over the border colour, both cut to their shapes
-            let (fa, ba) = (fill.1 * inner, outer - inner);
+            let (fa, ba) = (fill.1 * inner, border.1 * (outer - inner));
             let alpha = (fa + ba).clamp(0.0, 1.0);
             let mix = |f: u8, b: u8| -> u8 {
                 if alpha == 0.0 {
@@ -149,23 +150,23 @@ fn pieces(dir: &Path, prefix: &str, fill: (Rgb, f64), border: Rgb) -> Result<(),
                 }
             };
             pixels[(y * size + x) as usize] = [
-                mix(fill.0.r, border.r),
-                mix(fill.0.g, border.g),
-                mix(fill.0.b, border.b),
+                mix(fill.0.r, border.0.r),
+                mix(fill.0.g, border.0.g),
+                mix(fill.0.b, border.0.b),
                 channel(alpha * 255.0),
             ];
         }
     }
     let parts = [
-        ("nw", 0, 0, K, K),
-        ("n", K, 0, 1, K),
-        ("ne", K + 1, 0, K, K),
-        ("w", 0, K, K, 1),
-        ("c", K, K, 1, 1),
-        ("e", K + 1, K, K, 1),
-        ("sw", 0, K + 1, K, K),
-        ("s", K, K + 1, 1, K),
-        ("se", K + 1, K + 1, K, K),
+        ("nw", 0, 0, k, k),
+        ("n", k, 0, 1, k),
+        ("ne", k + 1, 0, k, k),
+        ("w", 0, k, k, 1),
+        ("c", k, k, 1, 1),
+        ("e", k + 1, k, k, 1),
+        ("sw", 0, k + 1, k, k),
+        ("s", k, k + 1, 1, k),
+        ("se", k + 1, k + 1, k, k),
     ];
     for (part, x0, y0, w, h) in parts {
         let mut cut = Vec::new();
@@ -285,24 +286,24 @@ pub fn grub(dir: &Path, theme: &Theme, variant: &Variant, grub: &Grub) -> Result
     pieces(
         dir,
         "menu",
+        12,
         (pick(variant, &["surface"]), 0.88),
-        pick(variant, &["border"]),
+        (pick(variant, &["border"]), 1.0),
     )?;
     pieces(
         dir,
         "term",
+        12,
         (pick(variant, &["surface-sunken", "background"]), 0.96),
-        pick(variant, &["border"]),
+        (pick(variant, &["border"]), 1.0),
     )?;
-    // The chosen row: raised, with a 3px bar in the accent on its left edge
+    // The chosen row: raised, with the round corners and the edge of a chosen row of the desktop.
+    // Its corners stand over and under the line GRUB gives an entry, so the lines are 14 apart,
+    // and the other rows get the same pieces clear: without them GRUB would set them higher
     let raised = pick(variant, &["surface-raised", "surface"]);
-    let mark = pick(variant, &["accent"]);
-    for part in ["nw", "w", "sw"] {
-        write(dir, &format!("select_{part}.png"), &solid(mark, 255, 3))?;
-    }
-    for part in ["n", "c", "s", "ne", "e", "se"] {
-        write(dir, &format!("select_{part}.png"), &solid(raised, 255, 1))?;
-    }
+    let edge = pick(variant, &["border-strong", "border"]);
+    pieces(dir, "select", 7, (raised, 1.0), (edge, 1.0))?;
+    pieces(dir, "item", 7, (raised, 0.0), (edge, 0.0))?;
 
     let menu_top = 440;
     let menu_h = 6 * 40 + 24;
@@ -331,12 +332,13 @@ terminal-border: "0"
   selected_item_font = "{font} 16"
   selected_item_color = "{text}"
   selected_item_pixmap_style = "select_*.png"
+  item_pixmap_style = "item_*.png"
   icon_width = 0
   icon_height = 0
-  item_icon_space = 14
-  item_height = 40
+  item_icon_space = 10
+  item_height = 26
   item_padding = 12
-  item_spacing = 0
+  item_spacing = 14
   scrollbar = false
 }}
 
@@ -398,7 +400,7 @@ pub fn plymouth(
         variant.color("accent"),
         variant.color("error"),
     );
-    write(dir, "accent.png", &solid(acc, 255, 1))?;
+    write(dir, "accent.png", &solid(acc, 255))?;
     write(dir, "dot.png", &dot(fg, 24))?;
 
     let mut text = script.to_string();
