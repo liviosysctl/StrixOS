@@ -30,6 +30,7 @@ Column {
     SearchField {
         id: field
         width: parent.width
+        soft: true
         onTextChanged: { root.at = 0; root.typed(text.trim()) }
         onAccepted: if (root.results[root.at]) root.taken(root.results[root.at]); else root.passed()
         Keys.onDownPressed: event => { if (root.results.length > 0) root.at = Math.min(root.at + 1, root.results.length - 1); else event.accepted = false }
