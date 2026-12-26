@@ -3,6 +3,7 @@
 // before. What it shows comes from Updater; the work is a service of the machine, so this page may
 // be closed at any time.
 import QtQuick
+import QtQuick.Templates as T
 import Quickshell
 import Strix
 import "StrixAppUpdateWords.js" as Words
@@ -12,6 +13,9 @@ Item {
 
     property var app
     property bool shown: false
+    /// The whole width the window has for it, and what is free at both sides of that
+    property real room: width
+    property real air: 0
     /// What Page Up and Page Down turn
     readonly property Item scroller: sheet
 
@@ -47,15 +51,16 @@ Item {
         aside: Row {
             spacing: Theme.space2
             Button {
+                anchors.verticalCenter: parent.verticalCenter
                 visible: !Updater.busy
-                text: Updater.checking ? "Looking" : "Look for updates"
-                loading: Updater.checking
+                text: "Look for updates"
+                // While it looks, the ring beside the words below says so
+                enabled: !Updater.checking
                 onClicked: Updater.look()
             }
             Button {
                 visible: Updater.available && !Updater.job.running
-                variant: "primary"
-                iconName: "download"
+                effect: "fill"
                 text: Updater.starting ? "Starting" : root.end && !root.well ? "Try again" : "Update now"
                 loading: Updater.starting
                 enabled: !root.held
@@ -71,6 +76,7 @@ Item {
         contentHeight: col.implicitHeight + Theme.space4
         clip: true
         boundsBehavior: Flickable.StopAtBounds
+        T.ScrollBar.vertical: ScrollBar { parent: root; x: root.room + root.air - width; y: sheet.y; height: sheet.height }
         Column {
             id: col
             x: Theme.space4
@@ -81,7 +87,22 @@ Item {
             Column {
                 width: parent.width
                 spacing: Theme.space3
-                Label { width: parent.width; wrapMode: Text.WordWrap; textStyle: "title"; text: root.headline }
+                Item {
+                    width: parent.width
+                    height: line.height
+                    readonly property bool current: root.current && !Updater.checking
+                    // A ring while it looks, the full moon when there is nothing to do
+                    WaitRing { id: ring; visible: Updater.checking; width: 24; anchors.verticalCenter: parent.verticalCenter; hole: Theme.background; Accessible.ignored: true }
+                    Phase { visible: parent.current; width: 24; anchors.verticalCenter: parent.verticalCenter; full: 1; glow: 1 }
+                    Label {
+                        id: line
+                        x: ring.visible || parent.current ? 24 + Theme.space4 : 0
+                        width: parent.width - x
+                        wrapMode: Text.WordWrap
+                        textStyle: "title"
+                        text: root.headline
+                    }
+                }
                 Label { visible: text !== ""; width: parent.width; wrapMode: Text.WordWrap; color: Theme.textMuted; text: root.below }
                 Column {
                     visible: root.restart.length > 0 && !Updater.busy
@@ -149,6 +170,9 @@ Item {
         }
     }
 
+    /// Looked, answered, and there is nothing newer
+    readonly property bool current: !Updater.busy && !(root.end && !root.well) && Updater.job.problem === "" && root.restart.length === 0
+        && !Updater.available && !Updater.failed && !!Updater.found && !Updater.found.offline
     readonly property string headline: {
         const found = Updater.found
         if (Updater.starting) return Updater.job.asking ? "The password is asked for." : Updater.going > 0 ? "Going to version " + Updater.going + "." : "The update is starting."
@@ -156,12 +180,13 @@ Item {
         if (root.end && !root.well) return root.end.code === 130 ? "The update was stopped." : root.job.kind === "back" ? "Going back did not work." : root.end.code === 7 ? "The update was undone." : "The update did not work."
         if (Updater.job.problem !== "") return Updater.going > 0 ? "Going to version " + Updater.going + " was not started." : "The update was not started."
         if (root.restart.length > 0) return "Restart to finish the update."
+        if (Updater.checking && !Updater.available) return "Looking for a newer version."
         if (Updater.available) {
             const n = (found.added || []).length + (found.changed || []).length + (found.fixed || []).length
             return n > 0 ? "A newer version with " + Words.many(n, "change") + "." : "A newer version is there."
         }
         if (Updater.failed) return "Looking for updates did not work."
-        if (!found) return Updater.checking ? "Looking for a newer version." : "Nobody has looked for updates yet."
+        if (!found) return "Nobody has looked for updates yet."
         return found.offline ? "The update server cannot be reached." : "Strix is up to date."
     }
     readonly property string below: {

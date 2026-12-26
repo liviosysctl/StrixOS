@@ -151,6 +151,8 @@ Stage {
                         visible: shown
                         source: Qt.resolvedUrl("StrixApp" + ({ store: "Store", update: "Update" })[modelData.id] + ".qml")
                         onLoaded: item.app = root.app
+                        Binding { target: slot.item; property: "air"; value: root.air; when: slot.status === Loader.Ready }
+                        Binding { target: slot.item; property: "room"; value: stage.width; when: slot.status === Loader.Ready }
                         Binding { target: slot.item; property: "shown"; value: slot.shown && root.app.open; when: slot.status === Loader.Ready }
                         transform: Translate { id: shift }
                         ParallelAnimation {
