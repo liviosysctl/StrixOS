@@ -1,6 +1,6 @@
 // Settings › Storage: how full the disk is and with what, the largest folders of the home, the
 // trash, the snapshots of the home and the way to the old versions of the system (SettingsUse reads
-// all of it). The trash empties here for good, so it asks first.
+// all of it). The trash empties here for good, so its button is held.
 import QtQuick
 import Quickshell
 import Strix
@@ -60,18 +60,15 @@ SettingsPage {
         SettingsRow {
             row: "trash"
             title: "Trash"
+            text: page.items > 0 ? "Emptied, it is gone for good. Snapshots may still hold earlier versions." : ""
             value: !page.info ? "" : page.items === 0 ? "Empty" : page.items + (page.items === 1 ? " item, " : " items, ") + use.bytes(page.info.trash.bytes)
             Button { text: "Open"; onClicked: page.files("trash:///") }
-            Button {
-                text: "Empty"
-                variant: "danger"
-                // Nothing to empty: no button that does nothing
-                visible: page.items > 0
-                onClicked: page.confirm({
-                    title: "Empty the trash?",
-                    text: page.items + (page.items === 1 ? " item goes" : " items go") + " for good. Snapshots may still hold earlier versions.",
-                    accept: "Empty"
-                }, () => page.settings.emptyTrash())
+            HoldButton {
+                text: "Hold to empty"
+                done: "Emptied"
+                // Nothing to empty: no button that does nothing. It stays until it has said what it did
+                visible: page.items > 0 || finished
+                onHeld: page.settings.emptyTrash()
             }
         }
         SettingsRow {
