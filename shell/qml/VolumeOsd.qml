@@ -147,8 +147,7 @@ Scope {
                         rotation: -90
                         width: 4 * Theme.space6
                         still: 1
-                        // The stroke at 0 belongs to every measure, so nothing is a little less than that
-                        high: root.muted || root.level < 0.005 ? -0.05 : Math.min(1, root.level)
+                        high: root.muted ? 0 : Math.min(1, root.level)
                         Behavior on high { NumberAnimation { duration: Theme.durFast; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                     }
                 }
