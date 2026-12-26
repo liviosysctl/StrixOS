@@ -23,7 +23,8 @@ Scope {
     /// Something is said in words
     property bool saying: false
     property real brightness: 0
-    readonly property bool muted: !!(root.sink && root.sink.audio && root.sink.audio.muted)
+    /// It shows a sound that is switched off: the level stays to be read, but nothing is lit
+    readonly property bool muted: root.kind === "volume" && !!(root.sink && root.sink.audio && root.sink.audio.muted)
     readonly property real level: root.kind === "brightness" ? root.brightness
         : root.sink && root.sink.audio ? root.sink.audio.volume : 0
 
@@ -132,6 +133,7 @@ Scope {
                     anchors.horizontalCenter: parent.horizontalCenter
                     textStyle: "caption"
                     font.weight: Font.Medium
+                    color: root.muted ? Theme.textMuted : Theme.text
                     text: Math.round(root.level * 100)
                 }
                 Item {
@@ -145,13 +147,14 @@ Scope {
                         rotation: -90
                         width: 4 * Theme.space6
                         still: 1
-                        high: root.kind === "volume" && root.muted ? 0 : Math.max(0, Math.min(1, root.level))
+                        // The stroke at 0 belongs to every measure, so nothing is a little less than that
+                        high: root.muted || root.level < 0.005 ? -0.05 : Math.min(1, root.level)
                         Behavior on high { NumberAnimation { duration: Theme.durFast; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                     }
                 }
                 Icon {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    name: root.kind === "brightness" ? "sun" : root.muted ? "volume-x" : "volume-2"
+                    name: root.kind === "brightness" ? "sun" : root.muted || root.level < 0.005 ? "volume-x" : "volume-2"
                     color: Theme.text
                 }
             }
