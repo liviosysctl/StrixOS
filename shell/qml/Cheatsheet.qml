@@ -158,7 +158,7 @@ Scope {
                     title: "No key does “" + root.filter + "”"
                     text: "The filter looks at what a key does and at its name."
                 }
-                Sweep { visible: root.groups.length === 0 && root.filter === ""; width: parent.width; rows: 6; row: Theme.control }
+                Sweep { visible: root.open && root.groups.length === 0 && root.filter === ""; width: parent.width; rows: 6; row: Theme.control }
 
                 FadeEdge { id: more; flick: scroll }
                 // The groups scroll when they are taller than the screen (a small or scaled one)
