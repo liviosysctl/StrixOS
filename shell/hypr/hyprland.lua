@@ -33,21 +33,22 @@ end
 
 hl.config({
     general = {
-        -- The grid of the shell: windows stand two steps of four from the screen, the bar and
-        -- each other
+        -- The grid of the shell: windows stand two steps of four from each other. The outer ones fill
+        -- the frame that the shell draws around the picture (Background.qml): it lies right under the
+        -- bar and is two steps wide at the other edges
         gaps_in = 4,
-        gaps_out = 8,
+        gaps_out = { top = 0, right = 8, bottom = 8, left = 8 },
         border_size = 1,
         layout = "dwindle",
         resize_on_border = true,
         -- A game that asks for it may show a picture at once instead of waiting for the screen
         allow_tearing = true,
-        -- Saturnus until the theme engine has written theme.lua
-        col = { active_border = "rgb(712829)", inactive_border = "rgb(2f2c28)" },
+        -- The border is a piece of that frame. Saturnus until the theme engine has written theme.lua
+        col = { active_border = "rgb(0b0a09)", inactive_border = "rgb(0b0a09)" },
     },
     decoration = {
-        -- radius-md of the design system, like the controls and the cards
-        rounding = 8,
+        -- Soft as the frame, two steps less than its radius-lg
+        rounding = 18,
         -- No window is seen through for being out of focus: the border tells which one has it
         inactive_opacity = 1.0,
         shadow = { enabled = true, range = 22, render_power = 3, color = 0x80000000 },
@@ -150,11 +151,11 @@ hl.animation({ leaf = "workspaces", enabled = true, speed = 5, bezier = "wind" }
 hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 5, bezier = "wind", style = "slidevert" })
 
 hl.layer_rule({
-    -- Smoked glass: what lies behind the surfaces of the shell is blurred. Their clear parts stay
-    -- clear, so the bar is still only its buttons on the picture (blur.proportional, above).
+    -- What lies behind the surfaces of the shell is blurred, where it shows through them. Their clear
+    -- parts stay clear (blur.proportional, above). Search dims the picture and leaves it sharp.
     name = "shell-glass",
     match = {
-        namespace = "^strix-(bar|dock|search|notifications|osd|clipboard|cheatsheet|switcher|theme-picker|authenticate|overview|welcome|news)$",
+        namespace = "^strix-(bar|dock|notifications|osd|clipboard|cheatsheet|switcher|theme-picker|authenticate|overview|welcome|news)$",
     },
     blur = true,
     blur_popups = true,
