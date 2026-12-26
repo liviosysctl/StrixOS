@@ -43,8 +43,9 @@ hl.config({
         resize_on_border = true,
         -- A game that asks for it may show a picture at once instead of waiting for the screen
         allow_tearing = true,
-        -- The border is a piece of that frame. Saturnus until the theme engine has written theme.lua
-        col = { active_border = "rgb(0b0a09)", inactive_border = "rgb(0b0a09)" },
+        -- The border is a piece of that frame, lighter around the window in focus. Saturnus
+        -- until the theme engine has written theme.lua
+        col = { active_border = "rgb(847f78)", inactive_border = "rgb(0b0a09)" },
     },
     decoration = {
         -- Soft as the frame, two steps less than its radius-lg

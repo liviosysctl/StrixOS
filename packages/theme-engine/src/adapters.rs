@@ -58,19 +58,22 @@ fn bare(color: Rgb) -> String {
 
 /// hyprland.lua: the window borders and the background behind everything, as Hyprland's Lua
 /// configuration requires it. A border is a piece of the frame that the shell draws around the
-/// picture, so it has the frame's color, in focus or not; behind everything it is a step darker.
+/// picture, so it has the frame's color; around the window in focus it is as light as faint text, to
+/// be found at a glance. Behind everything it is a step darker.
 pub fn hyprland(theme: &Theme, variant: &Variant) -> String {
     let frame = variant.color("background");
+    let active = extra_or(variant, "text-faint", "text-muted");
     let behind = extra_or(variant, "surface-sunken", "background");
     format!(
         "-- The colors of {name} ({id}:{variant_id}), written by the theme engine.\n\
          hl.config({{\n\
-         \x20   general = {{ col = {{ active_border = \"rgb({frame})\", inactive_border = \"rgb({frame})\" }} }},\n\
+         \x20   general = {{ col = {{ active_border = \"rgb({active})\", inactive_border = \"rgb({frame})\" }} }},\n\
          \x20   misc = {{ background_color = 0x{behind} }},\n\
          }})\n",
         name = theme.name,
         id = theme.id,
         variant_id = variant.id,
+        active = bare(active),
         frame = bare(frame),
         behind = bare(behind),
     )
@@ -854,7 +857,8 @@ mod tests {
         let theme = good();
         let variant = theme.variant("dark").unwrap();
         let lua = hyprland(&theme, variant);
-        assert!(lua.contains(" active_border = \"rgb(000000)\""), "{lua}");
+        // no text-faint in the test theme: the muted text
+        assert!(lua.contains(" active_border = \"rgb(808080)\""), "{lua}");
         assert!(lua.contains("inactive_border = \"rgb(000000)\""), "{lua}");
         // no surface-sunken in the test theme: the background
         assert!(lua.contains("background_color = 0x000000"), "{lua}");

@@ -163,21 +163,26 @@ pkgs.testers.runNixOSTest {
         return f"{state['theme']}:{state['variant']}"
 
     def border_of(theme):
-        return json.loads(machine.succeed(f"${id}-theme show {theme}"))["colors"]["background"]
+        """The border of the window in focus, and the one of the others: the ground of the theme"""
+        colors = json.loads(machine.succeed(f"${id}-theme show {theme}"))["colors"]
+        return colors["text-faint"], colors["background"]
+
+    def holds(option, color):
+        return color.lstrip("#") in as_alice(f"hyprctl -j getoption general:col.{option}").lower()
 
     def expect_border(name):
-        """The window in front is framed in the ground of the theme the session shows, as the frame
-        of the shell is. All of them are dark and close to each other, so the compositor has to hold
-        that very color; on the screen Hyprland writes it with a plain gamma of 2.2, which moves dark
-        values by up to 9 of 255."""
+        """The window in front is framed in the faint text of the theme the session shows, so
+        it is found at a glance. The themes share it, so the compositor also has
+        to hold the ground of this one for the other windows. On the screen Hyprland writes the color
+        with a plain gamma of 2.2, which moves dark values by up to 9 of 255."""
         for _ in range(90):
-            color = border_of(shown())
+            color, ground = border_of(shown())
             window = json.loads(as_alice("hyprctl -j activewindow"))
             machine.screenshot(name)
             # The border is the one pixel around the window
             where = (window["at"][0] - 1, window["at"][1] + window["size"][1] // 2)
             found = "#%02x%02x%02x" % Image.open(machine.out_dir / f"{name}.png").convert("RGB").getpixel(where)
-            held = color.lstrip("#") in as_alice("hyprctl -j getoption general:col.active_border").lower()
+            held = holds("active_border", color) and holds("inactive_border", ground)
             if held and all(abs(int(color[i:i + 2], 16) - int(found[i:i + 2], 16)) <= 10 for i in (1, 3, 5)):
                 print(f"{name}: the border of {window['class']} is {found}, the theme says {color}")
                 return
@@ -480,14 +485,14 @@ pkgs.testers.runNixOSTest {
 
     with subtest("a theme switch reaches the running desktop"):
         print(machine.succeed("${id}-theme set janus"))
-        color = border_of("janus").lstrip("#")
+        color = border_of("janus")[1].lstrip("#")
         try:
             machine.wait_until_succeeds(
-                f"runuser -u alice -- env {env} hyprctl -j getoption general:col.active_border | grep -qi {color}",
+                f"runuser -u alice -- env {env} hyprctl -j getoption general:col.inactive_border | grep -qi {color}",
                 timeout=600,
             )
         except Exception:
-            print(as_alice("hyprctl -j getoption general:col.active_border"))
+            print(as_alice("hyprctl -j getoption general:col.inactive_border"))
             print(machine.execute(f"cat {run}/${id}/theme/hyprland.lua")[1])
             print(machine.execute("journalctl -b --no-pager _UID=$(id -u alice) -t strix-theme -t ${id}-theme-reload | tail -n 30")[1])
             print(machine.execute("journalctl -b --no-pager --user-unit ${id}-theme-session | tail -n 30")[1])
