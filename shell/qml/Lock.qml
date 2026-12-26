@@ -90,7 +90,8 @@ Scope {
     FileView {
         id: machineTheme
         path: "/run/strix/theme/tokens.json"
-        blockLoading: true
+        // Read anew at every lock, so the text has to wait for each reload and not only for the first
+        blockAllReads: true
         printErrors: false
     }
 

@@ -125,7 +125,7 @@ Scope {
                         height: Theme.space1 + 2
                         width: index === root.step ? 4 * height : height
                         radius: height / 2
-                        color: index === root.step ? Theme.light : index < root.step ? Theme.textMuted : Theme.border
+                        color: index === root.step ? Theme.accentText : index < root.step ? Theme.textMuted : Theme.border
                         Behavior on width { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSpring } }
                         Behavior on color { ColorAnimation { duration: Theme.durBase } }
                         HoverHandler { cursorShape: Qt.PointingHandCursor }

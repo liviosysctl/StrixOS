@@ -15,7 +15,7 @@ Item {
     property bool running: false
     /// What one turn of the face holds, in seconds
     property int turn: 3600
-    readonly property color lit: running ? Theme.light : Theme.text
+    readonly property color lit: running ? Theme.accentText : Theme.text
     signal turned(int seconds)
     signal pressed()
     default property alias content: middle.data

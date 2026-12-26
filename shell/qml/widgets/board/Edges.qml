@@ -30,7 +30,7 @@ Item {
             return ""
         }
         ShapePath {
-            strokeColor: Theme.light
+            strokeColor: Theme.accentText
             strokeWidth: 2
             capStyle: ShapePath.RoundCap
             joinStyle: ShapePath.RoundJoin

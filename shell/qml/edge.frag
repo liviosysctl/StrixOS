@@ -17,6 +17,7 @@ layout(std140, binding = 0) uniform buf {
     vec2 from;      // where the light stands, in pixels of what is drawn
     vec2 pointer; vec2 tail;    // the pointer and what trails behind it
     vec4 ink;       // the colour of the light
+    vec4 spark;     // that of the dots
     vec4 wave;      // its middle, how far its front is, how strong it is
     float near; float stir; float time;
 };
@@ -83,11 +84,11 @@ void main() {
     vec2 cell = floor(q / 8.0);
     float has = called((cell + 0.5) * 8.0, rnd(cell + 7.0), onEdge(pointer), onEdge(tail), onEdge(wave.xy));
     float big = mix(0.070, 0.165, has);
-    l += inside * dots * has * 0.34 * (1.0 - smoothstep(big, big + 0.075, length(fract(q / 8.0) - 0.5))) * smoothstep(12.0, 32.0, body.y);
+    float k = inside * dots * has * 0.34 * (1.0 - smoothstep(big, big + 0.075, length(fract(q / 8.0) - 0.5))) * smoothstep(12.0, 32.0, body.y);
     l += (rnd(p) - 0.5) * 0.006 * inside * step(0.001, pool);
     l = max(l, 0.0);
     float ground = paint.a * (1.0 - smoothstep(-0.5, 0.5, d));
     // What it covers of the edge ends softly, for a window can lie over that edge
     float ends = foot > 0.0 ? smoothstep(0.0, 8.0, 0.5 * (side == 0.0 || side == 2.0 ? size.x : size.y) - abs(q.x)) : 1.0;
-    fragColor = vec4(paint.rgb * ground + ink.rgb * l, max(ground, l)) * ends * qt_Opacity;
+    fragColor = vec4(paint.rgb * ground + ink.rgb * l + spark.rgb * k, max(ground, l + k)) * ends * qt_Opacity;
 }

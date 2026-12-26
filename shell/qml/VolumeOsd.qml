@@ -196,7 +196,7 @@ Scope {
                         id: cup
                         size: 24
                         full: Pill.on
-                        color: full ? Theme.light : Theme.text
+                        color: full ? Theme.accentText : Theme.text
                         Component.onCompleted: again()
                         Connections { target: Pill; function onSaid() { cup.again() } }
                     }
