@@ -40,8 +40,11 @@ Reader {
         ask.start()
     }
 
-    // The offsets change with summer time: asked again on every whole hour
-    SystemClock { id: hour; enabled: root.on; precision: SystemClock.Hours; onHoursChanged: if (Object.keys(root.needed).length) ask.start() }
+    /// The zone of this machine may be another one now (Settings › Date and time)
+    function look() { if (root.on) which.running = true }
+
+    // The offsets change with summer time, and a traveller changes the zone: asked again on every whole hour
+    SystemClock { id: hour; enabled: root.on; precision: SystemClock.Hours; onHoursChanged: { root.look(); if (Object.keys(root.needed).length) ask.start() } }
     Timer { id: ask; interval: 30; onTriggered: { if (offset.running) ask.restart(); else { offset.command = ["sh", "-c", "for z in \"$@\"; do echo \"$z $(TZ=$z date +%z)\"; done", "sh"].concat(Object.keys(root.needed)); offset.running = true } } }
     Process {
         id: offset
@@ -57,7 +60,7 @@ Reader {
         }
     }
 
-    // The table and the zone in use, once
+    // The table, once, and the zone in use
     onOnChanged: if (on && root.here === "") { table.path = "/etc/zoneinfo/zone.tab"; which.running = true }
     Process {
         id: which

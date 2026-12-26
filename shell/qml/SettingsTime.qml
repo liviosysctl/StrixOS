@@ -6,6 +6,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Strix
+import qs.widgets.read
 
 SettingsPage {
     id: page
@@ -60,7 +61,7 @@ SettingsPage {
     Process {
         id: change
         stderr: StdioCollector { onStreamFinished: if (text.trim() !== "") page.error = text.trim() }
-        onExited: code => { if (code === 0) page.error = ""; status_.running = true }
+        onExited: code => { if (code === 0) page.error = ""; status_.running = true; Zones.look() }
     }
     function run(words) {
         page.error = ""
