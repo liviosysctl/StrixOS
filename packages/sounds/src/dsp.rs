@@ -1,7 +1,7 @@
-//! What every sound is built with: noise, filters and a room. Nothing here makes a sound by
-//! itself; desktop.rs, motion.rs and the stage in main.rs do.
+//! What every sound is built with: noise, a filter and a room. Nothing here makes a sound by
+//! itself; desktop.rs does.
 
-use std::f32::consts::{PI, TAU};
+use std::f32::consts::TAU;
 
 const RATE: f32 = crate::RATE as f32;
 
@@ -20,14 +20,10 @@ impl Dice {
         self.0 ^= self.0 << 5;
         self.0 as f32 / u32::MAX as f32 * 2.0 - 1.0
     }
-
-    pub fn between(&mut self, low: f32, high: f32) -> f32 {
-        low + (high - low) * (self.noise() * 0.5 + 0.5)
-    }
 }
 
-/// A filter of two poles (the cookbook of Robert Bristow-Johnson): what it lets pass is set by
-/// its kind, its pitch and how sharp it is
+/// A filter of two poles (the cookbook of Robert Bristow-Johnson) that lets pass what lies below its
+/// pitch
 pub struct Filter {
     b: [f32; 3],
     a: [f32; 2],
@@ -35,39 +31,24 @@ pub struct Filter {
     y: [f32; 2],
 }
 
-#[derive(Clone, Copy)]
-pub enum Pass {
-    /// What lies below the pitch
-    Low,
-    /// What lies above it
-    High,
-    /// What lies around it, as loud as it was at the pitch itself
-    Band,
-}
-
 impl Filter {
-    pub fn new(pass: Pass, pitch: f32, sharp: f32) -> Self {
+    pub fn new(pitch: f32, sharp: f32) -> Self {
         let mut filter = Self {
             b: [0.0; 3],
             a: [0.0; 2],
             x: [0.0; 2],
             y: [0.0; 2],
         };
-        filter.tune(pass, pitch, sharp);
+        filter.tune(pitch, sharp);
         filter
     }
 
-    pub fn tune(&mut self, pass: Pass, pitch: f32, sharp: f32) {
+    pub fn tune(&mut self, pitch: f32, sharp: f32) {
         let turn = TAU * pitch.clamp(10.0, RATE * 0.45) / RATE;
         let (sin, cos) = turn.sin_cos();
         let alpha = sin / (2.0 * sharp);
         let a0 = 1.0 + alpha;
-        self.b = match pass {
-            Pass::Low => [(1.0 - cos) / 2.0, 1.0 - cos, (1.0 - cos) / 2.0],
-            Pass::High => [(1.0 + cos) / 2.0, -(1.0 + cos), (1.0 + cos) / 2.0],
-            Pass::Band => [alpha, 0.0, -alpha],
-        }
-        .map(|b| b / a0);
+        self.b = [(1.0 - cos) / 2.0, 1.0 - cos, (1.0 - cos) / 2.0].map(|b| b / a0);
         self.a = [-2.0 * cos / a0, (1.0 - alpha) / a0];
     }
 
@@ -78,13 +59,6 @@ impl Filter {
         self.x = [x, self.x[0]];
         self.y = [y, self.y[0]];
         y
-    }
-
-    /// Every sample of `samples`, in place
-    pub fn all(&mut self, samples: &mut [f32]) {
-        for sample in samples {
-            *sample = self.run(*sample);
-        }
     }
 }
 
@@ -126,36 +100,4 @@ pub fn room(samples: &mut [f32], size: f32, wet: f32, dark: f32) {
     for (sample, wet_part) in samples.iter_mut().zip(tail) {
         *sample += wet * wet_part;
     }
-}
-
-/// From 0 to 1 over `rise` seconds, as half a cosine: no corner at either end
-pub fn swell(t: f32, rise: f32) -> f32 {
-    if t >= rise {
-        1.0
-    } else if t <= 0.0 {
-        0.0
-    } else {
-        0.5 - 0.5 * (PI * t / rise).cos()
-    }
-}
-
-/// The ends of a sound: in over `lead` seconds and out over `fade`, as half a cosine
-pub fn ends(samples: &mut [f32], lead: f32, fade: f32) {
-    let length = samples.len();
-    let lead = ((lead * RATE) as usize).min(length / 2);
-    let fade = ((fade * RATE) as usize).min(length / 2);
-    for (i, sample) in samples.iter_mut().enumerate().take(lead) {
-        *sample *= swell(i as f32, lead as f32);
-    }
-    for (i, sample) in samples.iter_mut().enumerate().skip(length - fade) {
-        *sample *= 1.0 - swell((i + fade - length) as f32, fade as f32);
-    }
-    if let Some(last) = samples.last_mut() {
-        *last = 0.0;
-    }
-}
-
-/// The loudest sample
-pub fn peak(samples: &[f32]) -> f32 {
-    samples.iter().fold(0.0f32, |m, s| m.max(s.abs()))
 }

@@ -1,10 +1,9 @@
 //! The sounds of the desktop, the same set for every god in its own key. They are calm: each one
 //! takes 20 ms or more to rise, so none begins with a click; what sounds lies below 2 kHz, so
-//! none is bright; and none is as loud as a sound of the stage. They are made of three things:
-//! wood struck with felt (a marimba played softly), glass that blooms, and air (a breath, a
-//! whistle that slides). All of them stand on two notes of the god's key, its root and the fifth
-//! above: what opens or arrives goes up, what closes or leaves goes down, what wants to be seen
-//! comes twice.
+//! none is bright. They are made of three things: wood struck with felt (a marimba played softly),
+//! glass that blooms, and air (a breath, a whistle that slides). All of them stand on two notes of
+//! the god's key, its root and the fifth above: what opens or arrives goes up, what closes or
+//! leaves goes down, what wants to be seen comes twice.
 //!
 //!   lock        the fifth, then the root under it, on wood: a door drawn shut
 //!   unlock      the root, then the fifth above it, on wood
@@ -14,7 +13,6 @@
 //!   capture     a tick of wood and a page turned
 //!   timer       tick, tock, tick, tock on wood, then a bowl that rings out
 //!   done        root, fifth and octave in one soft strum
-//!   answer      the fifth, the octave and the fifth again on glass: GLaDOS has answered
 //!   add         a tap, and its octave of glass out of it: something new stands there
 //!   remove      a breath that falls, and a dull tap where it lands
 //!   copy        a breath that rises, and a small tap at its top: taken along
@@ -41,7 +39,7 @@
 //! a low key is as present as a high one and a tick as present as a breath. No sample goes above
 //! `CEILING` all the same.
 
-use crate::dsp::{Dice, Filter, Pass, room};
+use crate::dsp::{Dice, Filter, room};
 use std::f32::consts::{PI, TAU};
 
 const RATE: f32 = crate::RATE as f32;
@@ -66,7 +64,7 @@ const OWN: f32 = -29.0;
 /// What is heard often: quieter than all the rest, and a breath quieter still
 const SMALL: f32 = -36.0;
 const BREATH: f32 = -38.0;
-/// No sample of the desktop goes above this. The stage plays at 0.28
+/// No sample goes above this
 pub const CEILING: f32 = 0.2;
 
 /// Every sound of the desktop. A new one is a function like those below and a line here; the
@@ -120,12 +118,6 @@ pub const SOUNDS: &[Sound] = &[
         loudness: OWN,
         seconds: 0.5,
         make: done,
-    },
-    Sound {
-        name: "answer",
-        loudness: PLAIN,
-        seconds: 0.75,
-        make: answer,
     },
     Sound {
         name: "add",
@@ -272,7 +264,7 @@ fn felt(out: &mut [f32], start: f32, gain: f32) {
     let first = (start * RATE) as usize;
     let count = ((0.025 * RATE) as usize).min(out.len().saturating_sub(first));
     let mut dice = Dice::new(first as u32 ^ 0x5eed);
-    let mut dull = Filter::new(Pass::Low, 600.0, 0.7);
+    let mut dull = Filter::new(600.0, 0.7);
     let mut puff = vec![0.0f32; count];
     for (i, sample) in puff.iter_mut().enumerate() {
         let t = i as f32 / RATE;
@@ -395,13 +387,6 @@ fn done(out: &mut [f32], root: f32) {
     wood(out, 0.06, root * 2.0, 0.7, 0.11);
 }
 
-fn answer(out: &mut [f32], root: f32) {
-    // As calm as a message, but it moves: a message only stands there
-    glass(out, 0.0, root * 1.5, 0.7, 0.07);
-    glass(out, 0.13, root * 2.0, 0.9, 0.08);
-    glass(out, 0.27, root * 1.5, 0.8, 0.13);
-}
-
 fn add(out: &mut [f32], root: f32) {
     wood(out, 0.0, root, 0.7, 0.03);
     glass(out, 0.05, root * 2.0, 0.6, 0.1);
@@ -489,8 +474,8 @@ fn pole(samples: &mut [f32], corner: f32, low: bool) {
 /// How loud a sound is for the ear, in dB where 0 is full scale: the mean power of its loudest
 /// tenth of a second, weighed as loudness is measured for broadcast (the K curve of ITU-R
 /// BS.1770, the scale of LUFS: deep rumble counts a little less, presence a little more). The
-/// one scale of all the sounds, of the desktop, the stage and the motors alike; a tenth of a
-/// second, not the 400 ms of the standard, so a tick is measured as what it is
+/// one scale of all the sounds; a tenth of a second, not the 400 ms of the standard, so a tick is
+/// measured as what it is
 pub fn loudness(samples: &[f32]) -> f32 {
     // The two filters of the K curve at 48 kHz, as the standard gives them
     let stages: [([f64; 3], [f64; 2]); 2] = [

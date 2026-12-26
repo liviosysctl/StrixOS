@@ -93,17 +93,5 @@ SettingsPage {
                 if (on) Sounds.play("notify")
             }
         }
-        // Only where the machine has the voice (desktop.voice, packages/say)
-        SettingsSwitch {
-            visible: ApVoice.program !== ""
-            row: "voice"
-            title: "Voice of Aperture"
-            text: "GLaDOS and the staff say aloud what they announce"
-            checked: Desktop.voice
-            onToggled: on => {
-                Desktop.set("voice", on)
-                if (on) ApStage.play([{ scene: "say", who: "glados", text: "The voice is on." }])
-            }
-        }
     }
 }

@@ -2,7 +2,7 @@
 name = "sounds"
 version = "0.12.0"
 edition = "2024"
-description = "Makes the sounds of the desktop and of Aperture's stage, a set in the key of each god"
+description = "Makes the sounds of the desktop, a set in the key of each god"
 license = "MIT"
 publish = false
 
