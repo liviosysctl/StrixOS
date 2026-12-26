@@ -22,15 +22,15 @@ Column {
     function flash() {}
 
     width: parent ? parent.width : implicitWidth
-    /// The map goes from one edge of this to the other, over the measure of the rows: what scrolls
-    property Item pane: {
+    /// How wide the map is: from one edge of what scrolls to the other, over the measure of the rows
+    property real reach: {
         let p = root.parent
         while (p && p.contentHeight === undefined) p = p.parent
-        return p
+        return p ? p.width : root.width
     }
     Contours {
         x: (root.width - width) / 2
-        width: root.pane ? root.pane.width : root.width
+        width: root.reach
         height: 200
         title: root.title
     }
