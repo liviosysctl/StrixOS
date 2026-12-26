@@ -1,5 +1,5 @@
 // The first part of the Strix app: what today asks. The appointments of today and tomorrow, the
-// to-dos that are due, what is wrong in the homelab, and what the staff said and nobody has read.
+// to-dos that are due, what is wrong in the homelab, and what it reported and nobody has read.
 import QtQuick
 import Strix
 
@@ -12,7 +12,7 @@ Item {
     readonly property Item scroller: flick
     readonly property var store: app ? app.store : null
     readonly property bool wide: width >= 860
-    /// Three columns: the staff has its own
+    /// Three columns: the messages have their own
     readonly property bool wider: width >= 1140
     readonly property real part: (flick.room - 2 * Theme.space6) / 3
 
@@ -59,7 +59,7 @@ Item {
             }
             StrixAppGroup {
                 parent: root.wider ? third : first
-                title: "Staff"
+                title: "Messages"
                 gap: Theme.space4
                 note: root.store && root.store.unread.length > 0 ? root.store.unread.length + " not read" : ""
                 Label { visible: !!root.store && root.store.unread.length === 0; color: Theme.textMuted; text: "Everything is read." }

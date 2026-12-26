@@ -23,9 +23,10 @@ Singleton {
     readonly property var earlier: history.filter(h => !list.some(n => n.id === h.id))
 
     /// The names under which the parts of Strix send messages: the shell (Power, System, Timer,
-    /// Widgets), strix-desk (Capture, Files), the link to the phone and the network. An app may be
-    /// called Files or Phone too, but it names its desktop entry, which notify-send does not
-    readonly property var parts: ["Strix", "System", "Power", "Network", "Files", "Phone", "Capture", "Timer", "Widgets"]
+    /// Widgets), strix-desk (Capture, Files), the link to the phone, the network, and strix-assistant
+    /// (Homelab). An app may be called Files or Phone too, but it names its desktop entry, which
+    /// notify-send does not
+    readonly property var parts: ["Strix", "System", "Power", "Network", "Files", "Phone", "Capture", "Timer", "Widgets", "Homelab"]
     function own(n) { return n.desktopEntry === "" && root.parts.indexOf(n.appName) >= 0 }
 
     /// The sound of a message (Sounds): what Capture did (packages/desk, capture.rs says it in

@@ -42,7 +42,7 @@ SettingsPage {
 
     function refresh() {
         search.call("hotkeys", {}, r => {
-            const all = (r || []).filter(h => !h.scope && !h.submap)
+            const all = (r || []).filter(h => !h.scope)
             page.told = all.filter(h => h.added).concat(all.filter(h => !h.added))
         })
     }

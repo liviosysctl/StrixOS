@@ -16,7 +16,7 @@ const rules = {
     sparkle: "A sparkle, a wand or an emoji. Take a sign that says what the thing does, or none.",
     gradient: "A gradient. Plates have the light of StrixUI; nothing else shines.",
     endless: "An animation without an end. Motion answers something, then it is still.",
-    flicker: "Under less motion its pass takes 1 ms and begins again: `running` needs `&& !Theme.reducedMotion` (ApStyle.calm in Aperture).",
+    flicker: "Under less motion its pass takes 1 ms and begins again: `running` needs `&& !Theme.reducedMotion`.",
     name: "A control without a name for who cannot see it. Give it a text or Accessible.name.",
     pointer: "Only the pointer can press it. Give it a name and the keyboard, as StrixAppFocus does.",
     focus: "A control whose focus cannot be seen. Give it a FocusRing or answer to visualFocus.",

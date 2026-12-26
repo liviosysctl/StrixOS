@@ -42,7 +42,7 @@ Item {
         anchors.centerIn: parent
         width: Math.min(parent.width - 2 * Theme.space5, 420)
         title: root.words !== "" ? "No note has these words." : "There are no notes yet."
-        text: root.words !== "" ? "Ctrl K searches everything else too." : "Write the first line above. GLaDOS and Claude can write notes as well."
+        text: root.words !== "" ? "Ctrl K searches everything else too." : "Write the first line above."
     }
     Flickable {
         id: flick

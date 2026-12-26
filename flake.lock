@@ -118,7 +118,6 @@
         "lanzaboote": "lanzaboote",
         "nix-index-database": "nix-index-database",
         "nixpkgs": "nixpkgs",
-        "strix-aperture": "strix-aperture",
         "strixui": "strixui",
         "zen-browser": "zen-browser"
       }
@@ -141,22 +140,6 @@
       "original": {
         "owner": "oxalica",
         "repo": "rust-overlay",
-        "type": "github"
-      }
-    },
-    "strix-aperture": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1796888507,
-        "narHash": "sha256-OrrokgvLLwz/+9u4gcUUV/aXXVf3DArwYQs4Ei0pg5E=",
-        "owner": "liviosysctl",
-        "repo": "StrixUI-Assist",
-        "rev": "e4cee05ca5e4e8d0daa264eb5e8719dfe79b95a3",
-        "type": "github"
-      },
-      "original": {
-        "owner": "liviosysctl",
-        "repo": "StrixUI-Assist",
         "type": "github"
       }
     },

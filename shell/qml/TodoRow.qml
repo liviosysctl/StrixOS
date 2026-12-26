@@ -1,14 +1,14 @@
-// One to-do of a list (StrixAppTodo): the tick, what it is, when it is due, who of the staff filed it,
-// and where it may be deleted, the bin.
+// One to-do of a list (StrixAppTodo): the tick, what it is, when it is due, and where it may be
+// deleted, the bin.
 //   TodoRow { width: 400; todo: modelData; removable: true; onTicked: on => …; onRemoved: … }
 import QtQuick
 import Strix
-import "ApDue.js" as Due
+import "Due.js" as Due
 
 Item {
     id: root
 
-    /// The item of the backend: key, title, due, list, created_by
+    /// The item of the backend: key, title, due, list
     required property var todo
     /// It stands in the list of the done ones
     property bool done: false
@@ -60,7 +60,6 @@ Item {
             Label { visible: text !== ""; textStyle: "caption"; color: Theme.textFaint; text: root.todo.list || "" }
             Label { textStyle: "caption"; color: Theme.textFaint; text: root.todo.key || "" }
         }
-        StaffByline { who: Staff.writer(root.todo.created_by || "") }
     }
     IconButton {
         id: bin

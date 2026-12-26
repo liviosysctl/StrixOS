@@ -1,5 +1,5 @@
-# The design systems on the machine: the QML modules, the wallpapers and the
-# fonts (packages/ui, from StrixUI and, for Desktop 0, from strix-aperture).
+# The design system on the machine: the QML modules, the wallpapers and the
+# fonts (packages/ui, from StrixUI).
 # The shell and every Linux app import the modules from /run/current-system/sw,
 # so a switch brings the new version without a new login of the environment
 # variable.
@@ -29,7 +29,6 @@ in
       readOnly = true;
       default = pkgs.callPackage ../../packages/ui {
         src = distroFlake.inputs.strixui;
-        aperture = distroFlake.inputs.strix-aperture;
       };
       defaultText = lib.literalExpression "the design system of StrixUI";
       description = "The design system package.";

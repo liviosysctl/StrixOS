@@ -7,12 +7,12 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Strix.Shell
-import "ApDue.js" as Due
+import "Due.js" as Due
 
 Item {
     id: root
 
-    // ------------------------------------------------------------------ The line to the assistant
+    // ------------------------------------------------------------------ The line to the service
     /// null until the service answered, { signed_in, user, login } then
     property var status: null
     readonly property bool there: backend.connected
@@ -53,8 +53,8 @@ Item {
     /// The words of an error without where in the program it happened
     function plain(message) {
         const m = String(message)
-        return /not connected/.test(m) ? "The assistant of this computer does not answer."
-            : /unknown method/.test(m) ? "This needs a newer assistant: update Strix."
+        return /not connected/.test(m) ? "The service of the Strix app does not answer."
+            : /unknown method/.test(m) ? "This needs a newer service: update Strix."
             : /(timed? ?out|connect|dns|unreachable)/i.test(m) ? "The homelab does not answer." : m
     }
 

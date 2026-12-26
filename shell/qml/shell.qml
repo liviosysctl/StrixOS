@@ -2,7 +2,7 @@
 // screen, search, cheat sheet, the overview of the workspaces, notifications, the OSD, the battery
 // warning, the sound of what connects and what leaves, the clipboard history, the theme picker,
 // Settings, the password window of polkit, the welcome at the first login, the Strix app
-// (StrixApp), the chat with the staff (Chat), what an update brought, what the system did on its own (a start that went back, a
+// (StrixApp), what an update brought, what the system did on its own (a start that went back, a
 // backup that failed) and the frame times, built from the QML module of StrixUI (import Strix).
 // The colors are the session's theme (strix-theme session); the plate on the desktop changes every
 // 10 minutes within its album. Widgets stand on a grid on the wallpaper of every screen (DeskWidgets).
@@ -15,7 +15,6 @@ import QtQuick
 import Quickshell
 import Strix
 import Strix.Shell
-import qs.chat
 
 ShellRoot {
     id: root
@@ -40,10 +39,7 @@ ShellRoot {
     Binding { target: PhoneLink; property: "locked"; value: lock.active }
     Binding { target: Sounds; property: "locked"; value: lock.active }
     SearchPanel {}
-    StaffCursors {}
-    Aperture {}
     StrixApp {}
-    Chat {}
     Cheatsheet {}
     Notifications { id: notifications }
     VolumeOsd {}

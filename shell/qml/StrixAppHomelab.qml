@@ -1,5 +1,5 @@
 // The homelab in the Strix app: the machines with what the monitoring says of them, the
-// repositories on Forgejo with what happened in them, and what the staff said.
+// repositories on Forgejo with what happened in them, and what the homelab reported.
 import QtQuick
 import Quickshell
 import Strix
@@ -12,8 +12,8 @@ Item {
     /// Why the machines cannot be read, or ""
     readonly property string why: store ? store.trouble.homelab || "" : ""
     readonly property var store: app ? app.store : null
-    readonly property int view: !app ? 0 : ({ git: 1, staff: 2 })[app.view] || 0
-    readonly property var views: ["", "git", "staff"]
+    readonly property int view: !app ? 0 : ({ git: 1, messages: 2 })[app.view] || 0
+    readonly property var views: ["", "git", "messages"]
     /// It is seen and knows where to ask
     readonly property bool live: shown && store !== null
     onLiveChanged: ask()
@@ -29,7 +29,7 @@ Item {
             const n = s => root.store.machines.filter(m => root.store.health(m) === s).length
             return n("up") + " machines run" + (n("down") > 0 ? ", " + n("down") + " down" : "") + (n("planned") > 0 ? ", " + n("planned") + " planned" : "")
         }
-        aside: Segmented { model: ["Machines", "Git", "Staff"]; currentIndex: root.view; onActivated: index => root.app.go("homelab", root.views[index]) }
+        aside: Segmented { model: ["Machines", "Git", "Messages"]; currentIndex: root.view; onActivated: index => root.app.go("homelab", root.views[index]) }
     }
 
     // ------------------------------------------------------------------ Machines
@@ -155,7 +155,7 @@ Item {
         }
     }
 
-    // ------------------------------------------------------------------ Staff
+    // ------------------------------------------------------------------ Messages
     Item {
         visible: root.view === 2
         anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: parent.bottom; topMargin: Theme.space5 }
@@ -169,6 +169,6 @@ Item {
             model: root.store ? root.store.messages : []
             delegate: StrixAppMessage { required property var modelData; width: Math.min(ListView.view.width, 760); app: root.app; message: modelData }
         }
-        EmptyState { visible: !!root.store && root.store.messages.length === 0; anchors.centerIn: parent; width: Math.min(parent.width - 2 * Theme.space5, 400); title: "There are no messages."; text: "What GLaDOS, the cores and the turrets report is listed here." }
+        EmptyState { visible: !!root.store && root.store.messages.length === 0; anchors.centerIn: parent; width: Math.min(parent.width - 2 * Theme.space5, 400); title: "There are no messages."; text: "What the homelab reports, alarms and reminders, is listed here." }
     }
 }

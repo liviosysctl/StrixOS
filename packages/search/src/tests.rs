@@ -616,23 +616,11 @@ fn hotkeys_of_ones_own() {
             .contains("already \"Search\"")
     );
     call("set_key", json!({"id": "added-1", "keys": "Super Shift F"})).unwrap();
-    // Taken now for the keys of Strix and the assistant as well
+    // Taken now for the keys of Strix as well
     assert!(
         call("set_key", json!({"id": "search", "keys": "Super Shift F"}))
             .unwrap_err()
             .contains("already \"Files\"")
-    );
-    assert!(
-        call(
-            "aperture_add",
-            json!({"id": "x", "keys": "Super Alt Q", "title": "X", "run": ["x"]})
-        )
-        .is_ok()
-    );
-    assert!(
-        call("set_key", json!({"id": "added-1", "keys": "Super Alt Q"}))
-            .unwrap_err()
-            .contains("already \"X\"")
     );
     assert!(call("reset_key", json!({"id": "added-1"})).is_err());
 
@@ -649,9 +637,9 @@ fn hotkeys_of_ones_own() {
     assert_eq!(mine[0]["target"], "Apps › Files");
     assert_eq!(mine[0]["keys"], "Super Shift F");
     assert_eq!(mine[1]["target"], "Term: btop");
-    // After every key of Strix, before those of Desktop 0
+    // After every key of Strix
     let at = |id: &str| rows.iter().position(|r| r["id"] == id).unwrap();
-    assert!(at("added-1") > at("search") && at("added-2") < at("own-x"));
+    assert!(at("added-1") > at("search"));
 
     // What only opens inside Search, or is not there, is no hotkey
     assert!(

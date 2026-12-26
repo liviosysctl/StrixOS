@@ -90,13 +90,6 @@ hl.config({
     ecosystem = { no_update_news = true, no_donation_nag = true },
 })
 
--- The staff type into a window with wtype (packages/assistant, desktop/keyboard.rs). Hyprland puts
--- the held keys of all keyboards together, so while Livio holds Super their letters would be
--- shortcuts. A second one that is there at the same time has a number behind its name.
-for _, n in ipairs({ "", "-1", "-2", "-3", "-4" }) do
-    hl.device({ name = "hl-virtual-keyboard-wtype" .. n, keybinds = false })
-end
-
 -- Everything here speaks Wayland. Without this Hyprland keeps an X server running for apps that
 -- never come; a machine that needs one turns it on again in strix.desktop.extraConfig. On its
 -- own and guarded, so the rest of the configuration does not depend on it.
@@ -112,13 +105,9 @@ end
 -- On a touchpad, three fingers sideways go to the workspace beside
 hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
 
--- Desktop 1 is workspace 1. GLaDOS's sheet Aperture is no workspace: it comes down over the
--- screen in front (Super Page Up, shell/qml/Aperture.qml). Desktop 0 left of the first desktop
--- was given up for it on 19.12.2026.
---
--- Desktop 1 is on the leftmost screen, desktop 2 on the next: Hyprland would hand the first
--- workspace to the screen it found first, which is not always the left one. At the start every
--- screen gets its number by its place from the left, as its default and on the screen.
+-- Desktop 1 is workspace 1. It is on the leftmost screen, desktop 2 on the next: Hyprland would
+-- hand the first workspace to the screen it found first, which is not always the left one. At the
+-- start every screen gets its number by its place from the left, as its default and on the screen.
 hl.on("hyprland.start", function()
     pcall(function()
         local screens = hl.get_monitors()
@@ -165,7 +154,7 @@ hl.layer_rule({
     -- clear, so the bar is still only its buttons on the picture (blur.proportional, above).
     name = "shell-glass",
     match = {
-        namespace = "^strix-(bar|rail|dock|search|notifications|osd|clipboard|cheatsheet|switcher|theme-picker|authenticate|overview|welcome|news|staff-bar)$",
+        namespace = "^strix-(bar|dock|search|notifications|osd|clipboard|cheatsheet|switcher|theme-picker|authenticate|overview|welcome|news)$",
     },
     blur = true,
     blur_popups = true,
@@ -182,7 +171,7 @@ hl.window_rule({
 })
 
 hl.window_rule({
-    -- A terminal inside a container (strix-instances, from its panel in Aperture)
+    -- A terminal inside a container (strix-instances, from the Strix app)
     name = "instance",
     match = { class = "^strix\\.instance$" },
     float = true,
@@ -194,14 +183,6 @@ hl.window_rule({
     -- Settings floats in the middle at the size it asks for (Settings.qml)
     name = "settings",
     match = { class = "^org\\.quickshell$", title = "^Settings$" },
-    float = true,
-    center = true,
-})
-
-hl.window_rule({
-    -- The chat floats in the middle like Settings (chat/Chat.qml)
-    name = "chat",
-    match = { class = "^org\\.quickshell$", title = "^Chat$" },
     float = true,
     center = true,
 })
@@ -250,31 +231,6 @@ hl.window_rule({
     suppress_event = "maximize",
 })
 
--- Desktop 0 has keys of its own: they are bound inside the submap "aperture" (bindings.lua,
--- aperture.lua), which the shell enters while Desktop 0 is in front. Every other key, also those
--- of machine.lua, keys.lua, added-keys.lua and hyprland.lua, is bound for every submap, so it
--- works there too.
-do
-    local bind, define_submap, inside = hl.bind, hl.define_submap, false
-    hl.define_submap = function(...)
-        inside = true
-        local ok, err = pcall(define_submap, ...)
-        inside = false
-        if not ok then
-            error(err, 2)
-        end
-    end
-    hl.bind = function(keys, action, opts)
-        if not inside then
-            opts = opts or {}
-            if opts.submap_universal == nil then
-                opts.submap_universal = true
-            end
-        end
-        return bind(keys, action, opts)
-    end
-end
-
 -- The parts. One that fails is reported and skipped; the rest still loads.
 for _, part in ipairs({ "machine", "theme", "bindings" }) do
     -- read again on every reload: the theme changes while Hyprland runs
@@ -287,8 +243,7 @@ end
 
 -- The person's own files in ~/.config/strix, read last: monitors.lua, input.lua, keys.lua and
 -- added-keys.lua are written by Settings (Display, Input, Hotkeys: the keys of Strix changed there,
--- then the hotkeys added there), aperture.lua by the assistant (the keys it added to Desktop 0,
--- `strix-search aperture`), hyprland.lua is theirs to edit
+-- then the hotkeys added there), hyprland.lua is theirs to edit
 local home = os.getenv("HOME")
 if home then
     -- Less motion (Settings > Display): windows and desktops change at once. The shell tells a running
@@ -300,7 +255,7 @@ if home then
         end
         desktop:close()
     end
-    for _, name in ipairs({ "monitors", "input", "keys", "added-keys", "aperture", "hyprland" }) do
+    for _, name in ipairs({ "monitors", "input", "keys", "added-keys", "hyprland" }) do
         local own = home .. "/.config/strix/" .. name .. ".lua"
         local file = io.open(own, "r")
         if file then

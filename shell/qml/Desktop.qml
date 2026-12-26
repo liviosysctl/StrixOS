@@ -3,8 +3,7 @@
 //   clock    date and time on the picture, with what is playing under it (Background; Themes)
 //   sounds   the sounds of the desktop (Sounds; Sound)
 //   restore  the apps of the last session open again after logging in (strix-session; Power)
-//   motion   things move on their way; off: less motion (shell.qml, ApStyle, hyprland.lua; Display)
-//   voice    what Aperture announces is read aloud, where the machine has the voice (ApVoice; Sound)
+//   motion   things move on their way; off: less motion (shell.qml, hyprland.lua; Display)
 pragma Singleton
 import QtQuick
 import Quickshell
@@ -17,7 +16,6 @@ Singleton {
     property bool sounds: true
     property bool restore: true
     property bool motion: true
-    property bool voice: true
 
     // The windows and the desktops are moved by Hyprland. It reads the same file when it starts and at
     // every reload (hyprland.lua); while it runs it is told here
@@ -25,7 +23,7 @@ Singleton {
 
     function set(key, on) {
         root[key] = on
-        store.setText(JSON.stringify({ clock: root.clock, sounds: root.sounds, restore: root.restore, motion: root.motion, voice: root.voice }, null, 2) + "\n")
+        store.setText(JSON.stringify({ clock: root.clock, sounds: root.sounds, restore: root.restore, motion: root.motion }, null, 2) + "\n")
     }
 
     FileView {
@@ -41,7 +39,6 @@ Singleton {
             root.sounds = read.sounds !== false
             root.restore = read.restore !== false
             root.motion = read.motion !== false
-            root.voice = read.voice !== false
         }
     }
 }

@@ -33,7 +33,7 @@ pub fn effective(bound: &[Bound], own: &Own) -> Vec<(String, Option<String>)> {
 }
 
 /// Every combination bound now with the title of what has it, the own keys applied: what a key
-/// added elsewhere (the assistant's, a person's own) may not take
+/// a person adds may not take
 pub fn taken(bound: &[Bound], own: &Own) -> Vec<(String, String)> {
     effective(bound, own)
         .into_iter()
@@ -76,9 +76,6 @@ pub fn set(bound: &[Bound], dir: &Path, id: &str, keys: Option<&str>) -> Result<
     let combos = bound.iter().filter(|b| b.id == id).count();
     if combos == 0 {
         return Err(format!("there is no key \"{id}\" to change"));
-    }
-    if bound.iter().any(|b| b.id == id && b.submap.is_some()) {
-        return Err("a key of Desktop 0 stays as it is".into());
     }
     if combos > 1 {
         return Err(format!(
@@ -247,8 +244,6 @@ mod tests {
             keys: "Super Return".into(),
             target: "Ghostty".into(),
             scope: None,
-            submap: None,
-            by: None,
             added: false,
             changed: false,
         }];

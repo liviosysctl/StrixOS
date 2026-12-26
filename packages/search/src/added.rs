@@ -4,8 +4,8 @@
 //! `<config>/<id>/added-keys.lua`, which Hyprland reads after keys.lua (hyprland.lua).
 //!
 //! A new one comes without keys: Settings records them right after (`set_keys`). No combination
-//! is taken twice: not one of a key of Strix as it is now (changed in Settings or not), of the
-//! assistant on Aperture, or of another one of these.
+//! is taken twice: not one of a key of Strix as it is now (changed in Settings or not), or of
+//! another one of these.
 //!
 //! An app or an action starts through Search (`<id>-search activate ID`), the way Search starts
 //! it, so the key stays right when the app is updated and its command line changes.
@@ -149,8 +149,6 @@ pub fn hotkeys(list: &[Key], target: impl Fn(&Key) -> String) -> Vec<Hotkey> {
             keys: k.keys.clone(),
             target: target(k),
             scope: None,
-            submap: None,
-            by: None,
             added: true,
             changed: false,
         })
@@ -163,8 +161,7 @@ fn save(at: &Place, list: &[Key]) -> Result<(), String> {
     keys::write(at.dir, "added-keys.lua", &lua(list, at))
 }
 
-/// Adds a key and gives it its id. `taken` are the combinations of Strix and the assistant
-/// (`keys::taken`).
+/// Adds a key and gives it its id. `taken` are the combinations of Strix (`keys::taken`).
 pub fn add(at: &Place, taken: &[(String, String)], mut key: Key) -> Result<Key, String> {
     key.title = key.title.trim().to_string();
     key.keys = key.keys.trim().to_string();
@@ -305,13 +302,6 @@ mod tests {
                 description: "Files".into(),
                 ..Bound::default()
             },
-            Bound {
-                id: "own-lights".into(),
-                combo: "SUPER + ALT + L".into(),
-                description: "Garage lights".into(),
-                submap: Some(bindings::APERTURE.into()),
-                ..Bound::default()
-            },
         ]
     }
 
@@ -437,11 +427,6 @@ mod tests {
             with("Super Space")
                 .unwrap_err()
                 .contains("already \"Search\"")
-        );
-        assert!(
-            with("Super Alt L")
-                .unwrap_err()
-                .contains("already \"Garage lights\"")
         );
         with("Super Z").unwrap();
         assert!(with("Super Z").unwrap_err().contains("already \"Browser\""));

@@ -2,9 +2,9 @@
 // computer, after the plan of the app. At the left its parts: Today, the to-dos, the calendar, the
 // tickets and incidents, the notes, the docs and the homelab, and then the store and the update of
 // the system itself, which need neither the homelab nor a sign-in; over all of them the search
-// (Ctrl K). Talks with the staff stand in a window of their own (chat/). Every thing has a key
-// (TODO-12, NOTE-5) and opens beside the part one is in, with what it points to and
-// what points to it (StrixAppItem); a key in a text leads to it, a link in the docs to its page.
+// (Ctrl K). Every thing has a key (TODO-12, NOTE-5) and opens beside the part one is in, with what it
+// points to and what points to it (StrixAppItem); a key in a text leads to it, a link in the docs to
+// its page.
 // What it knows comes from StrixAppData; the look is StrixUI's, in the theme of the session.
 //
 // Opened by strix-app [PART] (ipc: app open), from Search as "Strix" among the apps. The window is
@@ -37,7 +37,7 @@ Scope {
         { id: "update", title: "Update", icon: "refresh-cw", wide: 880, here: true }
     ]
     property string part: "today"
-    /// The view inside a part that has several: the homelab's machines, git, staff; an app of the store
+    /// The view inside a part that has several: the homelab's machines, git, messages; an app of the store
     property string view: ""
     /// The thing that is open beside the part, by its key
     property string item: ""
@@ -104,9 +104,6 @@ Scope {
         else if (/^(https?|mailto):/.test(link)) Quickshell.execDetached(["xdg-open", link])
     }
     signal searchWanted()
-
-    // A message of the staff is answered in the chat (chat/Chat)
-    function answer(message) { Quickshell.execDetached(["qs", "-c", "strix", "ipc", "call", "chat", "message", String(message.id)]) }
 
     Connections { target: Updater; function onWanted() { root.start("update") } }
     Connections { target: StrixAppStoreShelf; function onWanted(attr) { root.start("store"); if (attr !== "") root.go("store", attr) } }

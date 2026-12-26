@@ -1,5 +1,5 @@
 // What stands in the window of the Strix app (StrixApp): the parts at the left, the one that is open
-// beside them, and at the right the thing that is open (StrixAppItem). Without the assistant or
+// beside them, and at the right the thing that is open (StrixAppItem). Without its service or
 // without a sign-in it says so instead, with what can be done; the parts of this computer (`here`)
 // need neither.
 // A part may take what is typed (type) and a step back (back) for itself.
@@ -190,7 +190,7 @@ Stage {
                 visible: !root.ready && (root.store.status !== null || !root.store.there)
                 anchors.centerIn: parent
                 width: Math.min(parent.width - 2 * Theme.space5, 480)
-                title: !root.store.there ? "The assistant of this computer is not running."
+                title: !root.store.there ? "The service of the Strix app is not running."
                     : root.store.login ? "Confirm " + root.store.login.code + " in the browser." : "Not signed in to the homelab."
                 text: !root.store.there ? "It holds the sign-in and speaks with the homelab. Started, this window fills by itself."
                     : root.store.login ? "The page of the sign-in is open; this window follows once you confirmed." : "Sign in once; this computer keeps the sign-in."

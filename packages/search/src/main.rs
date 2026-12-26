@@ -1,7 +1,6 @@
 //! One search for apps, actions and settings. Installed as `<id>-search`.
 
 mod added;
-mod aperture;
 mod bindings;
 mod calc;
 mod config;
@@ -35,9 +34,6 @@ Usage:
   {name} bindings                      the Hyprland keybindings from MENU_FILE, as Lua
   {name} serve                         the service: socket in $XDG_RUNTIME_DIR/<id>/search.sock
   {name} reload                        ask the running service to read everything again
-  {name} aperture list [--json]        the keys the assistant added to Aperture
-  {name} aperture add ID KEYS TITLE (--open N | --run WORD...) [--by NAME]
-  {name} aperture remove ID            a key of Aperture the assistant added, and Hyprland reloads
 
 KIND is app, action, setting or command. Paths come from MENU_FILE, SETTINGS_FILE
 and the XDG variables; TERMINAL is a JSON list of the terminal and its options.
@@ -203,7 +199,6 @@ fn main() -> ExitCode {
             None => Err("MENU_FILE is not set".into()),
         },
         "serve" => server::serve(cfg).map(|()| None),
-        "aperture" => desk_command(cfg, &args[2..], as_json),
         "reload" => match &cfg.socket {
             Some(s) => server::call(s, "reload", json!({})).map(Some),
             None => Err("XDG_RUNTIME_DIR is not set".into()),
@@ -244,52 +239,6 @@ fn activate(cfg: Config, id: &str, dry: bool) -> Result<Option<Value>, String> {
         return server::ask(service, "activate", params).map(Some);
     }
     State::new(cfg).handle("activate", &params).map(Some)
-}
-
-/// `aperture list|add|remove`: the keys of the assistant on Aperture. After a change Hyprland
-/// reads its keys again; the shell sees the file change and shows what came.
-fn desk_command(cfg: Config, args: &[String], as_json: bool) -> Result<Option<Value>, String> {
-    let state = State::new(cfg);
-    let words: Vec<&str> = args
-        .iter()
-        .map(String::as_str)
-        .filter(|w| *w != "--json")
-        .collect();
-    let list = match words.as_slice() {
-        ["list"] => {
-            let dir = state.cfg.keys_dir.as_ref().ok_or("XDG_CONFIG_HOME and HOME are not set")?;
-            let list = aperture::load(dir);
-            if as_json {
-                return Ok(Some(json!(list)));
-            }
-            for k in &list {
-                println!("{:<20} {:<18} {}  (by {})", k.id, k.keys, k.title, k.by);
-            }
-            return Ok(None);
-        }
-        ["remove", id] => state.handle("aperture_remove", &json!({ "id": id }))?,
-        ["add", id, keys, title, what, rest @ ..] => {
-            let mut key = json!({ "id": id, "keys": keys, "title": title });
-            let mut rest = rest.to_vec();
-            if let Some(at) = rest.iter().position(|w| *w == "--by") {
-                let by = rest.get(at + 1).ok_or("--by needs a name")?.to_string();
-                key["by"] = json!(by);
-                rest.drain(at..at + 2);
-            }
-            match (*what, rest.as_slice()) {
-                ("--open", [n]) => key["open"] = json!(n.parse::<u32>().map_err(|_| "--open needs the number of a plate")?),
-                ("--run", argv) if !argv.is_empty() => key["run"] = json!(argv),
-                _ => return Err("add needs --open N or --run WORD...".into()),
-            }
-            state.handle("aperture_add", &key)?
-        }
-        _ => return Err("aperture list, aperture add ID KEYS TITLE (--open N | --run WORD...), aperture remove ID".into()),
-    };
-    // Hyprland binds the new keys; running without it (a test, a script) the files are enough
-    if env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some() {
-        let _ = std::process::Command::new("hyprctl").arg("reload").status();
-    }
-    Ok(Some(list))
 }
 
 #[cfg(test)]

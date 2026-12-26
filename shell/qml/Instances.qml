@@ -1,7 +1,7 @@
 // The containers of the homelab as their Incus servers know them, and what can be done to them,
-// through the program in STRIX_INSTANCES (packages/desk, instances.rs). The panel of a machine
-// (ApPanel) shows them: while one is `watched` they are asked for every few seconds, otherwise
-// never. Without that program there are none, and a machine has no panel of its own.
+// through the program in STRIX_INSTANCES (packages/desk, instances.rs). The Strix app shows them
+// beside the facts of a machine (StrixAppContainer): while one is `watched` they are asked for every
+// few seconds, otherwise never. Without that program there are none.
 pragma Singleton
 import QtQuick
 import Quickshell
@@ -12,19 +12,16 @@ Singleton {
 
     readonly property string program: Quickshell.env("STRIX_INSTANCES") || ""
     readonly property bool there: program !== ""
-    /// The machine whose panel is open, or nothing
+    /// The machine that is open, or nothing
     property string watched: ""
     /// Every instance by its name, as `list` tells it, and with `share`: how much of one core it
     /// used since the last look, 0 to 100 and more, or null before the second look
     property var all: ({})
-    /// The servers that did not answer, and whether they were asked at all yet
-    property var silent: []
+    /// Whether they were asked at all yet
     property bool asked: false
     /// What is being done right now, { what, name }, or null; and what went wrong with the last
     property var busy: null
     property string failed: ""
-    /// Something is over: what, at which machine, and what went wrong or ""
-    signal done(string what, string name, string error)
 
     function find(name) { return root.all[name] || null }
 
@@ -33,8 +30,6 @@ Singleton {
         if (root.watched !== "") root.look()
     }
     function look() { if (root.there && !list.running) list.running = true }
-    /// The pointer is on one of them: it may be opened next, and should not have to ask first
-    function expect() { if (Date.now() - root.last > 8000) root.look() }
     Timer { interval: 3000; repeat: true; running: root.there && root.watched !== ""; onTriggered: root.look() }
 
     property real last: 0
@@ -54,7 +49,6 @@ Singleton {
         }
         root.last = now
         root.all = out
-        root.silent = told.silent || []
         root.asked = true
     }
     Process {
@@ -77,33 +71,15 @@ Singleton {
         id: step
         stdout: StdioCollector { id: answer }
         onExited: {
-            const was = root.busy
             let error = "it could not be asked"
             try { const a = JSON.parse(answer.text); error = a.ok ? "" : a.error || error } catch (e) {}
             root.busy = null
             root.failed = error
             root.look()
-            if (was) root.done(was.what, was.name, error)
         }
     }
 
     /// A terminal inside it, and its page in the interface of its server: windows of their own
     function shell(name) { if (root.there) Quickshell.execDetached([root.program, "shell", name]) }
     function web(name) { if (root.there) Quickshell.execDetached([root.program, "web", name]) }
-
-    /// The last lines of its journal, once they are there
-    property string logged: ""
-    property bool reading: false
-    function log(name) {
-        root.logged = ""
-        root.reading = true
-        journal.running = false
-        journal.command = [root.program, "log", name]
-        journal.running = true
-    }
-    Process {
-        id: journal
-        stdout: StdioCollector { onStreamFinished: { root.logged = text; root.reading = false } }
-        onExited: code => { if (code !== 0) { root.reading = false; root.logged = "" } }
-    }
 }

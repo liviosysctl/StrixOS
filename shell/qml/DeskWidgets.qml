@@ -4,7 +4,7 @@
 // at any time. Arranging puts widgets on, sets their options and takes them off: a right click on
 // the desktop starts it, as do Super Shift W, "Arrange widgets" in the search, Settings › Themes and
 // `widgets arrange` (ipc); Done, Escape or the same again ends it.
-// The layout is ~/.config/strix/widgets.json, watched, so a change by hand or by the assistant
+// The layout is ~/.config/strix/widgets.json, watched, so a change by hand or by a program
 // shows at once: a list of entries with `id`, `type`, `screen`, `col`, `row`, `w`, `h` and `props`
 // (written out in DeskBoard).
 // Every screen has its grid and shows the entries that name it in `screen`; an entry without one,

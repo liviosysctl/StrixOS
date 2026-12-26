@@ -160,60 +160,15 @@ impl State {
                 Some(menu) => crate::bindings::hotkeys(menu).map(|mut rows| {
                     if let Some(dir) = &self.cfg.keys_dir {
                         crate::keys::apply(&mut rows, &crate::keys::load(dir));
-                        // A person's own keys after those of Strix, the keys of Aperture last
+                        // A person's own keys after those of Strix
                         rows.extend(crate::added::hotkeys(&crate::added::load(dir), |k| {
                             crate::added::target(k, &index, &self.cfg.terminal)
                         }));
-                        rows.extend(crate::aperture::hotkeys(&crate::aperture::load(dir)));
                     }
                     json!(rows)
                 }),
                 None => Ok(json!([])),
             },
-            // The keys of Aperture, for the shell: the global shortcuts it takes and what each does
-            "desk_keys" => {
-                let mut keys: Vec<crate::bindings::DeskKey> = match &self.cfg.menu {
-                    Some(menu) => crate::bindings::read(menu, &self.cfg.id)?
-                        .into_iter()
-                        .filter_map(|b| b.desk)
-                        .collect(),
-                    None => Vec::new(),
-                };
-                if let Some(dir) = &self.cfg.keys_dir {
-                    // A key of everywhere the desk takes over shows the keys it has now, and
-                    // is none of the desk's while it is switched off (Settings › Hotkeys)
-                    let own = crate::keys::load(dir);
-                    keys.retain_mut(|key| match own.get(&key.name) {
-                        Some(now) if now.is_empty() => false,
-                        Some(now) => {
-                            key.keys.clone_from(now);
-                            true
-                        }
-                        None => true,
-                    });
-                    keys.extend(crate::aperture::desk_keys(&crate::aperture::load(dir)));
-                }
-                Ok(json!({ "appid": self.cfg.id, "keys": keys }))
-            }
-            "aperture_add" | "aperture_remove" => {
-                let (Some(menu), Some(dir)) = (&self.cfg.menu, &self.cfg.keys_dir) else {
-                    return Err("no menu or no config folder: keys cannot be added here".into());
-                };
-                let list = if method == "aperture_add" {
-                    let key: crate::aperture::Key = serde_json::from_value(params.clone())
-                        .map_err(|e| format!("a key of Aperture: {e}"))?;
-                    let mut system = crate::bindings::read(menu, &self.cfg.id)?;
-                    system.extend(crate::added::bound(
-                        &crate::added::load(dir),
-                        &self.added_place(dir),
-                    ));
-                    crate::aperture::add(&system, &crate::keys::load(dir), dir, &self.cfg.id, key)?
-                } else {
-                    let id = params.get("id").and_then(Value::as_str).ok_or("needs id")?;
-                    crate::aperture::remove(dir, &self.cfg.id, id)?
-                };
-                Ok(json!(list))
-            }
             "set_key" | "reset_key" => {
                 let (Some(menu), Some(dir)) = (&self.cfg.menu, &self.cfg.keys_dir) else {
                     return Err("no menu or no config folder: keys cannot be changed here".into());
@@ -229,12 +184,7 @@ impl State {
                 } else {
                     None
                 };
-                // The keys the assistant added to Aperture take their combinations too
                 let mut bound = crate::bindings::read(menu, &self.cfg.id)?;
-                bound.extend(crate::aperture::bound(
-                    &crate::aperture::load(dir),
-                    &self.cfg.id,
-                ));
                 let at = self.added_place(dir);
                 if crate::added::is_added(id) {
                     let keys =
@@ -242,7 +192,7 @@ impl State {
                     let taken = crate::keys::taken(&bound, &crate::keys::load(dir));
                     return crate::added::set_keys(&at, &taken, id, keys).map(|list| json!(list));
                 }
-                // and so do the keys a person added
+                // The keys a person added take their combinations too
                 bound.extend(crate::added::bound(&crate::added::load(dir), &at));
                 crate::keys::set(&bound, dir, id, keys).map(|own| json!(own))
             }
@@ -267,11 +217,7 @@ impl State {
                         return Err(format!("{} only opens inside Search", entry.title));
                     }
                 }
-                let mut strix = crate::bindings::read(menu, &self.cfg.id)?;
-                strix.extend(crate::aperture::bound(
-                    &crate::aperture::load(dir),
-                    &self.cfg.id,
-                ));
+                let strix = crate::bindings::read(menu, &self.cfg.id)?;
                 let taken = crate::keys::taken(&strix, &crate::keys::load(dir));
                 crate::added::add(&at, &taken, key).map(|key| json!(key))
             }

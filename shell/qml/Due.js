@@ -1,5 +1,4 @@
-// When a to-do is due: one meaning of "overdue" for the notes of Aperture's sheet (ApTodosBase), for
-// what GLaDOS says of them (ApModel), and for the rows (TodoRow) and the widget of the desktop.
+// When a to-do is due: one meaning of "overdue" for the rows (TodoRow) and the widget of the desktop.
 .pragma library
 
 /// A to-do for a day is due when that day ends: so nobody who only compares times, like the homelab,

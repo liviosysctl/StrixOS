@@ -235,7 +235,7 @@ pkgs.testers.runNixOSTest {
             raise
         targets = as_alice("qs -c ${id} ipc show")
         print(targets)
-        for target in ["bar", "lock", "search", "cheatsheet", "notifications", "chat", "app"]:
+        for target in ["bar", "lock", "search", "cheatsheet", "notifications", "app"]:
             assert f"target {target}" in targets, target
         machine.wait_for_unit("${id}-search.service", "alice")
         machine.sleep(10)
@@ -255,43 +255,13 @@ pkgs.testers.runNixOSTest {
         # The terminal's settings are the person's own, no link into /etc
         machine.succeed("runuser -u alice -- test -w /home/alice/.config/ghostty/config")
 
-    with subtest("the chat and the Strix window open"):
-        press("chat")
-        alice_until("qs -c ${id} ipc call chat isOpen | grep -qx true", timeout=60)
-        machine.sleep(3)
-        machine.screenshot("chat")
-        press("close-window")
-        alice_until("qs -c ${id} ipc call chat isOpen | grep -qx false", timeout=60)
+    with subtest("the Strix window opens"):
         as_alice("${id}-app")
         alice_until("qs -c ${id} ipc call app isOpen | grep -qx true", timeout=60)
         machine.sleep(3)
         machine.screenshot("app")
         press("close-window")
         alice_until("qs -c ${id} ipc call app isOpen | grep -qx false", timeout=60)
-
-    with subtest("Aperture comes down from the top and goes up again"):
-        press("aperture")
-        alice_until("qs -c ${id} ipc call aperture isOpen | grep -qx true", timeout=60)
-        machine.sleep(2)
-        machine.screenshot("aperture")
-        # Super Alt 2 opens the second tile as its detail; Escape closes it, then Aperture
-        machine.send_key("meta_l-alt-2")
-        machine.sleep(2)
-        machine.screenshot("aperture-detail")
-        machine.send_key("esc")
-        # GLaDOS arranges a tile (desktop_arrange writes the file with a mark): the to-dos go to the
-        # top left and grow, the others make room
-        machine.sleep(1)
-        import base64
-        grid = base64.b64encode(b'{"tiles":{"todos":{"x":0,"y":0,"w":6,"h":3}},"hidden":[],"moved":"todos"}').decode()
-        target = "/home/alice/.config/${id}/aperture-grid.json"
-        machine.succeed(f"echo {grid} | base64 -d > {target}.tmp && chown alice {target}.tmp && mv {target}.tmp {target}")
-        machine.sleep(2)
-        machine.screenshot("aperture-arranged")
-        machine.sleep(1)
-        machine.send_key("esc")
-        alice_until("qs -c ${id} ipc call aperture isOpen | grep -qx false", timeout=60)
-        memory("after Aperture")
 
     with subtest("Search and the cheat sheet open"):
         press("search")

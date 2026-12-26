@@ -23,7 +23,7 @@ Singleton {
         if (!search.connected) return
         search.call("hotkeys", {}, rows => {
             const all = {}
-            for (const row of rows || []) if (!row.submap && !row.scope) all[row.id] = row.keys
+            for (const row of rows || []) if (!row.scope) all[row.id] = row.keys
             root.keys = all
         })
     }

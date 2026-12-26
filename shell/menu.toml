@@ -467,7 +467,7 @@ id = "game-mode"
 title = "Game mode"
 group = "system"
 symbol = "gamepad-2"
-words = ["game", "play", "gaming", "steam", "aperture", "staff", "quiet"]
+words = ["game", "play", "gaming", "steam", "quiet"]
 keys = "Super Shift G"
 run = ["qs", "-c", "{id}", "ipc", "call", "play", "toggle"]
 
@@ -509,30 +509,6 @@ keys = "Super Space"
 run = ["qs", "-c", "{id}", "ipc", "call", "search", "toggle"]
 
 [[binding]]
-id = "aperture"
-title = "Aperture"
-group = "Apps"
-target = "GLaDOS's sheet from the top: to-dos, today, the facility, the staff, her plates"
-keys = "Super PageUp"
-run = ["qs", "-c", "{id}", "ipc", "call", "aperture", "toggle"]
-
-[[binding]]
-id = "chat"
-title = "Chat"
-group = "Apps"
-target = "Your talks with GLaDOS and the staff"
-keys = "Super A"
-run = ["qs", "-c", "{id}", "ipc", "call", "chat", "toggle"]
-
-[[binding]]
-id = "stop-staff"
-title = "Stop the staff"
-group = "Apps"
-target = "What GLaDOS or Wheatley is doing on your desktop"
-keys = "Super Shift Escape"
-run = ["qs", "-c", "{id}", "ipc", "call", "cursors", "stop"]
-
-[[binding]]
 id = "terminal"
 title = "Terminal"
 group = "Apps"
@@ -565,7 +541,7 @@ target = "Neovim"
 keys = "Super Shift E"
 run = ["ghostty", "-e", "nvim"]
 
-# Until GLaDOS runs (modules/desktop/claude-code.nix)
+# modules/desktop/claude-code.nix
 [[binding]]
 id = "claude-code"
 title = "Claude Code"
@@ -589,8 +565,6 @@ group = "Windows"
 target = "Window"
 keys = "Super W"
 hypr = "hl.dsp.window.close()"
-# On Desktop 0 with no window in front it closes the open plate instead
-desk = "close"
 
 # A window that no longer answers (a hung game) ignores Close window: this ends its program
 [[binding]]
@@ -836,36 +810,3 @@ target = "Music and video"
 keys = "Previous"
 run = ["playerctl", "previous"]
 locked = true
-
-# ------------------------------------------------------------------ Aperture
-# Keys of Aperture only (submap "aperture", which the shell enters while it is down): Super, Alt
-# and a key, so they never take one of the rest. Hyprland hands each to the shell as a global
-# shortcut; Aperture does `desk` (packages/search/src/bindings.rs).
-# The assistant adds its own beside these (`strix-search aperture add`).
-
-[[binding]]
-id = "desk-open"
-title = "Open a tile"
-group = "Aperture"
-target = "Tile"
-keys = "Super Alt 1–9"
-submap = "aperture"
-desk = "open {number}"
-
-[[binding]]
-id = "desk-back"
-title = "Close the tile or Aperture"
-group = "Aperture"
-target = "Tile"
-keys = "Super Alt Escape"
-submap = "aperture"
-desk = "back"
-
-[[binding]]
-id = "desk-replay"
-title = "Load again"
-group = "Aperture"
-target = "Aperture"
-keys = "Super Alt R"
-submap = "aperture"
-desk = "replay"

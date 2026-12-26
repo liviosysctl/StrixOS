@@ -1,5 +1,5 @@
 # Claude Code in the terminal, on Super Shift C (shell/menu.toml), for building the homelab from
-# this machine. Temporary: it goes again, with its binding, once GLaDOS runs.
+# this machine.
 {
   config,
   lib,

@@ -5,7 +5,7 @@
 import QtQuick
 import Quickshell
 import Strix
-import "ApDue.js" as Due
+import "Due.js" as Due
 import "StrixAppMarkdown.js" as Markdown
 
 Item {
@@ -163,7 +163,8 @@ Item {
                         if (f.known_solution) add("Known from", f.known_solution.key + (f.known_solution.solution ? ": " + f.known_solution.solution : ""))
                     }
                     if (f.assignee) add("With", f.assignee)
-                    if (root.kind !== "asset" && root.kind !== "incident") add("From", Staff.names[i.created_by] || String(i.created_by || "").replace(/^[a-z]/, c => c.toUpperCase()))
+                    // What the homelab filed by itself carries the name of its old service account
+                    if (root.kind !== "asset" && root.kind !== "incident") add("From", /^glados/.test(i.created_by || "") ? "Homelab" : String(i.created_by || "").replace(/^[a-z]/, c => c.toUpperCase()))
                     add("Changed", root.store.ago(i.updated_at))
                     return out
                 }

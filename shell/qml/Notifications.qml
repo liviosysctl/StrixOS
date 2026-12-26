@@ -31,8 +31,8 @@ PanelWindow {
     // As tall as the screen: cut to the messages it would change its size with each of them, and the
     // ones that stay were outside it, and gone from the screen, until they had moved up
     anchors { top: true; right: true; bottom: true }
-    // Under the bar, or at the top of the screen when the bar stands at the left (Look)
-    margins.top: Math.round(Look.top)
+    // Under the bar
+    margins.top: Theme.barHeight
     // Up to the edge of the screen, so a message that slides in or out is not cut off before it, and
     // with room for the shadows at the left. Only the messages take the pointer: beside them it
     // reaches the window behind
@@ -41,11 +41,12 @@ PanelWindow {
     visible: shown.length > 0 || Notifs.open
     mask: Region { item: column }
 
-    /// Who sent it and when; the day too where it is not this one
-    function stamp(app, at) {
-        if (!at) return app
+    /// Who sent it, unless the title says so already, and when; the day too where it is not this one
+    function stamp(app, title, at) {
+        const who = app === title ? "" : app
+        if (!at) return who
         const when = new Date(at)
-        return app + "\u2003" + Qt.formatDateTime(when, when.toDateString() === new Date().toDateString() ? "HH:mm" : "ddd HH:mm")
+        return (who ? who + "\u2003" : "") + Qt.formatDateTime(when, when.toDateString() === new Date().toDateString() ? "HH:mm" : "ddd HH:mm")
     }
 
     Connections {
@@ -101,20 +102,18 @@ PanelWindow {
                     // Its shadow falls beside it, which the message itself would cut off
                     clip: false
 
-                    /// Which of the staff sent it, or "": then its face stands where the symbol is
-                    readonly property string staff: Staff.sender(modelData)
-                    /// Strix itself sent it: then its letter does
-                    readonly property bool own: staff === "" && Notifs.own(modelData)
+                    /// Strix itself sent it: then its letter stands where the symbol is
+                    readonly property bool own: Notifs.own(modelData)
 
                     // It arrives from the edge of the screen, cut in from there, and goes by folding
                     // into a line of light (Notification in StrixUI)
-                    iconName: staff !== "" || letter.there ? "" : modelData.urgency === NotificationUrgency.Critical ? "triangle-alert" : "bell"
+                    iconName: letter.there ? "" : modelData.urgency === NotificationUrgency.Critical ? "triangle-alert" : "bell"
                     title: modelData.summary
                     body: modelData.body
                     // When it came, where it can stand for longer than a moment
                     readonly property var past: Notifs.history.find(h => h.id === modelData.id) || null
                     readonly property bool lasts: Notifs.open || modelData.urgency === NotificationUrgency.Critical
-                    time: win.stamp(modelData.appName, lasts && past ? past.at : 0)
+                    time: win.stamp(modelData.appName, modelData.summary, lasts && past ? past.at : 0)
                     urgency: modelData.urgency === NotificationUrgency.Critical ? "critical" : "normal"
                     // What a click on the message does in the app that sent it is no button beside others
                     readonly property var usual: modelData.actions.find(a => a.identifier === "default") || null
@@ -153,16 +152,7 @@ PanelWindow {
                         else return
                         event.accepted = true
                     }
-                    // The face of who sent it, in the place of the symbol and a little larger,
-                    // reaching into the margin; what is critical shows it alarmed
-                    StaffMark {
-                        visible: note.staff !== ""
-                        who: note.staff || "glados"
-                        mood: note.modelData.urgency === NotificationUrgency.Critical ? "alert" : Staff.mood(who)
-                        size: 24
-                        x: Theme.space2
-                        y: Theme.space3 - 2
-                    }
+                    // In the place of the symbol and a little larger, reaching into the margin
                     Drawing {
                         id: letter
                         needed: note.own
@@ -185,12 +175,6 @@ PanelWindow {
                             const stays = modelData.resident
                             usual.invoke()
                             if (!stays) return
-                        }
-                        // A message of the staff is answered in the chat, in the talk about it. One that comes
-                        // without its number is no message of the service, and only opens the chat
-                        else if (staff !== "" && buttons.length === 0 && !atCross && !activeFocus) {
-                            const id = modelData.hints["x-strix-message"]
-                            Quickshell.execDetached(["qs", "-c", "strix", "ipc", "call", "chat"].concat(id ? ["message", String(id)] : ["open"]))
                         }
                         if (Notifs.open || modelData.urgency === NotificationUrgency.Critical) note.leave(() => modelData.dismiss())
                         else note.leave(() => win.fresh = win.fresh.filter(n => n !== modelData))
@@ -220,8 +204,7 @@ PanelWindow {
                             anchors.verticalCenter: parent.verticalCenter
                             textStyle: "label"
                             color: Theme.text
-                            text: Notifs.earlier.length > 0 ? "Earlier" : Notifs.count > 0 ? "Nothing earlier" : cake ? "No messages. The cake is a lie." : "No messages"
-                            readonly property bool cake: Egg.chance("notifications", 12)
+                            text: Notifs.earlier.length > 0 ? "Earlier" : Notifs.count > 0 ? "Nothing earlier" : "No messages"
                         }
                         Button {
                             visible: Notifs.earlier.length > 0 || Notifs.count > 0
@@ -245,7 +228,7 @@ PanelWindow {
                                 id: line
                                 width: parent.width
                                 text: past.modelData.summary
-                                detail: win.stamp(past.modelData.app, past.modelData.at)
+                                detail: win.stamp(past.modelData.app, past.modelData.summary, past.modelData.at)
                                 onClicked: past.open = !past.open
                             }
                             Item {

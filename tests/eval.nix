@@ -263,23 +263,10 @@ in
       builtin = "${self.inputs.strixui}/design-system/themes";
     }).dir;
 
-  # The grid of Aperture's slide: where things may stand and how they make room for each other
-  # (shell/qml/ApGrid.js), run as the plain JavaScript it is
   # The Strix app: how it reads Markdown, follows links and makes a tree of the docs
   strix-app = pkgs.runCommand "check-strix-app" { nativeBuildInputs = [ pkgs.nodejs ]; } ''
-    node ${./strix-app.js} ${../shell/qml/StrixAppMarkdown.js} ${../shell/qml/ApDue.js}
+    node ${./strix-app.js} ${../shell/qml/StrixAppMarkdown.js} ${../shell/qml/Due.js}
     node ${./strix-app-words.js} ${../shell/qml/StrixAppUpdateWords.js}
-    touch $out
-  '';
-
-  # The chat: its lists and times, the passages one marks in an answer, what the field offers
-  chat = pkgs.runCommand "check-chat" { nativeBuildInputs = [ pkgs.nodejs ]; } ''
-    node ${./chat.js} ${../shell/qml/chat} ${../shell/qml/StrixAppMarkdown.js}
-    touch $out
-  '';
-
-  aperture-grid = pkgs.runCommand "check-aperture-grid" { nativeBuildInputs = [ pkgs.nodejs ]; } ''
-    node ${./aperture-grid.js} ${../shell/qml/ApGrid.js}
     touch $out
   '';
 
@@ -420,8 +407,8 @@ in
 
   # The shell loads in Quickshell on a Wayland compositor (Weston without a screen): every file of
   # shell/qml, the QML module of StrixUI, no QML error, also in every page of Settings, the welcome,
-  # the news, the frame times and Aperture's sheet once they are opened. PipeWire, Hyprland and D-Bus are missing
-  # here, their warnings are expected.
+  # the news, the frame times and the Strix app once they are opened. PipeWire, Hyprland and D-Bus
+  # are missing here, their warnings are expected.
   shell =
     let
       cfg = reference.config;
@@ -457,26 +444,20 @@ in
         weston --backend=headless --socket=wl-check --width=1280 --height=800 > weston.log 2>&1 &
         for _ in $(seq 50); do [ -S $XDG_RUNTIME_DIR/wl-check ] && break; sleep 0.2; done
         export WAYLAND_DISPLAY=wl-check XDG_CONFIG_DIRS=$TMPDIR/xdg QT_QPA_PLATFORM=wayland
-        # The modules the session gives the shell: with Qt Quick 3D, for the figures of Aperture
-        QML_IMPORT_PATH=${ui}/share/${branding.id}-ui/qml:${pkgs.qt6.qtquick3d}/lib/qt-6/qml \
+        QML_IMPORT_PATH=${ui}/share/${branding.id}-ui/qml \
           timeout 30 qs -c ${branding.id} > log.txt 2>&1 &
         shell=$!
         # What is only built when it opens: every page of Settings, the welcome, the news, the
-        # frame times, Aperture's sheet. Their mistakes land in the same log
+        # frame times, the Strix app. Their mistakes land in the same log
         sleep 10
         for page in ${lib.concatStringsSep " " settingsPages}; do
           qs -c ${branding.id} ipc call settings open "$page" "" >> calls.txt 2>&1 || true
           sleep 0.5
         done
-        for call in "welcome open" "news open" "frames toggle" "aperture enter" "aperture hide" "app open today" "app close"; do
+        for call in "welcome open" "news open" "frames toggle" "app open today" "app close" "play toggle"; do
           qs -c ${branding.id} ipc call $call >> calls.txt 2>&1 || true
           sleep 0.5
         done
-        # The key of Aperture opens it in game mode too: only what comes by itself stays away
-        for call in "play toggle" "aperture toggle"; do
-          qs -c ${branding.id} ipc call $call >> calls.txt 2>&1 || true
-        done
-        opened=$(qs -c ${branding.id} ipc call aperture isOpen 2> /dev/null | tail -n 1 || true)
         wait $shell || true
         unset WAYLAND_DISPLAY XDG_CONFIG_DIRS QT_QPA_PLATFORM
         # the login, as greetd would start it (without greetd here)
@@ -484,10 +465,6 @@ in
           QML_IMPORT_PATH=${ui}/share/${branding.id}-ui/qml GREETER_STATE=$TMPDIR \
           timeout 15 qs -c ${branding.id}-greeter > greeter.txt 2>&1 || true
         kill %1 || true
-        if [ "$opened" != true ]; then
-          echo "Aperture does not open in game mode: $opened"
-          exit 1
-        fi
         for log in log.txt greeter.txt; do
           cat $log
           grep -q "Configuration Loaded" $log

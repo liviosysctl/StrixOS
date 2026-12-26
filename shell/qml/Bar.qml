@@ -11,10 +11,6 @@
 // the phone, once one is paired (PhonePanel, its battery beside the symbol). Which
 // one is open, and what folds it back, is in Popups.
 // Super Shift Space hides it (ipc: bar toggle, bar open <panel>, bar close).
-//
-// In a theme whose layout puts the bar at the left (Look), it lifts away, its three groups one
-// after the other, and the rail comes in (Rail). The quick panels and the month then stand
-// beside the rail, by the button that opened them.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -50,24 +46,6 @@ Scope {
     readonly property string drop: root.drops.indexOf(Popups.current) >= 0 ? Popups.current : ""
     // Hidden, the bar takes what hangs from it along
     onShownChanged: if (!shown && Popups.current !== "media") Popups.close()
-
-    /// The rail of every screen that has one, by the name of the screen
-    property var rails: ({})
-    function railCame(screen, rail) {
-        const all = Object.assign({}, root.rails)
-        all[screen] = rail
-        root.rails = all
-    }
-    function railLeft(screen) {
-        const all = Object.assign({}, root.rails)
-        delete all[screen]
-        root.rails = all
-    }
-    // What hangs from the bar does not travel with it: it folds back when the bar moves
-    Connections {
-        target: Look
-        function onSideChanged() { Popups.close() }
-    }
 
     /// A share as a figure of two places: a figure space in front of a single digit keeps the
     /// button as wide as it was
@@ -236,13 +214,8 @@ Scope {
             WlrLayershell.keyboardFocus: Popups.open && Popups.screen === bar.modelData.name ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
             anchors { top: true; left: true; right: true }
             implicitHeight: Theme.barHeight
-            exclusiveZone: Math.round(Look.top)
+            exclusiveZone: Theme.barHeight
             color: "transparent"
-            // Lifted away, it takes no click from what lies under it
-            mask: Region {
-                width: bar.width
-                height: Look.side ? 0 : bar.height
-            }
 
             /// A button of the bar, with its name under it for whoever does not know the symbol
             component NamedChip: Chip {
@@ -251,11 +224,6 @@ Scope {
                 plate: false
                 Hint { of: chip; text: chip.name }
             }
-
-            /// The rail of this screen while the bar is at the left, else null
-            readonly property var rail: Look.side ? root.rails[modelData.name] || null : null
-            /// How far a group of the bar has lifted away (0 to 1); later groups follow
-            function lifted(turn) { return Math.max(0, Math.min(1, Look.topGone * 1.5 - turn * 0.25)) }
 
             // Everything that is seen, on one stage: a press runs across the bar (StrixUI,
             // motion.md). The keys the bar gets while something hangs
@@ -279,12 +247,10 @@ Scope {
                     id: leftRow
                     anchors { left: parent.left; leftMargin: Theme.space2; bottom: parent.bottom }
                     spacing: Theme.space1
-                    opacity: 1 - bar.lifted(0)
-                    transform: Translate { y: -Theme.barHeight * bar.lifted(0) }
 
                     ChipGroup {
                         id: leftGroup
-                        hangs: !bar.rail && calendarPresence.present
+                        hangs: calendarPresence.present
                         NamedChip {
                             name: "Search"
                             iconName: "search"
@@ -312,16 +278,13 @@ Scope {
                     }
                 }
 
-                // The desktops from the first one on; on Desktop 0 none of them is lit
+                // The workspaces from the first one on
                 Workspaces {
-                    id: desks
                     anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
-                    opacity: 1 - bar.lifted(1)
-                    transform: Translate { y: -Theme.barHeight * bar.lifted(1) }
-                    count: Math.max(5, ...Hyprland.workspaces.values.map(w => Desks.number(w.id)))
-                    current: Desks.number(Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : Desks.workspace(1)) - 1
-                    used: Hyprland.workspaces.values.filter(w => Desks.number(w.id) > 0).map(w => Desks.number(w.id) - 1)
-                    onActivated: index => Desks.go(index + 1)
+                    count: Math.max(5, ...Hyprland.workspaces.values.map(w => w.id))
+                    current: (Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1) - 1
+                    used: Hyprland.workspaces.values.filter(w => w.id > 0).map(w => w.id - 1)
+                    onActivated: index => Hyprland.dispatch("hl.dsp.focus({ workspace = " + (index + 1) + " })")
                     // The wheel goes to the desktop before or after
                     WheelHandler {
                         acceptedDevices: PointerDevice.Mouse
@@ -332,21 +295,11 @@ Scope {
                         }
                     }
                 }
-                // The mark of Aperture left of them: it brings GLaDOS's sheet down
-                ZeroMark {
-                    anchors { right: desks.left; rightMargin: Theme.space2; verticalCenter: desks.verticalCenter }
-                    active: Desks.atZero
-                    onClicked: Desks.goZero()
-                    opacity: 1 - bar.lifted(1)
-                    transform: Translate { y: -Theme.barHeight * bar.lifted(1) }
-                }
 
                 Row {
                     id: rightRow
                     anchors { right: parent.right; rightMargin: Theme.space2; bottom: parent.bottom }
                     spacing: Theme.space1
-                    opacity: 1 - bar.lifted(2)
-                    transform: Translate { y: -Theme.barHeight * bar.lifted(2) }
 
                     // The state of the machine
                     ChipGroup {
@@ -498,7 +451,7 @@ Scope {
                         }
                         NamedChip {
                             name: root.awake ? "Let the desktop rest again" : "Stay awake"
-                            // A theme without drawings (the guest of Desktop 0) keeps the cup
+                            // A theme without drawings keeps the cup
                             iconName: eye.there ? "" : "coffee"
                             on: root.awake
                             onClicked: { Popups.close(); Sounds.switched(!root.awake); root.stayAwake(!root.awake) }
@@ -550,22 +503,17 @@ Scope {
             PopupWindow {
                 id: calendarWindow
                 visible: root.shown && calendarPresence.present
-                // Under the clock of the bar, or beside the time of the rail
-                anchor.window: bar.rail || bar
+                anchor.window: bar
                 // The month hangs from the plate of the clock: flush under it, its left edge the plate's.
-                // The window is larger than it, as that of the quick panels below. The rail is asked
-                // where its time stands as the month opens: it does not say when its pieces move
+                // The window is larger than it, as that of the quick panels below
                 anchor.adjustment: PopupAdjustment.None
-                readonly property real plateX: bar.rail ? Look.rail : leftRow.x + leftGroup.x
-                readonly property real plateY: !bar.rail ? bar.height : !calendarPresence.present ? 0
-                    : Math.max(Theme.space2, Math.min(bar.rail.height - monthPlate.height - Theme.space2, bar.rail.spot("calendar")))
-                readonly property real left: bar.rail ? 0 : Math.min(Theme.space7, plateX)
-                readonly property real top: bar.rail ? Math.min(Theme.space5, plateY) : 0
+                readonly property real plateX: leftRow.x + leftGroup.x
+                readonly property real left: Math.min(Theme.space7, plateX)
                 anchor.rect.x: plateX - left
-                anchor.rect.y: plateY - top
+                anchor.rect.y: bar.height
                 implicitWidth: left + monthPlate.width + Theme.space7
-                implicitHeight: top + monthPlate.height + Theme.space7
-                mask: Region { x: calendarWindow.left; y: calendarWindow.top; width: monthPlate.width; height: monthPlate.height }
+                implicitHeight: monthPlate.height + Theme.space7
+                mask: Region { x: calendarWindow.left; width: monthPlate.width; height: monthPlate.height }
                 color: "transparent"
 
                 Presence { id: calendarPresence; open: bar.calendarHere }
@@ -573,33 +521,29 @@ Scope {
                 Connections {
                     target: calendarPresence
                     function onOpenChanged() {
-                        if (calendarPresence.open) monthPlate.engrave(bar.rail ? 0 : clockButton.width / 2, bar.rail ? Theme.control / 2 : 0)
+                        if (calendarPresence.open) monthPlate.engrave(clockButton.width / 2, 0)
                     }
                 }
 
                 Surface {
                     id: monthPlate
                     x: calendarWindow.left
-                    y: calendarWindow.top
                     stage: true
-                    width: Math.max(month.width + 2 * Theme.space3, bar.rail ? 0 : leftGroup.width)
+                    width: Math.max(month.width + 2 * Theme.space3, leftGroup.width)
                     height: month.height + 2 * Theme.space3
-                    squareTopLeft: !bar.rail
-                    squareTopRight: !bar.rail && width <= leftGroup.width
+                    squareTopLeft: true
+                    squareTopRight: width <= leftGroup.width
                     elevation: "panel"
                     // The month stands one step and a half inside, its arrows near the corner
                     inset: Theme.space3
                     opacity: calendarPresence.shown
-                    transform: Translate {
-                        x: bar.rail ? -Theme.space2 * (1 - calendarPresence.shown) : 0
-                        y: bar.rail ? 0 : -Theme.space2 * (1 - calendarPresence.shown)
-                    }
+                    transform: Translate { y: -Theme.space2 * (1 - calendarPresence.shown) }
                     focus: true
                     Keys.onPressed: event => Popups.key(event)
                     WayOut {
                         name: "calendar"
                         open: bar.calendarHere
-                        windows: bar.rail ? [bar, calendarWindow, bar.rail] : [bar, calendarWindow]
+                        windows: [bar, calendarWindow]
                         first: monthPlate
                         here: bar.modelData.name === Popups.here()
                         onAsked: Popups.show("calendar", bar.modelData.name)
@@ -627,7 +571,7 @@ Scope {
                     dropTurn.over(() => bar.dropShowing = next)
                 } else {
                     dropShowing = dropHere
-                    dropCut.play(bar.rail ? 0 : dropWindow.body.width - dropWindow.source.width / 2, bar.rail ? Theme.control / 2 : 0)
+                    dropCut.play(dropWindow.body.width - dropWindow.source.width / 2, 0)
                 }
             }
 
@@ -637,7 +581,7 @@ Scope {
             Binding {
                 target: root.messages
                 property: "beside"
-                value: bar.rail ? [bar, bar.rail] : [bar]
+                value: [bar]
                 when: bar.messagesHere
             }
 
@@ -649,41 +593,35 @@ Scope {
                 /// The plate of the bar its button stands on: the panel hangs from it
                 readonly property Item group: bar.dropShowing === "session" ? wayGroup : stateGroup
                 /// That plate, while the panel hangs from it: its lower corners are square then
-                readonly property Item hung: !bar.rail && dropPresence.present ? group : null
+                readonly property Item hung: dropPresence.present ? group : null
 
                 visible: root.shown && dropPresence.present
                 // Flush under its plate, its right edge the plate's and as wide as the plate at
-                // least, so the plate goes on downwards; with the rail beside its button there, no
-                // lower than the screen has room
-                anchor.window: bar.rail || bar
-                readonly property real plateWidth: bar.rail ? body.implicitWidth : Math.max(body.implicitWidth, group.width)
-                readonly property real plateX: bar.rail ? Look.rail : Math.max(Theme.space2, rightRow.x + group.x + group.width - plateWidth)
-                readonly property real plateY: bar.rail
-                    ? Math.max(Theme.space2, Math.min(bar.rail.height - body.height - Theme.space2, bar.rail.spot(bar.dropShowing)))
-                    : bar.height
+                // least, so the plate goes on downwards
+                anchor.window: bar
+                readonly property real plateWidth: Math.max(body.implicitWidth, group.width)
+                readonly property real plateX: Math.max(Theme.space2, rightRow.x + group.x + group.width - plateWidth)
                 /// The room around it for its shadow, as far as the screen goes. Only the panel takes
                 /// the pointer, so a click beside it reaches what is there and folds it back. It
                 /// stands where it is told: a window close to the edge would be pushed away from it
                 anchor.adjustment: PopupAdjustment.None
-                readonly property real left: bar.rail ? 0 : Math.min(Theme.space7, plateX)
+                readonly property real left: Math.min(Theme.space7, plateX)
                 readonly property real right: Math.min(Theme.space7, bar.modelData.width - plateX - plateWidth)
-                readonly property real top: bar.rail ? Math.min(Theme.space5, plateY) : 0
-                readonly property real below: Math.max(0, Math.min(Theme.space7, bar.modelData.height - plateY - body.height))
+                readonly property real below: Math.max(0, Math.min(Theme.space7, bar.modelData.height - bar.height - body.height))
                 anchor.rect.x: plateX - left
-                anchor.rect.y: plateY - top
+                anchor.rect.y: bar.height
                 implicitWidth: left + plateWidth + right
-                implicitHeight: top + body.height + below
-                mask: Region { x: dropWindow.left; y: dropWindow.top; width: dropWindow.plateWidth; height: dropWindow.body.height }
+                implicitHeight: body.height + below
+                mask: Region { x: dropWindow.left; width: dropWindow.plateWidth; height: dropWindow.body.height }
                 color: "transparent"
                 /// Which corners join the plate of the bar
-                readonly property string joins: bar.rail ? "none" : plateWidth <= group.width ? "both" : "right"
+                readonly property string joins: plateWidth <= group.width ? "both" : "right"
 
                 Presence { id: dropPresence; open: bar.dropHere !== "" }
 
                 Stage {
                     id: dropStage
                     x: dropWindow.left
-                    y: dropWindow.top
                     width: dropWindow.plateWidth
                     height: dropWindow.body.height
                     opacity: dropPresence.shown
@@ -693,7 +631,7 @@ Scope {
                         name: bar.dropHere
                         names: root.drops.filter(n => n !== "update" || root.updateReady)
                         open: bar.dropHere !== ""
-                        windows: bar.rail ? [bar, dropWindow, bar.rail] : [bar, dropWindow]
+                        windows: [bar, dropWindow]
                         // A question is where the answer is
                         first: bar.dropShowing === "session" && sessionDrop.answer ? sessionDrop.answer : dropStage
                         arrows: true
@@ -704,8 +642,7 @@ Scope {
                     transform: [dropTurn.scaling, dropShift]
                     Translate {
                         id: dropShift
-                        x: bar.rail ? -Theme.space2 * (1 - dropPresence.shown) : 0
-                        y: bar.rail ? 0 : -Theme.space2 * (1 - dropPresence.shown)
+                        y: -Theme.space2 * (1 - dropPresence.shown)
                     }
                     layer.enabled: dropCut.running
                     layer.effect: dropCut.effect
@@ -771,11 +708,5 @@ Scope {
                 }
             }
         }
-    }
-
-    // The rail of every screen, for a layout with the bar at the left
-    Variants {
-        model: Quickshell.screens
-        Rail { hub: root }
     }
 }

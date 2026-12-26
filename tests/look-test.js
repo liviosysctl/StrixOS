@@ -123,15 +123,12 @@ const loop = running => `Item { NumberAnimation on x { // look: endless because 
 is("a loop that takes 1 ms and begins again", of(page(loop("running: root.busy"))).filter(x => /flicker/.test(x)).length, 1)
 is("one without a word about when it runs", of(page(loop(""))).filter(x => /flicker/.test(x)).length, 1)
 is("one that stands still then", of(page(loop("running: root.busy && !Theme.reducedMotion"))).filter(x => /flicker/.test(x)), [])
-is("Aperture is asked for this and nothing else", judge([{ path: "shell/qml/ApOne.qml", text: 'Rectangle { color: "white"; NumberAnimation on x { loops: Animation.Infinite; running: true } }' },
-    { path: "shell/qml/ApTwo.qml", text: "Item { NumberAnimation on x { loops: Animation.Infinite; running: seen && !ApStyle.calm } }" }]).map(x => x.rule), ["flicker"])
 
 // ------------------------------------------------------------------ Exceptions and the baseline
 stands("with a reason beside it", 'Rectangle { color: "white" } // look: colour because the loupe shows what the screen shows')
 is("with a reason above it", of(page("// look: gradient because the end of a list fades where it goes on\nGradient { }")), [])
 is("without a reason", of(page('Rectangle { color: "white" } // look: colour because yes')), ["exception 3"])
 is("that excuses nothing", of(page("Item { } // look: colour because it was red once upon a time")), ["exception 3"])
-is("Aperture has a look of its own", /ApCard|mount/.test(JSON.stringify(judge([]))), false)
 const found = judge([{ path: "shell/qml/One.qml", text: page("Row { spacing: 8 }\nRow { spacing: 8 }") }]), line = entry(found[0])
 is("what stood before may stand", compare(found, [line, line]), { fresh: [], gone: [] })
 is("one more is one too many", compare(found, [line]).fresh.length, 1)

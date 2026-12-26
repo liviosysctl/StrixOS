@@ -60,7 +60,7 @@ Item {
             if (seen[id] || !/\.md$/i.test(d.path)) continue
             seen[id] = true
             const repo = d.repo.indexOf("/") > 0 ? d.repo : (root.store.docs.find(s => s.repo.split("/")[1] === d.repo) || { repo: "" }).repo
-            // The search knows more repositories than the docs: what GLaDOS remembers is no page here
+            // The search knows more repositories than the docs
             const source = root.store.docs.find(s => s.repo === repo)
             if (!source || (source.pages || []).indexOf(d.path) < 0) continue
             add("In the docs", "scroll-text", Markdown.plain(d.heading || "") || Markdown.title(d.path), [repo.split("/")[1], Markdown.title(d.path)], () => root.app.read(repo, d.path, d.heading ? Markdown.anchor(String(d.heading).split(" › ").pop()) : ""))

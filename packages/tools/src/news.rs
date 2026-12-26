@@ -31,11 +31,10 @@ const CHANGING: [&str; 14] = [
 
 /// The parts of the desktop as people know them, in the order they are shown, and the scopes of
 /// the commits about each. What has another scope or none comes last, under OTHER.
-const PARTS: [(&str, &[&str]); 19] = [
+const PARTS: [(&str, &[&str]); 17] = [
     ("Desktop", &["shell", "desktop", "desk", "overview"]),
     ("Search", &["search"]),
-    ("Chat", &["chat", "assistant"]),
-    ("Strix app", &["app"]),
+    ("Strix app", &["app", "assistant"]),
     (
         "Apps and updates",
         &["apps", "store", "termphin", "tools", "update"],
@@ -49,7 +48,7 @@ const PARTS: [(&str, &[&str]); 19] = [
     ("Notifications", &["notifications"]),
     ("Clipboard and capture", &["clipboard", "capture"]),
     ("Keys", &["keys", "hotkeys", "cheatsheet"]),
-    ("Sound", &["sounds", "say"]),
+    ("Sound", &["sounds"]),
     ("Phone", &["link"]),
     ("Browser", &["browser"]),
     (
@@ -61,7 +60,6 @@ const PARTS: [(&str, &[&str]); 19] = [
         "Hardware",
         &["hardware", "display", "power", "network", "printing"],
     ),
-    ("Aperture", &["aperture"]),
     ("Server", &["server", "ssh"]),
 ];
 const OTHER: &str = "Everything else";
@@ -229,9 +227,9 @@ mod tests {
     #[test]
     fn a_part_of_the_desktop_has_its_new_things_before_the_fixed_ones() {
         let subjects = [
-            "fix(chat): keep the view",
+            "fix(search): keep the view",
             "fix(shell): the shadow",
-            "feat(chat): add projects",
+            "feat(search): add files",
             "perf(desk): read less",
             "feat(shell)!: add the dock",
             "feat(garden): plant a tree",
@@ -241,8 +239,8 @@ mod tests {
         let news = groups(&commits(&subjects), &known);
         let parts = json!([
             { "part": "Desktop", "lines": ["Add the dock", "Read less", "The shadow"] },
-            // Nobody had the chat before, so nobody knows it with that fault
-            { "part": "Chat", "lines": ["Add projects"] },
+            // Nobody had the search before, so nobody knows it with that fault
+            { "part": "Search", "lines": ["Add files"] },
             { "part": "Everything else", "lines": ["Plant a tree"] },
         ]);
         assert_eq!(news["parts"], parts);

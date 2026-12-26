@@ -27,28 +27,27 @@ Scope {
     /// The workspaces on that screen, 1 to the last used one and one more, at most 10
     readonly property int count: {
         const used = Hyprland.workspaces.values
-            .filter(w => Desks.number(w.id) > 0 && w.monitor === root.monitor && w.toplevels.values.length > 0)
-            .map(w => Desks.number(w.id))
-        const active = root.monitor && root.monitor.activeWorkspace ? Desks.number(root.monitor.activeWorkspace.id) : 1
+            .filter(w => w.id > 0 && w.monitor === root.monitor && w.toplevels.values.length > 0)
+            .map(w => w.id)
+        const active = root.monitor && root.monitor.activeWorkspace ? root.monitor.activeWorkspace.id : 1
         return Math.min(10, Math.max(active, ...used, 0) + 1)
     }
 
     function show() {
         Hyprland.refreshToplevels()
         Hyprland.refreshWorkspaces()
-        root.selected = root.monitor && root.monitor.activeWorkspace ? Math.max(1, Desks.number(root.monitor.activeWorkspace.id)) : 1
+        root.selected = root.monitor && root.monitor.activeWorkspace ? Math.max(1, root.monitor.activeWorkspace.id) : 1
         root.open = true
     }
 
     function go(number) {
         root.open = false
-        Desks.go(number)
+        Hyprland.dispatch("hl.dsp.focus({ workspace = " + number + " })")
     }
 
     function moveWindow(window, number) {
-        const id = Desks.workspace(number)
-        if (!window || !window.workspace || window.workspace.id === id) return
-        Hyprland.dispatch("hl.dsp.window.move({ workspace = " + id + ", window = \"address:0x" + window.address + "\", follow = false })")
+        if (!window || !window.workspace || window.workspace.id === number) return
+        Hyprland.dispatch("hl.dsp.window.move({ workspace = " + number + ", window = \"address:0x" + window.address + "\", follow = false })")
         Hyprland.refreshToplevels()
     }
 
@@ -128,8 +127,8 @@ Scope {
                         id: card
                         required property int index
                         readonly property int number: index + 1
-                        readonly property var workspace: Hyprland.workspaces.values.find(w => w.id === Desks.workspace(card.number)) || null
-                        readonly property bool current: !!root.monitor && !!root.monitor.activeWorkspace && root.monitor.activeWorkspace.id === Desks.workspace(card.number)
+                        readonly property var workspace: Hyprland.workspaces.values.find(w => w.id === card.number) || null
+                        readonly property bool current: !!root.monitor && !!root.monitor.activeWorkspace && root.monitor.activeWorkspace.id === card.number
                         readonly property bool marked: root.selected === card.number
 
                         width: win.cardW
@@ -149,7 +148,7 @@ Scope {
                         }
                         function arrive() {
                             if (!presence.open || Theme.reducedMotion) return
-                            const from = root.monitor && root.monitor.activeWorkspace ? Desks.number(root.monitor.activeWorkspace.id) - 1 : 0
+                            const from = root.monitor && root.monitor.activeWorkspace ? root.monitor.activeWorkspace.id - 1 : 0
                             const dx = (card.index % win.columns - from % win.columns) * (win.cardW + Theme.space4)
                             const dy = (Math.floor(card.index / win.columns) - Math.floor(from / win.columns)) * (win.cardH + Theme.space5 + Theme.space4)
                             wait.duration = Math.hypot(dx, dy) / Theme.wave

@@ -224,9 +224,7 @@ Scope {
                         height: Theme.control
                         textStyle: "body"
                         color: Theme.textFaint
-                        text: root.left.length === 0 ? "Nothing copied yet" : fact ? "Fact: nothing matches." : "Nothing matches"
-                        // The Fact Sphere, now and then
-                        readonly property bool fact: Egg.chance("clipboard", 5)
+                        text: root.left.length === 0 ? "Nothing copied yet" : "Nothing matches"
                     }
 
                     ListView {

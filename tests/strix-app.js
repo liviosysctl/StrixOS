@@ -1,5 +1,5 @@
 // The Markdown of the Strix app (shell/qml/StrixAppMarkdown.js): its blocks, its links, the tree of
-// the docs; and when a to-do is overdue (ApDue.js). node strix-app.js StrixAppMarkdown.js ApDue.js
+// the docs; and when a to-do is overdue (Due.js). node strix-app.js StrixAppMarkdown.js Due.js
 const fs = require("fs"), path = require("path"), os = require("os")
 const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "strix-app-")), "markdown.js")
 fs.writeFileSync(file, fs.readFileSync(process.argv[2], "utf8").replace(/^\.pragma library$/m, ""))

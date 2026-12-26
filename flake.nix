@@ -14,13 +14,6 @@
       url = "github:liviosysctl/StrixUI/nocturne";
       flake = false;
     };
-    # The design system of Desktop 0, the desktop of the assistant: its guest theme, the QML
-    # module (import Aperture) and its typeface. Only data, so not read as a flake. Moves with
-    # every update (update.yml).
-    strix-aperture = {
-      url = "github:liviosysctl/StrixUI-Assist";
-      flake = false;
-    };
     # Which package holds a command, looked up without building the index on the machine: it
     # is built every week upstream. Behind `, command` (comma) and the hint for a command that
     # is not installed.
@@ -57,7 +50,6 @@
       nixpkgs,
       disko,
       strixui,
-      strix-aperture,
       impermanence,
       ...
     }:
@@ -258,14 +250,11 @@
         themes = themes.dir;
 
         # The design system: QML module, wallpapers, fonts
-        ui = pkgs.callPackage ./packages/ui {
-          src = strixui;
-          aperture = strix-aperture;
-        };
+        ui = pkgs.callPackage ./packages/ui { src = strixui; };
 
         # The search service, with the system menu and the command files (10-search in the plan)
         search = pkgs.callPackage ./packages/search { };
-        # The assistant: GLaDOS in the terminal (glados) and its service of the session
+        # The service of the Strix app in the session
         assistant = pkgs.callPackage ./packages/assistant { };
         desk = pkgs.callPackage ./packages/desk { };
 
@@ -326,11 +315,7 @@
         import ./tests/eval.nix { inherit self pkgs; }
         // import ./tests/server-eval.nix { inherit self pkgs; }
         // import ./tests/impermanence-eval.nix { inherit self pkgs; }
-        // import ./tests/style.nix { inherit self pkgs formatter; }
-        // {
-          # What the assistant tells GLaDOS of Aperture's sheet, against the sheet
-          assistant-contract = self.packages.${system}.assistant.override { sheet = ./shell/qml; };
-        };
+        // import ./tests/style.nix { inherit self pkgs formatter; };
 
       # Tests that boot VMs, too slow for every push: nix build .#tests.theme -L
       legacyPackages.${system}.tests = {

@@ -3,7 +3,7 @@
 pragma Singleton
 import QtQuick
 import qs
-import "../../ApDue.js" as Due
+import "../../Due.js" as Due
 
 Reader {
     id: root

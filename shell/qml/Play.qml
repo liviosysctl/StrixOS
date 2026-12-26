@@ -1,19 +1,9 @@
-// Game mode: while Livio plays, Aperture keeps out of the way. It is on by itself while the
-// window in front fills its screen (a game, also a film in full screen) or GameMode runs (Steam's
-// games ask for it), and by hand (Super Shift G, the menu's "Game mode", `qs ipc call play
-// toggle`). It goes off twenty seconds after the last of these ends, so a quick Alt Tab does not
-// bring the staff down.
-//
-// While it is on (each place asks `Play.active`):
-//   ApModel      does not ask the lab for news and announces nothing; what came meanwhile is
-//                said afterwards in one short line of GLaDOS
-//   ApStage      plays no cues on the desktop, so no figure comes down and nothing is read aloud
-//   ApVoice      starts no voice and does not warm the model on the graphics card
-//   Desks        Aperture does not come down by itself; the key and the mark in the bar open it
-//                as always
-//   StaffCursors their pointers stay away
-//   Notifs       only critical messages pop up (an outage: anger, turrets), small, silent, and
-//                they go away by themselves; the rest waits in the panel
+// Game mode: while Livio plays, the desktop keeps out of the way (Notifs asks `Play.active`): only
+// critical messages pop up (an outage), small, silent, and they go away by themselves; the rest waits
+// in the panel. It is on by itself while the window in front fills its screen (a game, also a film in
+// full screen) or GameMode runs (Steam's games ask for it), and by hand (Super Shift G, the menu's
+// "Game mode", `qs ipc call play toggle`). It goes off twenty seconds after the last of these ends,
+// so a quick Alt Tab does not end it.
 pragma Singleton
 import QtQuick
 import Quickshell

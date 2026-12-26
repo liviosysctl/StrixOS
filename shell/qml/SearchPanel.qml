@@ -12,9 +12,6 @@
 // in at its left and the page takes the place of the results. The browser (Zen) is asked for the
 // page at the same moment; when the panel stands where a window stands and the browser has one,
 // the panel gives way to it.
-//
-// In a theme whose layout opens Search at the side (Look), the panel stands at the top beside the
-// rail and comes in from the left, with the stroke of the theme down its edge.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -215,11 +212,11 @@ Scope {
 
         Surface {
             id: panel
-            // Search is cut in from where it comes from: the top, or the rail at the side, like an engraving; what stands on it follows the pointer
+            // Search is cut in from where it comes from, the top, like an engraving; what stands on it follows the pointer
             stage: true
             Connections {
                 target: presence
-                function onOpenChanged() { if (presence.open) panel.engraveFrom(Look.searchSide ? 0 : 0.5, Look.searchSide ? 0.1 : 0) }
+                function onOpenChanged() { if (presence.open) panel.engraveFrom(0.5, 0) }
             }
             elevation: "panel"
             // The field and the rows stand one step inside; grown into the browser it has the
@@ -227,11 +224,8 @@ Scope {
             inset: Theme.space2 * (1 - root.grown)
             opacity: presence.shown
             scale: 0.97 + 0.03 * presence.shown
-            transformOrigin: Look.searchSide ? Item.Left : Item.Top
-            transform: Translate {
-                x: Look.searchSide ? -Theme.space7 * (1 - presence.shown) : 0
-                y: Look.searchSide ? 0 : -Theme.space2 * (1 - presence.shown)
-            }
+            transformOrigin: Item.Top
+            transform: Translate { y: -Theme.space2 * (1 - presence.shown) }
             // The search: 640 wide, near the top. The browser: where a tiled window stands, a
             // gap of two steps from the bar and the edges of the screen
             readonly property int gap: 2 * Theme.space1
@@ -240,22 +234,12 @@ Scope {
             readonly property int row: Theme.control + Theme.space2 - Theme.lineBold
             /// As wide as its columns of results need, no wider than the screen allows
             property real searchWidth: Math.min(parent.width - 2 * Theme.space7,
-                Math.max(Look.searchSide ? 560 : 640, list.cols * 400 + 2 * Theme.space2))
+                Math.max(640, list.cols * 400 + 2 * Theme.space2))
             Behavior on searchWidth { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-            x: root.mix(Look.searchSide ? Look.left + gap : (parent.width - searchWidth) / 2, Look.left + gap)
-            y: root.mix(Look.searchSide ? Look.top + gap : parent.height * 0.14, Look.top + gap)
-            width: root.mix(searchWidth, parent.width - Look.left - 2 * gap)
-            height: root.mix(column.implicitHeight + 2 * Theme.space2, parent.height - Look.top - 2 * gap)
-
-            // At the side: the stroke of the theme grows down the edge as the panel comes in
-            Rectangle {
-                visible: Look.searchSide
-                z: 1
-                y: Theme.space2
-                width: 3
-                height: (parent.height - 2 * Theme.space2) * presence.shown * (1 - root.grown)
-                color: Theme.focus
-            }
+            x: root.mix((parent.width - searchWidth) / 2, gap)
+            y: root.mix(parent.height * 0.14, Theme.barHeight + gap)
+            width: root.mix(searchWidth, parent.width - 2 * gap)
+            height: root.mix(column.implicitHeight + 2 * Theme.space2, parent.height - Theme.barHeight - 2 * gap)
 
             MouseArea { anchors.fill: parent }
 

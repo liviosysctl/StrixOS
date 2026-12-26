@@ -66,7 +66,7 @@ let
     ]
   );
 
-  # For the panel of a machine in Aperture (ApPanel.qml): the containers of the owner's Incus
+  # For a machine in the Strix app (StrixAppContainer.qml): the containers of the owner's Incus
   # servers, with the servers and the certificate of the client (`incus remote add`)
   instancesCommand = desk.command "instances" (
     with pkgs;
@@ -117,8 +117,6 @@ let
 
   # The sounds of the desktop, a set for each god (packages/sounds)
   sounds = pkgs.callPackage ../../packages/sounds { };
-  # The voice that reads the lines of Aperture's stage aloud (packages/say), where it is wanted
-  say = pkgs.callPackage ../../packages/say { };
 
   # PATH for user services that start programs: the user's profiles, the setuid wrappers, the system
   sessionPath = lib.concatStringsSep ":" [
@@ -132,8 +130,7 @@ in
   config = lib.mkIf cfg.enable {
     environment.etc."xdg/quickshell/${id}".source = ../../shell/qml;
 
-    # The search service behind Search and the cheat sheet, and the assistant behind the chat
-    # (Super A) and glados
+    # The search service behind Search and the cheat sheet, and the one behind the Strix app
     ${id} = {
       search.enable = true;
       assistant.enable = true;
@@ -233,13 +230,10 @@ in
         # Programs started from here (Search, the bar, the keys) need the session's commands on
         # PATH: NixOS gives a user service only a handful of tools
         PATH = lib.mkForce sessionPath;
-        # With Qt Quick 3D, for GLaDOS's figure in Aperture (ApGlados.qml)
-        QML_IMPORT_PATH = "${qmlPath}:${pkgs.qt6.qtquick3d}/lib/qt-6/qml";
+        QML_IMPORT_PATH = qmlPath;
         # The drawings of the distro in the colors of every theme (Drawing.qml)
         STRIX_LOGOS = "${config.${id}.theme.logos}";
         STRIX_SOUNDS = "${sounds}/share/${id}-sounds";
-        # Empty without the voice: the lines are then only written (ApVoice.qml)
-        STRIX_SAY = lib.optionalString cfg.voice (lib.getExe say);
         STRIX_INSTANCES = lib.getExe instancesCommand;
         # The welcome at the first login (Welcome.qml); not on the ISO, and off for tests
         STRIX_WELCOME = if cfg.welcome && !cfg.live then "1" else "0";

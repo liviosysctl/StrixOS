@@ -1,7 +1,7 @@
 # The desktop (12-desktop in the plan): Hyprland with the shell of the distribution, the login,
 # the theme of the session, sound, power, files and the apps of the cheat sheet. Every part is a
 # file of its own; all of them are on while <id>.desktop.enable is.
-{ lib, ... }:
+{ config, lib, ... }:
 
 let
   branding = import ../../branding.nix;
@@ -52,15 +52,12 @@ in
       '';
     };
 
+    # The voices are gone; a machine that still asks for them builds all the same
     voice = lib.mkOption {
       type = lib.types.bool;
       default = false;
-      description = ''
-        Voices for Aperture: the lines of its stage (what GLaDOS and the staff announce) are read
-        aloud after a gong, each in the voice of who speaks, made on this machine
-        (packages/say). It brings Piper and its readers, about 160 MB of voices and a good
-        gigabyte in all; without it the lines are only written.
-      '';
+      visible = false;
+      description = "Without effect.";
     };
 
     live = lib.mkOption {
@@ -73,4 +70,8 @@ in
       '';
     };
   };
+
+  config.warnings =
+    lib.optional config.${id}.desktop.voice
+      "${id}.desktop.voice does nothing any more: take it out of the configuration";
 }
