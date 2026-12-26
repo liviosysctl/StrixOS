@@ -11,7 +11,7 @@ Item {
     property bool full: false
     property int size: Theme.icon
     property color color: Theme.textMuted
-    /// The pointer is over what holds it: it takes the light and lifts a little, as the symbols do
+    /// The pointer is over what holds it: it takes the colour of the picture and lifts a little, as the symbols do
     property bool hovered: false
 
     /// How far it is filled, 0 to 1
@@ -25,7 +25,7 @@ Item {
         root.level = Qt.binding(() => root.full ? 1 : 0)
     }
 
-    readonly property color ink: root.hovered ? Theme.light : root.color
+    readonly property color ink: root.hovered ? Theme.accentText : root.color
 
     implicitWidth: root.size
     implicitHeight: root.size
