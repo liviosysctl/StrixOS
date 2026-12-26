@@ -38,6 +38,10 @@ Stage {
         function onOpenChanged() { if (root.settings.open) { side.leave(); rest.forceActiveFocus() } }
     }
 
+    // The window begins in the sky, and its edge catches the light; its corners are those of hyprland.lua
+    SkyHead { width: parent.width; height: 230 }
+    Lit { lies: 0; dust: 0; radius: 17 }
+
     FocusScope {
         id: keys
         anchors.fill: parent

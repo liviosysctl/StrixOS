@@ -15,7 +15,7 @@ Item {
     property bool narrow: false
     /// The room it takes beside the page
     readonly property int inset: Theme.space3
-    readonly property int whole: 248
+    readonly property int whole: 288
     readonly property real rest: root.narrow ? Theme.control + 2 * root.inset : root.whole
     readonly property bool named: !root.narrow || root.searching
     readonly property bool searching: finder.field.activeFocus || finder.text !== ""
@@ -86,7 +86,7 @@ Item {
 
     // Narrow, the names lie over the page: nothing blurs it under them, so they bring their ground
     Rectangle { visible: root.narrow && root.searching; anchors.fill: parent; color: Theme.background }
-    Rectangle { anchors.right: parent.right; width: Theme.lineHair; height: parent.height; color: Theme.border }
+    Rectangle { anchors.right: parent.right; width: Theme.lineHair; height: parent.height; color: Theme.alpha(Theme.text, 0.05) }
 
     Column {
         id: top

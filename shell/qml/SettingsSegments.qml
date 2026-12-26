@@ -47,21 +47,14 @@ T.Control {
 
     background: Rectangle {
         radius: Theme.radiusMd
-        color: Theme.surfaceSunken
-        border.width: Theme.lineHair
-        border.color: Theme.borderStrong
+        color: Theme.fieldGround
         FocusRing { target: root; targetRadius: Theme.radiusMd }
-        Rectangle {
-            readonly property Item at: options.count > root.shown ? options.itemAt(root.shown) : null
-            x: root.padding + (at ? at.x : 0)
+        Thumb {
             y: root.padding
-            width: at ? at.width : 0
             height: parent.height - 2 * root.padding
-            radius: Theme.radiusMd - root.padding
-            color: Theme.accent
+            off: root.padding
+            at: options.count > root.shown ? options.itemAt(root.shown) : null
             opacity: root.enabled ? 1 : Theme.dimDisabled
-            Behavior on x { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut } }
-            Behavior on width { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut } }
         }
     }
 
@@ -104,9 +97,9 @@ T.Control {
                     Label {
                         id: label
                         text: option.what.text || ""
-                        textStyle: "caption"
+                        textStyle: "label"
                         font.weight: Font.Medium
-                        color: option.selected ? Theme.inkOnAccent : option.hovered ? Theme.text : Theme.textMuted
+                        color: option.selected ? Theme.text : option.hovered ? Theme.text : Theme.textMuted
                         anchors.verticalCenter: parent.verticalCenter
                         Behavior on color { ColorAnimation { duration: Theme.durBase } }
                     }

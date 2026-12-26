@@ -1,5 +1,4 @@
-// A group of settings: a heading, a hair line, the rows under it, and where it helps one line at the
-// end. The window is the plate, so nothing here draws another. Rows (SettingsRow) part themselves by
+// A group of settings: a heading, the rows under it, and where it helps one line at the end. The window is the plate, so nothing here draws another. Rows (SettingsRow) part themselves by
 // hair lines; the last draws none.
 //   SettingsGroup { title: "Clock"; SettingsSwitch { title: "Time from the internet" } }
 import QtQuick
@@ -39,17 +38,13 @@ Column {
     }
 
     Column {
+        id: body
         width: parent.width
-        Rectangle { width: parent.width; height: Theme.lineHair; color: Theme.borderStrong }
-        Column {
-            id: body
-            width: parent.width
-            // The last row that shows draws no line under it
-            onPositioningComplete: {
-                let last = null
-                for (const c of children) if (c.visible && c.height > 0) last = c
-                for (const c of children) if (c.last !== undefined) c.last = c === last
-            }
+        // The last row that shows draws no line under it
+        onPositioningComplete: {
+            let last = null
+            for (const c of children) if (c.visible && c.height > 0) last = c
+            for (const c of children) if (c.last !== undefined) c.last = c === last
         }
     }
 

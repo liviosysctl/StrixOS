@@ -35,13 +35,6 @@ T.AbstractButton {
     background: Rectangle {
         radius: Theme.radiusMd
         color: root.chosen || root.hovered ? Theme.surfaceRaised : "transparent"
-        Rectangle {
-            visible: root.chosen
-            anchors.verticalCenter: parent.verticalCenter
-            width: Theme.lineBold
-            height: Theme.icon
-            radius: width / 2
-            color: Theme.accent
-        }
+        Lit { visible: root.chosen; radius: Theme.radiusMd; lies: 2.4; dust: 1.4; answers: false }
     }
 }

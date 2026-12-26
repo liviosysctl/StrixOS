@@ -14,7 +14,7 @@ Item {
     /// The page on screen, null until it is made
     property Item page: null
     /// The widest a page gets: a switch stays near its words
-    readonly property int measure: 680
+    readonly property int measure: 820
     /// What scrolls: the title and the page
     readonly property alias column: column
     readonly property real end: Math.max(0, flick.contentHeight - flick.height)

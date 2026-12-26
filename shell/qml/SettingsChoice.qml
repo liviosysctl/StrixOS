@@ -69,11 +69,8 @@ T.AbstractButton {
 
     background: Rectangle {
         radius: Theme.radiusMd
-        color: root.down ? Theme.surfaceSunken : root.hovered ? Theme.surfaceRaised : "transparent"
-        border.width: Theme.lineHair
-        border.color: root.hovered ? Theme.textMuted : Theme.borderStrong
+        color: root.down ? Theme.surfaceSunken : root.hovered ? Theme.fieldOver : Theme.fieldGround
         Behavior on color { ColorAnimation { duration: Theme.durFast } }
-        Behavior on border.color { ColorAnimation { duration: Theme.durFast } }
         FocusRing { target: root }
     }
 

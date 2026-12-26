@@ -158,8 +158,8 @@ Scope {
                 const focused = Hyprland.focusedMonitor
                 return Quickshell.screens.find(s => focused && s.name === focused.name) || Quickshell.screens[0] || null
             }
-            readonly property size fit: Qt.size(Math.round(Math.min(1120, (on ? on.width : 1600) * 0.92)),
-                Math.round(Math.min(800, (on ? on.height : 1000) * 0.88)))
+            readonly property size fit: Qt.size(Math.round(Math.min(1360, (on ? on.width : 1600) * 0.92)),
+                Math.round(Math.min(1060, (on ? on.height : 1000) * 0.88)))
             implicitWidth: fit.width
             implicitHeight: fit.height
             // Another scale or resolution (Settings › Display): Hyprland leaves the window where it

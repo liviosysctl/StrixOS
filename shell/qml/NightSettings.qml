@@ -42,7 +42,7 @@ Column {
 
     Item {
         width: parent.width
-        height: Theme.control + Theme.space3
+        height: Theme.control + Theme.space5
         visible: !NightLight.own
 
         Icon { id: symbol; name: "clock"; y: (Theme.control - height) / 2 }
@@ -92,17 +92,14 @@ Column {
             }
 
             background: Item {
-                Rectangle {
-                    y: parent.height / 2
+                Ruler {
+                    y: (parent.height - height) / 2
                     width: parent.width
-                    height: Theme.lineHair
-                    color: Theme.borderStrong
-                    Rectangle {
-                        x: hours.first.visualPosition * parent.width
-                        width: (hours.second.visualPosition - hours.first.visualPosition) * parent.width
-                        height: parent.height
-                        color: Theme.accentText
-                    }
+                    two: 1
+                    low: hours.first.visualPosition
+                    high: hours.second.visualPosition
+                    swell: hours.first.pressed || hours.second.pressed ? 1 : hours.hovered ? 0.45 : 0
+                    Behavior on swell { NumberAnimation { duration: Theme.durBase } }
                 }
             }
             first.handle: End { end: hours.first }
@@ -113,7 +110,7 @@ Column {
         Label {
             id: evening
             x: hours.x + Math.max(0, Math.min(hours.first.visualPosition * hours.width - width / 2, hours.width - width - morning.width - Theme.space2))
-            y: Theme.control - Theme.space1
+            y: Theme.control - 2
             textStyle: "caption"
             text: hours.hour(hours.first.value)
         }
@@ -126,8 +123,8 @@ Column {
         }
     }
 
-    /// One end of the night: the thumb of a Slider, with a ring for the keys
-    component End: Rectangle {
+    /// One end of the night: the strokes draw it (Ruler), it takes the pointer and the keys and shows their ring
+    component End: Item {
         id: thumb
         required property var end
         /// The pointer has it: the ring is only for the keys
@@ -141,11 +138,7 @@ Column {
         x: end.visualPosition * (hours.width - width)
         y: (hours.height - height) / 2
         width: Theme.space1
-        height: Theme.space3
-        radius: width / 2
-        color: Theme.text
-        scale: end.pressed ? 1.3 : 1
-        Behavior on scale { NumberAnimation { duration: Theme.durFast; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSpring } }
+        height: Theme.space4
         Rectangle {
             anchors { fill: parent; margins: -Theme.space1 }
             radius: width / 2

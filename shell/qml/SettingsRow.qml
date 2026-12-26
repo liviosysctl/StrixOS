@@ -52,7 +52,7 @@ Item {
 
     width: parent ? parent.width : implicitWidth
     implicitWidth: 480
-    implicitHeight: main.height + (under.height > 0 ? under.height + Theme.space3 : 0)
+    implicitHeight: main.height + (under.height > 0 ? under.height + Theme.space4 : 0)
 
     Loader {
         id: light
@@ -167,6 +167,6 @@ Item {
         anchors.bottom: parent.bottom
         width: parent.width
         height: Theme.lineHair
-        color: Theme.border
+        color: Theme.rowLine
     }
 }
