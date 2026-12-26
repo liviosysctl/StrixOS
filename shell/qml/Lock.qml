@@ -265,9 +265,10 @@ Scope {
                         }
                         Item { width: 1; height: Theme.space2 }
 
-                        // The hour and the minute roll when they change; everything arrives one after the other
-                        Ticker { textStyle: "clock"; color: Theme.text; text: Qt.formatDateTime(clock.date, "HH"); Entrance { delay: 0 } }
-                        Ticker { textStyle: "clock"; color: Theme.textMuted; text: Qt.formatDateTime(clock.date, "mm"); Entrance { delay: Theme.stagger * 2 } }
+                        // The hour and the minute roll when they change; everything arrives one after the other. They stand in the
+                        // light of the picture, as the clock on the desktop
+                        Ticker { textStyle: "clock"; color: Theme.text; text: Qt.formatDateTime(clock.date, "HH"); layer.enabled: true; layer.effect: Letters { at: Qt.point(0.08, 0.42) } Entrance { delay: 0 } }
+                        Ticker { textStyle: "clock"; color: Theme.text; text: Qt.formatDateTime(clock.date, "mm"); layer.enabled: true; layer.effect: Letters { at: Qt.point(0.08, 0.55) } Entrance { delay: Theme.stagger * 2 } }
                         Label { textStyle: "subtitle"; color: Theme.text; text: Qt.formatDateTime(clock.date, "dddd, d MMMM"); Entrance { delay: Theme.stagger * 4 } }
 
                         Item { width: 1; height: Theme.space4 }
@@ -299,6 +300,11 @@ Scope {
                                     TextField {
                                         id: field
                                         width: parent.width
+                                        // The round groove of a SearchField, with its line of light
+                                        ground: "FieldSoft.qml"
+                                        size: Theme.control + Theme.space2
+                                        // The password is being looked at
+                                        WaitCells { visible: root.busy; running: visible; width: Theme.icon }
                                         echoMode: TextInput.Password
                                         placeholderText: root.wait > 0 ? "Try again in " + root.wait + " s" : root.idle ? "Are you still there?" : "Password"
                                         enabled: !root.busy && root.wait === 0
@@ -371,18 +377,20 @@ Scope {
                                 anchors.right: parent.right
                                 spacing: Theme.space1
                                 IconButton {
+                                    anchors.verticalCenter: parent.verticalCenter
                                     iconName: "skip-back"
                                     Accessible.name: "Previous track"
                                     enabled: !!root.player && root.player.canGoPrevious
                                     onClicked: root.player.previous()
                                 }
-                                IconButton {
-                                    iconName: root.player && root.player.isPlaying ? "pause" : "play"
-                                    Accessible.name: root.player && root.player.isPlaying ? "Pause" : "Play"
+                                PlayButton {
+                                    width: Theme.control + Theme.space2
+                                    playing: !!root.player && root.player.isPlaying
                                     enabled: !!root.player && root.player.canTogglePlaying
                                     onClicked: root.player.togglePlaying()
                                 }
                                 IconButton {
+                                    anchors.verticalCenter: parent.verticalCenter
                                     iconName: "skip-forward"
                                     Accessible.name: "Next track"
                                     enabled: !!root.player && root.player.canGoNext

@@ -143,6 +143,9 @@ Scope {
                 TextField {
                     id: field
                     width: parent.width
+                    // The round groove of a SearchField, with its line of light
+                    ground: "FieldSoft.qml"
+                    size: Theme.control + Theme.space2
                     placeholderText: root.flow && root.flow.inputPrompt !== "" ? root.flow.inputPrompt.replace(/:\s*$/, "") : "Password"
                     echoMode: root.flow && root.flow.responseVisible ? TextInput.Normal : TextInput.Password
                     enabled: root.flow ? root.flow.isResponseRequired : false
@@ -150,11 +153,15 @@ Scope {
                         : root.flow && root.flow.supplementaryIsError ? root.flow.supplementaryMessage : ""
                     help: root.flow && !root.flow.supplementaryIsError ? root.flow.supplementaryMessage : ""
                     onAccepted: root.allow()
+                    // The password is being looked at
+                    WaitCells { visible: agent.isActive && !!root.flow && !root.flow.isResponseRequired; running: visible; width: Theme.icon }
                 }
 
                 Row {
                     anchors.right: parent.right
                     spacing: Theme.space2
+                    // Clear of the light under the field
+                    topPadding: Theme.space1
                     Button { text: "Cancel"; variant: "quiet"; onClicked: root.cancel() }
                     Button {
                         text: "Allow"
