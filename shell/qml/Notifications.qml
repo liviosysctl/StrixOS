@@ -162,6 +162,7 @@ PanelWindow {
                             width: 28
                             height: 28
                             ink: Theme.text
+                            Accessible.ignored: true
                             sign: Notifs.sign(note.modelData)
                             // In the panel it is there already
                             arrive: !Notifs.open

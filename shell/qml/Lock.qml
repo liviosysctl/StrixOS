@@ -3,8 +3,8 @@
 // colours) and lays one picture over all screens, each showing its part; the column stands on the
 // left, the word at the right. Every screen takes the password, the field shows what is typed.
 // The lens thinks while the password is checked. The owl over the clock sleeps while nobody is there,
-// shuts one eye while somebody types, is wide awake at the right password and has a red beak at a wrong one (Owl). After unlocking the
-// desktop's theme comes back from ThemeFile.
+// shuts one eye while somebody types, is wide awake at the right password and has a red beak at a
+// wrong one (Owl). After unlocking the desktop's theme comes back from ThemeFile.
 // Locked by `loginctl lock-session` (Super Escape, hypridle) through ipc: lock lock.
 // What plays can be paused or skipped from the corner without unlocking.
 // Restart and shut down ask once more (PowerRow); Escape takes the question back, then what is typed.
@@ -252,8 +252,8 @@ Scope {
 
                         // The owl in the colours of the album shown, as wide as the hour under it. It
                         // blinks now and then, sleeps while nobody is there, wakes at the first key or
-                        // move, does not look with one eye while a password is typed, and is wide
-                        // awake at the right one while the lock fades
+                        // move, shuts one eye while a password is typed, and is wide awake at the right
+                        // one while the lock fades
                         Owl {
                             id: owl
                             width: 148

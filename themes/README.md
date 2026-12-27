@@ -84,7 +84,7 @@ Ids of themes and variants: lowercase letters, digits and single hyphens, starti
 | `background` | Desktop, behind everything; the boot splash | |
 | `surface` | Cards, bars, windows, dialogs | |
 | `border` | Lines and frames on `surface` | |
-| `text` | Text on `background` and `surface`; the wordmark of the splash | 4.5:1 on both |
+| `text` | Text on `background` and `surface`; the owl and the word of the splash | 4.5:1 on both |
 | `text-muted` | Secondary text | 4.5:1 on `surface` |
 | `accent` | The one highlight: main action, running progress, the installer's color | |
 | `on-accent` | Text on `accent` | 4.5:1 on `accent` |

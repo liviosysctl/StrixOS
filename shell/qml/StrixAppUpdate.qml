@@ -54,7 +54,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: !Updater.busy
                 text: "Look for updates"
-                // While it looks, the ring beside the words below says so
+                // While it looks, the sign beside the words below says so
                 enabled: !Updater.checking
                 onClicked: Updater.look()
             }

@@ -11,11 +11,12 @@ StrixMark {
     property bool working: false
     /// How far it is, 0 to 1; -1 while nobody knows
     property real share: -1
-
     /// Where its line stands when nothing goes on: in the middle it is the sign as it is, at 1 all whole
     property real rest: 0.5
 
     ink: Theme.text
+    // The words beside it say the same
+    Accessible.ignored: true
     waiting: root.working && root.share < 0
     progress: root.working && root.share >= 0 ? root.share : root.rest
     onWorkingChanged: if (!root.working && !root.turning) root.act()
