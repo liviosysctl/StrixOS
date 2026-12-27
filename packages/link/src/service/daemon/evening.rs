@@ -110,11 +110,14 @@ impl Daemon {
         Ok(self.evening_status())
     }
 
-    /// The hour (`null` when it never asks) and how the plan stands (`null` when there is none).
+    /// The hour (`null` when it never asks), how the plan stands (`null` when there is none), and
+    /// the seconds left while it counts.
     fn evening_status(&self) -> Value {
         let machine = self.evening.lock();
         let (from, plan) = machine.map_or((None, None), |m| (m.from(), m.told()));
-        json!({ "from": from, "plan": plan })
+        let until = plan.as_ref().and_then(|plan| plan.until);
+        let left = until.map(|until| until.saturating_sub(facts::now().unix));
+        json!({ "from": from, "plan": plan, "left": left })
     }
 
     async fn facts(&self) -> Facts {

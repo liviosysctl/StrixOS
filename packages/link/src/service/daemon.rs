@@ -819,7 +819,7 @@ impl control::Handler for Daemon {
                 Ok(Value::Null)
             }
             "presence" => {
-                self.presence(&params).await;
+                self.presence(&params);
                 Ok(Value::Null)
             }
             "notice.command" => Ok(json!(self.command_ended(&params).await)),

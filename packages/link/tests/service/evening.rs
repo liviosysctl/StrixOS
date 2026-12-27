@@ -34,8 +34,7 @@ impl Clock {
 
 /// The shell says how long nobody was there, which makes the service look again.
 fn unused(desk: &Desk, seconds: u32) {
-    let presence = json!({ "locked": true, "unused": seconds });
-    desk.call("presence", presence).unwrap();
+    desk.present(true, &[seconds]);
 }
 
 fn stands(phone: &Phone, state: EveningState) -> Evening {
@@ -94,6 +93,7 @@ async fn a_yes_turns_it_off_once_the_backup_is_done() {
     let shell = desk.call("evening", Value::Null).unwrap();
     assert_eq!(shell["from"], 23);
     assert_eq!(shell["plan"]["until"], json!(counts.until.unwrap()));
+    assert!((55..=60).contains(&shell["left"].as_u64().unwrap()));
 
     clock.on(&desk, 60);
     unused(&desk, 1800);
@@ -127,7 +127,8 @@ async fn a_key_in_the_last_minute_keeps_it_on() {
     assert_eq!(question.why, Why::Nothing);
     yes(&phone, question.id).await;
     stands(&phone, EveningState::Counts);
-    unused(&desk, 0);
+    // both of the shell's watches end with the same key
+    desk.present(true, &[300, 0]);
     let stays = stands(&phone, EveningState::Stays);
     assert_eq!(stays.text, "Somebody is using it.");
     unused(&desk, 1800);
@@ -149,13 +150,13 @@ async fn the_desktop_cancels_and_off_means_off() {
     stands(&phone, EveningState::Counts);
     phone.forgets();
     let shell = desk.call("evening.cancel", Value::Null).unwrap();
-    assert_eq!(shell, json!({ "from": 23, "plan": null }));
+    assert_eq!(shell, json!({ "from": 23, "plan": null, "left": null }));
     nothing(&phone);
 
     assert!(desk.call("evening.set", json!({})).is_err());
     assert!(desk.call("evening.set", json!({ "hour": 24 })).is_err());
     let shell = desk.call("evening.set", json!({ "off": true })).unwrap();
-    assert_eq!(shell, json!({ "from": null, "plan": null }));
+    assert_eq!(shell, json!({ "from": null, "plan": null, "left": null }));
     phone.forgets();
     // the next evening
     clock.on(&desk, 86400);

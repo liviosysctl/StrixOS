@@ -1,6 +1,7 @@
 // Settings › Phone: the phones paired with this desktop, and pairing a new one with the QR code of
 // the link service (packages/link): it holds this desktop's key, a one-time token and its addresses
-// and is good for five minutes. Then what the phone is told, and its macro keys (PhoneMacros).
+// and is good for five minutes. Then what the phone is told, whether it is asked in the evening, and
+// its macro keys (PhoneMacros).
 import QtQuick
 import Strix
 
@@ -117,6 +118,25 @@ SettingsPage {
                 checked: page.notices[modelData.kind] !== false
                 fixed: !PhoneLink.running
                 onToggled: on => PhoneLink.call("notices.set", { kind: modelData.kind, on: on }, result => page.notices = result)
+            }
+        }
+    }
+
+    SettingsGroup {
+        title: "In the evening"
+        visible: page.devices.length > 0
+        SettingsRow {
+            row: "evening"
+            title: "Ask whether to turn off"
+            text: "Once, on the phone, when this desktop is still on and nobody was there for half an hour"
+            SettingsChoice {
+                // The hour that is set stands among the usual ones
+                readonly property var from: PhoneLink.evening.from
+                readonly property var hours: [21, 22, 23, 0, 1].includes(from) || from === null ? [21, 22, 23, 0, 1] : [from, 21, 22, 23, 0, 1]
+                model: ["Off"].concat(hours.map(h => "From " + String(h).padStart(2, "0") + ":00"))
+                currentIndex: from === null ? 0 : hours.indexOf(from) + 1
+                enabled: PhoneLink.running
+                onTaken: index => PhoneLink.askFrom(index === 0 ? null : hours[index - 1])
             }
         }
     }

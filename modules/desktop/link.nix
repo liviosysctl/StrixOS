@@ -11,7 +11,12 @@
 #
 # While one of its views is open, the phone watches how busy the desktop is, its desks with their
 # windows, and the macro keys for the window in front (/etc/xdg/<id>/macros.toml, or the owner's
-# in ~/.config/<id>/). It shuts the desktop down, restarts it and keeps it awake.
+# in ~/.config/<id>/). It shuts the desktop down, restarts it and keeps it awake. While the desktop
+# is locked it hands out no files, no clipboard and no windows (packages/link/src/service/locked.rs).
+#
+# Late, when nobody is at the desktop any more, the phone is asked once whether it should turn off,
+# and after a yes it does when the backup, the update and the terminals are done
+# (packages/link/src/service/evening.rs; Settings › Phone sets the hour or switches it off).
 {
   config,
   lib,

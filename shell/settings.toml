@@ -63,6 +63,14 @@ type = "switch"
 words = ["notifications", "messages", "push", "battery"]
 
 [[row]]
+id = "evening"
+page = "phone"
+title = "Ask whether to turn off"
+description = "The phone asks in the evening when this desktop is still on"
+type = "choice"
+words = ["evening", "night", "shut down", "power off", "turn off", "backup"]
+
+[[row]]
 id = "macros"
 page = "phone"
 title = "Macro keys"

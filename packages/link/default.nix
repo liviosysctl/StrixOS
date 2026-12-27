@@ -41,6 +41,7 @@ rustPlatform.buildRustPackage {
     fileset = lib.fileset.unions [
       ./Cargo.toml
       ./Cargo.lock
+      ./examples
       ./macros.toml
       ./src
       ./tests

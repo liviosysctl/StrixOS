@@ -57,6 +57,8 @@ xkbcommon = { version = "0.9", default-features = false, optional = true }
 
 [dev-dependencies]
 tempfile = "3"
+# the phone for trials reads what it says from its stdin (examples/phone.rs)
+tokio = { version = "1", features = ["io-std"] }
 
 [profile.release]
 lto = true

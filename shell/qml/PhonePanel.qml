@@ -41,6 +41,12 @@ QuickPanel {
     unit: root.gauged ? "%" : ""
     caption: root.gauged && root.phone.charging ? "Phone, charging" : "Phone"
 
+    /// The desktop turns off by itself this evening: after what
+    readonly property var plan: PhoneLink.evening.plan
+    readonly property string leaving: root.plan?.state !== "waits" ? ""
+        : root.plan.why === "backup" ? "Off after the backup"
+        : root.plan.why === "update" ? "Off after the update" : "Off after the terminal"
+
     // The code goes before the panel does
     StepBack { when: root.visible && root.pairing !== null; onTaken: PhoneLink.stopPairing() }
 
@@ -78,6 +84,15 @@ QuickPanel {
         iconName: "smartphone"
         text: root.phone ? root.phone.name : ""
         detail: root.phone ? (root.phone.via === "tailnet" ? "Over Tailscale" : "On this network") : ""
+    }
+    // What was agreed on the phone in the evening; a press takes it back
+    ListRow {
+        visible: root.leaving !== ""
+        width: parent.width
+        iconName: "power"
+        text: root.leaving
+        detail: "Cancel"
+        onClicked: PhoneLink.keepOn()
     }
     // Live as long as the phone sends; it is ended on the phone
     ListRow {

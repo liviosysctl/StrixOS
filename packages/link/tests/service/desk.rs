@@ -50,7 +50,7 @@ pub struct Desk {
     pub unsaved: Arc<AtomicBool>,
     asked: Arc<Mutex<Vec<String>>>,
     /// The connection the shell holds as long as it runs.
-    _shell: UnixStream,
+    shell: Mutex<UnixStream>,
 }
 
 pub struct Phone {
@@ -188,7 +188,7 @@ impl Desk {
             compositor_locked,
             unsaved,
             asked,
-            _shell: shell,
+            shell: Mutex::new(shell),
         }
     }
 
@@ -235,7 +235,19 @@ impl Desk {
     /// What the shell says when the lock screen comes up or goes.
     pub fn locks(&self, locked: bool) {
         self.compositor_locked.store(locked, Ordering::SeqCst);
-        self.call("presence", json!({ "locked": locked })).unwrap();
+        self.present(locked, &[0]);
+    }
+
+    /// The shell says how long nobody was there, as it does: several steps in a row, without
+    /// waiting for an answer.
+    pub fn present(&self, locked: bool, unused: &[u32]) {
+        let line = |unused: &u32| {
+            let params = json!({ "locked": locked, "unused": unused });
+            format!("{}\n", json!({ "method": "presence", "params": params }))
+        };
+        let lines: String = unused.iter().map(line).collect();
+        let mut shell = self.shell.lock().unwrap();
+        shell.write_all(lines.as_bytes()).unwrap();
     }
 
     /// The lines the stand-ins wrote down.

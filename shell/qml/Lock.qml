@@ -6,7 +6,8 @@
 // shuts one eye while somebody types, is wide awake at the right password and has a red beak at a
 // wrong one (Owl). After unlocking the desktop's theme comes back from ThemeFile.
 // Locked by `loginctl lock-session` (Super Escape, hypridle) through ipc: lock lock.
-// What plays can be paused or skipped from the corner without unlocking.
+// What plays can be paused or skipped from the corner without unlocking. In the evening the last
+// minute before the desktop turns off is counted there too.
 // Restart and shut down ask once more (PowerRow); Escape takes the question back, then what is typed.
 // The password goes to PAM, service strix-lock.
 import QtQuick
@@ -349,9 +350,21 @@ Scope {
                         }
                     }
 
+
                     Column {
                         anchors { right: parent.right; bottom: parent.bottom; margins: Theme.space8 }
                         spacing: Theme.space2
+
+                        // The last minute before the desktop turns off (Evening)
+                        EveningCount {
+                            anchors.right: parent.right
+                            side: Text.AlignRight
+                            quiet: Theme.text
+                            opacity: PhoneLink.turnsOffIn >= 0 ? 1 : 0
+                            visible: opacity > 0
+                            bottomPadding: Theme.space6
+                            Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
+                        }
 
                         // The music, quietly in the corner: title, artist and the three controls
                         Column {

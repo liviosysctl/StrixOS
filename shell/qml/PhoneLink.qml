@@ -1,10 +1,12 @@
 // The link to the phone as the shell sees it: the service <id>-link (packages/link) over its
 // socket (Backend "link"). The bar, its quick panel and Settings › Phone read it from here.
 // The service also hears from here what only the shell knows: whether the lock screen is up, and
-// every notification that comes; it passes those on to the phone while the screen is locked.
+// every notification that comes; it passes those on to the phone while the screen is locked. It
+// hears how long nobody was at the desktop too: late, it asks the phone whether to turn off.
 pragma Singleton
 import QtQuick
 import Quickshell
+import Quickshell.Wayland
 import Strix
 import Strix.Shell
 
@@ -21,6 +23,13 @@ Singleton {
     property var inbox: ({ items: [], unread: 0 })
     /// The lock screen is up (set by shell.qml)
     property bool locked: false
+    /// Seconds without a key and a pointer, in the steps the service counts in
+    readonly property int unused: longAway.isIdle ? 1800 : away.isIdle ? 300 : 0
+    /// The question in the evening: the hour it is asked from (null: never) and its plan
+    property var evening: ({ from: null, plan: null, left: null })
+    /// The desktop is about to turn off, as the phone was asked: seconds left, -1 when it is not
+    property int turnsOffIn: -1
+    property real offAt: 0
     /// The phone switched staying awake (the cup of the bar follows)
     signal awakeSet(bool on)
     /// A call the service refused, with why (Settings shows it where it matters)
@@ -46,14 +55,41 @@ Singleton {
     }
     function inboxRemove(id) { backend.call("inbox.remove", { id: id }) }
     function inboxClear() { backend.call("inbox.clear", {}) }
+    /// Stays on after all
+    function keepOn() { backend.call("evening.cancel", {}, result => root.hearEvening(result)) }
+    /// From which hour the phone is asked, null for never
+    function askFrom(hour) { backend.call("evening.set", hour === null ? { off: true } : { hour: hour }, result => root.hearEvening(result)) }
     function inboxSeen() { if (root.inbox.unread > 0) backend.call("inbox.seen", {}) }
     /// A notification that came; the service keeps it for a paired phone that is not there now
     function notified(app, summary, body) {
         if (root.locked && root.devices.length > 0) backend.call("notice.desktop", { app: app, summary: summary, body: body })
     }
 
-    function tellPresence() { if (backend.connected) backend.call("presence", { locked: root.locked }) }
+    // Without a number, so what is told keeps its order: calls with one run side by side, and
+    // "nobody is there" would now and then come after "somebody is back"
+    function tellPresence() {
+        if (!backend.connected) return
+        backend.write(JSON.stringify({ method: "presence", params: { locked: root.locked, unused: root.unused } }) + "\n")
+        backend.flush()
+    }
     onLockedChanged: tellPresence()
+    onUnusedChanged: tellPresence()
+    IdleMonitor { id: away; timeout: 300; respectInhibitors: false }
+    IdleMonitor { id: longAway; timeout: 1800; respectInhibitors: false }
+
+    Timer {
+        interval: 250
+        repeat: true
+        triggeredOnStart: true
+        running: root.running && root.evening.plan?.state === "counts"
+        onTriggered: root.turnsOffIn = Math.max(0, Math.ceil((root.offAt - Date.now()) / 1000))
+        onRunningChanged: if (!running) root.turnsOffIn = -1
+    }
+    function hearEvening(evening) {
+        // The end first: the count begins with it
+        if (evening.left !== null) root.offAt = Date.now() + evening.left * 1000
+        root.evening = evening
+    }
 
     function updateTransfer(t) {
         const list = root.transfers.slice()
@@ -76,6 +112,7 @@ Singleton {
             root.refresh()
             root.tellPresence()
             backend.call("inbox", {}, result => root.inbox = result)
+            backend.call("evening", {}, result => root.hearEvening(result))
         }
         onEvent: (name, data) => {
             if (name === "status") root.status = data
@@ -83,6 +120,7 @@ Singleton {
             else if (name === "paired") root.paired = data.name
             else if (name === "awake") root.awakeSet(data.on)
             else if (name === "inbox") root.inbox = data
+            else if (name === "evening") root.hearEvening(data)
         }
         onFailed: (method, message) => {
             console.warn("Strix: link " + method + ": " + message)

@@ -45,8 +45,9 @@ impl Daemon {
         if self.events.heard() { told } else { 0 }
     }
 
-    /// `presence { locked, unused }` of the shell.
-    pub(super) async fn presence(&self, params: &Value) {
+    /// `presence { locked, unused }` of the shell. It comes without waiting for an answer, so it is
+    /// done at once.
+    pub(super) fn presence(&self, params: &Value) {
         let locked = params["locked"].as_bool().unwrap_or(false);
         let unused = params["unused"].as_u64().unwrap_or(0);
         let before = match self.presence.lock() {
@@ -61,9 +62,12 @@ impl Daemon {
         if before == Some(locked) {
             return;
         }
-        for session in self.sessions("locked") {
-            let _ = session.send(&Message::Locked { on: locked }).await;
-        }
+        let sessions = self.sessions("locked");
+        tokio::spawn(async move {
+            for session in sessions {
+                let _ = session.send(&Message::Locked { on: locked }).await;
+            }
+        });
         // the desks and the macro keys go from the phone's views, or come back
         self.watched_desks.notify_one();
     }
