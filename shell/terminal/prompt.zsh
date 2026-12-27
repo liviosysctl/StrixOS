@@ -47,7 +47,7 @@ _moon_setup() {
     _moon+=(
       fade '░▒▓' joint $'\ue0b0' thin $'\ue0b1'
       .time $'\U000f1105  \uf017  ' .host $'\U000f1616  \U000f0379  ' .address $'\U000f0a5f  '
-      .user $'\uf2bd  ' .level $'\uf308  ' .branch $'\uf126  ' .version $'\uf487  ' .locked $'\ue672  ' .env ''
+      .user $'\uf2bd  ' .level $'\uf489  ' .branch $'\uf126  ' .version $'\uf487  ' .locked $'\ue672  ' .env ''
     )
   else
     _moon+=(.time '' .host '' .address '' .user '' .level 'shell ' .branch '' .version '' .locked '' .env 'in ')
@@ -206,9 +206,12 @@ _moon_shorten() {
     after=/$_moon[more]/${${after:h}:t}/${after:t}
     (( ${(m)#before} + ${(m)#name} + ${(m)#after} > room )) && after=/$_moon[more]/${after:t}
   fi
-  if (( ${(m)#before} + ${(m)#name} + ${(m)#after} > room )); then
-    before=
-    (( ${(m)#name} + ${(m)#after} > room )) && name=${name[1,room-${(m)#after}-1]}$_moon[more]
+  (( ${(m)#before} + ${(m)#name} + ${(m)#after} > room )) && before=
+  # At last only the folder one is in, as much of it as there is room for
+  (( ${(m)#name} + ${(m)#after} > room )) && [[ -n $after ]] && name=${after:t} after=
+  if (( ${(m)#name} > room )); then
+    while (( ${(m)#name} > room - $#_moon[more] )); do name=${name[1,-2]}; done
+    name+=$_moon[more]
   fi
 }
 
@@ -298,7 +301,7 @@ _moon_draw() {
   # What does not fit goes, one after the other; the folder keeps at least a third
   need=$(( ${(m)#before} + ${(m)#name} + ${(m)#after} ))
   (( need > room / 3 )) && need=$(( room / 3 ))
-  for key in address version user time jobs new fade changed env level doing branch clash host; do
+  for key in address version user time jobs new fade changed env level doing branch clash locked host; do
     (( used + need <= room )) && break
     if [[ $key == fade ]]; then
       [[ -n $_moon[bar] ]] && fade= && (( used -= 3 ))
@@ -342,8 +345,7 @@ _moon_draw() {
     line=${(j:  :)parts}
   fi
 
-  # How wide it is, for _moon_fit
-  [[ -n $TMUX ]] && _moon[wide]=${(m)#${${(%)line}//$'\e'\[[0-9;]#m}}
+  _moon[line]=$line
   local moon="$_moon[accent]$_moon[full]$_moon[off]"
   case $_moon[went] in
     failed) moon="$_moon[alert]$_moon[new]$_moon[off]" ;;
@@ -492,16 +494,20 @@ _moon_begin() {
 # The window has another width: the bar is made anew for it
 _moon_fit() {
   [[ $PROMPT == *$_moon[mark]* && -z $_moon[shrunk] && $CONTEXT == start ]] || return 0
-  local -i wide=$_moon[wide]
+  emulate -L zsh -o extended_glob
+  local -i wide=${(m)#${${(%)_moon[line]}//$'\e'\[[0-9;]#m}}
   _moon_draw
-  # tmux has broken the bar into rows of the new width, which zsh does not know
-  [[ -n $TMUX ]] && (( wide > COLUMNS )) && print -n "\e[$(( (wide - 1) / COLUMNS ))A"
+  # tmux breaks the old bar into rows of the new width, and Ghostty does so with the place where it was. zsh does not
+  # know of these rows, and they would stay as empty lines.
+  if (( wide > COLUMNS )) && [[ -n $TMUX || $TERM == xterm-ghostty ]]; then
+    print -n "\e[$(( (wide - 1) / COLUMNS ))A"
+  fi
   zle .reset-prompt
 }
 
 # Ctrl D ends the line without a word to the line editor, so the bar is still there: over it when the shell ends
 _moon_leave() {
-  [[ $PROMPT == *$_moon[mark]* && -z $_moon[began]$_moon[shrunk] ]] || return 0
+  [[ -o interactive && $PROMPT == *$_moon[mark]* && -z $_moon[began]$_moon[shrunk] ]] || return 0
   print -n "\e[$(( ${#_moon[air]} + 2 ))A\e[J"
 }
 
