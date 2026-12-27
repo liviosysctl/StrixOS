@@ -229,6 +229,8 @@ in
             pkgs.bashInteractive
             pkgs.git
             pkgs.less
+            pkgs.ncurses
+            pkgs.tmux
           ];
       }
       ''
