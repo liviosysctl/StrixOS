@@ -141,7 +141,8 @@ enum Kind {
     Program,
 }
 
-fn rested(last: Option<i64>, now: i64) -> Seen {
+/// Whether the last sign of work is less than ten minutes old.
+fn at_work(last: Option<i64>, now: i64) -> Seen {
     last.map_or(Seen::Unknown, |last| {
         (now.saturating_sub(last) < REST.into()).into()
     })
@@ -201,9 +202,8 @@ impl Process {
             began: number(19)?,
         })
     }
-}
 
-impl Process {
+    /// The shell of a terminal, not one that runs a script.
     fn is_shell(&self) -> bool {
         self.pid == self.session && SHELLS.contains(&self.name.as_str())
     }
@@ -359,9 +359,9 @@ impl Terminals {
             this.bytes.is(bytes, BYTES, now);
         }
         let began = this.began;
-        let used = rested(this.ticks.last, now);
+        let used = at_work(this.ticks.last, now);
         let copied = match bytes {
-            Some(_) => rested(this.bytes.last, now),
+            Some(_) => at_work(this.bytes.last, now),
             // a program of root: how much it copies is not told
             None if DOORS.contains(&name) || SHELLS.contains(&name) => Seen::No,
             None => Seen::Unknown,
@@ -425,7 +425,7 @@ impl Terminals {
             known.last = known.last.or(Some(known.since));
         }
         known.time = written;
-        rested(known.last, now)
+        at_work(known.last, now)
     }
 }
 

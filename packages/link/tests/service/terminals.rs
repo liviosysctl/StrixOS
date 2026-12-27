@@ -141,3 +141,28 @@ async fn an_editor_has_to_be_let_go() {
         desk.log().contains("hand poweroff").then_some(())
     });
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_colours_of_a_new_plate_wake_nothing() {
+    let desk = Desk::new();
+    let (mut clock, phone) = begins(&desk).await;
+    let idle = Program {
+        pid: 101,
+        name: ".claude-wrapped",
+        parent: 100,
+    };
+    runs(&desk, &idle, 40);
+    minutes(&desk, &mut clock, 1).await;
+    let question = stands(&phone, EveningState::Asks);
+    // the theme moves on, and the program draws itself anew
+    desk.write("run/strix/theme/tokens.json", "{}");
+    let theme = std::fs::File::options()
+        .write(true)
+        .open(desk.path("run/strix/theme/tokens.json"))
+        .unwrap();
+    let now = SystemTime::now() + Duration::from_secs(clock.ahead);
+    theme.set_modified(now - Duration::from_secs(3)).unwrap();
+    written(&desk, &clock, 1);
+    yes(&phone, question.id).await;
+    stands(&phone, EveningState::Counts);
+}

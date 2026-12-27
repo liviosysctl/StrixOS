@@ -1,7 +1,8 @@
 # What the desktop does with a phone, on a running system: that it really turns off after a yes in the
-# evening, and stays on when somebody is there, a window has a question or the system refuses. The
-# states themselves are tested beside the code (packages/link/tests/service). The phone is a second VM
-# with packages/link/examples/phone.rs: it speaks as the app does, without a screen.
+# evening, and stays on when somebody is there, a program works in a terminal, a window has a question
+# or the system refuses. The states themselves are tested beside the code (packages/link/tests/service).
+# The phone is a second VM with packages/link/examples/phone.rs: it speaks as the app does, without a
+# screen.
 #
 #   nix build .#tests.phone -L
 #
@@ -38,6 +39,24 @@ let
       --replace-fail "timeout: 1800;" "timeout: 10;"
   '';
 
+  # A program in a terminal has rested after 30 seconds instead of ten minutes. How little it may use
+  # meanwhile follows from that (terminals.rs)
+  hasty = link.overrideAttrs (old: {
+    postPatch = (old.postPatch or "") + ''
+      substituteInPlace src/service/terminals.rs --replace-fail "REST: u32 = 600;" "REST: u32 = 30;"
+    '';
+    doCheck = false;
+  });
+
+  # A copy from the other VM in the background of a shell, without a word: 100 kB a second
+  copies = pkgs.writeText "copies" ''
+    ${lib.getExe pkgs.curl} -s --limit-rate 100k -o /tmp/copied http://192.168.1.2:8000/big &
+    wait
+  '';
+
+  # And one that says something every few seconds
+  says = pkgs.writeShellScript "says" "while sleep 5; do date; done";
+
   # Says something to the link as the shell does, and prints the answer
   tell = pkgs.writers.writePython3Bin "tell" { } ''
     import json
@@ -69,6 +88,16 @@ pkgs.testers.runNixOSTest {
 
   nodes.phone = {
     environment.systemPackages = [ phone ];
+    networking.firewall.enable = false;
+    systemd.services.files = {
+      wantedBy = [ "multi-user.target" ];
+      preStart = "truncate -s 200M big";
+      serviceConfig = {
+        StateDirectory = "files";
+        WorkingDirectory = "/var/lib/files";
+        ExecStart = "${lib.getExe' pkgs.busybox "busybox"} httpd -f -p 8000";
+      };
+    };
   };
 
   nodes.machine =
@@ -98,8 +127,12 @@ pkgs.testers.runNixOSTest {
       environment.sessionVariables.LIBGL_ALWAYS_SOFTWARE = "1";
       environment.systemPackages = [
         pkgs.foot
+        pkgs.btop
+        pkgs.nano
         tell
       ];
+      systemd.user.services."${id}-link".serviceConfig.ExecStart =
+        lib.mkForce "${lib.getExe hasty} serve";
       systemd.user.services."wayland-wm@" = {
         overrideStrategy = "asDropin";
         serviceConfig.TimeoutStartSec = 900;
@@ -204,6 +237,10 @@ pkgs.testers.runNixOSTest {
         line = phone.wait_until_succeeds("grep '\"state\":\"asks\"' /root/heard | tail -n 1 | grep .", timeout=90)
         return json.loads(line)["evening"]
 
+    def in_terminal(command):
+        as_alice(f"hyprctl dispatch 'hl.dsp.exec_cmd(\"foot {command}\")'")
+        alice_until("hyprctl -j clients | grep -q foot")
+
     with subtest("what the system refuses is told"):
         machine.succeed("systemd-run --unit=holds --setenv=PATH=$PATH systemd-inhibit --what=shutdown --mode=block --who='Disk check' --why='A disk is being repaired' sleep infinity")
         machine.wait_until_succeeds("systemd-inhibit --list | grep -q 'Disk check'")
@@ -225,9 +262,8 @@ pkgs.testers.runNixOSTest {
 
     with subtest("a window with a question keeps it on, and the open apps are not forgotten"):
         connect()
-        as_alice("hyprctl dispatch 'hl.dsp.exec_cmd(\"foot sleep infinity\")'")
-        alice_until("hyprctl -j clients | grep -q foot")
-        # what runs in a terminal is waited for; this one stands for an app that only asks something
+        in_terminal("${says}")
+        # what works in a terminal is waited for; this one stands for an app that only asks something
         machine.sleep(5)
         machine.succeed("pkill -STOP -x foot")
         late(5)
@@ -241,7 +277,30 @@ pkgs.testers.runNixOSTest {
         machine.succeed("grep -q foot /home/alice/.local/state/${id}/session.json")
         machine.succeed("pkill -KILL -x foot")
 
+    with subtest("a terminal keeps it on while something works in it, or an editor is open"):
+        cases = [
+            (["btop", "sleep infinity"], "nothing", "it cannot see downloads"),
+            (["bash ${copies}"], "terminal", "A program is still running in a terminal."),
+            (["nano notes"], "nothing", "An editor is open in a terminal, maybe with unsaved text."),
+        ]
+        for day, (commands, why, text) in enumerate(cases, 6):
+            for command in commands:
+                in_terminal(command)
+            # longer than one has to rest
+            machine.sleep(40)
+            connect()
+            late(day)
+            asked = question()
+            assert asked["why"] == why and text in asked["text"], (commands, asked)
+            machine.screenshot("terminal-" + commands[0].split()[0])
+            says({"type": "evening_answer", "id": asked["id"], "off": False})
+            machine.succeed("pkill -x foot")
+            alice_until("tell evening | grep -q '\"plan\": null'")
+
     with subtest("after a yes over Tailscale it waits for the backup and turns off"):
+        # these only stand there, and close with the rest
+        in_terminal("btop")
+        in_terminal("sleep infinity")
         # away from home, or where the network at home lets the two meet only there
         phone.succeed("ip addr add 100.101.102.103/32 dev eth1; ip route replace 192.168.1.1/32 dev eth1 src 100.101.102.103")
         machine.succeed("ip route add 100.101.102.103/32 dev eth1")
@@ -249,7 +308,7 @@ pkgs.testers.runNixOSTest {
         assert tell("status")["devices"][0]["via"] == "tailnet"
         machine.succeed("systemctl start --no-block ${id}-backup.service")
         machine.wait_until_succeeds("grep -q running /var/lib/${id}/backup/status.json")
-        late(6)
+        late(10)
         asked = question()
         assert asked["why"] == "backup", asked
         says({"type": "evening_answer", "id": asked["id"], "off": True})
