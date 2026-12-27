@@ -30,6 +30,8 @@ let
     font-style-bold-italic = Bold
     font-size = 13
     adjust-cell-height = 18%
+    # The Mono font has its signs squeezed into one cell; in the bar of the prompt they may take two
+    font-codepoint-map = U+E000-U+F8FF,U+F0000-U+FFFFD=BlexMono Nerd Font
     # The dark ground of the shell. A little of the picture shows through, soft: the compositor blurs
     # what lies behind the terminal, but only for a window that asks for it
     background-opacity = 0.88
