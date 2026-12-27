@@ -322,6 +322,8 @@
         theme = import ./tests/theme-vm.nix { inherit self pkgs; };
         # Hyprland after the login, a window in the theme's colors, a switch while it runs
         desktop = import ./tests/desktop-vm.nix { inherit self pkgs; };
+        # The homelab service with a real keyring, against a homelab that stands in
+        lab = import ./tests/lab-vm.nix { inherit self pkgs; };
         live = import ./tests/live-vm.nix { inherit self pkgs; };
         # A USB device that never answers, and how soon the keyboard comes in spite of it
         usb = import ./tests/usb-vm.nix { inherit self pkgs; };
