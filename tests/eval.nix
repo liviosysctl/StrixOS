@@ -119,44 +119,6 @@ in
     assert cfg.environment.etc ? "xdg/${id}/macros.toml";
     ok "phone-link";
 
-  # The finger on the phone opens the lock screen and nothing else: <id>-unlock stands in the PAM
-  # service of the lock screen that is made for it, where everything but "auth" is denied, and as an
-  # optional line of the login's session. No other PAM service and no rule of polkit names it. A
-  # system that logs in by itself, as the live one, has none of it.
-  phone-unlock =
-    let
-      cfg = reference.config;
-      inherit (branding) id;
-      named = "${id}-unlock";
-      services = cfg.security.pam.services;
-      naming = lib.attrNames (lib.filterAttrs (_: service: lib.hasInfix named service.text) services);
-      # Only words are compared, and a name in Nix cannot carry a store path
-      words = lib.splitString " ";
-      text = builtins.unsafeDiscardStringContext services."${id}-lock-phone".text;
-      lines = map words (lib.filter (line: line != "") (lib.splitString "\n" text));
-      types = lib.zipAttrs (
-        map (line: { ${lib.head line} = lib.concatStringsSep " " (lib.tail line); }) lines
-      );
-      denied = [ "required ${cfg.security.pam.package}/lib/security/pam_deny.so" ];
-      login = services.greetd.rules.session.${named};
-      inside = lib.filter (lib.hasInfix named) (lib.splitString "\n" services.greetd.text);
-    in
-    assert
-      naming == [
-        "greetd"
-        "${id}-lock-phone"
-      ];
-    assert lib.length types.auth == 1 && lib.hasSuffix "/bin/${named} ask" (lib.head types.auth);
-    assert lib.hasPrefix "required " (lib.head types.auth);
-    assert types.account == denied && types.password == denied && types.session == denied;
-    assert login.control == "optional" && lib.last login.args == "login";
-    assert lib.length inside == 1 && lib.hasPrefix "session optional" (lib.head inside);
-    assert !(lib.hasInfix named cfg.security.polkit.extraConfig);
-    assert cfg.systemd.services.${named}.serviceConfig.PrivateNetwork;
-    assert !(iso.systemd.services ? ${named});
-    assert !(iso.security.pam.services ? "${id}-lock-phone");
-    ok "phone-unlock";
-
   # One program holds the sign-in to the homelab: exactly one unit of the user starts <id>-lab, none
   # of the system does, and the live system has none
   homelab =

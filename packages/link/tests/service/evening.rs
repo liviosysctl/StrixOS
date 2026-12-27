@@ -402,17 +402,3 @@ async fn a_film_in_any_player_or_window_keeps_it_on() {
     let stays = stands(&phone, EveningState::Stays);
     assert_eq!(stays.text, "Something is playing on it.");
 }
-
-#[tokio::test(flavor = "multi_thread")]
-async fn it_asks_over_tailscale_too() {
-    let desk = Desk::new();
-    desk.write("from", "100.101.102.103");
-    let mut clock = Clock::late(&desk);
-    let phone = desk.phone(&FEATURES).await;
-    counts(&desk, &phone).await;
-    // whoever is at the desktop comes first
-    unused(&desk, 0);
-    let stays = stands(&phone, EveningState::Stays);
-    assert_eq!(stays.text, "Somebody is using it.");
-    stays_on(&desk, &mut clock).await;
-}

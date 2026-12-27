@@ -54,13 +54,6 @@ description = "With the Strix app, by a code to scan"
 type = "action"
 words = ["pair", "connect", "qr", "code", "android", "app"]
 
-[[row]]
-id = "unlock"
-page = "phone"
-title = "Unlock with the phone"
-description = "Your fingerprint on the phone opens the lock screen"
-type = "action"
-words = ["fingerprint", "finger", "lock screen", "password", "biometric"]
 
 [[row]]
 id = "notices"

@@ -1,7 +1,7 @@
 // Settings › Phone: the phones paired with this desktop, and pairing a new one with the QR code of
 // the link service (packages/link): it holds this desktop's key, a one-time token and its addresses
-// and is good for five minutes. Then whether it opens the lock screen (PhoneUnlock), what it is told,
-// whether it is asked in the evening, and its macro keys (PhoneMacros).
+// and is good for five minutes. Then what the phone is told, whether it is asked in the evening, and
+// its macro keys (PhoneMacros).
 import QtQuick
 import Strix
 
@@ -20,13 +20,10 @@ SettingsPage {
         { kind: "warning", title: "Warnings", text: "A disk that is nearly full, a processor that runs hot" }
     ]
 
-    // The code goes away with the page, and so does setting up; what the service keeps is read when
-    // it comes
+    // The code goes away with the page; what the service keeps is read when it comes
     onActiveChanged: {
         if (!active && page.pairing) PhoneLink.stopPairing()
-        if (!active) unlock.giveUp()
         if (active && PhoneLink.running) {
-            PhoneLink.refresh()
             PhoneLink.call("notices", {}, result => page.notices = result)
             macros.load()
         }
@@ -107,10 +104,6 @@ SettingsPage {
         }
     }
 
-    PhoneUnlock {
-        id: unlock
-        visible: page.devices.length > 0 && !page.pairing && unlock.stands !== null
-    }
 
     SettingsGroup {
         title: "Tell the phone"

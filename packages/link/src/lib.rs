@@ -26,7 +26,6 @@ pub mod receive;
 mod session;
 mod tls;
 pub mod touch;
-pub mod unlock;
 mod update;
 pub mod wake;
 mod watch;
@@ -68,10 +67,6 @@ pub const FEATURES: [&str; 13] = [
 /// Late in the evening the desktop asks whether to turn off ([`Evening`]). Not among [`FEATURES`]:
 /// a phone names it only once it shows the question.
 pub const EVENING: &str = "evening";
-
-/// The finger on the phone opens the lock screen of the desktop ([`unlock`]). Not among
-/// [`FEATURES`]: a phone names it only when it can make such a key.
-pub const UNLOCK: &str = "unlock";
 
 /// [`FEATURES`] as a hello carries them.
 pub fn features() -> Vec<String> {

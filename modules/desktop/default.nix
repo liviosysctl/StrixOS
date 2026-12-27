@@ -13,7 +13,6 @@ in
     ./search.nix
     ./link.nix
     ./lab.nix
-    ./unlock.nix
     ./theme.nix
     ./theme-session.nix
     ./hyprland.nix

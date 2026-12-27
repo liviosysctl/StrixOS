@@ -65,9 +65,6 @@ pub fn judge(message: &Message) -> Verdict {
             control: UpdateControl::Look,
         }
         | Message::EveningAnswer { .. }
-        | Message::UnlockKey { .. }
-        | Message::UnlockAnswer { .. }
-        | Message::UnlockForget
         | Message::Battery { .. }
         | Message::Note { .. }
         | Message::Received { .. } => Do,
@@ -94,9 +91,6 @@ pub fn judge(message: &Message) -> Verdict {
         | Message::Locked { .. }
         | Message::NotDone { .. }
         | Message::Evening { .. }
-        | Message::UnlockEnrol { .. }
-        | Message::UnlockAsk { .. }
-        | Message::UnlockDone { .. }
         | Message::Unknown => Do,
     }
 }

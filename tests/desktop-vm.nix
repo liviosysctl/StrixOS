@@ -6,6 +6,7 @@
 # Settings opens at a page and a row and stores a default app. Everything of the shell that opens is
 # opened and left with Escape. At the end no service of the
 # session may have failed or been started again, and the shell's QML may have logged no mistake.
+# Then the shell is made to fall over behind the lock screen: it comes back locked.
 # Screenshots of each step. One with a reference in shots/desktop is compared with it at the end
 # (dev shots); none has one now, and the test says so: how the screens look it does not check
 # (shots/README.md has the reason).
@@ -606,6 +607,25 @@ pkgs.testers.runNixOSTest {
         said = machine.succeed("journalctl -b --no-pager -o cat _UID=$(id -u alice)").splitlines()
         mistakes = [line for line in said if any(word in line for word in ["TypeError", "ReferenceError", "Unable to assign", "Cannot assign"])]
         assert not mistakes, "\n".join(mistakes)
+
+    # after the look at what fell over: here it is made to
+    with subtest("a shell that falls over behind the lock takes it back, and opens nothing"):
+        launched = "journalctl -b --no-pager -o cat _UID=$(id -u alice) | grep -c 'Launching config'"
+        # Quickshell starts itself again after a crash, systemd after a kill
+        for signal in ["SEGV", "KILL"]:
+            as_alice("qs -c ${id} ipc call lock lock")
+            alice_until("qs -c ${id} ipc call lock ready | grep -qx true")
+            before = int(machine.succeed(launched))
+            as_alice(f"systemctl --user kill -s {signal} ${id}-shell")
+            assert "true" in as_alice("hyprctl -j locked")
+            machine.wait_until_succeeds(f"[ $({launched}) -gt {before} ]", timeout=120)
+            alice_until("qs -c ${id} ipc call lock ready | grep -qx true")
+            assert "true" in as_alice("hyprctl -j locked")
+            machine.sleep(3)
+            machine.screenshot(f"lock-again-{signal.lower()}")
+            machine.send_chars("${password}\n")
+            alice_until("qs -c ${id} ipc call lock locked | grep -qx false")
+            assert "false" in as_alice("hyprctl -j locked")
 
     import pathlib
     import subprocess

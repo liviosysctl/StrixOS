@@ -220,41 +220,6 @@ pub enum Message {
         anyway: bool,
     },
 
-    /// Desktop: make the key that unlocks this desktop (feature "unlock").
-    UnlockEnrol {
-        id: u64,
-    },
-    /// Phone: its public key (SPKI, base64), or why there is none, as a sentence.
-    UnlockKey {
-        id: u64,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        key: Option<String>,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        why: Option<String>,
-    },
-    /// Desktop: somebody pressed Enter at the lock screen. Sign this text within so many seconds
-    /// ([`crate::unlock::Challenge`]).
-    UnlockAsk {
-        id: u64,
-        text: String,
-        seconds: u32,
-    },
-    /// Phone: the signature (DER, base64), or why not: "no", "finger" (the key died), "busy".
-    UnlockAnswer {
-        id: u64,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        signature: Option<String>,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        why: Option<String>,
-    },
-    /// Desktop: the question with this id is over, take it away.
-    UnlockDone {
-        id: u64,
-        unlocked: bool,
-    },
-    /// Either end: the key is withdrawn; the other one deletes its half.
-    UnlockForget,
-
     /// What a newer version of the other end says and this one does not know yet; it is skipped.
     #[serde(other)]
     Unknown,
@@ -277,9 +242,6 @@ pub struct Hello {
     /// Desktop: where it can be reached at this moment, the home network first, then Tailscale.
     /// The phone keeps them in place of those of the pairing code, so a desktop that joins a
     /// tailnet after pairing, or gets another address at home, is still found.
-    /// Phone: its own addresses in the networks it is in, without those of a VPN (the port says
-    /// nothing). The desktop asks for the finger only where one of them is the address it sees:
-    /// then nothing in between passes on what comes from elsewhere.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub addresses: Vec<std::net::SocketAddr>,
     /// What this end understands beyond the first version of the protocol ([`crate::FEATURES`]);
@@ -498,15 +460,6 @@ mod tests {
             },
             r#"{"type":"evening","evening":{"id":7,"state":"asks","why":"backup","text":"Its backup is running."}}"#,
         );
-        round(
-            Message::UnlockAnswer {
-                id: 3,
-                signature: None,
-                why: Some("finger".into()),
-            },
-            r#"{"type":"unlock_answer","id":3,"why":"finger"}"#,
-        );
-        round(Message::UnlockForget, r#"{"type":"unlock_forget"}"#);
         // an answer without `anyway` is a plain one
         assert_eq!(
             serde_json::from_str::<Message>(r#"{"type":"evening_answer","id":7,"off":true}"#)

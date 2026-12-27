@@ -30,11 +30,6 @@ Singleton {
     /// The desktop is about to turn off, as the phone was asked: seconds left, -1 when it is not
     property int turnsOffIn: -1
     property real offAt: 0
-    /// The owner's finger opens the lock screen right now: set up, at home, and the password was
-    /// typed today
-    readonly property bool unlocks: status.unlock?.ready === true
-    /// The question of the lock screen is over; why it stays shut, in words for the owner
-    signal unlockOver(bool unlocked, string why)
     /// The phone switched staying awake (the cup of the bar follows)
     signal awakeSet(bool on)
     /// A call the service refused, with why (Settings shows it where it matters)
@@ -126,7 +121,6 @@ Singleton {
             else if (name === "awake") root.awakeSet(data.on)
             // It asks before it turns the desktop off: what it heard long ago may be of a shell that fell over
             else if (name === "presence") root.tellPresence()
-            else if (name === "unlock.over") root.unlockOver(data.unlocked, data.why || "")
             else if (name === "inbox") root.inbox = data
             else if (name === "evening") root.hearEvening(data)
         }
