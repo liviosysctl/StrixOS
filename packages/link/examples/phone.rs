@@ -60,7 +60,8 @@ impl Finger {
     }
 
     fn sign(&mut self, text: &str) -> Option<String> {
-        let sign = |key: &KeyPair, text: &str| Some(BASE64.encode(&key.sign(text.as_bytes()).ok()?));
+        let sign =
+            |key: &KeyPair, text: &str| Some(BASE64.encode(&key.sign(text.as_bytes()).ok()?));
         let signature = match self.does.as_str() {
             "wrong" => sign(&self.key, &text.replace("nonce", "Nonce")),
             "foreign" => sign(&KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256).ok()?, text),
