@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use link::{Brand, Endpoint, Event, EveningState, Hello, Identity, Invite, Kind, Message};
+use link::{Brand, Endpoint, EveningState, Event, Hello, Identity, Invite, Kind, Message};
 use tokio::io::{AsyncBufReadExt, BufReader};
 
 struct Phone {

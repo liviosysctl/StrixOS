@@ -11,7 +11,10 @@
 //! Only processes of the same user may connect.
 
 use std::future::Future;
+use std::io::{BufRead, Write};
+use std::path::Path;
 use std::sync::Arc;
+use std::time::Duration;
 
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -146,6 +149,43 @@ async fn client<H: Handler>(
         });
     }
     writer.abort();
+}
+
+/// Puts one call to the service behind `path`, for a command that has no runtime.
+pub fn send(
+    path: &Path,
+    method: &str,
+    params: Value,
+    patience: Duration,
+) -> Result<std::os::unix::net::UnixStream, String> {
+    let mut stream = std::os::unix::net::UnixStream::connect(path)
+        .map_err(|_| format!("the service is not running ({})", path.display()))?;
+    let _ = stream.set_read_timeout(Some(patience));
+    let _ = stream.set_write_timeout(Some(patience));
+    let request = json!({ "id": 1, "method": method, "params": params });
+    stream
+        .write_all(format!("{request}\n").as_bytes())
+        .map_err(|e| e.to_string())?;
+    Ok(stream)
+}
+
+/// The same, and waits for what it answers.
+pub fn ask(path: &Path, method: &str, params: Value, patience: Duration) -> Result<Value, String> {
+    let stream = send(path, method, params, patience)?;
+    for line in std::io::BufReader::new(stream).lines() {
+        let line = line.map_err(|e| e.to_string())?;
+        let Ok(answer) = serde_json::from_str::<Value>(&line) else {
+            continue;
+        };
+        if answer.get("id") != Some(&json!(1)) {
+            continue;
+        }
+        if let Some(error) = answer.get("error").and_then(Value::as_str) {
+            return Err(error.to_owned());
+        }
+        return Ok(answer.get("result").cloned().unwrap_or(Value::Null));
+    }
+    Err("the service closed the connection".into())
 }
 
 #[cfg(test)]

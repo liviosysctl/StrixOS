@@ -38,13 +38,16 @@ mod trial;
 mod update;
 mod waiting;
 
-use std::io::{BufRead, BufReader, Read, Write};
-use std::os::unix::net::UnixStream;
+use std::io::Read;
 use std::path::Path;
 use std::process::ExitCode;
 use std::time::Duration;
 
+use link::control;
 use serde_json::{Value, json};
+
+/// How long the running service may take for an answer.
+const PATIENCE: Duration = Duration::from_secs(5);
 
 fn main() -> ExitCode {
     if let Ok(selected) = std::env::var("NAUTILUS_SCRIPT_SELECTED_FILE_PATHS") {
@@ -137,7 +140,7 @@ fn ssh_login() {
         if root && unsafe { libc::seteuid(uid) } != 0 {
             continue;
         }
-        let _ = ask(&socket, "notice.login", params.clone());
+        let _ = control::send(&socket, "notice.login", params.clone(), PATIENCE);
         if root {
             unsafe { libc::seteuid(0) };
         }
@@ -146,39 +149,7 @@ fn ssh_login() {
 
 /// One call to the running service of this user.
 fn call(method: &str, params: Value) -> Result<Value, String> {
-    answer(ask(&paths::socket(), method, params)?)
-}
-
-/// Asks the service behind `path`.
-fn ask(path: &Path, method: &str, params: Value) -> Result<UnixStream, String> {
-    let mut stream = UnixStream::connect(path)
-        .map_err(|_| format!("the link service is not running ({})", path.display()))?;
-    let patience = Some(Duration::from_secs(5));
-    let _ = stream.set_read_timeout(patience);
-    let _ = stream.set_write_timeout(patience);
-    let request = json!({ "id": 1, "method": method, "params": params });
-    stream
-        .write_all(format!("{request}\n").as_bytes())
-        .map_err(|e| e.to_string())?;
-    Ok(stream)
-}
-
-/// What it answers; it gives up after a few seconds without one.
-fn answer(stream: UnixStream) -> Result<Value, String> {
-    for line in BufReader::new(stream).lines() {
-        let line = line.map_err(|e| e.to_string())?;
-        let Ok(answer) = serde_json::from_str::<Value>(&line) else {
-            continue;
-        };
-        if answer.get("id") != Some(&json!(1)) {
-            continue;
-        }
-        if let Some(error) = answer.get("error").and_then(Value::as_str) {
-            return Err(error.to_owned());
-        }
-        return Ok(answer.get("result").cloned().unwrap_or(Value::Null));
-    }
-    Err("the link service closed the connection".into())
+    control::ask(&paths::socket(), method, params, PATIENCE)
 }
 
 fn report(result: Result<Value, String>) -> ExitCode {
