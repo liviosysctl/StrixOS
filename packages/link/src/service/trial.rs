@@ -3,6 +3,7 @@
 //! change the machine (turn it off, lock it, start or stop a unit) goes to the program DIR/hand
 //! instead. So no trial can turn off the desktop it runs on, whatever is wrong with it.
 
+use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -30,6 +31,15 @@ pub fn hand(real: &str) -> PathBuf {
         Some(dir) => dir.join("hand"),
         None => PathBuf::from(real),
     }
+}
+
+/// Where the phone comes from; in a trial from the address in DIR/from, if there is one.
+pub fn phone(seen: IpAddr) -> IpAddr {
+    let from = DIR.get().and_then(|dir| {
+        let text = std::fs::read_to_string(dir.join("from")).ok()?;
+        text.trim().parse().ok()
+    });
+    from.unwrap_or(seen)
 }
 
 /// How far the clock of a trial is ahead, in seconds (DIR/ahead).

@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use super::Daemon;
 use crate::evening::{Act, Facts, Machine, USED};
-use crate::{desks, facts, hypr, media, net, paths, system};
+use crate::{desks, facts, hypr, media, paths, system};
 
 /// A phone that does not take a message holds nothing up.
 const TELLING: Duration = Duration::from_secs(2);
@@ -149,7 +149,8 @@ impl Daemon {
             media::plays(),
             self.unused(),
         );
-        let phones = self.sessions(EVENING);
+        // also from far away: it only turns off, and whoever is here comes first
+        let phone = !self.sessions(EVENING).is_empty();
         tokio::task::block_in_place(|| {
             let windows = facts::windows();
             let film = windows
@@ -159,7 +160,7 @@ impl Daemon {
                 unused,
                 playing: plays.or(film.into()),
                 outside,
-                phone: phones.iter().any(|p| net::at_home(&p.address().ip())),
+                phone,
                 update: facts::update(&id),
                 backup,
                 awake,
