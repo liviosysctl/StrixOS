@@ -49,7 +49,7 @@ _moon_setup() {
     # The round ends and the point, and what stands in front of a part: the system or a machine far away, a shell,
     # stopped jobs, a branch, a pen, an hourglass, a clock, a lock, two ways that meet, a cross
     _moon+=(
-      begin $'' joint $'' end $'' sign $'\U000f1105' locked $'  '
+      points '4 6 5' begin $'' joint $'' end $'' sign $'\U000f1105' locked $'  '
       .level $'  ' .jobs $'  ' .branch $'  ' .changed $'  ' .lasted $'  '
       .time $'  ' .clash $'  ' .failed $'  '
     )
@@ -311,7 +311,7 @@ _moon_fit() {
 _moon_draw() {
   emulate -L zsh -o extended_glob
   local -A part all
-  local -i room
+  local -i room columns=$COLUMNS
   local env before name after now points lock red line key small="$_moon[accent]$_moon[small]$_moon[off] "
   strftime -s now %H:%M $EPOCHSECONDS
   _moon_env
@@ -341,9 +341,9 @@ _moon_draw() {
   # Beside the command, or over it when that would leave too little of both
   all=("${(@kv)part}")
   _moon[over]=0
-  if ! _moon_fit $(( COLUMNS - _moon[space] - 1 )); then
+  if ! _moon_fit $(( columns - _moon[space] - 1 )); then
     part=("${(@kv)all}") _moon[over]=1
-    _moon_fit $(( COLUMNS - 1 )) 1
+    _moon_fit $(( columns - 1 )) 1
   fi
   _moon_shorten $room
   # For a prompt a % is the beginning of something
@@ -357,14 +357,15 @@ _moon_draw() {
   done
   if [[ -n $_moon[bar] ]]; then
     local joint=$_moon[joint] last=255
-    line="%F{5}$_moon[begin]%K{5}%F{232}%B$_moon[sign] ${who:+ $who }%b%F{5}%K{255}$joint"
-    line+="%F{232} $lock$before%B$name%b$after "
+    line="%F{5}$_moon[begin]%K{5}%F{16}%B$_moon[sign] ${who:+ $who }%b%F{5}%K{255}$joint"
+    line+="%F{16} $lock$before%B$name%b$after "
     if (( $#plate )); then
-      # The second colour, the light and the colour of the picture
-      [[ -n $points ]] && line+="%F{255}%K{4}$joint%F{4}%K{230}$joint%F{230}%K{5}$joint" last=5
+      for key in ${points:+${=_moon[points]}}; do
+        line+="%F{$last}%K{$key}$joint" last=$key
+      done
       line+="%F{$last}%K{17}$joint%F{255} ${(j:  :)plate} " last=17
     fi
-    [[ -n $part[red] ]] && line+="%F{$last}%K{1}$joint%F{232}%B $part[red] %b" last=1
+    [[ -n $part[red] ]] && line+="%F{$last}%K{160}$joint%F{255}%B $part[red] %b" last=160
     line+="%k%F{$last}$_moon[end]%f "
   else
     line=${who:+$who  }$_moon[accent]%B$lock$before$name$after%b$_moon[off]
@@ -380,7 +381,7 @@ _moon_draw() {
     _moon+=(over $(( _moon[wide] - 1 )) wide 2)
     line=${line% }$_moon[newline]$small
   fi
-  _moon[prompt]=$line _moon[drawn]=$COLUMNS
+  _moon[prompt]=$line _moon[drawn]=$columns
 }
 
 # ---- another width of the window
@@ -408,23 +409,25 @@ _moon_rows() {
 
 # zsh asks for this whenever it is about to show the prompt. When the window has another width it goes up as many lines
 # as there were before and clears what follows. But the terminal has broken the lines anew by then: a narrower window
-# would keep a rest of the pill, and a wider one would lose lines that are not ours. So the cursor goes where zsh
-# believes it to be, and the pill is made for the new width.
+# would keep a rest of the pill, and a wider one would lose lines that are not ours. So what is ours is cleared here,
+# the cursor goes where zsh believes it to be, and the pill is made for the new width.
 _moon_turn() {
   emulate -L zsh -o extended_glob
-  if [[ -n $_moon[live] ]] && (( COLUMNS != _moon[cols] )); then
+  # While somebody drags the window the next width may come at any point in here
+  local -i columns=$COLUMNS
+  if [[ -n $_moon[live] ]] && (( columns != _moon[cols] )); then
     if [[ -n $_moon[flows] ]]; then
       local -i rows was cells
       _moon_rows $_moon[cols]
       was=rows
-      _moon_rows $COLUMNS
+      _moon_rows $columns
       # In tmux it stays behind the last cell of a line that is full, where others go to the next one
       if [[ $_moon[flows] == tmux && $_moon[right] == (|$'\n') ]] &&
-        (( cells && cells % COLUMNS == 0 && cells % _moon[cols] )); then
+        (( cells && cells % columns == 0 && cells % _moon[cols] )); then
         (( rows -= 1 ))
       fi
-      (( rows > was )) && print -n "\e[$(( rows - was ))A"
-      (( rows < was )) && print -rn -- ${(pl:$(( was - rows ))::\n:)}
+      # If it did, zsh has shown the prompt anew already
+      (( COLUMNS == columns )) && print -rn -- ${${rows:#0}:+$'\e['${rows}A}$'\r\e[J'${(pl:$was::\n:)}
     fi
     _moon[cols]=$COLUMNS
   fi
