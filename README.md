@@ -46,7 +46,7 @@ Sources and licences of every picture are in [docs/images/README.md](docs/images
 | `modules/storage/backup.nix` | Backups away from the machine with restic: the home folders and what Clean Root keeps, to a server over SSH, Proton Drive, a disk or any restic repository. Set up in Settings › Backup or with `sudo strix-backup setup`; then about once a day while on power, and old ones thin out (`strix.backup`). |
 | `modules/storage/impermanence.nix`, `packages/persist/` | Clean Root: `/` starts empty at every boot and only what the module lists survives, from the `@persist` subvolume (with [impermanence](https://github.com/nix-community/impermanence)). `strix-persist` (Rust) makes the new root in the initrd, keeps the password and the time zone, copies what is kept into `/persist` (`keep-all`) and lists what the next boot would take (`lost`). |
 | `modules/boot/loader.nix` | GRUB as the boot loader: hidden menu, shown for a few seconds when Windows or another system is found; drawn in the selected theme. A new version has two starts to reach the login screen (`strix.boot.tries`); when they are used up GRUB starts the last version that came up, which becomes the default again, and the desktop says so once. |
-| `modules/boot/splash.nix` | Graphical boot with Plymouth: wordmark, progress line, a styled passphrase field. |
+| `modules/boot/splash.nix` | Graphical boot with Plymouth: the owl, which goes from points to whole as far as the start is and shuts its eyes when the machine goes off, the word under it, a styled passphrase field. |
 | `modules/boot/login.nix` | The login screen as soon as the graphics card has its driver, instead of after the six seconds systemd holds such a service back. |
 | `modules/hardware/usb.nix` | A USB device that does not answer no longer holds up the keyboard for a minute: the start goes round the ports quickly first and patiently afterwards. `strix.hardware.usb.ignorePorts` keeps a broken port switched off. |
 | `modules/desktop/theme.nix` | The theme engine on the system: the `strix-theme` command, the service that applies the theme at boot, the boot splash that follows it. |
@@ -72,9 +72,10 @@ Sources and licences of every picture are in [docs/images/README.md](docs/images
 | `modules/desktop/browser.nix`, `shell/browser.toml` | Zen, the browser, in the colors of the theme and the shape of the shell. With a start page of one's own (`"browser.startup.homepage"` under `[prefs]` in `~/.config/strix/browser.toml`) a new tab shows that page, with an empty address bar to type into. |
 | `shell/settings.toml` | The pages and rows of Settings as Search and the search inside Settings find them; each `id` is the `row` of a `SettingsRow` on its page. |
 | `shell/menu.toml` | The system menu of Search and every key of the cheat sheet; `strix-search bindings` makes the Hyprland keybindings from it. |
-| `lib/themes.nix` | Themes at build time: the checked themes folder, a Plymouth and a GRUB theme per variant, the mark of the distribution in every variant. |
+| `lib/themes.nix` | Themes at build time: the checked themes folder, a Plymouth and a GRUB theme per variant, the owl of the distribution in every variant and its icons. |
+| `packages/logo/` | The owl and its signs outside of the shell: the picture of `fastfetch`, and the icons. `signs/` holds the drawing of each sign, the owl half turned into a thing (backup, update, files and so on); every one is an icon called `strix-NAME`, and a notification sent with it has the owl turn into that sign. |
 | `packages/plymouth-theme/` | Builds the Plymouth theme of one theme variant. |
-| `packages/grub-theme/` | Builds the GRUB theme of one theme variant: the first plate of its album, wordmark and motto, the menu in the look of StrixUI. |
+| `packages/grub-theme/` | Builds the GRUB theme of one theme variant: the first plate of its album, the owl, the word and the motto, the menu in the look of StrixUI. |
 | `templates/machine/` | Template for `/etc/nixos` that the installer fills in. |
 | `hosts/` | Made-up machines for CI and testing: `reference` (the desktop), `server-reference` (a host of Incus), `container-reference` (a container in it). |
 | `iso/default.nix` | The installer ISO, built on the minimal NixOS installer. |

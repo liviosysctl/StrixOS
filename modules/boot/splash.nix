@@ -1,5 +1,5 @@
-# Graphical boot with Plymouth: wordmark, an activity line and a styled
-# field for the LUKS passphrase instead of lines of text.
+# Graphical boot with Plymouth instead of lines of text: the owl, whose line between whole and
+# points shows how far the start is, the word, and a styled field for the LUKS passphrase.
 #
 # The look comes from the theme: modules/desktop/theme.nix builds a Plymouth theme
 # per theme variant and picks the one of the selected theme at every boot.

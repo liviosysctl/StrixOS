@@ -2,11 +2,11 @@
 
 | File | Source |
 |---|---|
-| `banner.jpg` | Drawn for this repository from StrixUI's fonts and wallpaper; the owl over the moon from the theme engine (`theme render flight`) |
+| `banner.jpg` | Drawn for this repository from StrixUI's fonts and wallpaper; the owl and the word from the theme engine (`theme render mark`, `theme render word`), in the accent of the picture |
 | `desktop.jpg`, `search.jpg`, `dock.jpg` | The shell of this repository (`shell/qml`) in Hyprland without a screen, in the album Nocturne; the same pictures are in `docs/renders/` of [StrixUI](https://github.com/liviosysctl/StrixUI) |
 | `theme-picker.jpg`, `settings.jpg`, `cheat-sheet.jpg` | The same in the album Tides |
 | `lock-screen.jpg` | The lock of a machine with the album Alpenglow |
-| `boot-splash.jpg` | The splash of this repository (`packages/plymouth-theme`) for Nocturne, put together from its pictures at the places its script gives them |
+| `boot-splash.jpg` | The splash of this repository (`packages/plymouth-theme`) for Nocturne, taken from a virtual machine a little after half of its start |
 | `albums.jpg` | The plates of the albums, from StrixUI's wallpapers |
 
 ## The pictures on them
@@ -22,4 +22,4 @@ Every plate is a picture from a public collection, public domain or CC0. The ful
 
 ## The fonts in the banner
 
-Cormorant Garamond and Hanken Grotesk, both under the SIL Open Font License. StrixUI shipped them until its look of December 2026.
+Big Shoulders Display and Barlow, both under the SIL Open Font License, as on the desktop.
