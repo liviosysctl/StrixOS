@@ -269,6 +269,8 @@ impl Lab {
         self.sign_in_stop();
         let dropped = self.end(None, |_| true);
         self.kept.clear();
+        lock(&self.touched).clear();
+        self.events.emit("home", Value::Null);
         if let Ok(Some(tokens)) = dropped {
             self.revoke(tokens).await;
         }

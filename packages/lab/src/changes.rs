@@ -6,7 +6,7 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use reqwest::header::ACCEPT;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::Lab;
 use crate::http::{Fault, check};
@@ -83,8 +83,10 @@ impl Lab {
             }
         };
         self.away.store(false, Ordering::Relaxed);
-        // what changed while nobody listened; only now, so nothing falls between
+        // what changed while nobody listened; only now, so nothing falls between. Which documents
+        // that were is not known, so a list that is open reads itself again
         self.look_again();
+        self.events.emit("document", json!({ "id": null }));
         let mut buffer = Vec::new();
         let mut heard = false;
         while let Ok(Ok(Some(chunk))) = tokio::time::timeout(QUIET, response.chunk()).await {

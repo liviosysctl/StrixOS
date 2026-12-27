@@ -3,12 +3,13 @@
 //! storage, the desktop keeps them in memory (`Setup::lists`).
 
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::VIEWS;
+use crate::{VIEWS, lock};
 
 #[derive(Serialize, Deserialize)]
 pub struct Page {
@@ -26,13 +27,21 @@ impl Page {
 
 pub struct Kept {
     pages: PathBuf,
+    /// How often everything went. Held while a file changes, so that what was asked for before
+    /// that is not kept after it.
+    round: Mutex<u64>,
 }
 
 impl Kept {
     pub(crate) fn new(dir: &Path) -> Self {
         Self {
             pages: dir.join("kept"),
+            round: Mutex::new(0),
         }
+    }
+
+    pub(crate) fn round(&self) -> u64 {
+        *lock(&self.round)
     }
 
     fn page(&self, name: &str) -> PathBuf {
@@ -40,6 +49,17 @@ impl Kept {
     }
 
     pub fn put(&self, name: &str, data: &Value) -> Page {
+        let _held = lock(&self.round);
+        self.write(name, data)
+    }
+
+    /// Keeps what was asked for in this round; `None` when somebody signed out since.
+    pub(crate) fn put_of(&self, round: u64, name: &str, data: &Value) -> Option<Page> {
+        let held = lock(&self.round);
+        (*held == round).then(|| self.write(name, data))
+    }
+
+    fn write(&self, name: &str, data: &Value) -> Page {
         let page = Page {
             at: Timestamp::now().to_string(),
             data: data.clone(),
@@ -88,6 +108,7 @@ impl Kept {
 
     /// What stands in each list for the document of this number; `None` takes it out.
     fn in_lists(&self, id: &Value, newer: impl Fn(&str) -> Option<Value>) {
+        let _held = lock(&self.round);
         for view in VIEWS {
             let name = format!("documents-{view}");
             let Some(mut page) = self.get(&name) else {
@@ -103,12 +124,14 @@ impl Kept {
                 Some(document) => list[at] = document,
                 None => drop(list.remove(at)),
             }
-            self.put(&name, &page.data);
+            self.write(&name, &page.data);
         }
     }
 
     /// Everything goes: nobody is signed in any more.
     pub fn clear(&self) {
+        let mut held = lock(&self.round);
+        *held += 1;
         let _ = std::fs::remove_dir_all(&self.pages);
     }
 }

@@ -11,6 +11,7 @@ use crate::{Change, Lab, PATIENCE, VIEWS, lock};
 impl Lab {
     /// A page of the service, such as `/api/home`.
     pub async fn get(&self, path: &str) -> Result<Value, Fault> {
+        let round = self.kept.round();
         let response = self
             .ask(|http, token| {
                 http.get(format!("{}{path}", self.app))
@@ -18,14 +19,25 @@ impl Lab {
                     .timeout(PATIENCE)
             })
             .await?;
-        check(response).await?.json().await.map_err(Fault::from)
+        let said = check(response).await?.json().await?;
+        // signed out while it was on its way: nobody gets it any more
+        if self.kept.round() == round {
+            Ok(said)
+        } else {
+            Err(Fault::SignedOut)
+        }
     }
 
     /// The same, and it is kept under this name; what was kept, with the reason why, when the
     /// service does not give it.
     pub async fn page(&self, name: &str, path: &str) -> Value {
-        match self.get(path).await {
-            Ok(data) => self.kept.put(name, &data).answer(false),
+        let round = self.kept.round();
+        let said = self.get(path).await.and_then(|data| {
+            let kept = self.kept.put_of(round, name, &data);
+            kept.ok_or(Fault::SignedOut)
+        });
+        match said {
+            Ok(page) => page.answer(false),
             Err(fault) => {
                 let mut answer = match self.kept.get(name) {
                     Some(page) => page.answer(true),

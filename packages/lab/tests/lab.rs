@@ -116,6 +116,27 @@ async fn signs_in_with_a_code_and_out_everywhere() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn what_arrives_after_a_sign_out_is_neither_shown_nor_kept() {
+    let place = Place::new().await;
+    let lab = place.signed_in().await;
+    place.homelab.break_("late");
+    let asking = {
+        let lab = lab.clone();
+        tokio::spawn(async move { call(&lab, "documents", json!({ "view": "new" })).await })
+    };
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    call(&lab, "account.sign_out", Value::Null).await;
+    let answer = asking.await.unwrap();
+    assert_eq!(answer["error"]["kind"], "signed_out", "{answer}");
+    assert!(answer["data"].is_null(), "{answer}");
+    // neither is it there for whoever signs in next
+    place.homelab.mend("late");
+    place.sign_in(&lab).await;
+    let kept = call(&lab, "documents.kept", json!({ "view": "new" })).await;
+    assert!(kept.is_null(), "{kept}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_sign_in_that_is_refused_or_given_up_leaves_nobody_signed_in() {
     let place = Place::new().await;
     let lab = place.device(&Keyring::default());

@@ -329,6 +329,9 @@ async fn list(
     Query(query): Query<HashMap<String, String>>,
 ) -> Answer {
     lab.admit(&headers)?;
+    if lab.is("late") {
+        tokio::time::sleep(Duration::from_millis(600)).await;
+    }
     let get = |key: &str| query.get(key).map(String::as_str).unwrap_or_default();
     let sought = get("q").to_lowercase();
     let documents: Vec<Value> = lab
