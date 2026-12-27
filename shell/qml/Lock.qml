@@ -350,7 +350,6 @@ Scope {
                         }
                     }
 
-
                     Column {
                         anchors { right: parent.right; bottom: parent.bottom; margins: Theme.space8 }
                         spacing: Theme.space2
