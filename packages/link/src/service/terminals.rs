@@ -6,14 +6,14 @@
 //! - Everything else counts until it has rested for ten minutes, in the background too: it used the
 //!   processor, read or wrote files, or its terminal was written to.
 //! - What works where this cannot see it is named instead, and nothing waits for it: a program on
-//!   another computer behind an open `ssh`, and one of root, whose reading and writing is told to
-//!   nobody else.
+//!   another computer or in a container, behind an open `ssh` or `incus exec`, and one of root, whose
+//!   reading and writing is told to nobody else.
 //!
 //! The kernel says how much a program used since it began, not when. So this remembers what it saw
 //! and has to look now and then, from a while before the answer is needed. Only read, never touched;
 //! what cannot be read is `Seen::Unknown`.
 
-mod host;
+mod end;
 #[cfg(test)]
 mod tests;
 
@@ -144,7 +144,7 @@ enum Kind {
     Nothing,
     Editor,
     Program,
-    /// To another computer.
+    /// To another computer or into a container, if its line says so.
     Connection,
 }
 
@@ -246,7 +246,7 @@ fn kind(process: &Process, all: &HashMap<u32, Process>) -> Kind {
     for above in line {
         in_terminal |= above.terminal.is_some();
         shows |= SHOWS.contains(&above.name.as_str());
-        connections += u32::from(host::connects(&above.name));
+        connections += u32::from(end::connects(&above.name));
     }
     let name = process.name.as_str();
     if !in_terminal || process.ended {
@@ -255,7 +255,7 @@ fn kind(process: &Process, all: &HashMap<u32, Process>) -> Kind {
         Kind::Editor
     } else if shows || process.is_shell() || MIRRORS.contains(&name) {
         Kind::Nothing
-    } else if host::connects(name) && connections == 1 {
+    } else if (end::connects(name) && connections == 1) || end::enters(name) {
         Kind::Connection
     } else {
         // also the way of an ssh over another computer, which is an ssh as well
@@ -286,22 +286,22 @@ impl Terminals {
         let mut before = std::mem::take(&mut self.programs);
         let mut terminals = Vec::new();
         for process in all.values() {
-            let is_connection = match kind(process, &all) {
+            let end = match kind(process, &all) {
                 Kind::Nothing => continue,
                 Kind::Editor => {
                     found.editor = true;
                     continue;
                 }
-                Kind::Program => false,
-                Kind::Connection => true,
+                Kind::Program => None,
+                Kind::Connection => self.end(process),
             };
             let bytes = self.bytes(process.pid);
             if bytes.as_ref().is_err_and(is_gone) {
                 continue;
             }
             let name = process.name.as_str();
-            if is_connection {
-                found.open.hosts.extend(self.host(process));
+            if let Some(end) = end {
+                found.open.ends.insert(end);
             } else if bytes.as_ref().is_err_and(is_closed)
                 && !DOORS.contains(&name)
                 && !SHELLS.contains(&name)
@@ -324,15 +324,12 @@ impl Terminals {
         found
     }
 
-    /// The other end of a connection; `None` when it is gone meanwhile.
-    fn host(&self, process: &Process) -> Option<String> {
+    /// The other end of a connection; `None` when it is none, or gone meanwhile.
+    fn end(&self, process: &Process) -> Option<String> {
         let line = std::fs::read(self.root.join(format!("proc/{}/cmdline", process.pid)));
         match line {
             Err(e) if is_gone(&e) => None,
-            line => {
-                let host = host::host(&process.name, &line.unwrap_or_default());
-                Some(host.unwrap_or_else(|| "another computer".to_owned()))
-            }
+            line => end::end(&process.name, &line.unwrap_or_default()),
         }
     }
 

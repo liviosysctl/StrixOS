@@ -547,7 +547,7 @@ fn what_is_open_unseen_is_in_every_question_and_keeps_nothing_on() {
     let root = "A program of root is open in a terminal, it cannot be read.";
     let open = |set: Change| {
         let mut facts = busy(set);
-        facts.open.hosts.insert("hv01".into());
+        facts.open.ends.insert("hv01".into());
         facts.open.closed.insert(true);
         facts
     };
@@ -590,7 +590,7 @@ fn what_is_open_unseen_is_in_every_question_and_keeps_nothing_on() {
 fn a_question_that_stands_keeps_what_it_has_named() {
     let to = |hosts: &[&str]| {
         let mut facts = quiet();
-        facts.open.hosts = hosts.iter().map(|&host| host.to_owned()).collect();
+        facts.open.ends = hosts.iter().map(|&host| host.to_owned()).collect();
         facts
     };
     let mut machine = asked(&to(&[]));

@@ -232,3 +232,32 @@ async fn a_program_of_root_is_asked_about() {
     yes(&phone, question.id).await;
     stands(&phone, EveningState::Counts);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_instance_somebody_is_in_is_named_and_not_waited_for() {
+    let desk = Desk::new();
+    let (mut clock, phone) = begins(&desk).await;
+    let incus = Program {
+        pid: 101,
+        name: "incus",
+        parent: 100,
+    };
+    runs(&desk, &incus, 40);
+    let words = [
+        "incus",
+        "exec",
+        "--env",
+        "TOKEN=abc",
+        "lab:web",
+        "--",
+        "su",
+        "-l",
+    ];
+    typed(&desk, &incus, &words);
+    minutes(&desk, &mut clock, 1).await;
+    let question = stands(&phone, EveningState::Asks);
+    let says = "Connected to web in a terminal.";
+    assert_eq!((question.why, question.text.as_str()), (Why::Nothing, says));
+    yes(&phone, question.id).await;
+    stands(&phone, EveningState::Counts);
+}

@@ -113,22 +113,22 @@ impl From<bool> for Seen {
 /// every question names it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Open {
-    /// The other ends of the connections, as far as they are known.
-    pub hosts: BTreeSet<String>,
+    /// The other ends of the connections: computers and containers.
+    pub ends: BTreeSet<String>,
     /// Programs whose use is told to nobody but their owner: whether that is root.
     pub closed: BTreeSet<bool>,
 }
 
 impl Open {
     fn add(&mut self, other: &Self) {
-        self.hosts.extend(other.hosts.iter().cloned());
+        self.ends.extend(other.ends.iter().cloned());
         self.closed.extend(&other.closed);
     }
 
     /// "Connected to hv01 and hv02 in terminals.": always in the same order.
     fn connected(&self) -> Option<String> {
-        let hosts: Vec<&str> = self.hosts.iter().map(String::as_str).collect();
-        let (last, others) = hosts.split_last()?;
+        let ends: Vec<&str> = self.ends.iter().map(String::as_str).collect();
+        let (last, others) = ends.split_last()?;
         Some(if others.is_empty() {
             format!("Connected to {last} in a terminal.")
         } else {

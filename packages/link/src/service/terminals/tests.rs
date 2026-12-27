@@ -152,16 +152,16 @@ const NOTHING: Found = Found {
     works: Seen::No,
     editor: false,
     open: Open {
-        hosts: BTreeSet::new(),
+        ends: BTreeSet::new(),
         closed: BTreeSet::new(),
     },
 };
 
 /// Nothing works, but these connections are open and these programs closed.
-fn open(hosts: &[&str], closed: &[bool]) -> Found {
+fn open(ends: &[&str], closed: &[bool]) -> Found {
     Found {
         open: Open {
-            hosts: hosts.iter().map(|&host| host.to_owned()).collect(),
+            ends: ends.iter().map(|&end| end.to_owned()).collect(),
             closed: closed.iter().copied().collect(),
         },
         ..NOTHING
@@ -481,6 +481,27 @@ fn an_open_connection_is_named_and_counts_only_when_it_is_seen_at_work() {
     machine.typed(102, &["ssh", "-W", "[hv01]:22", "gate"]);
     let mut machine = machine;
     assert_eq!(machine.look(), connected);
+}
+
+#[test]
+fn an_instance_somebody_is_in_is_named_and_other_calls_are_programs() {
+    let incus = runs(101, "incus");
+    let mut machine = Machine::new(&[incus]);
+    machine.typed(101, &["incus", "exec", "lab:web", "--", "su", "-l"]);
+    assert_eq!(machine.look(), open(&["web"], &[]));
+    machine.written(1, machine.now + 60);
+    assert_eq!(machine.after(60), Seen::Yes);
+    // of root, as `sudo podman` and `sudo machinectl` are: the name is enough
+    let mut machine = Machine::new(&[runs(101, ".podman-wrapped")]);
+    machine.typed(101, &["podman", "exec", "-it", "web", "sh"]);
+    machine.closed(101, 0);
+    assert_eq!(machine.look(), open(&["web"], &[]));
+    // goes nowhere: a program like any other
+    machine.typed(101, &["podman", "build", "."]);
+    assert_eq!(machine.look(), open(&[], &[true]));
+    let mut machine = Machine::new(&[incus]);
+    machine.typed(101, &["incus", "monitor", "exec"]);
+    assert_eq!(machine.look(), NOTHING);
 }
 
 #[test]
