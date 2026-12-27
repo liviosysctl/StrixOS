@@ -13,8 +13,8 @@
 #
 # Nothing on the way to the prompt starts a program: the branch is read from .git, and git counts the changes in the
 # background and adds them when it is done. Colours go by number (packages/theme-engine/src/terminal.rs), so what is
-# on the screen follows the theme, here and over SSH. The signs are those of a Nerd Font. With NO_COLOR, on
-# the text console and without UTF-8 there is no bar: the same parts stand in one line, in plain signs.
+# on the screen follows the theme, here and over SSH. The signs are those of a Nerd Font. With NO_COLOR, on the text
+# console and without UTF-8 there is no bar: the same parts stand in one line, in plain signs.
 #
 # A prompt set in ~/.zshrc wins: as soon as PROMPT is no longer this one, all of it steps aside.
 
@@ -47,10 +47,10 @@ _moon_setup() {
     _moon+=(
       fade '░▒▓' joint $'\ue0b0' thin $'\ue0b1'
       .time $'\U000f1105  \uf017  ' .host $'\U000f1616  \U000f0379  ' .address $'\U000f0a5f  '
-      .user $'\uf2bd  ' .level $'\uf489  ' .branch $'\uf126  ' .version $'\uf487  ' .locked $'\ue672  ' .env ''
+      .user $'\uf2bd  ' .level $'\uf489  ' .branch $'\uf126  ' .version $'\uf487  ' .env '' locked $'\ue672  '
     )
   else
-    _moon+=(.time '' .host '' .address '' .user '' .level 'shell ' .branch '' .version '' .locked '' .env 'in ')
+    _moon+=(.time '' .host '' .address '' .user '' .level 'shell ' .branch '' .version '' .env 'in ' locked 'read only')
   fi
   # Ghostty and kitty find a prompt by its marks (OSC 133) and take it away before a window that gets narrower breaks
   # it. Over SSH and in a shell inside another one nobody else sets them.
@@ -146,12 +146,15 @@ _moon_counted() {
   local read=$_moon[read]
   _moon[pid]=
   _moon_drop
-  local before=$PROMPT
+  local before=$_moon[line]
   _moon_count $read
   # Under a command of several lines the bar is gone already
   [[ -n $_moon[shrunk] ]] && return
+  local shown=$PROMPT
   _moon_draw
-  [[ $PROMPT == $before ]] || { zle && zle .reset-prompt }
+  # Nothing new: what stands there stays, with the marks it has
+  [[ $_moon[line] == $before ]] && { PROMPT=$shown; return }
+  zle && zle .reset-prompt
 }
 
 _moon_count() {
@@ -283,7 +286,7 @@ _moon_draw() {
     (( ${#_moon[branch]} > most )) && part[branch]=${_moon[branch][1,most-1]}$_moon[more]
     part[branch]+=$_moon[apart]
   fi
-  [[ -w $PWD ]] || part[locked]=${${_moon[bar]:+$_moon[.locked]}:-read only}
+  [[ -w $PWD ]] || part[locked]=$_moon[locked]
 
   # How many cells it takes: each part and the gap beside it, a joint for what stands on a ground of its own
   local -A cells
@@ -439,10 +442,10 @@ _moon_precmd() {
   fi
   [[ -n $_moon[marks] && -n $_moon[began] ]] && print -n "\e]133;D;$code\a"
   # Ctrl D with a job that is stopped: zsh stays, and says so on the line under the bar
-  if [[ -n $_moon[shown] && -z $_moon[began]$_moon[shrunk] ]] && (( COLUMNS > 40 )); then
+  if [[ -n $_moon[live] ]] && (( COLUMNS > 40 )) && ! zle; then
     print -n '\e[3A\e[2M\e[B'
   fi
-  _moon[began]= _moon[reads]= _moon[shrunk]= _moon[went]=$went
+  _moon[began]= _moon[reads]= _moon[shrunk]= _moon[live]= _moon[went]=$went
   _moon_git
   # A line of air above, but not at the top of the window: when it is new, and after `clear`
   [[ -n $_moon[gone] ]] || _moon[top]=$_moon[wiped]
@@ -455,7 +458,7 @@ _moon_precmd() {
 _moon_shrink() {
   emulate -L zsh
   [[ $PROMPT == *$_moon[mark]* ]] || return 0
-  _moon[shrunk]=1
+  _moon[shrunk]=1 _moon[live]=
   # What was only suggested was not typed
   [[ -n $WIDGET ]] && POSTDISPLAY=
   if [[ $CONTEXT == start && $BUFFER != *[^[:space:]]* ]]; then
@@ -484,6 +487,7 @@ _moon_begin() {
     _moon_precmd
     zle .reset-prompt
   fi
+  _moon[live]=1
   if [[ -n $_moon[held] ]]; then
     _moon[held]=
     zle -R
@@ -507,7 +511,7 @@ _moon_fit() {
 
 # Ctrl D ends the line without a word to the line editor, so the bar is still there: over it when the shell ends
 _moon_leave() {
-  [[ -o interactive && $PROMPT == *$_moon[mark]* && -z $_moon[began]$_moon[shrunk] ]] || return 0
+  [[ $PROMPT == *$_moon[mark]* && -n $_moon[live] ]] || return 0
   print -n "\e[$(( ${#_moon[air]} + 2 ))A\e[J"
 }
 
@@ -541,5 +545,8 @@ if (( ! $+functions[TRAPINT] )); then
   }
 fi
 if (( ! $+functions[TRAPWINCH] )); then
-  TRAPWINCH() { zle && zle _moon_fit }
+  TRAPWINCH() {
+    zle && zle _moon_fit
+    return 0
+  }
 fi
