@@ -7,7 +7,7 @@
 //!   run      one backup now, then forgets old ones once a week; what <id>-backup.service runs.
 //!            --auto (the timer, every hour): only when the last good one is older than
 //!            BACKUP_INTERVAL hours, and waits for power, the network and the disk instead of
-//!            failing
+//!            failing. One at a time: a second one leaves while the first is at it
 //!   restore  brings files of a backup back into ~/Restored (backup_setup.rs)
 //!   off      stops the backups; the repository and the key stay where they are
 //!
@@ -17,7 +17,8 @@
 use crate::machine::{require_root, setting};
 use crate::{Call, Failure, Outcome, backup_setup, help, run, wrong_call};
 use serde_json::{Value, json};
-use std::fs;
+use std::fs::{self, File};
+use std::os::fd::AsRawFd;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -96,6 +97,12 @@ impl Config {
             .env("RESTIC_PASSWORD_FILE", self.file("key"));
         if self.file("rclone.conf").exists() {
             command.env("RCLONE_CONFIG", self.file("rclone.conf"));
+        }
+        // An upload that broke off leaves a draft on Proton Drive, and every further try of the same
+        // file is refused because of it, until restic gives up. Only this machine writes here, so
+        // the draft is always its own and may be replaced.
+        if repository.starts_with("rclone:") {
+            command.env("RCLONE_PROTONDRIVE_REPLACE_EXISTING_DRAFT", "true");
         }
         if repository.starts_with("sftp:") {
             let ssh = self.file("ssh");
@@ -249,6 +256,15 @@ fn on_battery() -> bool {
     battery
 }
 
+/// Held while a backup runs, so that the timer and Settings never make two at once; None when
+/// another one holds it. The kernel lets go of it with the program, however that ends.
+fn only_one(config: &Config) -> Result<Option<File>, Failure> {
+    let file = File::create(config.file("lock"))?;
+    // SAFETY: a call on a descriptor that is open as long as `file` lives
+    let held = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } == 0;
+    Ok(held.then_some(file))
+}
+
 /// The last lines restic complained with, as one message
 fn complaint(output: &Output) -> String {
     let text = String::from_utf8_lossy(&output.stderr);
@@ -276,6 +292,27 @@ fn unreachable(message: &str) -> bool {
     .any(|sign| message.contains(sign))
 }
 
+/// What went wrong, for a person: a place that broke off in the middle in one sentence, all else in
+/// restic's own words. The journal keeps every line.
+fn told(message: &str, place: &str) -> String {
+    let lower = message.to_lowercase();
+    let broke_off = [
+        "internal server error",
+        "received no response",
+        "bad gateway",
+        "service unavailable",
+        "gateway timeout",
+        "too many requests",
+    ]
+    .iter()
+    .any(|sign| lower.contains(sign));
+    if broke_off || unreachable(message) {
+        format!("{place} broke off. The next try comes by itself and goes on from there.")
+    } else {
+        message.to_string()
+    }
+}
+
 /// The summary line of `restic backup --json`
 fn summary(stdout: &str) -> Option<Value> {
     stdout
@@ -289,6 +326,10 @@ fn back_up(config: &Config, auto: bool) -> Outcome {
     let mut status = Status::read(config);
     let Some(repository) = config.repository() else {
         status.set(config, "off", "")?;
+        return Ok(0);
+    };
+    let Some(_held) = only_one(config)? else {
+        println!("A backup is running already.");
         return Ok(0);
     };
     if auto {
@@ -332,6 +373,8 @@ fn back_up(config: &Config, auto: bool) -> Outcome {
             status.set(config, "waiting", &text)?;
             return Ok(0);
         }
+        eprint!("{}", String::from_utf8_lossy(&output.stderr));
+        let message = told(&message, &config.place());
         status.set(config, "failed", &message)?;
         return Err(Failure::new(1, message));
     }
@@ -426,11 +469,11 @@ mod tests {
         assert!(summary("nothing").is_none());
     }
 
-    #[test]
-    fn the_status_keeps_the_last_good_backup_when_one_fails() {
-        let dir = std::env::temp_dir().join(format!("tools-backup-{}", std::process::id()));
-        let config = Config {
-            dir: dir.clone(),
+    fn at(name: &str) -> Config {
+        let dir = std::env::temp_dir().join(format!("tools-{name}-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        Config {
+            dir,
             paths: vec!["/home".into()],
             excludes: None,
             keep: vec![],
@@ -438,8 +481,47 @@ mod tests {
             user: "alice".into(),
             unit: "strix-backup.service".into(),
             host: "laptop".into(),
+        }
+    }
+
+    #[test]
+    fn a_place_that_breaks_off_is_told_in_one_sentence() {
+        let said = "rclone: ERROR : data/3a: Post request rcat error: received no response from API: context canceled Fatal: unable to save snapshot: unexpected HTTP response (500): 500 Internal Server Error";
+        let text = told(said, "Proton Drive");
+        assert!(text.starts_with("Proton Drive broke off."));
+        assert!(!text.contains("500"));
+        let own = "Fatal: wrong password or no key found";
+        assert_eq!(told(own, "Proton Drive"), own);
+    }
+
+    #[test]
+    fn two_backups_never_run_at_once() {
+        let config = at("lock");
+        let first = only_one(&config).ok().flatten();
+        assert!(first.is_some());
+        assert!(only_one(&config).ok().flatten().is_none());
+        drop(first);
+        assert!(only_one(&config).ok().flatten().is_some());
+        fs::remove_dir_all(&config.dir).unwrap();
+    }
+
+    #[test]
+    fn leftover_drafts_are_replaced_on_proton_drive() {
+        let config = at("draft");
+        let set = |repository: &str| {
+            config.restic(repository).get_envs().any(|(name, value)| {
+                name == "RCLONE_PROTONDRIVE_REPLACE_EXISTING_DRAFT"
+                    && value.is_some_and(|v| v == "true")
+            })
         };
-        fs::create_dir_all(&dir).unwrap();
+        assert!(set("rclone:proton:Backup/laptop"));
+        assert!(!set("/run/media/disk/backup"));
+        fs::remove_dir_all(&config.dir).unwrap();
+    }
+
+    #[test]
+    fn the_status_keeps_the_last_good_backup_when_one_fails() {
+        let config = at("backup");
         fs::write(config.file("where"), "a disk\n").unwrap();
         let mut status = Status::read(&config);
         status.value["last"] = json!({ "at": 5 });
@@ -450,6 +532,6 @@ mod tests {
         assert_eq!(read.value["state"], "failed");
         assert_eq!(read.value["where"], "a disk");
         assert_eq!(read.last_at(), Some(5));
-        fs::remove_dir_all(&dir).unwrap();
+        fs::remove_dir_all(&config.dir).unwrap();
     }
 }
