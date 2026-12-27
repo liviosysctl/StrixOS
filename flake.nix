@@ -327,6 +327,8 @@
         desktop = import ./tests/desktop-vm.nix { inherit self pkgs; };
         # A phone at the other end of the link: the desktop turns off after a yes in the evening
         phone = import ./tests/phone-vm.nix { inherit self pkgs; };
+        # The finger on the phone opens the lock screen, and only that
+        unlock = import ./tests/unlock-vm.nix { inherit self pkgs; };
         # The homelab service with a real keyring, against a homelab that stands in
         lab = import ./tests/lab-vm.nix { inherit self pkgs; };
         live = import ./tests/live-vm.nix { inherit self pkgs; };
