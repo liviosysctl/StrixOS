@@ -96,6 +96,10 @@ impl Lab {
                 if let Some(id) = change["document"].as_i64() {
                     self.touched(id);
                 }
+                // the events and to-dos of today stand on the first page
+                if change["calendar"] == true || change["todos"] == true {
+                    self.look_again();
+                }
                 if change["morning"].is_string() {
                     self.events.emit("morning", change["morning"].clone());
                 }

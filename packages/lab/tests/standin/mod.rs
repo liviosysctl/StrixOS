@@ -158,6 +158,11 @@ impl Homelab {
         let _ = self.changes.send(json!({ "document": id }));
     }
 
+    /// Something in the calendar or among the to-dos changed.
+    pub fn say(&self, what: &str) {
+        let _ = self.changes.send(json!({ what: true }));
+    }
+
     pub fn say_morning(&self) {
         let _ = self.changes.send(json!({ "morning": "2026-12-27" }));
     }

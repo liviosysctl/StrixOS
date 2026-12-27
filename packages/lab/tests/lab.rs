@@ -303,6 +303,24 @@ async fn a_change_elsewhere_arrives_whole_though_the_line_breaks_it() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn the_calendar_and_the_to_dos_renew_the_first_page() {
+    let place = Place::new().await;
+    let lab = place.signed_in().await;
+    let mut changes = lab.changes();
+    lab.front(true);
+    until("the line", async || place.homelab.lines() == 1).await;
+    heard(&mut changes).await;
+    for what in ["calendar", "todos"] {
+        // no first page is still on its way
+        tokio::time::sleep(Duration::from_millis(600)).await;
+        while changes.try_recv().is_ok() {}
+        place.homelab.say(what);
+        let change = heard(&mut changes).await;
+        assert!(matches!(change, Change::Home(_)), "{what}: {change:?}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn what_changed_while_the_line_was_down_is_there_after_it_is_back() {
     let place = Place::new().await;
     let lab = place.signed_in().await;
