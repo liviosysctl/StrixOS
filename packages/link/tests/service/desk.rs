@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use link::{Brand, Endpoint, Event, Hello, Identity, Invite, Kind, Message, Session};
+use link::{Brand, Endpoint, Event, Fingerprint, Hello, Identity, Invite, Kind, Message, Session};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
@@ -192,8 +192,18 @@ impl Desk {
         }
     }
 
-    fn socket(&self) -> PathBuf {
-        self.dir.path().join("run/strix/link.sock")
+    pub fn path(&self, name: &str) -> PathBuf {
+        self.dir.path().join(name)
+    }
+
+    pub fn socket(&self) -> PathBuf {
+        self.path("run/strix/link.sock")
+    }
+
+    /// What the phones know this desktop by.
+    pub fn fingerprint(&self) -> Fingerprint {
+        let identity = Identity::load_or_create(&self.path("state/strix/link/identity.json"));
+        identity.unwrap().fingerprint()
     }
 
     /// A file of the desktop: what a stand-in says (`units`), or one of the machine (`var/lib/...`).

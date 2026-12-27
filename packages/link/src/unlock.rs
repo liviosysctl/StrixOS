@@ -96,6 +96,15 @@ mod tests {
         assert!(!challenge.is_between(&challenge.phone, &challenge.phone));
     }
 
+    /// The verifier writes exactly this (packages/unlock/src/verify/tests.rs has the same file).
+    #[test]
+    fn the_text_of_the_verifier_is_read() {
+        let text = include_str!("unlock.txt");
+        let read = Challenge::parse(text).expect("a challenge");
+        assert_eq!(read.uid, 1000);
+        assert_eq!(read.nonce, "0f".repeat(32));
+    }
+
     #[test]
     fn nothing_else_is_a_challenge() {
         let text = challenge().text();

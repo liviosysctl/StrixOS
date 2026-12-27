@@ -5,7 +5,7 @@
 
 use std::io::Write;
 use std::os::fd::{AsFd, AsRawFd, FromRawFd, OwnedFd};
-use std::sync::mpsc;
+use std::sync::{Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
@@ -47,6 +47,8 @@ impl From<link::touch::Touch> for Action {
 /// first action and again after the compositor went away.
 pub struct Input {
     tx: mpsc::Sender<Action>,
+    /// When the last one came.
+    last: Mutex<Option<Instant>>,
 }
 
 impl Input {
@@ -56,11 +58,25 @@ impl Input {
             .name("input".into())
             .spawn(move || run(&rx))
             .expect("a thread");
-        Self { tx }
+        Self {
+            tx,
+            last: Mutex::new(None),
+        }
     }
 
     pub fn send(&self, action: Action) {
+        if let Ok(mut last) = self.last.lock() {
+            *last = Some(Instant::now());
+        }
         let _ = self.tx.send(action);
+    }
+
+    /// How long no phone pressed or moved anything.
+    pub fn quiet_for(&self) -> Duration {
+        match self.last.lock() {
+            Ok(last) => last.map_or(Duration::MAX, |at| at.elapsed()),
+            Err(_) => Duration::ZERO,
+        }
     }
 }
 

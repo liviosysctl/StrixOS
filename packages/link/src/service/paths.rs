@@ -40,6 +40,11 @@ pub fn socket() -> PathBuf {
     runtime().join("link.sock")
 }
 
+/// /run/<id>/unlock.sock: the service of root that checks the phone's signature.
+pub fn unlock() -> PathBuf {
+    crate::trial::file(&format!("/run/{}/unlock.sock", id()))
+}
+
 /// $XDG_CONFIG_HOME/<id>: what the owner set up for the distro's own programs.
 pub fn config() -> PathBuf {
     let base =

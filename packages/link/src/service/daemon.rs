@@ -4,6 +4,7 @@ mod evening;
 mod exchange;
 mod locked;
 mod tell;
+mod unlock;
 mod watch;
 
 use std::collections::HashMap;
@@ -29,6 +30,7 @@ use crate::store::Store;
 use crate::waiting::Waiting;
 use crate::{media, net, paths, system, trial};
 use locked::Presence;
+use unlock::Unlocks;
 
 /// How long a pairing code on the screen stays valid.
 const INVITE_TTL: Duration = Duration::from_secs(300);
@@ -66,6 +68,8 @@ pub struct Daemon {
     evening: Mutex<Machine>,
     evening_kept: Mutex<Kept>,
     evening_rung: Notify,
+    /// The phone's finger for the lock screen (unlock.rs)
+    unlocks: Mutex<Unlocks>,
     update: Mutex<Option<UpdateState>>,
     /// The number of the next notice. They rise over a restart too.
     notices: AtomicU64,
@@ -116,6 +120,9 @@ pub async fn run(port: Option<u16>) -> ExitCode {
     // what this desktop can do beyond what both ends always can
     let mut features = link::features();
     features.push(link::EVENING.to_owned());
+    if paths::unlock().exists() {
+        features.push(link::UNLOCK.to_owned());
+    }
     let daemon = Arc::new(Daemon {
         hello: Hello {
             name,
@@ -145,6 +152,7 @@ pub async fn run(port: Option<u16>) -> ExitCode {
         evening: Mutex::new(Machine::new(kept.from(), kept.asked())),
         evening_kept: Mutex::new(kept),
         evening_rung: Notify::new(),
+        unlocks: Mutex::new(Unlocks::default()),
         update: Mutex::new(None),
         notices: AtomicU64::new(1000 * tell::now()),
         waiting: Mutex::new(Waiting::default()),
@@ -294,6 +302,7 @@ impl Daemon {
         }
         tokio::spawn(self.clone().hand_over(fingerprint, session.clone()));
         self.greet(&session).await;
+        self.unlock_greet(&session, fingerprint).await;
         self.arrived.notify_one();
         self.evening_rung.notify_one();
 
@@ -332,6 +341,7 @@ impl Daemon {
                 .is_some_and(|p| Arc::ptr_eq(&p.session, &session))
         {
             phones.remove(&fingerprint);
+            self.unlock_gone(fingerprint);
         }
         self.emit_status();
     }
@@ -420,6 +430,18 @@ impl Daemon {
             Message::EveningAnswer { id, off, anyway } => {
                 let daemon = self.clone();
                 tokio::spawn(async move { daemon.evening_answer(id, off, anyway).await });
+            }
+            Message::UnlockKey { id, key, why } => {
+                let why = || why.unwrap_or_else(|| "The phone made no key.".into());
+                self.finger_said(fingerprint, id, key.ok_or_else(why));
+            }
+            Message::UnlockAnswer { id, signature, why } => {
+                let why = || Self::finger_refused(why.as_deref());
+                self.finger_said(fingerprint, id, signature.ok_or_else(why));
+            }
+            Message::UnlockForget => {
+                let daemon = self.clone();
+                tokio::spawn(async move { daemon.unlock_forgotten(fingerprint).await });
             }
             Message::MediaControl { control } => {
                 media::control(control).await;
@@ -547,6 +569,8 @@ impl Daemon {
     }
 
     fn status(&self) -> Value {
+        // before the phones are held: it looks at them too
+        let unlock = self.unlock_status();
         let phones = self.phones.lock();
         let devices: Vec<Value> = self
             .store
@@ -568,7 +592,10 @@ impl Daemon {
                                 "home"
                             }
                         });
+                        let unlock_why = Self::unlock_why(live);
                         json!({
+                            "unlock": unlock_why.is_none(),
+                            "unlock_why": unlock_why,
                             "fingerprint": device.fingerprint.encode(),
                             "short": device.fingerprint.short(),
                             "name": device.name,
@@ -598,6 +625,7 @@ impl Daemon {
             "devices": devices,
             "pairing": pairing,
             "microphone": self.microphone.load(Ordering::SeqCst),
+            "unlock": unlock,
         })
     }
 
@@ -727,7 +755,10 @@ impl control::Handler for Daemon {
     async fn call(&self, method: String, params: Value) -> Result<Value, String> {
         let text = |key: &str| params.get(key).and_then(Value::as_str).map(str::to_owned);
         match method.as_str() {
-            "status" => Ok(self.status()),
+            "status" => {
+                self.look_unlock().await;
+                Ok(self.status())
+            }
             "pair.start" => Ok(self.pair_start()),
             "pair.stop" => {
                 if let Ok(mut invite) = self.invite.lock() {
@@ -740,6 +771,7 @@ impl control::Handler for Daemon {
                 let fingerprint = text("fingerprint")
                     .and_then(|f| Fingerprint::decode(&f))
                     .ok_or("which device?")?;
+                self.unlock_forgotten(fingerprint).await;
                 let removed = self.store.lock().is_ok_and(|mut s| s.remove(&fingerprint));
                 let live = self
                     .phones
@@ -827,6 +859,9 @@ impl control::Handler for Daemon {
             "notice.login" => Ok(json!(self.logged_in(&params).await)),
             evening if evening == "evening" || evening.starts_with("evening.") => {
                 self.evening_call(evening, &params).await
+            }
+            unlock if unlock == "unlock" || unlock.starts_with("unlock.") => {
+                self.unlock_call(unlock, &params).await
             }
             inbox if inbox == "inbox" || inbox.starts_with("inbox.") => {
                 self.inbox_call(inbox, &params).await
