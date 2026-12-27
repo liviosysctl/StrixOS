@@ -45,7 +45,8 @@ QuickPanel {
     readonly property var plan: PhoneLink.evening.plan
     readonly property string leaving: root.plan?.state !== "waits" ? ""
         : root.plan.why === "backup" ? "Off after the backup"
-        : root.plan.why === "update" ? "Off after the update" : "Off after the terminal"
+        : root.plan.why === "update" ? "Off after the update"
+        : root.plan.why === "terminal" ? "Off after the terminal" : "Off a little later"
 
     // The code goes before the panel does
     StepBack { when: root.visible && root.pairing !== null; onTaken: PhoneLink.stopPairing() }

@@ -124,6 +124,8 @@ Singleton {
             else if (name === "transfer") root.updateTransfer(data)
             else if (name === "paired") root.paired = data.name
             else if (name === "awake") root.awakeSet(data.on)
+            // It asks before it turns the desktop off: what it heard long ago may be of a shell that fell over
+            else if (name === "presence") root.tellPresence()
             else if (name === "unlock.over") root.unlockOver(data.unlocked, data.why || "")
             else if (name === "inbox") root.inbox = data
             else if (name === "evening") root.hearEvening(data)

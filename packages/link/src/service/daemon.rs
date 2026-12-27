@@ -21,7 +21,7 @@ use serde_json::{Value, json};
 use tokio::sync::Notify;
 
 use crate::clipboard::Clipboard;
-use crate::evening::{Machine, kept::Kept};
+use crate::evening::{Machine, Seen, kept::Kept};
 use crate::inbox::Inbox;
 use crate::input::{Action, Input};
 use crate::macros::{self, Book};
@@ -68,6 +68,10 @@ pub struct Daemon {
     evening: Mutex<Machine>,
     evening_kept: Mutex<Kept>,
     evening_rung: Notify,
+    /// The service that lists the open apps is stopped; whoever changes that holds this
+    list_rests: tokio::sync::Mutex<bool>,
+    /// The shell said who is there
+    present: Notify,
     /// The phone's finger for the lock screen (unlock.rs)
     unlocks: Mutex<Unlocks>,
     update: Mutex<Option<UpdateState>>,
@@ -152,6 +156,8 @@ pub async fn run(port: Option<u16>) -> ExitCode {
         evening: Mutex::new(Machine::new(kept.from(), kept.asked())),
         evening_kept: Mutex::new(kept),
         evening_rung: Notify::new(),
+        list_rests: tokio::sync::Mutex::new(false),
+        present: Notify::new(),
         unlocks: Mutex::new(Unlocks::default()),
         update: Mutex::new(None),
         notices: AtomicU64::new(1000 * tell::now()),
@@ -388,7 +394,7 @@ impl Daemon {
         }
         self.evening_greet(session).await;
         if session.peer.supports("power") {
-            let on = system::awake(&paths::id(), None).await;
+            let on = system::awake(&paths::id(), None).await == Seen::Yes;
             let _ = session.send(&Message::Awake { on: Some(on) }).await;
         }
     }

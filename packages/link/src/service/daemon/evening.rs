@@ -2,17 +2,22 @@
 //! the shell how the plan stands, and does what the plan says (crate::evening decides).
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use link::{EVENING, Message, Session};
 use serde_json::{Value, json};
 
 use super::Daemon;
-use crate::evening::{Act, Facts, Machine};
-use crate::{desks, facts, hypr, net, paths, system};
+use crate::evening::{Act, Facts, Machine, USED};
+use crate::{desks, facts, hypr, media, net, paths, system};
+
+/// A phone that does not take a message holds nothing up.
+const TELLING: Duration = Duration::from_secs(2);
 
 impl Daemon {
     /// Looks again when it is time, somebody comes back or the phone answers.
     pub(super) async fn follow_evening(self: Arc<Self>) {
+        let mut unseen = None;
         loop {
             let now = facts::now();
             let (curious, pause) = match self.evening.lock() {
@@ -23,6 +28,12 @@ impl Daemon {
                 true => self.facts().await,
                 false => Facts::default(),
             };
+            // why it asks nothing tonight, for whoever looks into the journal
+            let now_unseen = facts.unseen().filter(|_| curious);
+            if let Some((_, text)) = now_unseen.filter(|_| now_unseen != unseen) {
+                eprintln!("the evening: {text}");
+            }
+            unseen = now_unseen;
             // the facts took a moment
             let now = facts::now();
             self.plan(|machine| machine.step(&now, &facts)).await;
@@ -52,8 +63,10 @@ impl Daemon {
             for act in acts {
                 match act {
                     Act::Tell => self.evening_told().await,
-                    Act::HoldList(on) => self.hold_list(on).await,
-                    Act::CloseWindows => tokio::task::block_in_place(close_windows),
+                    Act::List => self.settle_list().await,
+                    Act::CloseWindows => tokio::task::block_in_place(|| self.close_windows()),
+                    Act::TurnOff if !self.wants(act) => {}
+                    Act::TurnOff if self.is_back() => refused = Some(USED.to_owned()),
                     Act::TurnOff => refused = system::power(link::Power::Shutdown).await.err(),
                 }
             }
@@ -70,9 +83,16 @@ impl Daemon {
         let evening = self.evening.lock().ok().and_then(|machine| machine.told());
         self.events.emit("evening", self.evening_status());
         for session in self.sessions(EVENING) {
-            let evening = evening.clone();
-            let _ = session.send(&Message::Evening { evening }).await;
+            let message = Message::Evening {
+                evening: evening.clone(),
+            };
+            let _ = tokio::time::timeout(TELLING, session.send(&message)).await;
         }
+    }
+
+    /// Whether the plan still wants what it decided.
+    fn wants(&self, act: Act) -> bool {
+        self.evening.lock().is_ok_and(|machine| machine.wants(act))
     }
 
     /// A phone that connects hears it too, also that there is nothing (any more).
@@ -122,46 +142,67 @@ impl Daemon {
 
     async fn facts(&self) -> Facts {
         let id = paths::id();
-        let ((backup, backup_end), outside, awake) = tokio::join!(
+        let ((backup, backup_end), outside, awake, plays, unused) = tokio::join!(
             facts::backup(&id),
             facts::outside(),
-            system::awake(&id, None)
+            system::awake(&id, None),
+            media::plays(),
+            self.unused(),
         );
-        let media = self.media.lock().ok().and_then(|media| media.clone());
         let phones = self.sessions(EVENING);
-        tokio::task::block_in_place(|| Facts {
-            unused: self.unused(),
-            playing: media.is_some_and(|media| media.playing),
-            outside,
-            phone: phones.iter().any(|p| net::at_home(&p.address().ip())),
-            update: facts::update(&id),
-            backup,
-            awake,
-            terminal: facts::terminal(),
-            backup_end,
-            windows: facts::windows().into_iter().map(|w| w.app).collect(),
+        tokio::task::block_in_place(|| {
+            let windows = facts::windows();
+            let film = windows
+                .as_ref()
+                .is_some_and(|open| open.iter().any(|window| window.film));
+            Facts {
+                unused,
+                playing: plays.or(film.into()),
+                outside,
+                phone: phones.iter().any(|p| net::at_home(&p.address().ip())),
+                update: facts::update(&id),
+                backup,
+                awake,
+                terminal: facts::terminal(),
+                backup_end,
+                windows: windows.map(|open| open.into_iter().map(|w| w.app).collect()),
+            }
         })
     }
 
     /// The service that writes down the open apps for the next login rests while the windows
-    /// close, or it would write down an empty desktop.
-    async fn hold_list(&self, on: bool) {
+    /// close, or it would write down an empty desktop. It takes its time, and a cancel may come
+    /// meanwhile: one after the other makes it so as the plan wants it by then.
+    async fn settle_list(&self) {
+        let mut rests = self.list_rests.lock().await;
+        let held = self.evening.lock().is_ok_and(|machine| machine.held());
+        if held == *rests {
+            return;
+        }
         let unit = format!("{}-session.service", paths::id());
-        let verb = if on { "stop" } else { "start" };
+        let verb = if held { "stop" } else { "start" };
         if let Err(e) = system::change("systemctl", &["--user", verb, &unit]).await {
             eprintln!("{verb} {unit}: {e}");
         }
+        *rests = held;
     }
-}
 
-/// Asks every window to close, as its own button does; one with something unsaved stays and asks.
-fn close_windows() {
-    for window in facts::windows() {
-        let close = link::DeskControl::Close {
-            window: window.address,
-        };
-        if let Some(dispatcher) = desks::dispatcher(&close) {
-            hypr::dispatch(&dispatcher);
+    /// Asks every window to close, as its own button does; one with something unsaved stays and
+    /// asks. Who cancels waits for the one that is asked right now, and no other is asked then.
+    fn close_windows(&self) {
+        for window in facts::windows().unwrap_or_default() {
+            let close = link::DeskControl::Close {
+                window: window.address,
+            };
+            let Ok(machine) = self.evening.lock() else {
+                return;
+            };
+            if !machine.wants(Act::CloseWindows) {
+                return;
+            }
+            if let Some(dispatcher) = desks::dispatcher(&close) {
+                hypr::dispatch(&dispatcher);
+            }
         }
     }
 }

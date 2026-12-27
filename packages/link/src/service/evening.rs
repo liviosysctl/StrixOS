@@ -5,6 +5,8 @@
 //!   rests -> asks -> waits -> counts -> closes -> off
 //!                      any of them -> stays, with the reason
 //!
+//! What it does not know keeps the desktop on: it asks nothing, waits, and in the end stays.
+//!
 //! It lives in memory: when the link starts anew the plan is gone and the desktop stays on. Only
 //! the hour and that this evening was asked already are kept (kept.rs).
 
@@ -34,7 +36,8 @@ const GOING: u64 = 120;
 /// A look that comes this much later: the desktop slept in between, and was woken for a reason.
 const SLEPT: u64 = 600;
 
-const USED: &str = "Somebody is using it.";
+pub const USED: &str = "Somebody is using it.";
+const PLAYING: &str = "Something is playing on it.";
 const OUTSIDE: &str = "Somebody is logged in from outside.";
 
 /// A moment as the desktop's clock shows it.
@@ -69,40 +72,135 @@ impl Moment {
     }
 }
 
-/// What the desktop is doing, all of it looked at right now.
+/// What a look at the desktop found. Where it could not look, that is neither a yes nor a no.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Seen {
+    Yes,
+    No,
+    #[default]
+    Unknown,
+}
+
+impl Seen {
+    /// The same asked in two places: one yes is enough, a no needs both.
+    pub fn or(self, other: Self) -> Self {
+        match (self, other) {
+            (Self::Yes, _) | (_, Self::Yes) => Self::Yes,
+            (Self::No, Self::No) => Self::No,
+            _ => Self::Unknown,
+        }
+    }
+}
+
+impl From<bool> for Seen {
+    fn from(yes: bool) -> Self {
+        if yes { Self::Yes } else { Self::No }
+    }
+}
+
+/// What the desktop is doing, all of it looked at right now. By default nothing is known.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Facts {
     /// Seconds without a key and a pointer, in steps: 0, 300, 1800.
-    pub unused: u32,
-    pub playing: bool,
+    pub unused: Option<u32>,
+    pub playing: Seen,
     /// Somebody is logged in over the network.
-    pub outside: bool,
-    /// A phone that shows the question is connected and at home.
+    pub outside: Seen,
+    /// A phone that shows the question is connected.
     pub phone: bool,
-    pub update: bool,
-    pub backup: bool,
-    pub awake: bool,
-    pub terminal: bool,
+    pub update: Seen,
+    pub backup: Seen,
+    pub awake: Seen,
+    pub terminal: Seen,
     /// How the last backup ended.
     pub backup_end: Option<BackupEnd>,
     /// The apps that have a window open.
-    pub windows: Vec<String>,
+    pub windows: Option<Vec<String>>,
 }
+
+/// What it is still on for, for the phone, and the same as a sentence.
+type Reason = (Why, &'static str);
 
 impl Facts {
     /// What it is still on for, the first that fits.
-    fn why(&self) -> Why {
-        match self {
-            Self { update: true, .. } => Why::Update,
-            Self { backup: true, .. } => Why::Backup,
-            Self { awake: true, .. } => Why::Awake,
-            Self { terminal: true, .. } => Why::Terminal,
+    fn why(&self) -> Reason {
+        let why = match self {
+            Self {
+                update: Seen::Yes, ..
+            } => Why::Update,
+            Self {
+                backup: Seen::Yes, ..
+            } => Why::Backup,
+            Self {
+                awake: Seen::Yes, ..
+            } => Why::Awake,
+            Self {
+                terminal: Seen::Yes,
+                ..
+            } => Why::Terminal,
             _ => Why::Nothing,
-        }
+        };
+        (why, sentence(why))
     }
 
-    fn used(&self) -> bool {
-        self.unused < UNUSED_TO_END || self.playing
+    /// What could not be looked at, the first of it.
+    pub fn unseen(&self) -> Option<Reason> {
+        let known = |known: bool| if known { Seen::No } else { Seen::Unknown };
+        let looks = [
+            (
+                self.update,
+                Why::Update,
+                "It cannot see whether an update is running.",
+            ),
+            (
+                self.backup,
+                Why::Backup,
+                "It cannot see whether its backup is running.",
+            ),
+            (
+                self.terminal,
+                Why::Terminal,
+                "It cannot see whether a program is running in a terminal.",
+            ),
+            (
+                self.awake,
+                Why::Awake,
+                "It cannot see whether it was told to stay awake.",
+            ),
+            (
+                known(self.unused.is_some()),
+                Why::Nothing,
+                "It cannot see whether somebody is using it.",
+            ),
+            (
+                self.playing,
+                Why::Nothing,
+                "It cannot see whether something is playing.",
+            ),
+            (
+                self.outside,
+                Why::Nothing,
+                "It cannot see whether somebody is logged in from outside.",
+            ),
+            (
+                known(self.windows.is_some()),
+                Why::Nothing,
+                "It cannot see which windows are open.",
+            ),
+        ];
+        looks
+            .into_iter()
+            .find(|(seen, ..)| *seen == Seen::Unknown)
+            .map(|(_, why, text)| (why, text))
+    }
+
+    /// Somebody is there, as far as one can see.
+    fn used(&self) -> Option<&'static str> {
+        if self.unused.is_some_and(|unused| unused < UNUSED_TO_END) {
+            Some(USED)
+        } else {
+            (self.playing == Seen::Yes).then_some(PLAYING)
+        }
     }
 }
 
@@ -112,7 +210,8 @@ fn sentence(why: Why) -> &'static str {
         Why::Backup => "Its backup is running.",
         Why::Awake => "It was told to stay awake.",
         Why::Terminal => "A program is still running in a terminal.",
-        Why::Nothing => "Nothing is running on it.",
+        // it knows of no download in a browser or a game store
+        Why::Nothing => "It sees nothing running, but it cannot see downloads.",
     }
 }
 
@@ -121,10 +220,11 @@ fn sentence(why: Why) -> &'static str {
 pub enum Act {
     /// The phones and the shell hear how it stands.
     Tell,
-    /// The list of open apps for tomorrow is kept as it is, or followed again.
-    HoldList(bool),
-    /// The windows are asked to close.
+    /// The list of open apps for tomorrow is kept as it is, or followed again: [`Machine::held`].
+    List,
+    /// The windows are asked to close, each only as long as [`Machine::wants`] it.
     CloseWindows,
+    /// The same holds for this.
     TurnOff,
 }
 
@@ -133,16 +233,26 @@ enum Plan {
     Rests,
     Asks,
     Waits,
-    Counts { until: u64 },
-    Closes { until: u64 },
-    Stays { text: String, anyway: bool },
-    Off { since: u64 },
+    Counts {
+        until: u64,
+    },
+    /// `until` stands once the windows were asked, on a look of its own.
+    Closes {
+        until: Option<u64>,
+    },
+    Stays {
+        text: String,
+        anyway: bool,
+    },
+    Off {
+        since: u64,
+    },
 }
 
 /// What stands in the way of turning off.
 enum Hindrance {
-    Wait(Why),
-    Stay { text: String, anyway: bool },
+    Wait(Reason),
+    Stay { text: &'static str, anyway: bool },
 }
 
 pub struct Machine {
@@ -153,7 +263,7 @@ pub struct Machine {
     plan: Plan,
     /// The question, and what the desktop was on for.
     id: u64,
-    why: Why,
+    why: Reason,
     /// When the yes came.
     yes: u64,
     /// It waited for a backup, so the phone hears how that ended.
@@ -171,7 +281,7 @@ impl Machine {
             asked,
             plan: Plan::Rests,
             id: 0,
-            why: Why::Nothing,
+            why: (Why::Nothing, sentence(Why::Nothing)),
             yes: 0,
             backup: false,
             ended: None,
@@ -186,6 +296,20 @@ impl Machine {
 
     pub fn asked(&self) -> Option<i64> {
         self.asked
+    }
+
+    /// The list of open apps is to stay as it is.
+    pub fn held(&self) -> bool {
+        self.held
+    }
+
+    /// Whether what was decided still stands: somebody may have cancelled meanwhile.
+    pub fn wants(&self, act: Act) -> bool {
+        match act {
+            Act::CloseWindows => matches!(self.plan, Plan::Closes { .. }),
+            Act::TurnOff => matches!(self.plan, Plan::Off { .. }),
+            Act::Tell | Act::List => true,
+        }
     }
 
     /// The hour it asks from, or never; what is planned ends with "never".
@@ -232,8 +356,8 @@ impl Machine {
     pub fn told(&self) -> Option<Evening> {
         let (state, text) = match &self.plan {
             Plan::Rests => return None,
-            Plan::Asks => (EveningState::Asks, sentence(self.why)),
-            Plan::Waits => (EveningState::Waits, sentence(self.why)),
+            Plan::Asks => (EveningState::Asks, self.why.1),
+            Plan::Waits => (EveningState::Waits, self.why.1),
             Plan::Counts { .. } => (EveningState::Counts, "It turns off in a minute."),
             Plan::Closes { .. } => (EveningState::Closes, "Its windows are closing."),
             Plan::Stays { text, .. } => (EveningState::Stays, text.as_str()),
@@ -257,7 +381,7 @@ impl Machine {
         Some(Evening {
             id: self.id,
             state,
-            why: self.why,
+            why: self.why.0,
             text: text.to_owned(),
             until,
             backup: self.ended.filter(|_| off),
@@ -280,39 +404,58 @@ impl Machine {
             Plan::Off { .. } => Vec::new(),
             // a yes holds for its evening, and not for the morning after a sleep
             _ if over || slept => self.end(),
-            Plan::Asks if !self.late(now) || facts.unused < UNUSED_TO_ASK => self.end(),
+            Plan::Asks if !self.late(now) => self.end(),
+            Plan::Asks if facts.unused.is_some_and(|unused| unused < UNUSED_TO_ASK) => self.end(),
+            // the question stands as it was put until it knows better
+            Plan::Asks if facts.unseen().is_some() => Vec::new(),
             Plan::Asks => self.because(facts.why()),
             Plan::Waits => match self.hindrance(now, facts) {
                 Some(Hindrance::Wait(why)) => self.because(why),
-                Some(Hindrance::Stay { text, anyway }) => self.stays(&text, anyway),
+                Some(Hindrance::Stay { text, anyway }) => self.stays(text, anyway),
                 None => self.count(now),
             },
             Plan::Counts { until } => match self.last_look(now, facts) {
                 Some(acts) => acts,
                 None if now.unix < until => Vec::new(),
                 None => {
-                    self.plan = Plan::Closes {
-                        until: now.unix + CLOSING,
-                    };
+                    self.plan = Plan::Closes { until: None };
                     self.held = true;
-                    vec![Act::Tell, Act::HoldList(true), Act::CloseWindows]
+                    vec![Act::Tell, Act::List]
                 }
             },
             Plan::Closes { until } => match self.last_look(now, facts) {
                 Some(acts) => acts,
-                None if facts.windows.is_empty() => self.off(now, facts),
-                None if now.unix < until => Vec::new(),
-                None => {
-                    let text = format!("{} wants to know something first.", facts.windows[0]);
-                    self.stays(&text, true)
-                }
+                None => self.close(now, until, facts),
             },
         }
     }
 
+    /// Nothing speaks against it: the windows go, then the desktop.
+    fn close(&mut self, now: &Moment, until: Option<u64>, facts: &Facts) -> Vec<Act> {
+        let open = facts.windows.as_deref().map(<[String]>::first);
+        match (open, until) {
+            (Some(None), _) => self.off(now, facts),
+            (Some(Some(_)), None) => {
+                self.plan = Plan::Closes {
+                    until: Some(now.unix + CLOSING),
+                };
+                vec![Act::CloseWindows]
+            }
+            (Some(Some(app)), Some(until)) if now.unix >= until => {
+                self.stays(&format!("{app} wants to know something first."), true)
+            }
+            (Some(Some(_)), Some(_)) | (None, _) => Vec::new(),
+        }
+    }
+
     fn ask(&mut self, now: &Moment, facts: &Facts) -> Vec<Act> {
-        let quiet = facts.unused >= UNUSED_TO_ASK && !facts.playing && !facts.outside;
-        if !self.late(now) || self.asked == Some(now.evening()) || !quiet || !facts.phone {
+        let quiet = facts.unused >= Some(UNUSED_TO_ASK)
+            && facts.playing == Seen::No
+            && facts.outside == Seen::No;
+        // it could keep no promise about what it cannot see
+        let sees = facts.unseen().is_none();
+        let asked = self.asked == Some(now.evening());
+        if !self.late(now) || asked || !quiet || !sees || !facts.phone {
             return Vec::new();
         }
         self.asked = Some(now.evening());
@@ -352,14 +495,16 @@ impl Machine {
                     acts
                 }
             }
-            // what is not saved is lost, the phone said so; an update is never cut off
+            // what is not saved and what runs in a terminal is lost, the phone said so; nothing
+            // else is: it waits for that, or for whoever is there
             Plan::Stays { anyway: true, .. } if anyway => {
-                if facts.used() {
-                    self.stays(USED, false)
-                } else if facts.update {
-                    self.stays("The update is still running.", false)
-                } else {
-                    self.off(now, facts)
+                let known = Facts {
+                    terminal: Seen::No,
+                    ..facts.clone()
+                };
+                match self.last_look(now, &known) {
+                    Some(acts) => acts,
+                    None => self.off(now, facts),
                 }
             }
             _ => vec![Act::Tell],
@@ -391,7 +536,7 @@ impl Machine {
     /// The desktop goes on, so the list of open apps is followed again.
     fn let_go(&mut self, mut acts: Vec<Act>) -> Vec<Act> {
         if std::mem::take(&mut self.held) {
-            acts.push(Act::HoldList(false));
+            acts.push(Act::List);
         }
         acts
     }
@@ -406,8 +551,8 @@ impl Machine {
     fn off(&mut self, now: &Moment, facts: &Facts) -> Vec<Act> {
         self.ended = match (self.backup, facts.backup) {
             (false, _) => None,
-            (true, true) => Some(BackupEnd::Unfinished),
-            (true, false) => Some(facts.backup_end.unwrap_or(BackupEnd::Failed)),
+            (true, Seen::No) => Some(facts.backup_end.unwrap_or(BackupEnd::Failed)),
+            (true, Seen::Yes | Seen::Unknown) => Some(BackupEnd::Unfinished),
         };
         self.plan = Plan::Off { since: now.unix };
         self.held = true;
@@ -415,7 +560,7 @@ impl Machine {
     }
 
     /// What it is on for right now; told when that changed.
-    fn because(&mut self, why: Why) -> Vec<Act> {
+    fn because(&mut self, why: Reason) -> Vec<Act> {
         if self.why == why {
             return Vec::new();
         }
@@ -426,11 +571,11 @@ impl Machine {
     /// While it counts and closes: whoever comes back stops it at once, and what began again is
     /// waited for.
     fn last_look(&mut self, now: &Moment, facts: &Facts) -> Option<Vec<Act>> {
-        if facts.used() {
-            return Some(self.stays(USED, false));
+        if let Some(text) = facts.used() {
+            return Some(self.stays(text, false));
         }
         match self.hindrance(now, facts)? {
-            Hindrance::Stay { text, anyway } => Some(self.stays(&text, anyway)),
+            Hindrance::Stay { text, anyway } => Some(self.stays(text, anyway)),
             Hindrance::Wait(why) => {
                 self.plan = Plan::Waits;
                 self.why = why;
@@ -441,23 +586,35 @@ impl Machine {
 
     fn hindrance(&mut self, now: &Moment, facts: &Facts) -> Option<Hindrance> {
         let patient = now.unix < self.yes + PATIENCE;
-        let stay = |text: &str, anyway| {
-            Some(Hindrance::Stay {
-                text: text.to_owned(),
-                anyway,
-            })
-        };
+        let stay = |text, anyway| Some(Hindrance::Stay { text, anyway });
         // seen once is enough: a short one may be over at the next look
-        self.backup |= facts.backup;
-        match facts {
-            Facts { update: true, .. } if patient => Some(Hindrance::Wait(Why::Update)),
-            Facts { backup: true, .. } if patient => Some(Hindrance::Wait(Why::Backup)),
-            Facts { terminal: true, .. } if patient => Some(Hindrance::Wait(Why::Terminal)),
-            Facts { update: true, .. } => stay("The update is still running.", false),
-            Facts { terminal: true, .. } => stay(sentence(Why::Terminal), true),
-            facts if facts.used() => stay(USED, false),
-            Facts { outside: true, .. } => stay(OUTSIDE, false),
-            _ => None,
+        self.backup |= facts.backup == Seen::Yes;
+        let ends = [
+            (facts.update, Why::Update),
+            (facts.backup, Why::Backup),
+            (facts.terminal, Why::Terminal),
+        ];
+        if patient && let Some((_, why)) = ends.into_iter().find(|(seen, _)| *seen == Seen::Yes) {
+            return Some(Hindrance::Wait((why, sentence(why))));
+        }
+        if facts.update == Seen::Yes {
+            return stay("The update is still running.", false);
+        }
+        if facts.terminal == Seen::Yes {
+            return stay(sentence(Why::Terminal), true);
+        }
+        if let Some(text) = facts.used() {
+            return stay(text, false);
+        }
+        if facts.outside == Seen::Yes {
+            return stay(OUTSIDE, false);
+        }
+        // it may see it at the next look; if not, it stays on
+        let unseen = facts.unseen()?;
+        if patient {
+            Some(Hindrance::Wait(unseen))
+        } else {
+            stay(unseen.1, false)
         }
     }
 }

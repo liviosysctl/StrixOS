@@ -28,17 +28,26 @@ const TOOLS: [(&str, &str); 15] = [
     ("cliphist", "printf '7\\ta copied secret\\n'"),
     ("fd", "echo Documents/plan.pdf"),
     ("xdg-open", ""),
-    ("systemctl", "say units"),
+    ("systemctl", "[ -e \"$DESK/broken\" ] && exit 1; say units"),
     ("systemd-inhibit", "say inhibitors"),
-    ("loginctl", ""),
+    (
+        "loginctl",
+        "case $1 in list-sessions) say sessions ;; *) say logins ;; esac",
+    ),
     ("notify-send", ""),
     ("strix-idle", "echo off"),
-    ("playerctl", "exit 1"),
+    (
+        "playerctl",
+        "[ -s \"$DESK/players\" ] && [ \"$1\" != --follow ] && { say players; exit; }; echo 'No players found' >&2; exit 1",
+    ),
     ("wpctl", "echo 'Volume: 0.40'"),
     ("uwsm", ""),
     ("pw-cat", "exit 1"),
     ("tesseract", "echo 'the text of a photo'"),
 ];
+
+/// No unit of the backup runs.
+pub const IDLE: &str = "ActiveState=inactive\n\nActiveState=inactive\n";
 
 pub struct Desk {
     dir: TempDir,
@@ -48,9 +57,13 @@ pub struct Desk {
     pub compositor_locked: Arc<AtomicBool>,
     /// A window with something unsaved: it stays open when it is asked to close.
     pub unsaved: Arc<AtomicBool>,
+    /// What the compositor says instead when it is asked for its windows, byte by byte.
+    pub windows: Arc<Mutex<Option<Vec<u8>>>>,
     asked: Arc<Mutex<Vec<String>>>,
-    /// The connection the shell holds as long as it runs.
+    /// The connection the shell holds as long as it runs, and what it last said about the person
+    /// at the desktop; it says that again when it is asked.
     shell: Mutex<UnixStream>,
+    present: Arc<Mutex<String>>,
 }
 
 pub struct Phone {
@@ -99,6 +112,7 @@ fn compositor(
     dir: &Path,
     locked: Arc<AtomicBool>,
     unsaved: Arc<AtomicBool>,
+    windows: Arc<Mutex<Option<Vec<u8>>>>,
     asked: Arc<Mutex<Vec<String>>>,
 ) {
     std::fs::create_dir_all(dir).unwrap();
@@ -130,8 +144,23 @@ fn compositor(
                 }
                 _ => "ok".into(),
             };
+            let instead = windows.lock().unwrap().clone();
+            let instead = instead.filter(|_| request == "j/clients");
             asked.lock().unwrap().push(request);
-            let _ = stream.write_all(answer.as_bytes());
+            let _ = stream.write_all(&instead.unwrap_or(answer.into_bytes()));
+        }
+    });
+}
+
+/// The shell says again who is there whenever the service asks.
+fn answers(mut shell: UnixStream, present: Arc<Mutex<String>>) {
+    let lines = BufReader::new(shell.try_clone().unwrap()).lines();
+    std::thread::spawn(move || {
+        for line in lines.map_while(Result::ok) {
+            let line: Value = serde_json::from_str(&line).unwrap_or_default();
+            if line["event"] == "presence" {
+                let _ = shell.write_all(present.lock().unwrap().as_bytes());
+            }
         }
     });
 }
@@ -145,16 +174,21 @@ impl Desk {
         std::fs::write(at("home/Documents/plan.pdf"), b"%PDF a plan").unwrap();
         let compositor_locked = Arc::new(AtomicBool::new(false));
         let unsaved = Arc::new(AtomicBool::new(false));
+        let windows = Arc::new(Mutex::new(None));
         let asked = Arc::new(Mutex::new(Vec::new()));
         compositor(
             &at("run/hypr/test"),
             compositor_locked.clone(),
             unsaved.clone(),
+            windows.clone(),
             asked.clone(),
         );
-        for name in ["units", "inhibitors"] {
+        for name in ["inhibitors", "sessions", "logins", "players"] {
             std::fs::write(at(name), "").unwrap();
         }
+        std::fs::write(at("units"), IDLE).unwrap();
+        // no process runs in a terminal
+        std::fs::create_dir(at("proc")).unwrap();
         script(&at("hand"), "hand", "");
         let port = free_port();
         let service = Command::new(env!("CARGO_BIN_EXE_link"))
@@ -181,14 +215,18 @@ impl Desk {
         let shell = wait("the socket of the service", || {
             UnixStream::connect(at("run/strix/link.sock")).ok()
         });
+        let present = Arc::new(Mutex::new(String::new()));
+        answers(shell.try_clone().unwrap(), present.clone());
         Self {
             dir,
             service,
             port,
             compositor_locked,
             unsaved,
+            windows,
             asked,
             shell: Mutex::new(shell),
+            present,
         }
     }
 
@@ -256,8 +294,14 @@ impl Desk {
             format!("{}\n", json!({ "method": "presence", "params": params }))
         };
         let lines: String = unused.iter().map(line).collect();
+        *self.present.lock().unwrap() = unused.last().map(line).unwrap_or_default();
         let mut shell = self.shell.lock().unwrap();
         shell.write_all(lines.as_bytes()).unwrap();
+    }
+
+    /// The shell hangs: its connection stays, and it says nothing any more.
+    pub fn shell_hangs(&self) {
+        self.present.lock().unwrap().clear();
     }
 
     /// The lines the stand-ins wrote down.

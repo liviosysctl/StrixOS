@@ -1,7 +1,8 @@
 //! What the desktop is doing, for the question in the evening (evening.rs): whether a backup or
 //! an update runs, somebody is logged in from outside, or a program works in a terminal. Only
-//! read, never locked or changed.
+//! read, never locked or changed. What cannot be read is `Seen::Unknown`, never a "no".
 
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::SystemTime;
@@ -10,7 +11,7 @@ use link::BackupEnd;
 use serde_json::Value;
 use tokio::process::Command;
 
-use crate::evening::Moment;
+use crate::evening::{Moment, Seen};
 use crate::{hypr, trial};
 
 /// A shell waits for its owner; anything else in a terminal is at work. The client of tmux only
@@ -52,73 +53,99 @@ async fn output(program: &str, args: &[&str]) -> Option<String> {
     output.status.success().then_some(text)
 }
 
-/// Somebody is logged in over the network. In doubt somebody is.
-pub async fn outside() -> bool {
+/// Somebody is logged in over the network.
+pub async fn outside() -> Seen {
     let Some(list) = output("loginctl", &["list-sessions", "--no-legend"]).await else {
-        return true;
+        return Seen::Unknown;
     };
     let ids: Vec<&str> = list
         .lines()
         .filter_map(|line| line.split_whitespace().next())
         .collect();
     if ids.is_empty() {
-        return false;
+        return Seen::No;
     }
     let mut args = vec!["show-session", "--property=Remote", "--property=State"];
     args.extend(ids);
-    // one of them may have ended in between: what is told of the others counts
-    match output("loginctl", &args).await {
-        Some(told) => any_remote(&told),
-        None => true,
-    }
+    // it fails when one of them has ended in between; the next look sees the rest
+    let told = output("loginctl", &args).await;
+    told.map_or(Seen::Unknown, |told| any_remote(&told))
 }
 
-fn any_remote(told: &str) -> bool {
-    told.split("\n\n").any(|session| {
+fn any_remote(told: &str) -> Seen {
+    told.split("\n\n").fold(Seen::No, |all, session| {
         let says = |line: &str| session.lines().any(|l| l == line);
-        says("Remote=yes") && !says("State=closing")
+        all.or(match (says("Remote=yes"), says("Remote=no")) {
+            (true, _) => (!says("State=closing")).into(),
+            (_, true) => Seen::No,
+            _ => Seen::Unknown,
+        })
     })
 }
 
 /// Whether a backup runs, and how the last one ended. The file alone does not tell: after a kill
 /// it says "running" until the next one; the units alone do not either: the timer's is active for
 /// a moment every hour.
-pub async fn backup(id: &str) -> (bool, Option<BackupEnd>) {
+pub async fn backup(id: &str) -> (Seen, Option<BackupEnd>) {
     let units = [
         format!("{id}-backup.service"),
         format!("{id}-backup-auto.service"),
     ];
     let args = ["show", "--property=ActiveState", &units[0], &units[1]];
-    let states = output("systemctl", &args).await.unwrap_or_default();
+    let states = output("systemctl", &args).await;
     let status = trial::file(&format!("/var/lib/{id}/backup/status.json"));
-    let status = std::fs::read_to_string(status).unwrap_or_default();
-    backup_state(&states, &status)
+    let status = match std::fs::read_to_string(status) {
+        Err(e) if e.kind() == ErrorKind::NotFound => Some(Value::Null),
+        status => status
+            .ok()
+            .and_then(|status| serde_json::from_str(&status).ok()),
+    };
+    backup_state(states.as_deref(), status.as_ref())
 }
 
-fn backup_state(units: &str, status: &str) -> (bool, Option<BackupEnd>) {
-    let works = units.lines().any(|line| {
-        let state = line.strip_prefix("ActiveState=").unwrap_or_default();
-        ["activating", "active", "reloading", "deactivating"].contains(&state)
-    });
-    let status: Value = serde_json::from_str(status).unwrap_or_default();
-    match status["state"].as_str() {
-        Some("running") if works => (true, None),
-        Some("ok") => (false, Some(BackupEnd::Done)),
-        // "running" without a unit was killed; "waiting" has no disk or no network
-        Some("running" | "failed" | "waiting") => (false, Some(BackupEnd::Failed)),
-        _ => (false, None),
+/// From what systemd says of the two units and from the file (null: there is none); `None` where
+/// it could not be read.
+fn backup_state(units: Option<&str>, status: Option<&Value>) -> (Seen, Option<BackupEnd>) {
+    let states: Vec<&str> = units
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|line| line.strip_prefix("ActiveState="))
+        .collect();
+    let works = if states.len() == 2 {
+        let moves = ["activating", "active", "reloading", "deactivating"];
+        states.iter().any(|state| moves.contains(state)).into()
+    } else {
+        Seen::Unknown
+    };
+    let state = status.map(|status| &status["state"]);
+    match (state, state.and_then(Value::as_str)) {
+        (Some(Value::Null), _) | (_, Some("off")) => (Seen::No, None),
+        (_, Some("ok")) => (Seen::No, Some(BackupEnd::Done)),
+        // "waiting" has no disk or no network
+        (_, Some("failed" | "waiting")) => (Seen::No, Some(BackupEnd::Failed)),
+        // "running" without a unit was killed
+        (_, Some("running")) if works == Seen::No => (Seen::No, Some(BackupEnd::Failed)),
+        (_, Some("running")) => (works, None),
+        // the file says nothing that is known here, so only the units can say no
+        _ if works == Seen::No => (Seen::No, None),
+        _ => (Seen::Unknown, None),
     }
 }
 
 /// An update, a rebuild or an app is on its way: the lock of the tools is held. It is looked up
 /// in the kernel's list; trying to take it could make an update wait.
-pub fn update(id: &str) -> bool {
+pub fn update(id: &str) -> Seen {
     use std::os::unix::fs::MetadataExt;
-    let Ok(lock) = std::fs::metadata(trial::file(&format!("/run/{id}/rebuild.lock"))) else {
-        return false;
+    let lock = match std::fs::metadata(trial::file(&format!("/run/{id}/rebuild.lock"))) {
+        Ok(lock) => lock,
+        // the tools make it the first time they need it
+        Err(e) if e.kind() == ErrorKind::NotFound => return Seen::No,
+        Err(_) => return Seen::Unknown,
     };
-    let list = std::fs::read_to_string(trial::file("/proc/locks")).unwrap_or_default();
-    is_held(&list, lock.dev(), lock.ino())
+    match std::fs::read_to_string(trial::file("/proc/locks")) {
+        Ok(list) => is_held(&list, lock.dev(), lock.ino()).into(),
+        Err(_) => Seen::Unknown,
+    }
 }
 
 /// `1: FLOCK  ADVISORY  WRITE 1813 00:4f:89 0 EOF`: the device in hexadecimal, then the inode.
@@ -130,9 +157,9 @@ fn is_held(list: &str, device: u64, inode: u64) -> bool {
 }
 
 /// A program works in a terminal: closing the window would end it without a question.
-pub fn terminal() -> bool {
+pub fn terminal() -> Seen {
     let Ok(processes) = std::fs::read_dir(trial::file("/proc")) else {
-        return false;
+        return Seen::Unknown;
     };
     processes
         .flatten()
@@ -140,48 +167,67 @@ pub fn terminal() -> bool {
             let name = entry.file_name();
             name.as_encoded_bytes().iter().all(u8::is_ascii_digit)
         })
-        .filter_map(|entry| std::fs::read_to_string(entry.path().join("stat")).ok())
-        .any(|stat| works_in_a_terminal(&stat))
+        // one that cannot be read has ended meanwhile; its name may be anything but text
+        .filter_map(|entry| std::fs::read(entry.path().join("stat")).ok())
+        .map(|stat| works_in_a_terminal(&String::from_utf8_lossy(&stat)))
+        .fold(Seen::No, Seen::or)
 }
 
 /// `2695 (vim) S 2281 2695 2281 34817 ...`: what a pseudo terminal has besides its shell.
-fn works_in_a_terminal(stat: &str) -> bool {
+fn works_in_a_terminal(stat: &str) -> Seen {
     let Some((head, rest)) = stat.rsplit_once(") ") else {
-        return false;
+        return Seen::Unknown;
     };
     let Some((pid, name)) = head.split_once(" (") else {
-        return false;
+        return Seen::Unknown;
     };
     let rest: Vec<&str> = rest.split_whitespace().collect();
     let [state, _parent, _group, session, terminal, ..] = rest[..] else {
-        return false;
+        return Seen::Unknown;
     };
-    let major = terminal.parse::<u32>().map_or(0, |t| (t >> 8) & 0xfff);
-    let in_window = (136..=143).contains(&major);
-    in_window
+    let Ok(terminal) = terminal.parse::<u32>() else {
+        return Seen::Unknown;
+    };
+    let in_window = (136..=143).contains(&((terminal >> 8) & 0xfff));
+    let works = in_window
         && state != "Z"
         && !(pid == session && SHELLS.contains(&name))
-        && name != "tmux: client"
+        && name != "tmux: client";
+    works.into()
 }
 
 /// A window that is open, with the name of its app.
 pub struct Open {
     pub address: String,
     pub app: String,
+    /// It keeps the screen on, as a film in a browser does.
+    pub film: bool,
 }
 
-/// The windows on all desks, the scratchpad included; those of the shell go with it.
-pub fn windows() -> Vec<Open> {
-    let clients = hypr::json("clients").unwrap_or_default();
-    let list = clients.as_array().map_or(&[][..], Vec::as_slice);
-    list.iter()
-        .filter(|client| client["mapped"].as_bool() != Some(false))
-        .filter_map(|client| Some((client["address"].as_str()?, client["class"].as_str()?)))
-        .filter(|(_, class)| !class.starts_with("org.quickshell"))
-        .map(|(address, class)| Open {
-            address: address.to_owned(),
+/// The windows on all desks, the scratchpad included; those of the shell go with it. `None` when
+/// the compositor does not say.
+pub fn windows() -> Option<Vec<Open>> {
+    open_windows(&hypr::json("clients")?)
+}
+
+fn open_windows(clients: &Value) -> Option<Vec<Open>> {
+    let open = |client: &Value| {
+        let class = client["class"].as_str().unwrap_or_default();
+        Some(Open {
+            address: client["address"].as_str()?.to_owned(),
             app: app_name(class),
+            film: client["inhibitingIdle"] == true,
         })
+    };
+    clients
+        .as_array()?
+        .iter()
+        .filter(|client| client["mapped"] != false)
+        .filter(|client| {
+            let class = client["class"].as_str().unwrap_or_default();
+            !class.starts_with("org.quickshell")
+        })
+        .map(open)
         .collect()
 }
 
@@ -217,31 +263,70 @@ fn last_word(class: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     #[test]
     fn a_login_from_outside_counts_until_it_closes() {
         let here = "Remote=no\nState=active\n";
-        assert!(!any_remote(here));
-        assert!(any_remote(&format!("{here}\nRemote=yes\nState=active\n")));
-        assert!(!any_remote(&format!("{here}\nRemote=yes\nState=closing\n")));
+        assert_eq!(any_remote(here), Seen::No);
+        let with = |other: &str| any_remote(&format!("{here}\n{other}"));
+        assert_eq!(with("Remote=yes\nState=active\n"), Seen::Yes);
+        assert_eq!(with("Remote=yes\nState=closing\n"), Seen::No);
+        // one that says nothing of itself
+        assert_eq!(with("State=active\n"), Seen::Unknown);
+        assert_eq!(any_remote(""), Seen::Unknown);
     }
 
     #[test]
     fn a_backup_runs_when_its_unit_and_its_file_say_so() {
-        let idle = "ActiveState=inactive\n\nActiveState=inactive\n";
-        let works = "ActiveState=inactive\n\nActiveState=activating\n";
-        let state = |units, state: &str| backup_state(units, &format!("{{\"state\":\"{state}\"}}"));
-        assert_eq!(state(works, "running"), (true, None));
+        let idle = Some("ActiveState=inactive\n\nActiveState=inactive\n");
+        let works = Some("ActiveState=inactive\n\nActiveState=activating\n");
+        let state = |units, state: &str| backup_state(units, Some(&json!({ "state": state })));
+        assert_eq!(state(works, "running"), (Seen::Yes, None));
         // killed: the file was never set back
-        assert_eq!(state(idle, "running"), (false, Some(BackupEnd::Failed)));
+        let failed = (Seen::No, Some(BackupEnd::Failed));
+        assert_eq!(state(idle, "running"), failed);
         // the timer only looked whether one is due
-        assert_eq!(state(works, "ok"), (false, Some(BackupEnd::Done)));
-        assert_eq!(state(idle, "waiting"), (false, Some(BackupEnd::Failed)));
-        assert_eq!(state(idle, "failed"), (false, Some(BackupEnd::Failed)));
-        for unknown in ["off", "something new"] {
-            assert_eq!(state(works, unknown), (false, None));
+        assert_eq!(state(works, "ok"), (Seen::No, Some(BackupEnd::Done)));
+        assert_eq!(state(idle, "waiting"), failed);
+        assert_eq!(state(idle, "failed"), failed);
+        assert_eq!(state(works, "off"), (Seen::No, None));
+        // none was ever set up
+        assert_eq!(backup_state(works, Some(&Value::Null)), (Seen::No, None));
+    }
+
+    #[test]
+    fn a_backup_that_cannot_be_looked_at_is_no_no() {
+        let idle = Some("ActiveState=inactive\n\nActiveState=inactive\n");
+        let running = json!({ "state": "running" });
+        for units in [None, Some(""), Some("ActiveState=inactive\n")] {
+            let seen = backup_state(units, Some(&running));
+            assert_eq!(seen, (Seen::Unknown, None), "{units:?}");
         }
-        assert_eq!(backup_state("", ""), (false, None));
+        // the file half written, or of another version
+        assert_eq!(backup_state(None, None), (Seen::Unknown, None));
+        assert_eq!(backup_state(idle, None), (Seen::No, None));
+        let new = json!({ "state": "something new" });
+        let works = Some("ActiveState=active\n\nActiveState=inactive\n");
+        assert_eq!(backup_state(works, Some(&new)), (Seen::Unknown, None));
+    }
+
+    #[test]
+    fn every_window_counts_and_no_answer_is_not_no_window() {
+        let list = json!([
+            { "address": "0x1", "class": "org.quickshell", "mapped": true },
+            { "address": "0x2", "class": "gone", "mapped": false },
+            { "address": "0x3", "class": "notes" },
+            // an old program without a class
+            { "address": "0x4", "class": "", "mapped": true, "inhibitingIdle": true },
+        ]);
+        let open = open_windows(&list).unwrap();
+        let said: Vec<_> = open.iter().map(|w| (w.app.as_str(), w.film)).collect();
+        assert_eq!(said, [("Notes", false), ("A window", true)]);
+        assert!(open_windows(&json!([])).unwrap().is_empty());
+        for unknown in [json!(null), json!({}), json!([{ "class": "notes" }])] {
+            assert!(open_windows(&unknown).is_none(), "{unknown}");
+        }
     }
 
     #[test]
@@ -275,31 +360,42 @@ mod tests {
     #[test]
     fn a_program_in_a_terminal_works_and_its_shell_does_not() {
         // pts/1 is device 136:1 = 34817
-        assert!(!works_in_a_terminal(
-            "2281 (zsh) S 1908 2281 2281 34817 2695 0"
-        ));
-        assert!(works_in_a_terminal(
-            "2695 (a) b) S 2281 2695 2281 34817 2695 0"
-        ));
+        assert_eq!(
+            works_in_a_terminal("2281 (zsh) S 1908 2281 2281 34817 2695 0"),
+            Seen::No
+        );
+        assert_eq!(
+            works_in_a_terminal("2695 (a) b) S 2281 2695 2281 34817 2695 0"),
+            Seen::Yes
+        );
         // the terminal was opened for this program alone
-        assert!(works_in_a_terminal(
-            "16723 (btop) S 16706 16723 16723 34818 16723 0"
-        ));
+        assert_eq!(
+            works_in_a_terminal("16723 (btop) S 16706 16723 16723 34818 16723 0"),
+            Seen::Yes
+        );
         // a script is a shell too, but not the one of the terminal
-        assert!(works_in_a_terminal(
-            "2700 (bash) S 2281 2700 2281 34817 2700 0"
-        ));
-        assert!(!works_in_a_terminal(
-            "2701 (make) Z 2281 2700 2281 34817 2700 0"
-        ));
-        assert!(!works_in_a_terminal(
-            "2702 (tmux: client) S 2281 2702 2281 34817 2702 0"
-        ));
+        assert_eq!(
+            works_in_a_terminal("2700 (bash) S 2281 2700 2281 34817 2700 0"),
+            Seen::Yes
+        );
+        assert_eq!(
+            works_in_a_terminal("2701 (make) Z 2281 2700 2281 34817 2700 0"),
+            Seen::No
+        );
+        assert_eq!(
+            works_in_a_terminal("2702 (tmux: client) S 2281 2702 2281 34817 2702 0"),
+            Seen::No
+        );
         // the login of the session on tty1, and a service without a terminal
-        assert!(!works_in_a_terminal(
-            "1716 (sh) S 1615 1716 1716 1025 1716 0"
-        ));
-        assert!(!works_in_a_terminal("900 (sshd) S 1 900 900 0 -1 0"));
+        assert_eq!(
+            works_in_a_terminal("1716 (sh) S 1615 1716 1716 1025 1716 0"),
+            Seen::No
+        );
+        assert_eq!(
+            works_in_a_terminal("900 (sshd) S 1 900 900 0 -1 0"),
+            Seen::No
+        );
+        assert_eq!(works_in_a_terminal("900 (half"), Seen::Unknown);
     }
 
     #[test]

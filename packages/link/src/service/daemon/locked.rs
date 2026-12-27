@@ -23,7 +23,12 @@ pub(super) struct Presence {
     locked: Option<bool>,
     /// Seconds without a key and a pointer: 0, 300 or 1800.
     unused: u32,
+    /// It was asked to say it again.
+    asked: bool,
 }
+
+/// The shell answers at once; one that hangs does not.
+const SOON: Duration = Duration::from_secs(2);
 
 impl Daemon {
     /// The lock screen is up. The shell tells when it changes, the compositor is asked each time:
@@ -38,11 +43,25 @@ impl Daemon {
         locked::is_locked(told, seen)
     }
 
-    /// Seconds without a key and a pointer. Without the shell nobody tells when somebody comes
-    /// back, so the desktop counts as used.
-    pub(super) fn unused(&self) -> u32 {
-        let told = self.presence.lock().map_or(0, |presence| presence.unused);
-        if self.events.heard() { told } else { 0 }
+    /// Seconds without a key and a pointer, as the shell says right now: what it said before is
+    /// worth nothing once it fell over or hangs, since nobody would tell when somebody comes back.
+    pub(super) async fn unused(&self) -> Option<u32> {
+        if !self.events.heard() {
+            return None;
+        }
+        let mut told = std::pin::pin!(self.present.notified());
+        told.as_mut().enable();
+        self.presence.lock().ok()?.asked = true;
+        self.events.emit("presence", Value::Null);
+        tokio::time::timeout(SOON, told).await.ok()?;
+        self.presence.lock().ok().map(|presence| presence.unused)
+    }
+
+    /// Somebody touched a key or the pointer since the last look.
+    pub(super) fn is_back(&self) -> bool {
+        self.presence
+            .lock()
+            .map_or(true, |presence| presence.unused == 0)
     }
 
     /// `presence { locked, unused }` of the shell. It comes without waiting for an answer, so it is
@@ -50,15 +69,21 @@ impl Daemon {
     pub(super) fn presence(&self, params: &Value) {
         let locked = params["locked"].as_bool().unwrap_or(false);
         let unused = params["unused"].as_u64().unwrap_or(0);
-        let before = match self.presence.lock() {
+        let unused = u32::try_from(unused).unwrap_or(0);
+        let (before, news) = match self.presence.lock() {
             Ok(mut presence) => {
-                presence.unused = u32::try_from(unused).unwrap_or(0);
-                presence.locked.replace(locked)
+                let asked = std::mem::take(&mut presence.asked);
+                let same = std::mem::replace(&mut presence.unused, unused) == unused;
+                let before = presence.locked.replace(locked);
+                (before, !asked || !same || before != Some(locked))
             }
             Err(_) => return,
         };
-        // whoever comes back stops the countdown at once
-        self.evening_rung.notify_one();
+        self.present.notify_waiters();
+        // whoever comes back stops the countdown at once; the answer to a look needs no other look
+        if news {
+            self.evening_rung.notify_one();
+        }
         if before == Some(locked) {
             return;
         }

@@ -12,6 +12,7 @@ use tokio::io::{BufReader, Lines};
 use tokio::net::UnixStream;
 
 use super::Daemon;
+use crate::evening::Seen;
 use crate::input::Action;
 use crate::macros::Do;
 use crate::monitor::{Sampler, Watchdog};
@@ -247,7 +248,7 @@ impl Daemon {
     /// Sets staying awake when the phone says so, and tells every phone how it is; the shell
     /// hears of a change too, for the cup in its bar.
     pub(super) async fn awake(&self, set: Option<bool>) {
-        let on = system::awake(&paths::id(), set).await;
+        let on = system::awake(&paths::id(), set).await == Seen::Yes;
         if set.is_some() {
             self.events.emit("awake", serde_json::json!({ "on": on }));
         }

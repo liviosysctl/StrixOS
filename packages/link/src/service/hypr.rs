@@ -27,14 +27,15 @@ fn dir() -> Option<PathBuf> {
         .max_by_key(|dir| std::fs::metadata(dir).and_then(|m| m.modified()).ok())
 }
 
-/// One request and its answer, as `hyprctl` would print it.
+/// One request and its answer, as `hyprctl` would print it. The title of a window may be anything
+/// but text: a byte that is none must not cost the whole answer.
 pub fn request(command: &str) -> Option<String> {
     let mut stream = UnixStream::connect(dir()?.join(".socket.sock")).ok()?;
     stream.set_read_timeout(Some(Duration::from_secs(2))).ok()?;
     stream.write_all(command.as_bytes()).ok()?;
-    let mut answer = String::new();
-    stream.read_to_string(&mut answer).ok()?;
-    Some(answer)
+    let mut answer = Vec::new();
+    stream.read_to_end(&mut answer).ok()?;
+    Some(String::from_utf8_lossy(&answer).into_owned())
 }
 
 /// What `hyprctl -j <what>` prints: clients, workspaces, activewindow, activeworkspace.

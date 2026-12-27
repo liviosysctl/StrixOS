@@ -3,7 +3,7 @@
 
 use std::time::{Duration, SystemTime};
 
-use super::desk::{Desk, Phone, wait};
+use super::desk::{Desk, IDLE, Phone, wait};
 use link::{BackupEnd, Evening, EveningState, Message, Power, Why};
 use serde_json::{Value, json};
 
@@ -52,6 +52,14 @@ fn nothing(phone: &Phone) {
     });
 }
 
+/// The countdown is over, and the windows were asked to close.
+fn windows_asked(desk: &Desk, phone: &Phone) {
+    stands(phone, EveningState::Closes);
+    wait("the windows are asked", || {
+        (!desk.dispatched().is_empty()).then_some(())
+    });
+}
+
 async fn yes(phone: &Phone, id: u64) {
     let answer = Message::EveningAnswer {
         id,
@@ -86,7 +94,7 @@ async fn a_yes_turns_it_off_once_the_backup_is_done() {
 
     yes(&phone, question.id).await;
     stands(&second, EveningState::Waits);
-    desk.write("units", "ActiveState=inactive\n\nActiveState=inactive\n");
+    desk.write("units", IDLE);
     desk.write("var/lib/strix/backup/status.json", r#"{"state":"ok"}"#);
     unused(&desk, 1800);
     let counts = stands(&phone, EveningState::Counts);
@@ -179,7 +187,7 @@ async fn an_unsaved_text_and_a_refusal_are_told() {
     stands(&phone, EveningState::Counts);
     clock.on(&desk, 60);
     unused(&desk, 1800);
-    stands(&phone, EveningState::Closes);
+    windows_asked(&desk, &phone);
     clock.on(&desk, 20);
     let stays = stands(&phone, EveningState::Stays);
     assert_eq!(stays.text, "Notes wants to know something first.");
@@ -224,4 +232,173 @@ async fn an_unsaved_text_and_a_refusal_are_told() {
         why,
         "The PC did not turn off. Disk check keeps it on: A disk is being repaired."
     );
+}
+
+/// Asked, answered with yes, and it counts.
+async fn counts(desk: &Desk, phone: &Phone) -> u64 {
+    unused(desk, 1800);
+    let question = stands(phone, EveningState::Asks);
+    yes(phone, question.id).await;
+    stands(phone, EveningState::Counts);
+    question.id
+}
+
+/// Several looks later it is still on, and nothing else was done to it.
+async fn stays_on(desk: &Desk, clock: &mut Clock) {
+    for _ in 0..4 {
+        clock.on(desk, 30);
+        unused(desk, 1800);
+        tokio::time::sleep(Duration::from_millis(400)).await;
+    }
+    assert!(!desk.log().contains("hand poweroff"), "{}", desk.log());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_title_that_is_no_utf8_hides_no_window() {
+    let desk = Desk::new();
+    let title =
+        b"[{\"address\":\"0xaa\",\"class\":\"notes\",\"title\":\"caf\xe9\",\"mapped\":true}]";
+    *desk.windows.lock().unwrap() = Some(title.to_vec());
+    let mut clock = Clock::late(&desk);
+    let phone = desk.phone(&FEATURES).await;
+    counts(&desk, &phone).await;
+    clock.on(&desk, 60);
+    unused(&desk, 1800);
+    windows_asked(&desk, &phone);
+    clock.on(&desk, 20);
+    let stays = stands(&phone, EveningState::Stays);
+    assert_eq!(stays.text, "Notes wants to know something first.");
+    stays_on(&desk, &mut clock).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_list_of_windows_that_cannot_be_read_keeps_it_on() {
+    let desk = Desk::new();
+    let mut clock = Clock::late(&desk);
+    let phone = desk.phone(&FEATURES).await;
+    counts(&desk, &phone).await;
+    clock.on(&desk, 60);
+    *desk.windows.lock().unwrap() = Some(b"[{\"address\":".to_vec());
+    unused(&desk, 1800);
+    stays_on(&desk, &mut clock).await;
+    let waits = desk.call("evening", Value::Null).unwrap();
+    assert_eq!(
+        waits["plan"]["text"],
+        "It cannot see which windows are open."
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_backup_that_cannot_be_looked_at_keeps_it_on() {
+    let desk = Desk::new();
+    desk.write("units", RUNNING);
+    desk.write("var/lib/strix/backup/status.json", r#"{"state":"running"}"#);
+    let mut clock = Clock::late(&desk);
+    let phone = desk.phone(&FEATURES).await;
+    unused(&desk, 1800);
+    let question = stands(&phone, EveningState::Asks);
+    yes(&phone, question.id).await;
+    stands(&phone, EveningState::Waits);
+    desk.write("broken", "");
+    stays_on(&desk, &mut clock).await;
+    assert!(desk.dispatched().is_empty());
+    // it can look again, and the backup still runs
+    std::fs::remove_file(desk.path("broken")).unwrap();
+    phone.forgets();
+    unused(&desk, 1800);
+    let waits = stands(&phone, EveningState::Waits);
+    assert_eq!(waits.text, "Its backup is running.");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn anyway_does_not_cut_off_whoever_is_logged_in_from_outside() {
+    let desk = Desk::new();
+    desk.unsaved
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let mut clock = Clock::late(&desk);
+    let phone = desk.phone(&FEATURES).await;
+    let id = counts(&desk, &phone).await;
+    clock.on(&desk, 60);
+    unused(&desk, 1800);
+    windows_asked(&desk, &phone);
+    clock.on(&desk, 20);
+    stands(&phone, EveningState::Stays);
+    desk.write("sessions", "3 1000 ada - 900 user pts/0 no -\n");
+    desk.write("logins", "Remote=yes\nState=active\n");
+    phone.forgets();
+    let anyway = Message::EveningAnswer {
+        id,
+        off: true,
+        anyway: true,
+    };
+    phone.says(anyway).await;
+    let stays = stands(&phone, EveningState::Stays);
+    assert_eq!(stays.text, "Somebody is logged in from outside.");
+    stays_on(&desk, &mut clock).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn after_a_cancel_no_window_closes() {
+    let desk = Desk::new();
+    // the service that keeps the list of open apps takes its time to stop
+    desk.hand("[ \"$2\" = stop ] && sleep 2; echo \"done $*\" >> \"$LOG\"");
+    std::os::unix::fs::symlink(which("sleep"), desk.path("bin/sleep")).unwrap();
+    let mut clock = Clock::late(&desk);
+    let phone = desk.phone(&FEATURES).await;
+    counts(&desk, &phone).await;
+    clock.on(&desk, 60);
+    unused(&desk, 1800);
+    wait("that it begins", || {
+        desk.log().contains("hand --user stop").then_some(())
+    });
+    desk.call("evening.cancel", Value::Null).unwrap();
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    assert!(desk.dispatched().is_empty(), "{:?}", desk.dispatched());
+    assert!(!desk.log().contains("poweroff"), "{}", desk.log());
+    // and the list goes on, whatever came first
+    let log = desk.log();
+    let last = log.lines().rfind(|line| line.starts_with("done"));
+    assert_eq!(last, Some("done --user start strix-session.service"));
+}
+
+fn which(program: &str) -> std::path::PathBuf {
+    let path = std::env::var("PATH").unwrap();
+    let mut found = std::env::split_paths(&path).map(|dir| dir.join(program));
+    found.find(|file| file.exists()).unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_shell_that_hangs_does_not_say_that_nobody_is_there() {
+    let desk = Desk::new();
+    let mut clock = Clock::late(&desk);
+    let phone = desk.phone(&FEATURES).await;
+    counts(&desk, &phone).await;
+    desk.shell_hangs();
+    let waits = stands(&phone, EveningState::Waits);
+    assert_eq!(waits.text, "It cannot see whether somebody is using it.");
+    clock.on(&desk, 60);
+    tokio::time::sleep(Duration::from_secs(6)).await;
+    assert!(!desk.log().contains("hand"), "{}", desk.log());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_film_in_any_player_or_window_keeps_it_on() {
+    let desk = Desk::new();
+    desk.write("players", "Paused\nPlaying\n");
+    let mut clock = Clock::late(&desk);
+    let phone = desk.phone(&FEATURES).await;
+    unused(&desk, 1800);
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let asked = |m: &Message| matches!(m, Message::Evening { evening: Some(_) });
+    assert!(!phone.heard.lock().unwrap().iter().any(asked));
+    desk.write("players", "");
+    counts(&desk, &phone).await;
+    // a browser that shows a film full screen names no player, only that the screen has to stay on
+    let film =
+        json!([{ "address": "0xaa", "class": "browser", "mapped": true, "inhibitingIdle": true }]);
+    *desk.windows.lock().unwrap() = Some(film.to_string().into_bytes());
+    clock.on(&desk, 10);
+    unused(&desk, 1800);
+    let stays = stands(&phone, EveningState::Stays);
+    assert_eq!(stays.text, "Something is playing on it.");
 }

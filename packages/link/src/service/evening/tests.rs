@@ -10,12 +10,22 @@ fn at(after: u64) -> Moment {
     Moment::new(EVENING + after, HOUR)
 }
 
+/// Something else than in a quiet evening.
+type Change = fn(&mut Facts);
+
 /// Late, nobody there, nothing running.
 fn quiet() -> Facts {
     Facts {
-        unused: 1800,
+        unused: Some(1800),
+        playing: Seen::No,
+        outside: Seen::No,
         phone: true,
-        ..Facts::default()
+        update: Seen::No,
+        backup: Seen::No,
+        awake: Seen::No,
+        terminal: Seen::No,
+        backup_end: None,
+        windows: Some(Vec::new()),
     }
 }
 
@@ -78,24 +88,28 @@ fn the_hour_may_change_with_the_season() {
 #[test]
 fn it_asks_late_when_nobody_is_there_and_says_why() {
     let cases = [
-        (quiet(), Why::Nothing, "Nothing is running on it."),
         (
-            busy(|f| f.terminal = true),
+            quiet(),
+            Why::Nothing,
+            "It sees nothing running, but it cannot see downloads.",
+        ),
+        (
+            busy(|f| f.terminal = Seen::Yes),
             Why::Terminal,
             "A program is still running in a terminal.",
         ),
         (
-            busy(|f| (f.awake, f.terminal) = (true, true)),
+            busy(|f| (f.awake, f.terminal) = (Seen::Yes, Seen::Yes)),
             Why::Awake,
             "It was told to stay awake.",
         ),
         (
-            busy(|f| (f.backup, f.awake) = (true, true)),
+            busy(|f| (f.backup, f.awake) = (Seen::Yes, Seen::Yes)),
             Why::Backup,
             "Its backup is running.",
         ),
         (
-            busy(|f| (f.update, f.backup) = (true, true)),
+            busy(|f| (f.update, f.backup) = (Seen::Yes, Seen::Yes)),
             Why::Update,
             "An update is running.",
         ),
@@ -110,9 +124,9 @@ fn it_asks_late_when_nobody_is_there_and_says_why() {
 #[test]
 fn it_does_not_ask_when_something_speaks_against_it() {
     let cases = [
-        busy(|f| f.unused = 300),
-        busy(|f| f.playing = true),
-        busy(|f| f.outside = true),
+        busy(|f| f.unused = Some(300)),
+        busy(|f| f.playing = Seen::Yes),
+        busy(|f| f.outside = Seen::Yes),
         busy(|f| f.phone = false),
     ];
     for facts in cases {
@@ -145,7 +159,10 @@ fn it_does_not_ask_when_something_speaks_against_it() {
 fn it_asks_once_an_evening() {
     let mut machine = asked(&quiet());
     // somebody comes back, and goes again
-    assert_eq!(machine.step(&at(5), &busy(|f| f.unused = 0)), [Act::Tell]);
+    assert_eq!(
+        machine.step(&at(5), &busy(|f| f.unused = Some(0))),
+        [Act::Tell]
+    );
     assert_eq!(machine.told(), None);
     assert!(machine.step(&at(7200), &quiet()).is_empty());
     // the link starts anew
@@ -172,22 +189,22 @@ fn the_question_goes_at_three_and_with_a_no() {
 
 #[test]
 fn after_a_yes_it_waits_for_the_backup_and_turns_off() {
-    let running = busy(|f| f.backup = true);
+    let running = busy(|f| f.backup = Seen::Yes);
     let mut machine = agreed(&running);
     is(&machine, EveningState::Waits, "Its backup is running.");
     assert!(run(&mut machine, 2..600, &running).is_empty());
 
     let done = busy(|f| {
         f.backup_end = Some(BackupEnd::Done);
-        f.windows = vec!["Files".into()];
+        f.windows = Some(vec!["Files".into()]);
     });
     assert_eq!(machine.step(&at(600), &done), [Act::Tell]);
     assert_eq!(machine.told().unwrap().until, Some(EVENING + 660));
     assert!(run(&mut machine, 601..660, &done).is_empty());
-    assert_eq!(
-        machine.step(&at(660), &done),
-        [Act::Tell, Act::HoldList(true), Act::CloseWindows]
-    );
+    assert_eq!(machine.step(&at(660), &done), [Act::Tell, Act::List]);
+    assert!(machine.held());
+    // the list may have taken its time: the windows are asked on another look
+    assert_eq!(machine.step(&at(662), &done), [Act::CloseWindows]);
     let closed = busy(|f| f.backup_end = Some(BackupEnd::Done));
     assert_eq!(machine.step(&at(663), &closed), [Act::Tell, Act::TurnOff]);
     is(&machine, EveningState::Off, "The backup finished before.");
@@ -200,7 +217,7 @@ fn a_failed_backup_does_not_keep_it_on() {
         (Some(BackupEnd::Failed), BackupEnd::Failed),
         (None, BackupEnd::Failed),
     ] {
-        let mut machine = agreed(&busy(|f| f.backup = true));
+        let mut machine = agreed(&busy(|f| f.backup = Seen::Yes));
         let acts = run(&mut machine, 10..90, &busy(|f| f.backup_end = end));
         assert_eq!(acts.last(), Some(&Act::TurnOff));
         assert_eq!(machine.told().unwrap().backup, Some(told));
@@ -218,8 +235,8 @@ fn a_failed_backup_does_not_keep_it_on() {
 #[test]
 fn after_three_hours_only_a_backup_is_left_behind() {
     let long = 3 * 3600;
-    let mut machine = agreed(&busy(|f| f.backup = true));
-    let acts = run(&mut machine, 2..long + 90, &busy(|f| f.backup = true));
+    let mut machine = agreed(&busy(|f| f.backup = Seen::Yes));
+    let acts = run(&mut machine, 2..long + 90, &busy(|f| f.backup = Seen::Yes));
     assert_eq!(acts.last(), Some(&Act::TurnOff));
     is(
         &machine,
@@ -227,7 +244,7 @@ fn after_three_hours_only_a_backup_is_left_behind() {
         "The backup is not finished. It goes on tomorrow.",
     );
 
-    let update = busy(|f| f.update = true);
+    let update = busy(|f| f.update = Seen::Yes);
     let mut machine = agreed(&update);
     assert!(run(&mut machine, 2..long + 90, &update).is_empty());
     is(
@@ -237,7 +254,7 @@ fn after_three_hours_only_a_backup_is_left_behind() {
     );
     assert!(!machine.told().unwrap().anyway);
 
-    let terminal = busy(|f| f.terminal = true);
+    let terminal = busy(|f| f.terminal = Seen::Yes);
     let mut machine = agreed(&terminal);
     assert!(run(&mut machine, 2..long + 90, &terminal).is_empty());
     is(
@@ -252,25 +269,28 @@ fn after_three_hours_only_a_backup_is_left_behind() {
 fn what_begins_in_the_last_moment_is_waited_for() {
     let mut machine = agreed(&quiet());
     is(&machine, EveningState::Counts, "It turns off in a minute.");
-    machine.step(&at(30), &busy(|f| f.backup = true));
+    machine.step(&at(30), &busy(|f| f.backup = Seen::Yes));
     is(&machine, EveningState::Waits, "Its backup is running.");
     // the same while the windows close
     machine.step(&at(60), &quiet());
-    let open = busy(|f| f.windows = vec!["Files".into()]);
+    let open = busy(|f| f.windows = Some(vec!["Files".into()]));
     assert_eq!(
         run(&mut machine, 61..122, &open),
-        [Act::HoldList(true), Act::CloseWindows]
+        [Act::List, Act::CloseWindows]
     );
-    assert!(run(&mut machine, 122..123, &busy(|f| f.update = true)).is_empty());
+    assert!(run(&mut machine, 122..123, &busy(|f| f.update = Seen::Yes)).is_empty());
     is(&machine, EveningState::Waits, "An update is running.");
 }
 
 #[test]
 fn whoever_comes_back_stops_it() {
-    let here = busy(|f| f.unused = 0);
+    let here = busy(|f| f.unused = Some(0));
     // while it waits the plan stays, and at the end somebody is there
-    let mut machine = agreed(&busy(|f| f.backup = true));
-    machine.step(&at(10), &busy(|f| (f.backup, f.unused) = (true, 0)));
+    let mut machine = agreed(&busy(|f| f.backup = Seen::Yes));
+    machine.step(
+        &at(10),
+        &busy(|f| (f.backup, f.unused) = (Seen::Yes, Some(0))),
+    );
     is(&machine, EveningState::Waits, "Its backup is running.");
     machine.step(&at(20), &here);
     is(&machine, EveningState::Stays, "Somebody is using it.");
@@ -283,14 +303,14 @@ fn whoever_comes_back_stops_it() {
     run(
         &mut machine,
         2..62,
-        &busy(|f| f.windows = vec!["Files".into()]),
+        &busy(|f| f.windows = Some(vec!["Files".into()])),
     );
-    assert_eq!(
-        machine.step(&at(63), &here),
-        [Act::Tell, Act::HoldList(false)]
-    );
+    assert_eq!(machine.step(&at(63), &here), [Act::Tell, Act::List]);
 
-    for facts in [busy(|f| f.playing = true), busy(|f| f.outside = true)] {
+    for facts in [
+        busy(|f| f.playing = Seen::Yes),
+        busy(|f| f.outside = Seen::Yes),
+    ] {
         let mut machine = agreed(&quiet());
         machine.step(&at(5), &facts);
         assert_eq!(machine.told().unwrap().state, EveningState::Stays);
@@ -298,14 +318,85 @@ fn whoever_comes_back_stops_it() {
 }
 
 #[test]
+fn what_is_not_known_keeps_it_on() {
+    let cases: [(Change, &str); 8] = [
+        (|f| f.update = Seen::Unknown, "whether an update is running"),
+        (
+            |f| f.backup = Seen::Unknown,
+            "whether its backup is running",
+        ),
+        (
+            |f| f.terminal = Seen::Unknown,
+            "whether a program is running in a terminal",
+        ),
+        (
+            |f| f.awake = Seen::Unknown,
+            "whether it was told to stay awake",
+        ),
+        (|f| f.unused = None, "whether somebody is using it"),
+        (
+            |f| f.playing = Seen::Unknown,
+            "whether something is playing",
+        ),
+        (
+            |f| f.outside = Seen::Unknown,
+            "whether somebody is logged in from outside",
+        ),
+        (|f| f.windows = None, "which windows are open"),
+    ];
+    for (blind, what) in cases {
+        let (text, blind) = (format!("It cannot see {what}."), busy(blind));
+        // it asks nothing, and later still can
+        let mut machine = Machine::new(Some(23), None);
+        assert!(machine.step(&at(0), &blind).is_empty(), "{text}");
+        assert_eq!(machine.step(&at(60), &quiet()), [Act::Tell]);
+        // a question that stands is not taken back for it, and a yes waits
+        assert!(machine.step(&at(65), &blind).is_empty());
+        let id = machine.told().unwrap().id;
+        machine.answer(id, true, false, &at(70), &blind);
+        is(&machine, EveningState::Waits, &text);
+        // in the last minute, and once the windows were asked
+        machine.step(&at(75), &quiet());
+        machine.step(&at(80), &blind);
+        is(&machine, EveningState::Waits, &text);
+        let open = busy(|f| f.windows = Some(vec!["Files".into()]));
+        assert_eq!(
+            run(&mut machine, 85..150, &open),
+            [Act::List, Act::CloseWindows]
+        );
+        assert!(run(&mut machine, 150..3 * 3600, &blind).is_empty());
+        is(&machine, EveningState::Waits, &text);
+        // for three hours, then it stays on and says why
+        run(&mut machine, 3 * 3600..3 * 3600 + 90, &blind);
+        is(&machine, EveningState::Stays, &text);
+        assert!(!machine.told().unwrap().anyway);
+    }
+    // and by itself nothing is known
+    assert!(Facts::default().unseen().is_some());
+}
+
+#[test]
+fn after_a_cancel_nothing_of_it_is_wanted() {
+    let open = busy(|f| f.windows = Some(vec!["Files".into()]));
+    let mut machine = agreed(&open);
+    run(&mut machine, 2..63, &open);
+    assert!(machine.wants(Act::CloseWindows) && !machine.wants(Act::TurnOff) && machine.held());
+    machine.end();
+    assert!(!machine.wants(Act::CloseWindows) && !machine.held());
+
+    let mut machine = agreed(&quiet());
+    run(&mut machine, 2..63, &quiet());
+    assert!(machine.wants(Act::TurnOff));
+    machine.end();
+    assert!(!machine.wants(Act::TurnOff));
+}
+
+#[test]
 fn a_window_with_a_question_keeps_it_on_until_the_phone_says_anyway() {
-    let open = busy(|f| f.windows = vec!["Text Editor".into()]);
+    let open = busy(|f| f.windows = Some(vec!["Text Editor".into()]));
     let mut machine = agreed(&quiet());
     let acts = run(&mut machine, 2..90, &open);
-    assert_eq!(
-        acts,
-        [Act::HoldList(true), Act::CloseWindows, Act::HoldList(false)]
-    );
+    assert_eq!(acts, [Act::List, Act::CloseWindows, Act::List]);
     is(
         &machine,
         EveningState::Stays,
@@ -320,11 +411,19 @@ fn a_window_with_a_question_keeps_it_on_until_the_phone_says_anyway() {
         EveningState::Stays,
         "Text Editor wants to know something first.",
     );
-    for stop in [busy(|f| f.update = true), busy(|f| f.unused = 0)] {
+    let stops: [(Change, EveningState); 6] = [
+        (|f| f.unused = Some(0), EveningState::Stays),
+        (|f| f.playing = Seen::Yes, EveningState::Stays),
+        (|f| f.outside = Seen::Yes, EveningState::Stays),
+        (|f| f.outside = Seen::Unknown, EveningState::Waits),
+        (|f| f.update = Seen::Yes, EveningState::Waits),
+        (|f| f.backup = Seen::Yes, EveningState::Waits),
+    ];
+    for (stop, state) in stops {
         let mut machine = agreed(&quiet());
         run(&mut machine, 2..90, &open);
-        machine.answer(id, true, true, &at(100), &stop);
-        assert_eq!(machine.told().unwrap().state, EveningState::Stays);
+        machine.answer(id, true, true, &at(100), &busy(stop));
+        assert_eq!(machine.told().unwrap().state, state);
         assert!(!machine.told().unwrap().anyway);
     }
     assert_eq!(
@@ -335,7 +434,7 @@ fn a_window_with_a_question_keeps_it_on_until_the_phone_says_anyway() {
 
 #[test]
 fn only_the_question_of_now_is_answered_and_only_once() {
-    let running = busy(|f| f.backup = true);
+    let running = busy(|f| f.backup = Seen::Yes);
     let mut machine = asked(&running);
     let id = machine.told().unwrap().id;
     let before = machine.told();
@@ -364,14 +463,14 @@ fn only_the_question_of_now_is_answered_and_only_once() {
 
 #[test]
 fn a_yes_does_not_outlive_its_night() {
-    let running = busy(|f| f.backup = true);
+    let running = busy(|f| f.backup = Seen::Yes);
     // it slept and was woken
     let mut machine = agreed(&running);
     assert_eq!(machine.step(&at(2 * 3600), &quiet()), [Act::Tell]);
     assert_eq!(machine.told(), None);
     // the reason of a stay is gone at noon
     let mut machine = agreed(&quiet());
-    machine.step(&at(3), &busy(|f| f.unused = 0));
+    machine.step(&at(3), &busy(|f| f.unused = Some(0)));
     assert!(machine.step(&at(8 * 3600), &quiet()).is_empty());
     assert_eq!(machine.step(&at(13 * 3600), &quiet()), [Act::Tell]);
     assert_eq!(machine.told(), None);
@@ -387,12 +486,12 @@ fn off_means_off_and_a_refusal_is_told() {
 
     let mut machine = agreed(&quiet());
     run(&mut machine, 2..90, &quiet());
-    assert_eq!(machine.refused("no"), [Act::Tell, Act::HoldList(false)]);
+    assert_eq!(machine.refused("no"), [Act::Tell, Act::List]);
     is(&machine, EveningState::Stays, "no");
 
     // taken, and still there two minutes later
     let mut machine = agreed(&quiet());
     let acts = run(&mut machine, 2..300, &quiet());
-    assert_eq!(acts.last(), Some(&Act::HoldList(false)));
+    assert_eq!(acts.last(), Some(&Act::List));
     is(&machine, EveningState::Stays, "It did not turn off.");
 }

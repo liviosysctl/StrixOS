@@ -11,6 +11,8 @@ use tokio::process::{Child, ChildStdout, Command};
 
 use link::{Media, MediaControl};
 
+use crate::evening::Seen;
+
 const SEP: char = '\u{1f}';
 const FORMAT: &str = "{{playerName}}\u{1f}{{status}}\u{1f}{{xesam:title}}\u{1f}{{xesam:artist}}\u{1f}{{xesam:album}}\u{1f}{{mpris:length}}\u{1f}{{mpris:artUrl}}\u{1f}{{position}}";
 /// Covers larger than this are not sent.
@@ -43,6 +45,24 @@ impl Follow {
     pub async fn next(&mut self) -> Option<Option<Media>> {
         let line = self.lines.next_line().await.ok()??;
         Some(parse(&line))
+    }
+}
+
+/// Whether any player plays right now. `Follow` tells of one only, and nothing once it ended.
+pub async fn plays() -> Seen {
+    let output = Command::new("playerctl")
+        .args(["--all-players", "status"])
+        .stdin(Stdio::null())
+        .output()
+        .await;
+    match output {
+        Ok(output) if output.status.success() => {
+            let states = String::from_utf8_lossy(&output.stdout).into_owned();
+            states.lines().any(|state| state == "Playing").into()
+        }
+        // without a bus it says the same, after a warning
+        Ok(output) if output.stderr.trim_ascii() == b"No players found" => Seen::No,
+        _ => Seen::Unknown,
     }
 }
 

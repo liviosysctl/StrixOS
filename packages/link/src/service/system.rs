@@ -9,6 +9,7 @@ use tokio::process::Command;
 
 use link::Power;
 
+use crate::evening::Seen;
 use crate::trial;
 
 /// The name the link's own notifications carry.
@@ -110,14 +111,18 @@ pub fn run(command_line: &str) {
 }
 
 /// Staying awake, which `<id>-idle` keeps: nothing dims, locks or sleeps by itself.
-pub async fn awake(id: &str, set: Option<bool>) -> bool {
+pub async fn awake(id: &str, set: Option<bool>) -> Seen {
     let tool = format!("{id}-idle");
     if let Some(on) = set {
         let state = if on { "on" } else { "off" };
         let _ = change(&tool, &["awake", state]).await;
     }
     let state = Command::new(&tool).args(["awake", "state"]).output().await;
-    state.is_ok_and(|output| output.stdout.trim_ascii() == b"on")
+    match state.as_ref().map(|output| output.stdout.trim_ascii()) {
+        Ok(b"on") => Seen::Yes,
+        Ok(b"off") => Seen::No,
+        _ => Seen::Unknown,
+    }
 }
 
 /// Opens a link from the phone in the default browser; only the web, mail and phone numbers.
