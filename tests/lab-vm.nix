@@ -139,7 +139,8 @@ pkgs.testers.runNixOSTest {
         machine.wait_until_succeeds("ls /var/lib/systemd/coredump | grep .", timeout=60)
         before = cores()
         serves = machine.succeed("pgrep -u alice -f 'lab serve'").strip()
-        machine.succeed(f"kill -SEGV {serves}")
+        # not SEGV: Rust takes the first one for itself and goes on
+        machine.succeed(f"kill -ABRT {serves}")
         machine.wait_until_succeeds(f"pgrep -u alice -f 'lab serve' | grep -vx {serves}", timeout=60)
         says("${id}-lab status", "Signed in as tester")
         machine.sleep(3)
