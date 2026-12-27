@@ -337,7 +337,7 @@ impl Watch {
 /// Starts a unit of the machine; polkit lets the owner of the link start exactly the two units
 /// of the phone (modules/desktop/link.nix). What systemctl said when it did not start.
 pub async fn start(unit: &str, user: bool) -> Result<(), String> {
-    let mut command = Command::new("systemctl");
+    let mut command = Command::new(crate::trial::hand("systemctl"));
     if user {
         command.arg("--user");
     }

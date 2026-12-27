@@ -1,10 +1,8 @@
-//! The service as it runs, with a phone at the other end (desk/mod.rs).
-
-mod desk;
+//! What a phone gets and does not get while the desktop is locked.
 
 use std::time::Duration;
 
-use desk::{Desk, wait};
+use super::desk::{Desk, wait};
 use link::{DeskControl, Key, Message, Modifier, Power, Topic};
 use serde_json::json;
 
@@ -171,7 +169,7 @@ async fn a_locked_desktop_hands_nothing_out() {
         })
         .await;
     wait("sleep", || {
-        desk.log().contains("systemctl suspend").then_some(())
+        desk.log().contains("hand suspend").then_some(())
     });
 
     // the shell falls over behind the lock and says nothing true any more: the compositor knows

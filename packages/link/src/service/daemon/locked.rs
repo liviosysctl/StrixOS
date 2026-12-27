@@ -21,6 +21,8 @@ const AGAIN_NOTICE: Duration = Duration::from_secs(30);
 pub(super) struct Presence {
     /// The lock screen is up; `None` until the shell said anything.
     locked: Option<bool>,
+    /// Seconds without a key and a pointer: 0, 300 or 1800.
+    unused: u32,
 }
 
 impl Daemon {
@@ -36,13 +38,26 @@ impl Daemon {
         locked::is_locked(told, seen)
     }
 
-    /// `presence` of the shell.
+    /// Seconds without a key and a pointer. Without the shell nobody tells when somebody comes
+    /// back, so the desktop counts as used.
+    pub(super) fn unused(&self) -> u32 {
+        let told = self.presence.lock().map_or(0, |presence| presence.unused);
+        if self.events.heard() { told } else { 0 }
+    }
+
+    /// `presence { locked, unused }` of the shell.
     pub(super) async fn presence(&self, params: &Value) {
         let locked = params["locked"].as_bool().unwrap_or(false);
+        let unused = params["unused"].as_u64().unwrap_or(0);
         let before = match self.presence.lock() {
-            Ok(mut presence) => presence.locked.replace(locked),
+            Ok(mut presence) => {
+                presence.unused = u32::try_from(unused).unwrap_or(0);
+                presence.locked.replace(locked)
+            }
             Err(_) => return,
         };
+        // whoever comes back stops the countdown at once
+        self.evening_rung.notify_one();
         if before == Some(locked) {
             return;
         }

@@ -47,6 +47,11 @@ impl Events {
             .tx
             .send(json!({ "event": event, "data": data }).to_string());
     }
+
+    /// Whether any interface is connected right now.
+    pub fn heard(&self) -> bool {
+        self.tx.receiver_count() > 0
+    }
 }
 
 /// Binds a socket file, replacing a stale one; the folder is made readable by the owner only.

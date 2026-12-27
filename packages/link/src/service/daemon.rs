@@ -1,5 +1,6 @@
 //! The service: listens for the phone, keeps the paired devices, and answers the shell.
 
+mod evening;
 mod exchange;
 mod locked;
 mod tell;
@@ -13,19 +14,20 @@ use std::time::{Duration, Instant, SystemTime};
 
 use link::{
     Brand, Endpoint, Event, Fingerprint, Hello, Identity, Incoming, IncomingFile, Invite, Kind,
-    Media, Message, Session, Topic, UpdateState, Verdict, control, discovery, touch,
+    Media, Message, Power, Session, Topic, UpdateState, Verdict, control, discovery, touch,
 };
 use serde_json::{Value, json};
 use tokio::sync::Notify;
 
 use crate::clipboard::Clipboard;
+use crate::evening::{Machine, kept::Kept};
 use crate::inbox::Inbox;
 use crate::input::{Action, Input};
 use crate::macros::{self, Book};
 use crate::notices::Choices;
 use crate::store::Store;
 use crate::waiting::Waiting;
-use crate::{media, net, paths, system};
+use crate::{media, net, paths, system, trial};
 use locked::Presence;
 
 /// How long a pairing code on the screen stays valid.
@@ -60,6 +62,10 @@ pub struct Daemon {
     transfers: AtomicU64,
     /// Whether somebody is there and the lock screen is up, as the shell says (locked.rs)
     presence: Mutex<Presence>,
+    /// The question in the evening and its plan, what is kept of it, and a bell to look again
+    evening: Mutex<Machine>,
+    evening_kept: Mutex<Kept>,
+    evening_rung: Notify,
     update: Mutex<Option<UpdateState>>,
     /// The number of the next notice. They rise over a restart too.
     notices: AtomicU64,
@@ -79,10 +85,10 @@ pub struct Daemon {
     choices: Mutex<Choices>,
 }
 
-/// Runs the service. A trial has a `port` of its own and stays unannounced: phones at home look
-/// for the real one.
-pub async fn run(trial: Option<u16>) -> ExitCode {
-    let port = trial.unwrap_or(link::PORT);
+/// Runs the service. A trial (trial.rs) has a `port` of its own and stays unannounced: phones at
+/// home look for the real one.
+pub async fn run(port: Option<u16>) -> ExitCode {
+    let port = port.unwrap_or(link::PORT);
     let brand = Brand::new(&paths::id());
     let state = paths::state();
     let identity = match Identity::load_or_create(&state.join("identity.json")) {
@@ -102,10 +108,14 @@ pub async fn run(trial: Option<u16>) -> ExitCode {
     let port = endpoint.port().unwrap_or(port);
     let fingerprint = endpoint.fingerprint();
     let name = net::host_name();
-    let _announcement = trial.is_none().then(|| {
+    let _announcement = (!trial::runs()).then(|| {
         discovery::Announcement::start(&brand, fingerprint, &name, port)
             .map_err(|e| eprintln!("not announced on the network: {e}"))
     });
+    let kept = Kept::load(state.join("evening.json"));
+    // what this desktop can do beyond what both ends always can
+    let mut features = link::features();
+    features.push(link::EVENING.to_owned());
     let daemon = Arc::new(Daemon {
         hello: Hello {
             name,
@@ -116,7 +126,7 @@ pub async fn run(trial: Option<u16>) -> ExitCode {
             wake: net::wake(),
             // Filled in for each connection: the addresses of that moment
             addresses: Vec::new(),
-            features: link::features(),
+            features,
         },
         brand,
         fingerprint,
@@ -132,6 +142,9 @@ pub async fn run(trial: Option<u16>) -> ExitCode {
         theme: Mutex::new(None),
         transfers: AtomicU64::new(1),
         presence: Mutex::new(Presence::default()),
+        evening: Mutex::new(Machine::new(kept.from(), kept.asked())),
+        evening_kept: Mutex::new(kept),
+        evening_rung: Notify::new(),
         update: Mutex::new(None),
         notices: AtomicU64::new(1000 * tell::now()),
         waiting: Mutex::new(Waiting::default()),
@@ -163,6 +176,7 @@ pub async fn run(trial: Option<u16>) -> ExitCode {
     tokio::spawn(daemon.clone().follow_monitor());
     tokio::spawn(daemon.clone().follow_desks());
     tokio::spawn(daemon.clone().guard());
+    tokio::spawn(daemon.clone().follow_evening());
 
     let Ok(mut term) = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
     else {
@@ -281,6 +295,7 @@ impl Daemon {
         tokio::spawn(self.clone().hand_over(fingerprint, session.clone()));
         self.greet(&session).await;
         self.arrived.notify_one();
+        self.evening_rung.notify_one();
 
         let reason = loop {
             let event = match events.next().await {
@@ -361,13 +376,19 @@ impl Daemon {
             let on = self.is_locked();
             let _ = session.send(&Message::Locked { on }).await;
         }
+        self.evening_greet(session).await;
         if session.peer.supports("power") {
             let on = system::awake(&paths::id(), None).await;
             let _ = session.send(&Message::Awake { on: Some(on) }).await;
         }
     }
 
-    async fn message(&self, session: &Arc<Session>, fingerprint: Fingerprint, message: Message) {
+    async fn message(
+        self: &Arc<Self>,
+        session: &Arc<Session>,
+        fingerprint: Fingerprint,
+        message: Message,
+    ) {
         if !self.may(session, fingerprint, &message).await {
             return;
         }
@@ -391,7 +412,15 @@ impl Daemon {
                     eprintln!("not opened: {url}");
                 }
             }
-            Message::Power { action } => system::power(action),
+            Message::Power { action } => {
+                // what comes next must not wait until the machine has gone to sleep
+                let (daemon, session) = (self.clone(), session.clone());
+                tokio::spawn(async move { daemon.power(&session, fingerprint, action).await });
+            }
+            Message::EveningAnswer { id, off, anyway } => {
+                let daemon = self.clone();
+                tokio::spawn(async move { daemon.evening_answer(id, off, anyway).await });
+            }
             Message::MediaControl { control } => {
                 media::control(control).await;
                 if matches!(
@@ -428,6 +457,20 @@ impl Daemon {
                 );
             }
             _ => {}
+        }
+    }
+
+    /// Locks, sleeps, turns off or restarts for the phone, which hears why when it does not.
+    async fn power(&self, session: &Session, phone: Fingerprint, action: Power) {
+        if let Err(reason) = system::power(action).await {
+            let what = match action {
+                Power::Lock => "lock",
+                Power::Sleep => "go to sleep",
+                Power::Shutdown => "turn off",
+                Power::Reboot => "restart",
+            };
+            let why = format!("The PC did not {what}. {reason}");
+            self.not_done(session, phone, &why).await;
         }
     }
 
@@ -782,6 +825,9 @@ impl control::Handler for Daemon {
             "notice.command" => Ok(json!(self.command_ended(&params).await)),
             "notice.desktop" => Ok(json!(self.desktop_notified(&params).await)),
             "notice.login" => Ok(json!(self.logged_in(&params).await)),
+            evening if evening == "evening" || evening.starts_with("evening.") => {
+                self.evening_call(evening, &params).await
+            }
             inbox if inbox == "inbox" || inbox.starts_with("inbox.") => {
                 self.inbox_call(inbox, &params).await
             }

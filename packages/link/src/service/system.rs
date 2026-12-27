@@ -3,10 +3,13 @@
 
 use std::process::Stdio;
 
+use serde_json::Value;
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::Command;
 
 use link::Power;
+
+use crate::trial;
 
 /// The name the link's own notifications carry.
 pub const APP: &str = "Phone";
@@ -30,13 +33,61 @@ pub fn spawn(program: &str, args: &[&str]) {
     }
 }
 
-pub fn power(action: Power) {
-    match action {
-        Power::Lock => spawn("loginctl", &["lock-session"]),
-        Power::Sleep => spawn("systemctl", &["suspend"]),
-        Power::Shutdown => spawn("systemctl", &["poweroff"]),
-        Power::Reboot => spawn("systemctl", &["reboot"]),
+/// Runs a tool that changes the machine and waits for its answer: what it said when it refused.
+pub async fn change(program: &str, args: &[&str]) -> Result<(), String> {
+    let output = Command::new(trial::hand(program))
+        .args(args)
+        .stdin(Stdio::null())
+        .output()
+        .await
+        .map_err(|e| format!("cannot run {program}: {e}"))?;
+    if output.status.success() {
+        return Ok(());
     }
+    let said = String::from_utf8_lossy(&output.stderr);
+    let said = said.lines().next().unwrap_or("no reason").to_owned();
+    Err(said)
+}
+
+/// Locks, sleeps, turns off or restarts. When it is refused, the sentence that says why.
+pub async fn power(action: Power) -> Result<(), String> {
+    let (program, verb) = match action {
+        Power::Lock => ("loginctl", "lock-session"),
+        Power::Sleep => ("systemctl", "suspend"),
+        Power::Shutdown => ("systemctl", "poweroff"),
+        Power::Reboot => ("systemctl", "reboot"),
+    };
+    let Err(said) = change(program, &[verb]).await else {
+        return Ok(());
+    };
+    eprintln!("{verb} refused: {said}");
+    let what = if action == Power::Sleep {
+        "sleep"
+    } else {
+        "shutdown"
+    };
+    let list = Command::new("systemd-inhibit")
+        .args(["--list", "--mode=block", "--json=short"])
+        .stdin(Stdio::null())
+        .output()
+        .await;
+    let list = list.map(|output| serde_json::from_slice(&output.stdout).unwrap_or_default());
+    Err(blocker(&list.unwrap_or_default(), what).unwrap_or_else(|| "The system refused it.".into()))
+}
+
+/// Who holds the machine back and why, from the list of systemd-inhibit.
+fn blocker(list: &Value, what: &str) -> Option<String> {
+    let held = list.as_array()?.iter().find(|held| {
+        let kinds = held["what"].as_str().unwrap_or_default();
+        kinds.split(':').any(|kind| kind == what)
+    })?;
+    let who = held["who"].as_str().filter(|who| !who.is_empty())?;
+    let why = held["why"].as_str().unwrap_or_default();
+    let why = why.trim_end_matches('.');
+    Some(match why {
+        "" => format!("{who} keeps it on."),
+        why => format!("{who} keeps it on: {why}."),
+    })
 }
 
 /// Starts a command line of the owner (a macro key) in a scope of its own, as the keys of the
@@ -63,7 +114,7 @@ pub async fn awake(id: &str, set: Option<bool>) -> bool {
     let tool = format!("{id}-idle");
     if let Some(on) = set {
         let state = if on { "on" } else { "off" };
-        let _ = Command::new(&tool).args(["awake", state]).status().await;
+        let _ = change(&tool, &["awake", state]).await;
     }
     let state = Command::new(&tool).args(["awake", "state"]).output().await;
     state.is_ok_and(|output| output.stdout.trim_ascii() == b"on")
@@ -121,4 +172,24 @@ pub fn notify(
         }
         let _ = child.wait().await;
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn whoever_holds_the_machine_back_is_named() {
+        let list = json!([
+            { "who": "strix", "why": "Stay awake", "what": "idle", "mode": "block" },
+            { "who": "Disk check", "why": "A disk is being repaired.", "what": "shutdown:sleep", "mode": "block" }
+        ]);
+        assert_eq!(
+            blocker(&list, "shutdown").as_deref(),
+            Some("Disk check keeps it on: A disk is being repaired.")
+        );
+        assert_eq!(blocker(&list, "handle-lid-switch"), None);
+        assert_eq!(blocker(&Value::Null, "shutdown"), None);
+    }
 }

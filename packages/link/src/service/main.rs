@@ -1,7 +1,8 @@
 //! `<id>-link`, the desktop's end of the link to the phone.
 //!
-//!   <id>-link serve [--port N]    the user service; with a port of its own it is a trial beside the
-//!                                 real one and announces nothing on the network
+//!   <id>-link serve               the user service
+//!   <id>-link serve --trial PORT DIR   a trial beside it, which changes nothing on the machine
+//!                                 (trial.rs)
 //!   <id>-link send FILE...        send files to the phone
 //!   <id>-link pair                print a pairing code for a phone (the QR code is in Settings)
 //!   <id>-link clipboard-changed   called by `wl-paste --watch` with the copied text on stdin
@@ -14,6 +15,8 @@ mod clipboard;
 mod clips;
 mod daemon;
 mod desks;
+mod evening;
+mod facts;
 mod find;
 mod focus;
 mod hypr;
@@ -31,6 +34,7 @@ mod scan;
 mod sound;
 mod store;
 mod system;
+mod trial;
 mod update;
 mod waiting;
 
@@ -50,8 +54,14 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("serve") => {
-            let port = args.get(2).filter(|_| args[1] == "--port");
-            let port = port.map(|port| port.parse().expect("--port takes a number"));
+            let port = match args.get(1..) {
+                Some([]) | None => None,
+                Some([flag, port, dir]) if flag == "--trial" && port.parse::<u16>().is_ok() => {
+                    trial::begin(Path::new(dir));
+                    port.parse().ok()
+                }
+                _ => return fail("serve takes nothing, or --trial PORT DIR"),
+            };
             let runtime = tokio::runtime::Builder::new_multi_thread()
                 .worker_threads(2)
                 .enable_all()

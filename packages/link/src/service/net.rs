@@ -1,8 +1,10 @@
 //! The desktop's addresses for the pairing code, and its network card for Wake-on-LAN.
 
-use std::net::{IpAddr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
 use link::Wake;
+
+use crate::trial;
 
 /// Where a phone can reach this desktop: the IPv4 addresses on the home network first, then
 /// the Tailscale address for the road. Link-local and loopback addresses are left out.
@@ -61,9 +63,68 @@ pub fn wake() -> Option<Wake> {
     })
 }
 
+/// Whether the other end is in the network of one of this desktop's own cards: at home, not over
+/// Tailscale, another VPN or the network of a VM. It says where the packets come from, no more.
+pub fn at_home(ip: &IpAddr) -> bool {
+    let IpAddr::V4(ip) = ip.to_canonical() else {
+        return false;
+    };
+    // the phone of a trial is on the same machine
+    if trial::runs() && ip.is_loopback() {
+        return true;
+    }
+    let cards = if_addrs::get_if_addrs().unwrap_or_default();
+    cards.iter().any(|card| match &card.addr {
+        if_addrs::IfAddr::V4(own) => {
+            own.ip != ip && same_network(ip, own.ip, own.netmask) && is_a_card(&card.name)
+        }
+        if_addrs::IfAddr::V6(_) => false,
+    })
+}
+
+fn same_network(ip: Ipv4Addr, own: Ipv4Addr, mask: Ipv4Addr) -> bool {
+    let part = |ip: Ipv4Addr| u32::from(ip) & u32::from(mask);
+    // a mask of nothing, or of everything (a tunnel's own address), is no network
+    let network = !mask.is_unspecified() && mask != Ipv4Addr::BROADCAST;
+    network && part(ip) == part(own) && !ip.is_loopback() && !link::is_tailnet(&IpAddr::V4(ip))
+}
+
+/// A card one can touch, or a bridge with one in it: tunnels and the networks of virtual machines
+/// have none.
+fn is_a_card(name: &str) -> bool {
+    let of = |name: &str| trial::file(&format!("/sys/class/net/{name}"));
+    let touched = |name: &str| of(name).join("device").exists();
+    let ports = std::fs::read_dir(of(name).join("brif"));
+    touched(name)
+        || ports.is_ok_and(|ports| {
+            ports
+                .flatten()
+                .any(|port| touched(&port.file_name().to_string_lossy()))
+        })
+}
+
 pub fn host_name() -> String {
     hostname::get()
         .ok()
         .and_then(|h| h.into_string().ok())
         .unwrap_or_else(|| "desktop".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_same_network_is_home() {
+        let ip = |text: &str| text.parse::<Ipv4Addr>().unwrap();
+        let home = |phone: &str, own: &str, mask: &str| same_network(ip(phone), ip(own), ip(mask));
+        assert!(home("192.168.1.20", "192.168.1.10", "255.255.255.0"));
+        assert!(!home("192.168.2.20", "192.168.1.10", "255.255.255.0"));
+        // Tailscale, also where a card's network would hold it
+        assert!(!home("100.101.102.103", "100.101.102.1", "255.255.255.0"));
+        // the address of a tunnel stands for itself, and no mask is no network
+        assert!(!home("10.8.0.2", "10.8.0.2", "255.255.255.255"));
+        assert!(!home("203.0.113.5", "192.168.1.10", "0.0.0.0"));
+        assert!(!home("127.0.0.1", "127.0.0.1", "255.0.0.0"));
+    }
 }

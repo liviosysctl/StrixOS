@@ -1,6 +1,7 @@
-//! A desktop for the tests of the service: the real program with folders of its own, a compositor
-//! that only answers, and stand-ins for every tool it starts. Nothing else is on its PATH, so
-//! nothing here can turn off, lock or change the machine the tests run on.
+//! A desktop for the tests of the service: the real program as a trial (src/service/trial.rs) with
+//! folders of its own, a compositor that only answers, and stand-ins for every tool it starts.
+//! Nothing else is on its PATH, and whatever would change the machine goes to the stand-in
+//! `hand`: nothing here can turn off, lock or change the machine the tests run on.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, UdpSocket};
@@ -16,8 +17,9 @@ use link::{Brand, Endpoint, Event, Hello, Identity, Invite, Kind, Message, Sessi
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
-/// Every tool writes down what it was called with; `cliphist` and `fd` have something to say.
-const TOOLS: [(&str, &str); 14] = [
+/// Every tool writes down what it was called with; some have something to say, `say FILE` what the
+/// test wrote into that file.
+const TOOLS: [(&str, &str); 15] = [
     ("wl-paste", "exit 1"),
     (
         "wl-copy",
@@ -26,7 +28,8 @@ const TOOLS: [(&str, &str); 14] = [
     ("cliphist", "printf '7\\ta copied secret\\n'"),
     ("fd", "echo Documents/plan.pdf"),
     ("xdg-open", ""),
-    ("systemctl", ""),
+    ("systemctl", "say units"),
+    ("systemd-inhibit", "say inhibitors"),
     ("loginctl", ""),
     ("notify-send", ""),
     ("strix-idle", "echo off"),
@@ -43,7 +46,11 @@ pub struct Desk {
     port: u16,
     /// What the compositor says when it is asked whether it is locked.
     pub compositor_locked: Arc<AtomicBool>,
+    /// A window with something unsaved: it stays open when it is asked to close.
+    pub unsaved: Arc<AtomicBool>,
     asked: Arc<Mutex<Vec<String>>>,
+    /// The connection the shell holds as long as it runs.
+    _shell: UnixStream,
 }
 
 pub struct Phone {
@@ -76,17 +83,24 @@ fn tools(dir: &Path) {
     std::fs::create_dir_all(dir).unwrap();
     for (name, does) in TOOLS {
         let path = dir.join(name);
-        std::fs::write(
-            &path,
-            format!("#!/bin/sh\necho \"{name} $*\" >> \"$LOG\"\n{does}\n"),
-        )
-        .unwrap();
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        script(&path, name, does);
     }
 }
 
+fn script(path: &Path, name: &str, does: &str) {
+    let say = "say() { while IFS= read -r line; do echo \"$line\"; done < \"$DESK/$1\"; }";
+    let text = format!("#!/bin/sh\n{say}\necho \"{name} $*\" >> \"$LOG\"\n{does}\n");
+    std::fs::write(path, text).unwrap();
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+}
+
 /// A compositor without a screen: one window, one desk, and whether it is locked.
-fn compositor(dir: &Path, locked: Arc<AtomicBool>, asked: Arc<Mutex<Vec<String>>>) {
+fn compositor(
+    dir: &Path,
+    locked: Arc<AtomicBool>,
+    unsaved: Arc<AtomicBool>,
+    asked: Arc<Mutex<Vec<String>>>,
+) {
     std::fs::create_dir_all(dir).unwrap();
     let events = UnixListener::bind(dir.join(".socket2.sock")).unwrap();
     std::thread::spawn(move || {
@@ -97,6 +111,7 @@ fn compositor(dir: &Path, locked: Arc<AtomicBool>, asked: Arc<Mutex<Vec<String>>
     });
     let requests = UnixListener::bind(dir.join(".socket.sock")).unwrap();
     std::thread::spawn(move || {
+        let mut closed = false;
         while let Ok((mut stream, _)) = requests.accept() {
             let mut buffer = [0u8; 4096];
             let n = stream.read(&mut buffer).unwrap_or(0);
@@ -106,8 +121,13 @@ fn compositor(dir: &Path, locked: Arc<AtomicBool>, asked: Arc<Mutex<Vec<String>>
                 "j/locked" => json!({ "locked": locked.load(Ordering::SeqCst) }).to_string(),
                 "j/workspaces" => json!([{ "id": 1 }]).to_string(),
                 "j/activeworkspace" => json!({ "id": 1 }).to_string(),
+                "j/clients" if closed => "[]".into(),
                 "j/clients" => json!([window]).to_string(),
                 "j/activewindow" => window.to_string(),
+                close if close.contains("window.close") => {
+                    closed = !unsaved.load(Ordering::SeqCst);
+                    "ok".into()
+                }
                 _ => "ok".into(),
             };
             asked.lock().unwrap().push(request);
@@ -124,16 +144,25 @@ impl Desk {
         std::fs::create_dir_all(at("home/Documents")).unwrap();
         std::fs::write(at("home/Documents/plan.pdf"), b"%PDF a plan").unwrap();
         let compositor_locked = Arc::new(AtomicBool::new(false));
+        let unsaved = Arc::new(AtomicBool::new(false));
         let asked = Arc::new(Mutex::new(Vec::new()));
         compositor(
             &at("run/hypr/test"),
             compositor_locked.clone(),
+            unsaved.clone(),
             asked.clone(),
         );
+        for name in ["units", "inhibitors"] {
+            std::fs::write(at(name), "").unwrap();
+        }
+        script(&at("hand"), "hand", "");
         let port = free_port();
         let service = Command::new(env!("CARGO_BIN_EXE_link"))
-            .args(["serve", "--port", &port.to_string()])
+            .args(["serve", "--trial", &port.to_string()])
+            .arg(dir.path())
             .env_clear()
+            .env("TZ", "UTC0")
+            .env("DESK", dir.path())
             .env("LINK_ID", "strix")
             .env("LOG", at("log"))
             .env("PATH", at("bin"))
@@ -149,21 +178,34 @@ impl Desk {
             .stdin(Stdio::null())
             .spawn()
             .unwrap();
-        let desk = Self {
+        let shell = wait("the socket of the service", || {
+            UnixStream::connect(at("run/strix/link.sock")).ok()
+        });
+        Self {
             dir,
             service,
             port,
             compositor_locked,
+            unsaved,
             asked,
-        };
-        wait("the socket of the service", || {
-            UnixStream::connect(desk.socket()).ok()
-        });
-        desk
+            _shell: shell,
+        }
     }
 
     fn socket(&self) -> PathBuf {
         self.dir.path().join("run/strix/link.sock")
+    }
+
+    /// A file of the desktop: what a stand-in says (`units`), or one of the machine (`var/lib/...`).
+    pub fn write(&self, name: &str, text: &str) {
+        let path = self.dir.path().join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+
+    /// What `hand`, which stands in for everything that changes the machine, does from now on.
+    pub fn hand(&self, does: &str) {
+        script(&self.dir.path().join("hand"), "hand", does);
     }
 
     /// One call of the shell.
@@ -230,6 +272,11 @@ impl Desk {
             features: features.iter().map(|f| (*f).to_owned()).collect(),
         };
         let (session, mut events) = link::open(conn, invite.fingerprint, hello).await.unwrap();
+        // the code is used up: another phone gets a new one
+        wait("the end of the pairing", || {
+            let status = self.call("status", Value::Null).unwrap();
+            status["pairing"].is_null().then_some(())
+        });
         let heard = Arc::new(Mutex::new(Vec::new()));
         let files = Arc::new(Mutex::new(Vec::new()));
         let (messages, names) = (heard.clone(), files.clone());
