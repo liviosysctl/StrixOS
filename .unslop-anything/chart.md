@@ -22,7 +22,7 @@ says what is so and gets out of the way.
 
 ## Brand
 - Color: one accent, that of the picture on the desktop (`Theme.accent`). It marks what is wrong or waits for the person. What is chosen or on lies in the light (`Theme.light`, `Lit`). Status has its own colours and always a word.
-- Type: Barlow for the interface, Big Shoulders for figures and names, IBM Plex Mono for what is typed. The styles of `Label`, no sizes of its own.
+- Type: Barlow for the interface, Big Shoulders for figures and names, IBM Plex Mono for what is typed in the shell, JetBrains Mono in the terminal. The styles of `Label`, no sizes of its own.
 - Keep: the prints, the light, the tall letters, the owl.
 - Style: none. StrixUI is the system.
 

@@ -47,11 +47,10 @@ in
       ];
     };
 
-    # Noto for text in every script; IBM Plex Mono with the Nerd Font icons (BlexMono) for the terminal and its
-    # prompt
+    # Noto for text in every script; JetBrains Mono with the signs of the Nerd Fonts for the terminal
     fonts.packages = [
       pkgs.noto-fonts
-      pkgs.nerd-fonts.blex-mono
+      pkgs.nerd-fonts.jetbrains-mono
     ]
     # Chinese, Japanese and Korean, which Noto keeps apart: without them a page in those scripts is
     # boxes. Large, so not on the ISO.
@@ -59,15 +58,14 @@ in
 
     # What an app or a web page gets that only asks for "sans-serif" or "monospace": the typefaces of
     # the shell (they come with the design system, ui.nix). A letter they lack comes from the font
-    # after them, then from any other that has it. BlexMono is IBM Plex Mono with the icons, and the
-    # only one of the two with a bold.
+    # after them, then from any other that has it. Code is set as in the terminal.
     fonts.fontconfig.defaultFonts = {
       sansSerif = [
         "Barlow"
         "Noto Sans"
       ];
       monospace = [
-        "BlexMono Nerd Font Mono"
+        "JetBrainsMono Nerd Font Mono"
         "IBM Plex Mono"
       ];
     };

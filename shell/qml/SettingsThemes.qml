@@ -83,8 +83,8 @@ SettingsPage {
         }
         SettingsSwitch {
             row: "effect"
-            title: "Light in the terminal"
-            text: "The light of the picture in a corner, and a glow around the cursor"
+            title: "Moving ground in the terminal"
+            text: "Soft forms in the colours of the picture that drift slowly behind the text"
             checked: !!(page.now && page.now.effect)
             fixed: !page.now
             onToggled: on => service.call("effect", { effect: on }, s => page.picker.take(s))

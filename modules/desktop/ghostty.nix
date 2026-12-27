@@ -22,22 +22,17 @@ let
 
   ghosttyDefaults = pkgs.writeText "ghostty-defaults" ''
     # The look of ${branding.name} (modules/desktop/ghostty.nix)
-    # IBM Plex Mono, with room between the lines as the code in the Strix app has it
-    font-family = BlexMono Nerd Font Mono
+    # JetBrains Mono with the signs of the Nerd Fonts in their own size, its lines as close as it was drawn
+    font-family = JetBrainsMono Nerd Font
     font-style = Medium
     font-style-bold = Bold
     font-style-italic = Medium
     font-style-bold-italic = Bold
     font-size = 13
-    adjust-cell-height = 18%
-    # The Mono font has its signs squeezed into one cell; in the bar of the prompt they may take two
-    font-codepoint-map = U+E000-U+F8FF,U+F0000-U+FFFFD=BlexMono Nerd Font
-    # The dark ground of the shell. A little of the picture shows through, soft: the compositor blurs
-    # what lies behind the terminal, but only for a window that asks for it
-    background-opacity = 0.88
-    background-blur = true
-    window-padding-x = 22
-    window-padding-y = 16
+    # Nothing shows through: the ground has soft forms of its own (shader.rs of the theme engine)
+    background-opacity = 1
+    window-padding-x = 18
+    window-padding-y = 14
     window-padding-balance = true
     window-decoration = none
     gtk-titlebar = false
