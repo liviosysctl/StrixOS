@@ -75,6 +75,12 @@ let
             print(json.dumps(answer))
             break
   '';
+
+  # The pair of keys that nixpkgs has for tests
+  keys = import (pkgs.path + "/nixos/tests/ssh-keys.nix") pkgs;
+  # A job on the other computer that prints nothing, and a program of root
+  ssh = "ssh -p 22 -o StrictHostKeyChecking=no -i ${keys.snakeOilEd25519PrivateKey} root@phone sleep infinity";
+  ofRoot = "sudo sleep infinity";
 in
 pkgs.testers.runNixOSTest {
   name = "${id}-phone";
@@ -89,6 +95,8 @@ pkgs.testers.runNixOSTest {
   nodes.phone = {
     environment.systemPackages = [ phone ];
     networking.firewall.enable = false;
+    services.openssh.enable = true;
+    users.users.root.openssh.authorizedKeys.keys = [ keys.snakeOilEd25519PublicKey ];
     systemd.services.files = {
       wantedBy = [ "multi-user.target" ];
       preStart = "truncate -s 200M big";
@@ -116,6 +124,17 @@ pkgs.testers.runNixOSTest {
         isNormalUser = true;
         inherit password;
       };
+      security.sudo.extraRules = [
+        {
+          users = [ "alice" ];
+          commands = [
+            {
+              command = "ALL";
+              options = [ "NOPASSWD" ];
+            }
+          ];
+        }
+      ];
 
       # As in desktop-vm.nix
       virtualisation.qemu.options = [
@@ -277,11 +296,16 @@ pkgs.testers.runNixOSTest {
         machine.succeed("grep -q foot /home/alice/.local/state/${id}/session.json")
         machine.succeed("pkill -KILL -x foot")
 
+    connected = "Connected to phone in a terminal."
+    of_root = "A program of root is open in a terminal, it cannot be read."
+
     with subtest("a terminal keeps it on while something works in it, or an editor is open"):
         cases = [
-            (["btop", "sleep infinity"], "nothing", "it cannot see downloads"),
+            (["btop", "sleep infinity"], "nothing", "It sees nothing running, but it cannot see downloads."),
             (["bash ${copies}"], "terminal", "A program is still running in a terminal."),
             (["nano notes"], "nothing", "An editor is open in a terminal, maybe with unsaved text."),
+            (["${ssh}"], "nothing", connected),
+            (["${ofRoot}"], "nothing", of_root),
         ]
         for day, (commands, why, text) in enumerate(cases, 6):
             for command in commands:
@@ -291,7 +315,7 @@ pkgs.testers.runNixOSTest {
             connect()
             late(day)
             asked = question()
-            assert asked["why"] == why and text in asked["text"], (commands, asked)
+            assert (asked["why"], asked["text"]) == (why, text), (commands, asked)
             machine.screenshot("terminal-" + commands[0].split()[0])
             says({"type": "evening_answer", "id": asked["id"], "off": False})
             machine.succeed("pkill -x foot")
@@ -299,8 +323,10 @@ pkgs.testers.runNixOSTest {
 
     with subtest("after a yes over Tailscale it waits for the backup and turns off"):
         # these only stand there, and close with the rest
-        in_terminal("btop")
-        in_terminal("sleep infinity")
+        for command in ["btop", "sleep infinity", "${ssh}", "${ofRoot}"]:
+            in_terminal(command)
+        machine.wait_until_succeeds("pgrep -x ssh")
+        phone.wait_until_succeeds("pgrep -x sleep")
         # away from home, or where the network at home lets the two meet only there
         phone.succeed("ip addr add 100.101.102.103/32 dev eth1; ip route replace 192.168.1.1/32 dev eth1 src 100.101.102.103")
         machine.succeed("ip route add 100.101.102.103/32 dev eth1")
@@ -308,9 +334,10 @@ pkgs.testers.runNixOSTest {
         assert tell("status")["devices"][0]["via"] == "tailnet"
         machine.succeed("systemctl start --no-block ${id}-backup.service")
         machine.wait_until_succeeds("grep -q running /var/lib/${id}/backup/status.json")
-        late(10)
+        late(12)
         asked = question()
-        assert asked["why"] == "backup", asked
+        assert asked["why"] == "backup" and asked["text"].endswith(f"{connected} {of_root}"), asked
+        machine.screenshot("everything-open")
         says({"type": "evening_answer", "id": asked["id"], "off": True})
         heard('"state":"waits"')
         heard('"state":"counts"', 120)
