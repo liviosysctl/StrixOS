@@ -5,7 +5,8 @@
 // The lens thinks while the password is checked. The owl over the clock sleeps while nobody is there,
 // shuts one eye while somebody types, is wide awake at the right password and has a red beak at a
 // wrong one (Owl). After unlocking the desktop's theme comes back from ThemeFile.
-// Locked by `loginctl lock-session` (Super Escape, hypridle) through ipc: lock lock.
+// Locked by `loginctl lock-session` (Super Escape, hypridle) through ipc: lock lock. A shell that
+// starts in a session that is locked already takes the lock back.
 // What plays can be paused or skipped from the corner without unlocking. In the evening the last
 // minute before the desktop turns off is counted there too.
 // Restart and shut down ask once more (PowerRow); Escape takes the question back, then what is typed.
@@ -40,6 +41,7 @@ Scope {
     /// The phone is asked for its owner's finger, and what came of it when it did not open
     property bool asking: false
     property string phoneSaid: ""
+    readonly property string unasked: "The phone could not be asked"
     property bool byPhone: false
     /// Seconds until the next try after three wrong ones
     property int wait: 0
@@ -63,7 +65,8 @@ Scope {
         Sounds.play("unlock")
     }
 
-    function lock() {
+    /// `again`: the session is locked already, and nobody heard it lock just now
+    function lock(again) {
         if (sessionLock.locked) return
         // The machine's theme, as at the login; without it the desktop's stays
         machineTheme.reload()
@@ -85,7 +88,7 @@ Scope {
         ways.no()
         caps.forget()
         // The sound first: what folds back as the lock comes up then says nothing over it (Sounds)
-        Sounds.play("lock")
+        if (!again) Sounds.play("lock")
         sessionLock.locked = true
         root.active = sessionLock.locked
     }
@@ -93,17 +96,37 @@ Scope {
     function tryUnlock(text) {
         if (root.busy || root.wait > 0 || text === "") return
         root.password = text
-        root.busy = true
         root.error = ""
-        pam.start()
+        root.busy = pam.start()
+        if (!root.busy) root.error = "The password could not be checked. Try again"
+    }
+
+    // A shell that fell over behind the lock left the session locked and nobody to open it. The one
+    // that starts after it asks the compositor and takes the lock back; it opens nothing by itself
+    Process {
+        id: before
+        property int tries: 0
+        running: true
+        command: ["hyprctl", "-j", "locked"]
+        stdout: StdioCollector { onStreamFinished: if (/"locked":\s*true/.test(text)) root.lock(true) }
+        // Its socket may not answer in time while everything starts at once
+        onExited: code => { if (code !== 0 && before.tries < 5) askAgain.start() }
+    }
+    Timer {
+        id: askAgain
+        interval: 1000
+        onTriggered: {
+            before.tries += 1
+            before.running = true
+        }
     }
 
     function askPhone() {
         if (root.asking || root.busy || root.leaving || root.wait > 0 || !PhoneLink.unlocks || ways.asking !== "") return
         root.phoneSaid = ""
         root.error = ""
-        root.asking = true
-        finger.start()
+        root.asking = finger.start()
+        if (!root.asking) root.phoneSaid = root.unasked
     }
 
     /// Escape, or a hand on the keys: the phone's question goes too
@@ -167,7 +190,7 @@ Scope {
                 root.byPhone = true
                 root.leaving = true
             } else if (root.phoneSaid === "") {
-                root.phoneSaid = "The phone did not answer"
+                root.phoneSaid = result === PamResult.Error ? root.unasked : "The phone did not answer"
             }
         }
     }

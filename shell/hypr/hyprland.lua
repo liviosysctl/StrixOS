@@ -88,6 +88,9 @@ hl.config({
         -- Adaptive sync for a window in full screen (a game, a video), where the screen can do it;
         -- Settings › Display changes it for each screen
         vrr = 2,
+        -- A shell that falls over behind the lock screen leaves the session locked. The one that
+        -- starts after it may show the lock again, or only a console would help (Lock.qml)
+        allow_session_lock_restore = true,
     },
     ecosystem = { no_update_news = true, no_donation_nag = true },
 })
