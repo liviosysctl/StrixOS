@@ -28,6 +28,16 @@ let
     postInstall = "";
   };
 
+  # The shell itself says how long nobody was at the desktop, and is asked again before it turns
+  # off. Here it takes 10 seconds for half an hour and 5 for five minutes
+  impatient = pkgs.runCommand "impatient-shell" { } ''
+    cp -r ${pkgs.callPackage ../packages/shell { }} $out
+    chmod -R u+w $out
+    substituteInPlace $out/PhoneLink.qml \
+      --replace-fail "timeout: 300;" "timeout: 5;" \
+      --replace-fail "timeout: 1800;" "timeout: 10;"
+  '';
+
   # Says something to the link as the shell does, and prints the answer
   tell = pkgs.writers.writePython3Bin "tell" { } ''
     import json
@@ -107,6 +117,8 @@ pkgs.testers.runNixOSTest {
         '';
       };
 
+      environment.etc."xdg/quickshell/${id}".source = lib.mkForce impatient;
+
       # The test sets the clock, and at night the store would be cleaned
       services.timesyncd.enable = false;
       nix.gc.automatic = lib.mkForce false;
@@ -179,14 +191,14 @@ pkgs.testers.runNixOSTest {
         connect()
         assert tell("status")["devices"][0]["via"] == "home"
 
-    def late(day):
-        """Half past eleven on this day, and nobody there for half an hour, as the shell would say"""
-        tell("presence", {"locked": False, "unused": 0})
-        machine.succeed(f"date -s '2027-01-{day:02} 23:30:00'")
-        nobody()
+    def somebody():
+        """A key that writes nothing"""
+        machine.send_key("shift")
 
-    def nobody():
-        tell("presence", {"locked": False, "unused": 1800})
+    def late(day):
+        """Half past eleven on this day; whoever was there presses a last key"""
+        machine.succeed(f"date -s '2027-01-{day:02} 23:30:00'")
+        somebody()
 
     def question():
         line = phone.wait_until_succeeds("grep '\"state\":\"asks\"' /root/heard | tail -n 1 | grep .", timeout=90)
@@ -208,8 +220,7 @@ pkgs.testers.runNixOSTest {
         alice_until("tell evening | grep -q counts")
         machine.sleep(4)
         machine.screenshot("evening")
-        # what the shell says at the first key after such a time
-        tell("presence", {"locked": False, "unused": 0})
+        somebody()
         heard("Somebody is using it.", 20)
 
     with subtest("a window with a question keeps it on, and the open apps are not forgotten"):
@@ -223,7 +234,6 @@ pkgs.testers.runNixOSTest {
         asked = question()
         assert asked["why"] == "terminal", asked
         machine.succeed("pkill -x sleep || true")
-        nobody()
         says({"type": "evening_answer", "id": asked["id"], "off": True})
         heard('"state":"counts"')
         heard("wants to know something first.", 120)
