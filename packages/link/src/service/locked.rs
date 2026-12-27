@@ -1,9 +1,9 @@
 //! What a phone may do while the desktop is locked. Whoever holds the unlocked phone gets no
 //! more out of the desktop than whoever stands before its lock screen: its state, the media keys,
 //! sleep and power, the password field; what the phone sends is kept in the inbox. No files, no
-//! clipboard, no windows, no macro keys.
+//! clipboard, no windows, no macro keys, no other version of the system.
 
-use link::{Key, Message, Modifier};
+use link::{Key, Message, Modifier, UpdateControl};
 
 /// What happens to a message of the phone while the desktop is locked.
 #[derive(Debug, PartialEq, Eq)]
@@ -21,6 +21,7 @@ const CLIPBOARD: &str = "The PC is locked. Unlock it to use its clipboard.";
 const WINDOWS: &str = "The PC is locked. Unlock it to get to its windows.";
 const MACROS: &str = "The PC is locked. Unlock it to use the macro keys.";
 const PROGRAMS: &str = "The PC is locked. Unlock it to end a program.";
+const VERSION: &str = "The PC is locked. Unlock it to change its version.";
 const KEYS: &str = "The PC is locked. It only takes the password now.";
 pub const MICROPHONE: &str = "The PC is locked. Unlock it to use the phone as its microphone.";
 
@@ -34,6 +35,9 @@ pub fn judge(message: &Message) -> Verdict {
         Message::DeskControl { .. } => No(WINDOWS),
         Message::Macro { .. } => No(MACROS),
         Message::Kill { .. } => No(PROGRAMS),
+        Message::UpdateControl {
+            control: UpdateControl::Start | UpdateControl::Switch { .. },
+        } => No(VERSION),
         Message::Key { key, modifiers } if !for_the_password(key, modifiers) => No(KEYS),
         Message::Open { url } => Keep {
             text: url.clone(),
@@ -53,11 +57,13 @@ pub fn judge(message: &Message) -> Verdict {
         | Message::Button { .. }
         | Message::MediaControl { .. }
         | Message::Subscribe { .. }
-        // turning off, sleeping, staying awake and the update hand nothing out; the phone asks for
-        // its owner's finger before an update
+        // turning off, sleeping, staying awake and looking for an update hand nothing out and
+        // change nothing that stays
         | Message::Power { .. }
         | Message::Awake { .. }
-        | Message::UpdateControl { .. }
+        | Message::UpdateControl {
+            control: UpdateControl::Look,
+        }
         | Message::EveningAnswer { .. }
         | Message::UnlockKey { .. }
         | Message::UnlockAnswer { .. }
@@ -146,6 +152,12 @@ mod tests {
             Message::Clipboard { text: "x".into() },
             Message::Macro { id: "3".into() },
             Message::Kill { pid: 1, started: 1 },
+            Message::UpdateControl {
+                control: UpdateControl::Start,
+            },
+            Message::UpdateControl {
+                control: UpdateControl::Switch { generation: 41 },
+            },
             Message::DeskControl {
                 control: DeskControl::Close { window: window() },
             },
@@ -165,6 +177,9 @@ mod tests {
             },
             Message::Power {
                 action: Power::Shutdown,
+            },
+            Message::UpdateControl {
+                control: UpdateControl::Look,
             },
             Message::MediaControl {
                 control: MediaControl::Next,

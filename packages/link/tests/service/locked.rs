@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use super::desk::{Desk, wait};
-use link::{DeskControl, Key, Message, Modifier, Power, Topic};
+use link::{DeskControl, Key, Message, Modifier, Power, Topic, UpdateControl};
 use serde_json::json;
 
 /// What a phone of today names, and what the app names that was installed before.
@@ -225,4 +225,42 @@ async fn an_older_app_gets_a_notice_and_no_message_it_does_not_know() {
     );
     let new = |m: &Message| matches!(m, Message::Locked { .. } | Message::NotDone { .. });
     assert!(!heard.iter().any(new));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_locked_desktop_keeps_its_version() {
+    let desk = Desk::new();
+    let phone = desk.phone(&NEW).await;
+    let changes = [
+        UpdateControl::Start,
+        UpdateControl::Switch { generation: 41 },
+    ];
+    desk.locks(true);
+    a_moment().await;
+    for control in changes.clone() {
+        phone.says(Message::UpdateControl { control }).await;
+    }
+    assert_eq!(
+        phone.hears("why not", why),
+        "The PC is locked. Unlock it to change its version."
+    );
+    a_moment().await;
+    let started = || desk.log().matches("strix-link-").count();
+    assert_eq!(started(), 0, "{}", desk.log());
+    // looking for a newer one changes nothing, and turning off works as before
+    let look = UpdateControl::Look;
+    phone.says(Message::UpdateControl { control: look }).await;
+    let off = Power::Shutdown;
+    phone.says(Message::Power { action: off }).await;
+    wait("what is allowed", || {
+        let log = desk.log();
+        (log.contains("strix-update-check.service") && log.contains("hand poweroff")).then_some(())
+    });
+
+    desk.locks(false);
+    a_moment().await;
+    for control in changes {
+        phone.says(Message::UpdateControl { control }).await;
+    }
+    wait("both units", || (started() >= 2).then_some(()));
 }
