@@ -164,6 +164,8 @@ enter; sees 'Return while it is open' $'│ ls src/\ninstruments  moon.rs\n\nbar
 typed C-r 'echo tw'; soon shows '*● echo two*echo tw_*'; enter
 sees 'Return in the search of the history' $'│ ls src/\ninstruments  moon.rs\n\n│ echo two\ntwo\n\nbar\n●'
 enter clear; sees clear $'bar\n●'
+enter 'clear() { false }; clear'; sees 'a clear that fails' $'│ clear() { false }; clear\n○ 1\n\nbar\n○'
+enter 'unfunction clear; clear'; sees 'clear, once more' $'bar\n●'
 enter zsh; sees 'a shell in the shell' $'│ zsh\n\nbar\n●'
 typed 'sleep 60' Enter; soon runs sleep; answered C-z
 sees 'a job put aside' $'│ zsh\n\n│ sleep 60\n^Z\nzsh: suspended  sleep 60\n\nbar\n●'

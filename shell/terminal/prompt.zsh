@@ -429,6 +429,8 @@ _moon_precmd() {
   local went word lasted line
   if [[ -n $_moon[began] ]]; then
     _moon_word $code
+    # A `clear` that failed has cleared nothing
+    (( code )) && _moon[wiped]=
     local -F took=$(( EPOCHREALTIME - _moon[began] ))
     [[ -z $_moon[reads] ]] && (( took >= _moon[slow] )) && _moon_lasted $took
     if [[ -n $word || -n $lasted ]]; then
