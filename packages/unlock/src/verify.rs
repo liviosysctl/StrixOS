@@ -241,7 +241,11 @@ impl<M: Machine> Verifier<M> {
 
     /// Root alone sets a phone up, after a password (pkexec).
     pub fn may_enrol(&self, uid: u32) -> Result<(), No> {
-        if self.is_root(uid) { Ok(()) } else { Err(No::Root) }
+        if self.is_root(uid) {
+            Ok(())
+        } else {
+            Err(No::Root)
+        }
     }
 
     /// A phone, in place of the one before.

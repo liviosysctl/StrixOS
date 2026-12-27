@@ -224,7 +224,11 @@ fn the_right_is_looked_at_before_the_data_and_no_data_breaks_the_service() {
     let desk = desk();
     let said = |method: &str, params: &str| {
         let mut stream = UnixStream::connect(desk.socket()).unwrap();
-        writeln!(stream, r#"{{"id":1,"method":"{method}","params":{params}}}"#).unwrap();
+        writeln!(
+            stream,
+            r#"{{"id":1,"method":"{method}","params":{params}}}"#
+        )
+        .unwrap();
         let mut answer = String::new();
         BufReader::new(stream).read_line(&mut answer).unwrap();
         serde_json::from_str::<Value>(&answer).unwrap()["why"].clone()
