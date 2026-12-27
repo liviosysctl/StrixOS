@@ -18,6 +18,8 @@ use std::time::Duration;
 
 use link::{BackupEnd, Evening, EveningState, Why};
 
+use crate::terminals;
+
 /// Nobody at the desktop for this long, then it asks.
 const UNUSED_TO_ASK: u32 = 1800;
 /// Nobody at the desktop for this long, then it may turn off.
@@ -33,12 +35,17 @@ const COUNTDOWN: u64 = 60;
 const CLOSING: u64 = 20;
 /// Still there this long after it was turned off: something held it.
 const GOING: u64 = 120;
+/// It begins to look into the terminals so many minutes before it asks: whether a program there
+/// rests shows only after a while.
+const EARLY: u32 = terminals::REST / 60 + 5;
 /// A look that comes this much later: the desktop slept in between, and was woken for a reason.
 const SLEPT: u64 = 600;
 
 pub const USED: &str = "Somebody is using it.";
 const PLAYING: &str = "Something is playing on it.";
 const OUTSIDE: &str = "Somebody is logged in from outside.";
+/// The phone adds that this would be lost.
+const EDITOR: &str = "An editor is open in a terminal, maybe with unsaved text.";
 
 /// A moment as the desktop's clock shows it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,6 +56,8 @@ pub struct Moment {
     pub minute: u32,
     /// The number of the day here.
     pub day: i64,
+    /// How far the clock here is ahead of UTC, in seconds.
+    offset: i64,
 }
 
 impl Moment {
@@ -59,6 +68,7 @@ impl Moment {
             unix,
             minute: u32::try_from(here.rem_euclid(86400) / 60).unwrap_or_default(),
             day: here.div_euclid(86400),
+            offset,
         }
     }
 
@@ -111,7 +121,10 @@ pub struct Facts {
     pub update: Seen,
     pub backup: Seen,
     pub awake: Seen,
+    /// A program works in a terminal.
     pub terminal: Seen,
+    /// An editor is open in one.
+    pub editor: bool,
     /// How the last backup ended.
     pub backup_end: Option<BackupEnd>,
     /// The apps that have a window open.
@@ -134,6 +147,8 @@ impl Facts {
             Self {
                 awake: Seen::Yes, ..
             } => Why::Awake,
+            // nothing to wait for: it does not close by itself
+            Self { editor: true, .. } => return (Why::Nothing, EDITOR),
             Self {
                 terminal: Seen::Yes,
                 ..
@@ -160,7 +175,7 @@ impl Facts {
             (
                 self.terminal,
                 Why::Terminal,
-                "It cannot see whether a program is running in a terminal.",
+                "It cannot see whether a program in a terminal is at work.",
             ),
             (
                 self.awake,
@@ -269,6 +284,8 @@ pub struct Machine {
     /// It waited for a backup, so the phone hears how that ended.
     backup: bool,
     ended: Option<BackupEnd>,
+    /// The phone said that what is in the terminals may be lost.
+    anyway: bool,
     /// The list of open apps is held.
     held: bool,
     looked: u64,
@@ -285,6 +302,7 @@ impl Machine {
             yes: 0,
             backup: false,
             ended: None,
+            anyway: false,
             held: false,
             looked: 0,
         }
@@ -341,6 +359,12 @@ impl Machine {
         }
     }
 
+    /// Whether to look into the terminals already, though nothing else matters yet.
+    pub fn soon(&self, now: &Moment) -> bool {
+        let then = Moment::new(now.unix + u64::from(EARLY) * 60, now.offset);
+        self.plan == Plan::Rests && self.asked != Some(then.evening()) && self.late(&then)
+    }
+
     fn late(&self, now: &Moment) -> bool {
         let Some(from) = self.from.map(|hour| hour * 60) else {
             return false;
@@ -391,19 +415,19 @@ impl Machine {
 
     /// A look at the desktop.
     pub fn step(&mut self, now: &Moment, facts: &Facts) -> Vec<Act> {
-        let slept = self.looked > 0 && now.unix.saturating_sub(self.looked) > SLEPT;
+        let old = self.is_old(now);
         self.looked = now.unix;
         let over = self.asked != Some(now.evening());
         match self.plan.clone() {
             Plan::Rests => self.ask(now, facts),
             Plan::Stays { .. } if over => self.end(),
+            Plan::Stays { text, anyway: true } if old => self.stays(&text, false),
             Plan::Stays { .. } => Vec::new(),
             Plan::Off { since } if now.unix >= since + GOING => {
                 self.stays("It did not turn off.", false)
             }
             Plan::Off { .. } => Vec::new(),
-            // a yes holds for its evening, and not for the morning after a sleep
-            _ if over || slept => self.end(),
+            _ if old => self.end(),
             Plan::Asks if !self.late(now) => self.end(),
             Plan::Asks if facts.unused.is_some_and(|unused| unused < UNUSED_TO_ASK) => self.end(),
             // the question stands as it was put until it knows better
@@ -428,6 +452,12 @@ impl Machine {
                 None => self.close(now, until, facts),
             },
         }
+    }
+
+    /// A question and its yes hold for their evening, and not for the morning after a sleep.
+    fn is_old(&self, now: &Moment) -> bool {
+        let slept = self.looked > 0 && now.unix.saturating_sub(self.looked) > SLEPT;
+        slept || self.asked != Some(now.evening())
     }
 
     /// Nothing speaks against it: the windows go, then the desktop.
@@ -480,13 +510,13 @@ impl Machine {
         if id != self.id || matches!(self.plan, Plan::Rests | Plan::Off { .. }) {
             return vec![Act::Tell];
         }
-        if !off {
+        if !off || self.is_old(now) {
             return self.end();
         }
         match self.plan {
             Plan::Asks => {
                 self.yes = now.unix;
-                self.looked = now.unix;
+                self.anyway = false;
                 self.plan = Plan::Waits;
                 let acts = self.step(now, facts);
                 if acts.is_empty() {
@@ -498,11 +528,9 @@ impl Machine {
             // what is not saved and what runs in a terminal is lost, the phone said so; nothing
             // else is: it waits for that, or for whoever is there
             Plan::Stays { anyway: true, .. } if anyway => {
-                let known = Facts {
-                    terminal: Seen::No,
-                    ..facts.clone()
-                };
-                match self.last_look(now, &known) {
+                self.looked = now.unix;
+                self.anyway = true;
+                match self.last_look(now, facts) {
                     Some(acts) => acts,
                     None => self.off(now, facts),
                 }
@@ -526,6 +554,7 @@ impl Machine {
     }
 
     fn stays(&mut self, text: &str, anyway: bool) -> Vec<Act> {
+        self.anyway = false;
         self.plan = Plan::Stays {
             text: text.to_owned(),
             anyway,
@@ -589,6 +618,23 @@ impl Machine {
         let stay = |text, anyway| Some(Hindrance::Stay { text, anyway });
         // seen once is enough: a short one may be over at the next look
         self.backup |= facts.backup == Seen::Yes;
+        // whoever came back may have begun something else there
+        self.anyway &= facts.used().is_none();
+        let let_go;
+        let facts = if self.anyway {
+            let_go = Facts {
+                terminal: Seen::No,
+                editor: false,
+                ..facts.clone()
+            };
+            &let_go
+        } else {
+            facts
+        };
+        // it waits for nothing that does not end by itself, and says so while somebody may read it
+        if facts.editor {
+            return stay(EDITOR, true);
+        }
         let ends = [
             (facts.update, Why::Update),
             (facts.backup, Why::Backup),

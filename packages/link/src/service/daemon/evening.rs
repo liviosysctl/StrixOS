@@ -1,14 +1,15 @@
 //! The evening's question on its way: collects what the desktop is doing, tells the phones and
 //! the shell how the plan stands, and does what the plan says (crate::evening decides).
 
-use std::sync::Arc;
+use std::sync::{Arc, MutexGuard};
 use std::time::Duration;
 
 use link::{EVENING, Message, Session};
 use serde_json::{Value, json};
 
 use super::Daemon;
-use crate::evening::{Act, Facts, Machine, USED};
+use crate::evening::{Act, Facts, Machine, Seen, USED};
+use crate::terminals::{Found, Terminals};
 use crate::{desks, facts, hypr, media, paths, system};
 
 /// A phone that does not take a message holds nothing up.
@@ -20,14 +21,21 @@ impl Daemon {
         let mut unseen = None;
         loop {
             let now = facts::now();
-            let (curious, pause) = match self.evening.lock() {
-                Ok(machine) => (machine.curious(&now), machine.pause(&now)),
+            let (curious, soon, pause) = match self.evening.lock() {
+                Ok(machine) => (
+                    machine.curious(&now),
+                    machine.soon(&now),
+                    machine.pause(&now),
+                ),
                 Err(_) => return,
             };
             let facts = match curious {
                 true => self.facts().await,
                 false => Facts::default(),
             };
+            if soon && !curious {
+                tokio::task::block_in_place(|| self.in_terminals());
+            }
             // why it asks nothing tonight, for whoever looks into the journal
             let now_unseen = facts.unseen().filter(|_| curious);
             if let Some((_, text)) = now_unseen.filter(|_| now_unseen != unseen) {
@@ -156,6 +164,7 @@ impl Daemon {
             let film = windows
                 .as_ref()
                 .is_some_and(|open| open.iter().any(|window| window.film));
+            let terminals = self.in_terminals();
             Facts {
                 unused,
                 playing: plays.or(film.into()),
@@ -164,11 +173,21 @@ impl Daemon {
                 update: facts::update(&id),
                 backup,
                 awake,
-                terminal: facts::terminal(),
+                terminal: terminals.works,
+                editor: terminals.editor,
                 backup_end,
                 windows: windows.map(|open| open.into_iter().map(|w| w.app).collect()),
             }
         })
+    }
+
+    fn in_terminals(&self) -> Found {
+        let nothing = Found {
+            works: Seen::Unknown,
+            editor: false,
+        };
+        let look = |mut t: MutexGuard<Terminals>| t.look(facts::awake_for(), facts::clock());
+        self.terminals.lock().map_or(nothing, look)
     }
 
     /// The service that writes down the open apps for the next login rests while the windows

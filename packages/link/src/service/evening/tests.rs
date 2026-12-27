@@ -24,6 +24,7 @@ fn quiet() -> Facts {
         backup: Seen::No,
         awake: Seen::No,
         terminal: Seen::No,
+        editor: false,
         backup_end: None,
         windows: Some(Vec::new()),
     }
@@ -97,6 +98,11 @@ fn it_asks_late_when_nobody_is_there_and_says_why() {
             busy(|f| f.terminal = Seen::Yes),
             Why::Terminal,
             "A program is still running in a terminal.",
+        ),
+        (
+            busy(|f| (f.terminal, f.editor) = (Seen::Yes, true)),
+            Why::Nothing,
+            EDITOR,
         ),
         (
             busy(|f| (f.awake, f.terminal) = (Seen::Yes, Seen::Yes)),
@@ -327,7 +333,7 @@ fn what_is_not_known_keeps_it_on() {
         ),
         (
             |f| f.terminal = Seen::Unknown,
-            "whether a program is running in a terminal",
+            "whether a program in a terminal is at work",
         ),
         (
             |f| f.awake = Seen::Unknown,
@@ -474,6 +480,82 @@ fn a_yes_does_not_outlive_its_night() {
     assert!(machine.step(&at(8 * 3600), &quiet()).is_empty());
     assert_eq!(machine.step(&at(13 * 3600), &quiet()), [Act::Tell]);
     assert_eq!(machine.told(), None);
+}
+
+#[test]
+fn an_answer_from_before_a_sleep_counts_for_nothing() {
+    // the yes comes before it looked around
+    let mut machine = asked(&quiet());
+    let id = machine.told().unwrap().id;
+    let morning = at(9 * 3600);
+    assert_eq!(
+        machine.answer(id, true, false, &morning, &quiet()),
+        [Act::Tell]
+    );
+    assert_eq!(machine.told(), None);
+    assert!(run(&mut machine, 9 * 3600..9 * 3600 + 90, &quiet()).is_empty());
+
+    // so does "anyway", before that look and after it
+    let editor = busy(|f| f.editor = true);
+    for looks in [false, true] {
+        let mut machine = agreed(&editor);
+        assert!(machine.told().unwrap().anyway);
+        if looks {
+            machine.step(&morning, &editor);
+            is(&machine, EveningState::Stays, EDITOR);
+            assert!(!machine.told().unwrap().anyway);
+        }
+        let acts = machine.answer(id, true, true, &at(9 * 3600 + 1), &editor);
+        assert_eq!(acts, [Act::Tell]);
+        assert!(!machine.wants(Act::TurnOff));
+    }
+}
+
+#[test]
+fn an_editor_is_not_waited_for_but_asked_about_at_once() {
+    let both = busy(|f| (f.backup, f.editor) = (Seen::Yes, true));
+    let mut machine = agreed(&both);
+    is(&machine, EveningState::Stays, EDITOR);
+    // let go, the backup is still waited for, and then nothing asks a second time
+    let id = machine.told().unwrap().id;
+    machine.answer(id, true, true, &at(5), &both);
+    is(&machine, EveningState::Waits, "Its backup is running.");
+    machine.step(&at(10), &both);
+    is(&machine, EveningState::Waits, "Its backup is running.");
+    let editor = busy(|f| f.editor = true);
+    assert_eq!(
+        run(&mut machine, 15..90, &editor),
+        [Act::List, Act::TurnOff]
+    );
+
+    // unless somebody was there meanwhile: that may be another text
+    let mut machine = agreed(&both);
+    machine.answer(id, true, true, &at(5), &both);
+    machine.step(
+        &at(10),
+        &busy(|f| (f.backup, f.unused) = (Seen::Yes, Some(0))),
+    );
+    is(&machine, EveningState::Waits, "Its backup is running.");
+    machine.step(&at(400), &editor);
+    is(&machine, EveningState::Stays, EDITOR);
+}
+
+#[test]
+fn it_looks_into_the_terminals_before_it_asks() {
+    let mut machine = Machine::new(Some(23), None);
+    // 23:10 is minute 0
+    let looks = |machine: &Machine, minutes: i64| {
+        let moment = Moment::new(EVENING.saturating_add_signed(minutes * 60), HOUR);
+        (machine.soon(&moment), machine.curious(&moment))
+    };
+    assert_eq!(looks(&machine, -26), (false, false));
+    assert_eq!(looks(&machine, -25), (true, false));
+    assert!(looks(&machine, -10).1);
+    machine.step(&at(0), &quiet());
+    machine.end();
+    assert_eq!(looks(&machine, 1), (false, false));
+    assert!(looks(&machine, 24 * 60 - 25).0);
+    assert!(!Machine::new(None, None).soon(&at(0)));
 }
 
 #[test]

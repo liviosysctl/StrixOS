@@ -34,6 +34,7 @@ mod scan;
 mod sound;
 mod store;
 mod system;
+mod terminals;
 mod trial;
 mod update;
 mod waiting;

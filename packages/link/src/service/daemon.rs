@@ -26,6 +26,7 @@ use crate::input::{Action, Input};
 use crate::macros::{self, Book};
 use crate::notices::Choices;
 use crate::store::Store;
+use crate::terminals::Terminals;
 use crate::waiting::Waiting;
 use crate::{media, net, paths, system, trial};
 use locked::Presence;
@@ -66,6 +67,8 @@ pub struct Daemon {
     evening: Mutex<Machine>,
     evening_kept: Mutex<Kept>,
     evening_rung: Notify,
+    /// What it remembers of the programs in the terminals
+    terminals: Mutex<Terminals>,
     /// The service that lists the open apps is stopped; whoever changes that holds this
     list_rests: tokio::sync::Mutex<bool>,
     /// The shell said who is there
@@ -149,6 +152,10 @@ pub async fn run(port: Option<u16>) -> ExitCode {
         evening: Mutex::new(Machine::new(kept.from(), kept.asked())),
         evening_kept: Mutex::new(kept),
         evening_rung: Notify::new(),
+        terminals: Mutex::new(Terminals::new(
+            trial::file("/"),
+            paths::runtime().join("theme/tokens.json"),
+        )),
         list_rests: tokio::sync::Mutex::new(false),
         present: Notify::new(),
         update: Mutex::new(None),

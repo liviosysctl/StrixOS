@@ -7,16 +7,16 @@ use super::desk::{Desk, IDLE, Phone, wait};
 use link::{BackupEnd, Evening, EveningState, Message, Power, Why};
 use serde_json::{Value, json};
 
-const FEATURES: [&str; 3] = ["locked", "power", link::EVENING];
+pub const FEATURES: [&str; 3] = ["locked", "power", link::EVENING];
 const RUNNING: &str = "ActiveState=activating\n\nActiveState=inactive\n";
 
 /// The clock of the desktop goes on from half past eleven in the evening.
-struct Clock {
-    ahead: u64,
+pub struct Clock {
+    pub ahead: u64,
 }
 
 impl Clock {
-    fn late(desk: &Desk) -> Self {
+    pub fn late(desk: &Desk) -> Self {
         let since = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH);
         let today = since.unwrap().as_secs() % 86400;
         let mut clock = Self {
@@ -26,18 +26,18 @@ impl Clock {
         clock
     }
 
-    fn on(&mut self, desk: &Desk, seconds: u64) {
+    pub fn on(&mut self, desk: &Desk, seconds: u64) {
         self.ahead += seconds;
         desk.write("ahead", &self.ahead.to_string());
     }
 }
 
 /// The shell says how long nobody was there, which makes the service look again.
-fn unused(desk: &Desk, seconds: u32) {
+pub fn unused(desk: &Desk, seconds: u32) {
     desk.present(true, &[seconds]);
 }
 
-fn stands(phone: &Phone, state: EveningState) -> Evening {
+pub fn stands(phone: &Phone, state: EveningState) -> Evening {
     phone.hears(&format!("{state:?}"), |m| match m {
         Message::Evening {
             evening: Some(evening),
@@ -60,7 +60,7 @@ fn windows_asked(desk: &Desk, phone: &Phone) {
     });
 }
 
-async fn yes(phone: &Phone, id: u64) {
+pub async fn yes(phone: &Phone, id: u64) {
     let answer = Message::EveningAnswer {
         id,
         off: true,
@@ -244,7 +244,7 @@ async fn counts(desk: &Desk, phone: &Phone) -> u64 {
 }
 
 /// Several looks later it is still on, and nothing else was done to it.
-async fn stays_on(desk: &Desk, clock: &mut Clock) {
+pub async fn stays_on(desk: &Desk, clock: &mut Clock) {
     for _ in 0..4 {
         clock.on(desk, 30);
         unused(desk, 1800);
@@ -401,4 +401,22 @@ async fn a_film_in_any_player_or_window_keeps_it_on() {
     unused(&desk, 1800);
     let stays = stands(&phone, EveningState::Stays);
     assert_eq!(stays.text, "Something is playing on it.");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_yes_from_before_a_sleep_counts_for_nothing() {
+    let desk = Desk::new();
+    let mut clock = Clock::late(&desk);
+    let phone = desk.phone(&FEATURES).await;
+    unused(&desk, 1800);
+    let question = stands(&phone, EveningState::Asks);
+    phone.forgets();
+    // it slept until the morning, and the phone answers before it looked around
+    clock.on(&desk, 9 * 3600);
+    yes(&phone, question.id).await;
+    nothing(&phone);
+    clock.on(&desk, 60);
+    stays_on(&desk, &mut clock).await;
+    let evening = |m: &Message| matches!(m, Message::Evening { evening: Some(_) });
+    assert!(!phone.heard.lock().unwrap().iter().any(evening));
 }

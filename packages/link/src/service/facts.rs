@@ -1,11 +1,13 @@
 //! What the desktop is doing, for the question in the evening (evening.rs): whether a backup or
-//! an update runs, somebody is logged in from outside, or a program works in a terminal. Only
-//! read, never locked or changed. What cannot be read is `Seen::Unknown`, never a "no".
+//! an update runs, somebody is logged in from outside, which windows are open; terminals.rs says what
+//! works in a terminal. Only read, never locked or changed. What cannot be read is `Seen::Unknown`,
+//! never a "no".
 
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::time::SystemTime;
+use std::sync::OnceLock;
+use std::time::{Duration, Instant, SystemTime};
 
 use link::BackupEnd;
 use serde_json::Value;
@@ -14,24 +16,21 @@ use tokio::process::Command;
 use crate::evening::{Moment, Seen};
 use crate::{hypr, trial};
 
-/// A shell waits for its owner; anything else in a terminal is at work. The client of tmux only
-/// shows what runs in terminals of its own.
-const SHELLS: [&str; 9] = [
-    "zsh",
-    "bash",
-    "fish",
-    "sh",
-    "dash",
-    "ksh",
-    "nu",
-    "elvish",
-    "tmux: client",
-];
+pub fn clock() -> SystemTime {
+    SystemTime::now() + Duration::from_secs(trial::ahead())
+}
+
+/// Seconds since the first call, without those the machine slept.
+pub fn awake_for() -> i64 {
+    static START: OnceLock<Instant> = OnceLock::new();
+    let here = START.get_or_init(Instant::now).elapsed().as_secs() + trial::ahead();
+    i64::try_from(here).unwrap_or(i64::MAX / 2)
+}
 
 /// Now, by the clock and in the time zone of the desktop.
 pub fn now() -> Moment {
-    let since = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH);
-    let unix = since.map_or(0, |since| since.as_secs()) + trial::ahead();
+    let since = clock().duration_since(SystemTime::UNIX_EPOCH);
+    let unix = since.map_or(0, |since| since.as_secs());
     let time = libc::time_t::try_from(unix).unwrap_or_default();
     // SAFETY: both pointers are to values that live through the call; `tm` is plain numbers
     let offset = unsafe {
@@ -154,46 +153,6 @@ fn is_held(list: &str, device: u64, inode: u64) -> bool {
     let file = format!("{major:02x}:{minor:02x}:{inode}");
     list.lines()
         .any(|line| line.split_whitespace().any(|word| word == file))
-}
-
-/// A program works in a terminal: closing the window would end it without a question.
-pub fn terminal() -> Seen {
-    let Ok(processes) = std::fs::read_dir(trial::file("/proc")) else {
-        return Seen::Unknown;
-    };
-    processes
-        .flatten()
-        .filter(|entry| {
-            let name = entry.file_name();
-            name.as_encoded_bytes().iter().all(u8::is_ascii_digit)
-        })
-        // one that cannot be read has ended meanwhile; its name may be anything but text
-        .filter_map(|entry| std::fs::read(entry.path().join("stat")).ok())
-        .map(|stat| works_in_a_terminal(&String::from_utf8_lossy(&stat)))
-        .fold(Seen::No, Seen::or)
-}
-
-/// `2695 (vim) S 2281 2695 2281 34817 ...`: what a pseudo terminal has besides its shell.
-fn works_in_a_terminal(stat: &str) -> Seen {
-    let Some((head, rest)) = stat.rsplit_once(") ") else {
-        return Seen::Unknown;
-    };
-    let Some((pid, name)) = head.split_once(" (") else {
-        return Seen::Unknown;
-    };
-    let rest: Vec<&str> = rest.split_whitespace().collect();
-    let [state, _parent, _group, session, terminal, ..] = rest[..] else {
-        return Seen::Unknown;
-    };
-    let Ok(terminal) = terminal.parse::<u32>() else {
-        return Seen::Unknown;
-    };
-    let in_window = (136..=143).contains(&((terminal >> 8) & 0xfff));
-    let works = in_window
-        && state != "Z"
-        && !(pid == session && SHELLS.contains(&name))
-        && name != "tmux: client";
-    works.into()
 }
 
 /// A window that is open, with the name of its app.
@@ -355,47 +314,6 @@ mod tests {
         // SAFETY: the descriptor is open for as long as `file` lives
         unsafe { libc::flock(file.as_file().as_raw_fd(), libc::LOCK_EX) };
         assert!(held());
-    }
-
-    #[test]
-    fn a_program_in_a_terminal_works_and_its_shell_does_not() {
-        // pts/1 is device 136:1 = 34817
-        assert_eq!(
-            works_in_a_terminal("2281 (zsh) S 1908 2281 2281 34817 2695 0"),
-            Seen::No
-        );
-        assert_eq!(
-            works_in_a_terminal("2695 (a) b) S 2281 2695 2281 34817 2695 0"),
-            Seen::Yes
-        );
-        // the terminal was opened for this program alone
-        assert_eq!(
-            works_in_a_terminal("16723 (btop) S 16706 16723 16723 34818 16723 0"),
-            Seen::Yes
-        );
-        // a script is a shell too, but not the one of the terminal
-        assert_eq!(
-            works_in_a_terminal("2700 (bash) S 2281 2700 2281 34817 2700 0"),
-            Seen::Yes
-        );
-        assert_eq!(
-            works_in_a_terminal("2701 (make) Z 2281 2700 2281 34817 2700 0"),
-            Seen::No
-        );
-        assert_eq!(
-            works_in_a_terminal("2702 (tmux: client) S 2281 2702 2281 34817 2702 0"),
-            Seen::No
-        );
-        // the login of the session on tty1, and a service without a terminal
-        assert_eq!(
-            works_in_a_terminal("1716 (sh) S 1615 1716 1716 1025 1716 0"),
-            Seen::No
-        );
-        assert_eq!(
-            works_in_a_terminal("900 (sshd) S 1 900 900 0 -1 0"),
-            Seen::No
-        );
-        assert_eq!(works_in_a_terminal("900 (half"), Seen::Unknown);
     }
 
     #[test]
