@@ -102,9 +102,25 @@ unset NO_COLOR; _moon_setup
 cd $repo
 print -r -- "autoload -U compinit; compinit -u; bindkey -e; setopt hist_ignore_space
 source $dir/prompt.zsh
-later() { print -n \$? > \$HOME/later }; add-zsh-hook precmd later" > $HOME/.zshrc
+later() { print -n \$? > \$HOME/later }; add-zsh-hook precmd later
+listens() { print -n . >> \$HOME/listens }; add-zle-hook-widget line-init listens" > $HOME/.zshrc
+print -n > $HOME/listens
 screen() { tmux -L test -f /dev/null "$@" }
 typed() { screen send-keys -t 0 "$@" }
+# soon COMMAND...: waits until COMMAND is true, six seconds at most
+soon() { repeat 60; do "$@" && return; sleep 0.1; done; return 1 }
+# The shell writes a dot whenever it begins to listen. What is typed before that the terminal shows on its own, in
+# the middle of the output, as it does with every prompt.
+listened() { (( $(wc -c < $HOME/listens) > $1 )) }
+runs() { [[ $(screen display-message -p '#{pane_current_command}') == $1 ]] }
+shows() { [[ $(screen capture-pane -p) == ${~1} ]] }
+# enter KEYS...: types a line and Enter, and waits until the shell listens again
+enter() { answered "$@" Enter }
+answered() {
+  local -i dots=$(wc -c < $HOME/listens)
+  typed "$@"
+  soon listened $dots || { print -r -- "wrong: no prompt after $*"; screen kill-server; exit 1 }
+}
 # sees NAME TEXT: the window shows TEXT, or does so soon. The line of the bar stands there as "bar".
 sees() {
   local shown i
@@ -116,51 +132,52 @@ sees() {
   print -r -- "wrong: $1, wanted:"; print -r -- "$2"; print 'got:'; print -r -- "$shown"
   screen kill-server; exit 1
 }
-fresh() { typed Enter; sleep 0.2; typed C-l; sleep 0.2; sees 'Ctrl L: the bar at the very top' $'bar\n●' }
+fresh() { enter; typed C-l; sees 'Ctrl L: the bar at the very top' $'bar\n●' }
 
 screen new-session -d -x 100 -y 24 'sleep 0.5; exec env SHLVL=0 zsh -i'
 # An empty screen that is cleared is no history
 screen set -g scroll-on-clear off
+soon listened 0
 sees 'a new window' $'bar\n●'
-typed 'echo one' Enter
+enter 'echo one'
 sees 'after Return the command alone stays' $'│ echo one\none\n\nbar\n●'
-typed Enter; typed Enter; typed '  ' Enter; typed 'echo two' Enter
+enter; enter; enter '  '; enter 'echo two'
 sees 'an empty line leaves nothing' $'│ echo one\none\n\n│ echo two\ntwo\n\nbar\n●'
 fresh
 typed 'half a line'; sees 'a line half written' $'bar\n● half a line'
-typed C-c; sees 'Ctrl C' $'│ half a line\n\nbar\n●'
-typed C-c; sleep 0.3; typed C-c; sleep 0.3; typed false Enter
+answered C-c; sees 'Ctrl C' $'│ half a line\n\nbar\n●'
+answered C-c; answered C-c; enter false
 sees 'a failure, after Ctrl C on nothing' $'│ half a line\n\n│ false\n○ 1\n\nbar\n○'
 want 'the hooks of others get the code' "$(<$HOME/later)" 1
 fresh
-typed 'for i in 1 2; do' Enter 'echo $i' Enter; sees 'a command of several lines, half way' $'│ for i in 1 2; do\n│ echo $i\n│'
-typed done Enter; sees 'and at its end' $'│ for i in 1 2; do\n│ echo $i\n│ done\n1\n2\n\nbar\n●'
+enter 'for i in 1 2; do'; enter 'echo $i'; sees 'a command of several lines, half way' $'│ for i in 1 2; do\n│ echo $i\n│'
+enter done; sees 'and at its end' $'│ for i in 1 2; do\n│ echo $i\n│ done\n1\n2\n\nbar\n●'
 fresh
 long=${(l:120::x:)}
-typed ": $long" Enter; sees 'a command longer than the window' $'│ : '${long[1,96]}$'\n'${long[97,-1]}$'\n\nbar\n●'
+enter ": $long"; sees 'a command longer than the window' $'│ : '${long[1,96]}$'\n'${long[97,-1]}$'\n\nbar\n●'
 fresh
 screen set-buffer $'echo a\necho b'; screen paste-buffer -p; sees 'several lines pasted' $'bar\n● echo a\necho b'
-typed Enter; sees 'and run' $'│ echo a\necho b\na\nb\n\nbar\n●'
+enter; sees 'and run' $'│ echo a\necho b\na\nb\n\nbar\n●'
 fresh
-typed 'echo src/m' Tab; sleep 0.3; typed C-u 'ls src/' Tab; sees 'the completion' $'bar\n● ls src/\ninstruments/  moon.rs'
-typed Enter; sees 'Return while it is open' $'│ ls src/\ninstruments  moon.rs\n\nbar\n●'
-typed C-r 'half'; sleep 0.2; typed C-g; typed C-r 'echo tw'; sleep 0.3; typed Enter
+typed 'echo src/m' Tab; soon shows '*echo src/moon.rs*'; typed C-u 'ls src/' Tab; sees 'the completion' $'bar\n● ls src/\ninstruments/  moon.rs'
+enter; sees 'Return while it is open' $'│ ls src/\ninstruments  moon.rs\n\nbar\n●'
+typed C-r 'echo tw'; soon shows '*● echo two*echo tw_*'; enter
 sees 'Return in the search of the history' $'│ ls src/\ninstruments  moon.rs\n\n│ echo two\ntwo\n\nbar\n●'
-typed clear Enter; sees clear $'bar\n●'
-typed 'zsh' Enter; sees 'a shell in the shell' $'│ zsh\n\nbar\n●'
-typed 'sleep 60' Enter; sleep 0.4; typed C-z
+enter clear; sees clear $'bar\n●'
+enter zsh; sees 'a shell in the shell' $'│ zsh\n\nbar\n●'
+typed 'sleep 60' Enter; soon runs sleep; answered C-z
 sees 'a job put aside' $'│ zsh\n\n│ sleep 60\n^Z\nzsh: suspended  sleep 60\n\nbar\n●'
-typed C-d; sees 'Ctrl D while a job waits' $'│ zsh\n\n│ sleep 60\n^Z\nzsh: suspended  sleep 60\n\nzsh: you have suspended jobs.\n\nbar\n●'
-typed C-d; sleep 0.4; typed 'echo out' Enter
+answered C-d; sees 'Ctrl D while a job waits' $'│ zsh\n\n│ sleep 60\n^Z\nzsh: suspended  sleep 60\n\nzsh: you have suspended jobs.\n\nbar\n●'
+answered C-d; enter 'echo out'
 sees 'Ctrl D' $'│ zsh\n\n│ sleep 60\n^Z\nzsh: suspended  sleep 60\n\nzsh: you have suspended jobs.\n\n│ echo out\nout\n\nbar\n●'
 fresh
-typed 'echo one' Enter 'echo two' Enter; typed 'echo here'
+enter 'echo one'; enter 'echo two'; typed 'echo here'
 sees 'before the window changes' $'│ echo one\none\n\n│ echo two\ntwo\n\nbar\n● echo here'
 for wide in 60 40 100 30 120; do
   screen resize-window -x $wide -y 24; sleep 0.4
   sees "a window of $wide columns" $'│ echo one\none\n\n│ echo two\ntwo\n\nbar\n● echo here'
 done
-typed C-u 'seq 40' Enter; sleep 0.3; typed Enter; sleep 0.2; typed Enter; sleep 0.2; typed Enter
+typed C-u; enter 'seq 40'; enter; enter; enter
 sees 'at the bottom of the window' $'│ echo one\none\n\n│ echo two\ntwo\n\n│ seq 40\n'${(F)${:-{1..40}}}$'\n\nbar\n●'
 screen kill-server
 
