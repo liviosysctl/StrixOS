@@ -124,6 +124,8 @@ pkgs.testers.runNixOSTest {
         print(f"memory {when}: {machine.succeed('${memory}')}")
 
     machine.start()
+    # The desktop darkens its picture with the hour: at night too few colors are left to count
+    machine.succeed("date -s 15:00")
     machine.wait_for_unit("greetd.service")
 
     greeter = "runuser -u greeter -- env XDG_RUNTIME_DIR=/run/user/$(id -u greeter) qs -c ${id}-greeter ipc --any-display call greeter"
