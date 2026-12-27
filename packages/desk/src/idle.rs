@@ -10,7 +10,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::ExitCode;
+use std::process::{Command, ExitCode};
 
 use serde_json::{Value, json};
 
@@ -62,7 +62,7 @@ pub fn run(call: &Call, args: &[String]) -> Result<ExitCode, String> {
         }
         // An inhibitor that hypridle honours; locking before sleep stays as it is
         ["awake"] | ["awake", "state"] => {
-            println!("{}", if awake(&call.id) { "on" } else { "off" });
+            println!("{}", awake_state(&call.id)?);
         }
         ["awake", "on"] => {
             if !awake(&call.id) {
@@ -207,6 +207,21 @@ fn program(started: &str) -> String {
         .unwrap_or_else(|| PathBuf::from(started))
         .to_string_lossy()
         .into_owned()
+}
+
+/// Whether it stays awake; an error where systemd does not say, which is not "off"
+fn awake_state(id: &str) -> Result<&'static str, String> {
+    let unit = format!("{id}-awake.service");
+    let status = Command::new("systemctl")
+        .args(["--user", "is-active", "--quiet", &unit])
+        .status()
+        .map_err(|e| format!("systemctl: {e}"))?;
+    match status.code() {
+        Some(0) => Ok("on"),
+        // it is not running, or there is none
+        Some(3 | 4) => Ok("off"),
+        _ => Err(format!("systemd does not say whether {unit} runs")),
+    }
 }
 
 fn awake(id: &str) -> bool {
