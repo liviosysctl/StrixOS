@@ -220,13 +220,13 @@ Item {
             Item {
                 id: head
                 width: parent.width
-                height: words.height
+                height: sign.visible ? Math.max(words.height, sign.height) : words.height
                 WorkMark {
                     id: sign
                     visible: root.about.sign !== null
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 60
-                    height: 60
+                    width: 88
+                    height: 88
                     sign: root.page && root.page.sign || root.about.sign || ""
                     working: !!root.page && root.page.working
                     share: root.page ? root.page.share : -1
@@ -234,6 +234,7 @@ Item {
                 }
                 Column {
                     id: words
+                    anchors.verticalCenter: parent.verticalCenter
                     x: sign.visible ? sign.width + Theme.space4 : 0
                     width: parent.width - x - (aside.width > 0 ? aside.width + Theme.space4 : 0)
                     spacing: Theme.space1

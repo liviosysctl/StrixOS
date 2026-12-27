@@ -96,8 +96,8 @@ Item {
                     WorkMark {
                         id: sign
                         anchors.verticalCenter: parent.verticalCenter
-                        width: 60
-                        height: 60
+                        width: 88
+                        height: 88
                         sign: "update"
                         working: Updater.checking || Updater.busy
                         share: Updater.job.running ? Words.course(root.job).share : -1

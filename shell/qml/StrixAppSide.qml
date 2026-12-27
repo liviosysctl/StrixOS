@@ -24,8 +24,8 @@ Item {
         y: Theme.space5
         width: root.width - 2 * root.inset
         height: Theme.control
-        Owl { id: owl; x: root.narrow ? (parent.width - width) / 2 : 0; anchors.verticalCenter: parent.verticalCenter; width: Theme.control }
-        Label { visible: !root.narrow; anchors { left: owl.right; leftMargin: Theme.space2; verticalCenter: parent.verticalCenter } textStyle: "title"; text: "Strix" }
+        Owl { id: owl; x: root.narrow ? (parent.width - width) / 2 : 0; anchors.verticalCenter: parent.verticalCenter; width: root.narrow ? Theme.control : 60 }
+        Label { visible: !root.narrow; anchors { left: owl.right; leftMargin: Theme.space3; verticalCenter: parent.verticalCenter } textStyle: "title"; text: "Strix" }
         IconButton {
             visible: !root.narrow
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }

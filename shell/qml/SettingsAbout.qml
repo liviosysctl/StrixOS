@@ -56,7 +56,7 @@ SettingsPage {
             topPadding: Theme.space4
             bottomPadding: Theme.space4
             spacing: Theme.space5
-            Owl { width: 176; anchors.verticalCenter: parent.verticalCenter }
+            Owl { width: 248; anchors.verticalCenter: parent.verticalCenter }
             Word { anchors.verticalCenter: parent.verticalCenter }
         }
         Column {

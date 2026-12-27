@@ -250,13 +250,13 @@ Scope {
                         layer.effect: columnCut.effect
                         Component.onCompleted: columnCut.play(owl.width / 2, owl.height / 2)
 
-                        // The owl in the colours of the album shown, as wide as the hour under it. It
+                        // The owl in the colours of the album shown, as wide as the date under it. It
                         // blinks now and then, sleeps while nobody is there, wakes at the first key or
                         // move, shuts one eye while a password is typed, and is wide awake at the right
                         // one while the lock fades
                         Owl {
                             id: owl
-                            width: 148
+                            width: 212
                             mood: root.leaving ? "awake" : root.idle ? "asleep" : "watch"
                             blinks: true
                             typing: root.typed !== "" || root.busy

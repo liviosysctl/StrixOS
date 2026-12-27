@@ -108,6 +108,7 @@ PanelWindow {
 
                     // It arrives from the edge of the screen, cut in from there, and goes by folding
                     // into a line of light (Notification in StrixUI)
+                    symbol: own ? 44 : Theme.icon
                     iconName: own ? "" : modelData.urgency === NotificationUrgency.Critical ? "triangle-alert" : "bell"
                     title: modelData.summary
                     body: modelData.body
@@ -153,14 +154,14 @@ PanelWindow {
                         else return
                         event.accepted = true
                     }
-                    // In the place of the symbol and a little larger, reaching into the margin
+                    // In the place of the symbol, as high as two lines and larger than any symbol
                     Loader {
                         active: note.own
-                        x: Theme.space1
-                        y: Theme.space3 + (Theme.styles.label.lineHeight - height) / 2
+                        x: Theme.space3
+                        y: Theme.space3
                         sourceComponent: StrixMark {
-                            width: 28
-                            height: 28
+                            width: note.symbol
+                            height: note.symbol
                             ink: Theme.text
                             Accessible.ignored: true
                             sign: Notifs.sign(note.modelData)

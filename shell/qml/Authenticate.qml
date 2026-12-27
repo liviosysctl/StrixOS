@@ -104,14 +104,14 @@ Scope {
                 Row {
                     spacing: Theme.space3
                     Item {
-                        width: 88
-                        height: 51
+                        width: 120
+                        height: 70
                         // There only while the question is
                         Loader {
                             active: presence.present
                             sourceComponent: Owl {
                                 id: owl
-                                width: 88
+                                width: 120
                                 mood: "asleep"
                                 typing: field.text !== ""
                                 bad: root.error !== ""

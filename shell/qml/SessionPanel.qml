@@ -64,8 +64,8 @@ QuickPanel {
     implicitWidth: 240
     // The owl beside the name does what the row under the pointer or the keys would do
     aside: StrixMark {
-        width: 60
-        height: 60
+        width: 76
+        height: 76
         ink: Theme.text
         quiet: true
         sign: at(lock) ? "locked" : at(sleep) ? "" : "power"

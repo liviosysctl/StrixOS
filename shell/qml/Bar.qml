@@ -2,7 +2,7 @@
 // plates, those that belong together close (ChipGroup). The workspaces stand in the middle of the
 // screen, the two groups at its ends, over the edges of the windows. Its panels grow out of its lower
 // edge (Hang). Everything in it is a button that answers the pointer.
-// Left: search, the clock (a click shows the month under it), CPU and memory (the system
+// Left: the owl, which opens the search, the clock (a click shows the month under it), CPU and memory (the system
 // monitor). While the clock of the desktop is in view (no window on the workspace), the bar leaves
 // the time to it and keeps only the symbol of the calendar. What is playing is in the dock.
 // Middle: the workspaces of Hyprland. Right: the network, Bluetooth, the volume (scrolling turns
@@ -271,9 +271,20 @@ Scope {
                         ChipGroup {
                             id: leftGroup
                             NamedChip {
+                                id: search
                                 name: "Search"
-                                iconName: "search"
                                 onClicked: { Popups.close(); Quickshell.execDetached(["qs", "-c", "strix", "ipc", "call", "search", "toggle"]) }
+                                // The owl of the distro. Under the pointer one eye becomes the glass it looks for
+                                // things with
+                                StrixMark {
+                                    width: 36
+                                    height: 32
+                                    ink: Theme.text
+                                    quiet: true
+                                    sign: search.hovered || search.visualFocus ? "search" : ""
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    Accessible.ignored: true
+                                }
                             }
                             NamedChip {
                                 id: clockButton

@@ -172,7 +172,7 @@ Scope {
                         StrixMark {
                             id: first
                             anchors.horizontalCenter: parent.horizontalCenter
-                            width: 280
+                            width: 360
                             ink: Theme.text
                             once: true
                             running: hello.seen
@@ -364,7 +364,7 @@ Scope {
                         visible: learn.visible
                         anchors { right: parent.right; verticalCenter: learn.verticalCenter; verticalCenterOffset: keysHead.height / 2 }
                         spacing: Theme.space4
-                        Owl { width: 148 }
+                        Owl { width: 212 }
                         Word { anchors.horizontalCenter: parent.horizontalCenter }
                     }
                 }

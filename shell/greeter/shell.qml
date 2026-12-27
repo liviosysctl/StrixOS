@@ -167,7 +167,7 @@ ShellRoot {
             // The owl of the lock screen, in the colours of the machine's album
             Owl {
                 id: owl
-                width: 148
+                width: 212
                 mood: root.leaving ? "awake" : stillThere.isIdle ? "asleep" : "watch"
                 blinks: true
                 typing: pass.text !== "" || root.busy
