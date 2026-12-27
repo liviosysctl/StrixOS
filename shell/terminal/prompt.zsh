@@ -1,20 +1,20 @@
 # The prompt of zsh (modules/apps/prompt.nix).
 #
-#   ░▒▓ 14:32 ▶ ada ▶▶ feat/rise ↑2  3 changed ▶ ~/projects/observatory/src ▶
-#   ● git push
+#   ( ada ▶ ~/projects/observatory ▶▶▶ feat/rise ↑2  3  14:32 ) git push
 #
-# One filled bar with pointed joints: the time, over SSH the machine, the user, then what matters now (a shell inside
-# another one, an environment, a stopped job, the branch and how far it is from the remote, what is changed, the
-# version of the project, a conflict) and at the end the folder, on the colour of the picture. The moon in front of the
-# command is full when the last one went well and only a ring when it failed.
+# One pill, and the command behind it on the same line: the name on the colour of the picture (over SSH with the
+# machine), the folder on the colour of the text, three narrow points, and on a dark plate what matters now: a shell
+# inside another one, an environment, a stopped job, the branch with how far it is from the remote and how many files
+# are changed, how long the last command took, the time. What went wrong stands at the end, on red. Where the command
+# would have too little room, the pill gets shorter, and at last the command goes to a line of its own.
 #
-# There is one bar, at the lowest place. Once Enter is pressed the prompt shrinks to "│ git push", and an empty line
-# leaves nothing. A command that failed or took long leaves one line of its own under its output: "○ 101  12 s".
+# There is one pill, at the lowest place. Once Enter is pressed the prompt shrinks to "❯ git push", and an empty line
+# leaves nothing. No line is left empty.
 #
 # Nothing on the way to the prompt starts a program: the branch is read from .git, and git counts the changes in the
 # background and adds them when it is done. Colours go by number (packages/theme-engine/src/terminal.rs), so what is
 # on the screen follows the theme, here and over SSH. The signs are those of a Nerd Font. With NO_COLOR, on the text
-# console and without UTF-8 there is no bar: the same parts stand in one line, in plain signs.
+# console and without UTF-8 there is no pill: the same parts stand there in plain signs.
 #
 # A prompt set in ~/.zshrc wins: as soon as PROMPT is no longer this one, all of it steps aside.
 
@@ -23,45 +23,67 @@ zmodload zsh/datetime zsh/system zsh/zle
 autoload -Uz add-zsh-hook add-zle-hook-widget
 
 typeset -gA _moon
-# An invisible sign to know the own prompt by; Ghostty puts its marks around it
-_moon[mark]='%{%}%{%}'
 
 _moon_setup() {
   emulate -L zsh
-  # Longer than this many seconds is worth a line
+  # Longer than this many seconds is worth telling
   _moon[slow]=3
+  # So many cells the command has at least behind the pill
+  _moon[space]=36
   local charset=${${LC_ALL:-${LC_CTYPE:-$LANG}}:l}
   if [[ $TERM == linux || $charset != *utf*8* ]]; then
-    _moon+=(full '*' new 'o' half '*' stroke '|' up '+' down '-' more '..' bar '')
+    _moon+=(small '>' stroke '|' up '+' down '-' more '..' bar '')
   else
-    _moon+=(full '●' new '○' half '◐' stroke '│' up '↑' down '↓' more '…' bar 1)
+    _moon+=(small '❯' stroke '│' up '↑' down '↓' more '…' bar 1)
   fi
   if [[ -z $NO_COLOR ]]; then
     _moon+=(accent '%F{5}' second '%F{4}' alert '%F{1}' faint '%F{8}' off '%f')
   else
     _moon+=(accent '' second '' alert '' faint '' off '' bar '')
   fi
-  if [[ -n $_moon[bar] ]]; then
-    # The joints, and what stands in front of a part: the system and a clock, a way out and a screen, an address,
-    # a person, a shell, a branch, a parcel, a lock
-    _moon+=(
-      fade '░▒▓' joint $'\ue0b0' thin $'\ue0b1'
-      .time $'\U000f1105  \uf017  ' .host $'\U000f1616  \U000f0379  ' .address $'\U000f0a5f  '
-      .user $'\uf2bd  ' .level $'\uf489  ' .branch $'\uf126  ' .version $'\uf487  ' .env '' locked $'\ue672  '
-    )
-  else
-    _moon+=(.time '' .host '' .address '' .user '' .level 'shell ' .branch '' .version '' .env 'in ' locked 'read only')
-  fi
-  # Ghostty and kitty find a prompt by its marks (OSC 133) and take it away before a window that gets narrower breaks
-  # it. Over SSH and in a shell inside another one nobody else sets them.
-  _moon[marks]=
-  [[ $TERM == xterm-(ghostty|kitty) ]] && (( ! $+_ghostty_state && ! $+_ksi_state )) && _moon[marks]=1
   # Where this is, when it is not the machine in front of one: over SSH and in a container
-  _moon[host]= _moon[address]=
+  _moon[host]=
   [[ -n $SSH_CONNECTION || -e /run/systemd/container ]] && _moon[host]=${HOST%%.*}
-  local -a ends=(${=SSH_CONNECTION})
-  [[ $ends[3] == <->.<->.<->.<-> ]] && _moon[address]=$ends[3]
   _moon[user]=$USERNAME
+  if [[ -n $_moon[bar] ]]; then
+    # The round ends and the point, and what stands in front of a part: the system or a machine far away, a shell,
+    # stopped jobs, a branch, a pen, an hourglass, a clock, a lock, two ways that meet, a cross
+    _moon+=(
+      points '4 6 5' begin $'' joint $'' end $'' sign $'\U000f1105' locked $'  '
+      .level $'  ' .jobs $'  ' .branch $'  ' .changed $'  ' .lasted $'  '
+      .time $'  ' .clash $'  ' .failed $'  '
+    )
+    [[ -n $_moon[host] ]] && _moon[sign]=$'\U000f048b'
+  else
+    _moon+=(
+      locked 'read only ' .level 'shell ' .jobs 'jobs ' .branch '' .changed 'changed ' .lasted '' .time ''
+      .clash 'in conflict ' .failed 'failed '
+    )
+  fi
+
+  # The prompt itself never changes: it names what _moon_draw has made, and _moon_turn looks at the window before zsh
+  # does. Ghostty and kitty find a prompt by its marks (OSC 133). Over SSH and in a shell inside another one nobody else
+  # sets them.
+  local begin= end= more=
+  _moon[marks]= _moon[newline]=$'\n'
+  if [[ $TERM == xterm-(ghostty|kitty) ]]; then
+    _moon[newline]=$'\n%{\e]133;P;k=s\a%}'
+    if (( ! $+_ghostty_state && ! $+_ksi_state )); then
+      _moon[marks]=1
+      begin=$'%{\e]133;A;cl=line\a%}' more=$'%{\e]133;P;k=s\a%}' end=$'%{\e]133;B\a%}'
+    fi
+    # Ghostty would blank the prompt by itself when the window changes, and with a command that goes over several lines
+    # it takes the prompt above for a part of it. _moon_turn clears what is ours, so Ghostty is told not to.
+    [[ $TERM == xterm-ghostty ]] && begin=$'%{\e]133;A;redraw=0;cl=line\a%}'
+  fi
+  # Whether the terminal breaks its lines anew when the window gets another width
+  _moon[flows]=
+  if [[ -n $TMUX || $TERM == tmux* ]]; then _moon[flows]=tmux
+  elif [[ $TERM == xterm-ghostty ]]; then _moon[flows]=ghostty
+  fi
+  PROMPT=$begin'${_moon[$((_moon_turn()))]-}${_moon[prompt]}'$end
+  PROMPT2=$more'${_moon[$((_moon_turn()))]-}${_moon[next]}'$end
+  _moon[next]="$_moon[faint]$_moon[stroke]$_moon[off] "
 }
 
 # ---- git
@@ -118,11 +140,11 @@ _moon_git() {
   local root dir
   _moon_drop
   if ! _moon_find; then
-    _moon+=(root '' branch '' doing '' apart '' changed '' new_files '' clash '')
+    _moon+=(root '' branch '' doing '' apart '' changed '' clash '')
     return
   fi
   # The counts of the last time stay until the new ones are there
-  [[ $root == $_moon[root] ]] || _moon+=(apart '' changed '' new_files '' clash '')
+  [[ $root == $_moon[root] ]] || _moon+=(apart '' changed '' clash '')
   _moon[root]=$root
   _moon_head $dir
   (( $+commands[git] )) || return
@@ -146,15 +168,13 @@ _moon_counted() {
   local read=$_moon[read]
   _moon[pid]=
   _moon_drop
-  local before=$_moon[line]
   _moon_count $read
-  # Under a command of several lines the bar is gone already
-  [[ -n $_moon[shrunk] ]] && return
-  local shown=$PROMPT
+  # Under a command of several lines the pill is gone already. And what somebody is typing must not jump aside: then
+  # the next prompt has it.
+  [[ -n $_moon[shrunk] || -n $_moon[left] ]] && return
+  local before=$_moon[prompt]
   _moon_draw
-  # Nothing new: what stands there stays, with the marks it has
-  [[ $_moon[line] == $before ]] && { PROMPT=$shown; return }
-  zle && zle .reset-prompt
+  [[ $_moon[prompt] == $before ]] || { zle && zle _moon_again }
 }
 
 _moon_count() {
@@ -169,16 +189,13 @@ _moon_count() {
       '# branch.head '*) [[ -z $_moon[doing] ]] && _moon[branch]=${line#\# branch.head } ;;
     esac
   done
-  local -i clash=${#${(M)lines:#u *}} changed=${#${(M)lines:#[12] *}} new=${#${(M)lines:#\? *}}
+  local -i clash=${#${(M)lines:#u *}} changed=${#${(M)lines:#[12\?] *}}
   (( ahead )) && out+=" $_moon[up]$ahead"
   (( behind )) && out+=" $_moon[down]$behind"
-  _moon[apart]=$out _moon[changed]= _moon[new_files]= _moon[clash]=
-  (( changed )) && _moon[changed]="$changed changed"
-  (( new )) && _moon[new_files]="$new new"
-  (( clash )) && _moon[clash]="$clash in conflict"
+  _moon[apart]=$out _moon[changed]=${changed:#0} _moon[clash]=${clash:#0}
 }
 
-# ---- the bar
+# ---- the pill
 
 # Sets before, name and after: the folder in three, with the project in the middle
 _moon_place() {
@@ -234,141 +251,203 @@ _moon_env() {
   fi
 }
 
-# Sets version: what the project in this folder says of itself. Only the beginning of the file is read.
-_moon_version() {
-  emulate -L zsh -o extended_glob
-  local file text rest
-  version=
-  for file in $PWD/{Cargo.toml,package.json,pyproject.toml}; do
-    [[ -f $file && -r $file ]] || continue
-    sysread -s 8192 text < $file || return 0
-    if [[ $file == *.json ]]; then
-      rest=${text#*\"version\"[[:space:]]#:[[:space:]]#\"}
-    else
-      text=${${text#*\[(package|project)\]}%%$'\n'\[*}
-      rest=${text#*$'\n'version[[:space:]]#=[[:space:]]#\"}
-    fi
-    [[ $rest != $text && ${rest%%\"*} == [0-9A-Za-z.+-]## ]] && version=v${rest%%\"*}
-    return 0
+# Leaves of part what fits into $1 cells and sets room, what is left of them for the folder. It fails when the folder
+# or the branch would get too short, and with $2 it takes them as short as they have to be.
+_moon_fit() {
+  local -i wide=$(( ${(m)#before} + ${(m)#name} + ${(m)#after} + ${(m)#lock} )) used=7 plate=0 least
+  local key
+  local -A cells
+  [[ -n $_moon[bar] ]] || used=2
+  for key in ${(k)part}; do
+    [[ -n $part[$key] ]] || continue
+    # The gap beside it; behind the pill what went wrong has a joint too
+    cells[$key]=$(( ${(m)#part[$key]} + 2 ))
+    [[ -n $_moon[bar] && $key == red ]] && (( cells[$key] += 1 ))
+    (( used += cells[$key] ))
+    [[ $key == (name|red|user) ]] || (( plate++ ))
   done
-}
-
-# Adds the texts $3... to line, on the ground $1 in the ink $2. last is the ground before.
-_moon_fill() {
-  local -a texts=(${@[3,-1]})
-  (( $#texts )) || return 0
-  if [[ -n $last ]]; then line+="%F{$last}%K{$1}$_moon[joint]"
-  else line="%F{$1}$fade%K{$1}"
+  # The three points, and the joint to the plate
+  points=
+  [[ -n $_moon[bar] ]] && (( plate )) && points=3 && (( used += 4 ))
+  # The folder keeps a third, or its last part
+  least=$(( $1 / 3 > 14 ? $1 / 3 : 14 ))
+  (( wide > least )) && wide=least
+  for key in changed lasted name time points jobs level env user doing; do
+    (( used + wide <= $1 )) && break
+    if [[ $key == points ]]; then
+      [[ -n $points ]] && points= && (( used -= 3 ))
+      continue
+    fi
+    [[ -n $part[$key] ]] || continue
+    (( used -= cells[$key] ))
+    part[$key]=
+    [[ $key == (name|user) ]] || (( plate-- ))
+    (( plate == 0 )) && [[ -n $_moon[bar] ]] && (( used -= ${points:-0} + 1 )) && points=
+  done
+  (( used + wide > $1 && wide > 14 )) && wide=$(( $1 - used > 14 ? $1 - used : 14 ))
+  if (( used + wide > $1 )) && [[ -n $part[branch] ]]; then
+    # Of the name of the branch at least eight cells, and how far it is from the remote
+    local -i less=$(( used + wide - $1 + ${(m)#_moon[more]} ))
+    local branch=${part[branch]%"$_moon[apart]"}
+    if (( ${(m)#branch} - less >= ${(m)#_moon[.branch]} + 8 )); then
+      part[branch]=${branch[1,-less-1]}$_moon[more]$_moon[apart]
+      (( used -= less - ${(m)#_moon[more]} ))
+    elif [[ -z $2 ]]; then return 1
+    else
+      (( used -= cells[branch] ))
+      part[branch]=
+      [[ -n $_moon[bar] ]] && (( used -= 1 ))
+    fi
   fi
-  line+="%F{$2} ${(j:  :)texts} "
-  last=$1
+  if (( used + wide > $1 )); then
+    [[ -n $2 ]] || return 1
+    for key in red host; do
+      (( used + 3 <= $1 )) && break
+      [[ -n $part[$key] ]] && (( used -= cells[$key] )) && part[$key]=
+    done
+  fi
+  room=$(( $1 - used - ${(m)#lock} ))
+  (( room > 0 )) || room=1
 }
 
 # Builds the prompt from what is known
 _moon_draw() {
   emulate -L zsh -o extended_glob
-  local -i room=$(( COLUMNS - 1 )) used need
-  local -A part
-  local env version before name after now key line last fade=$_moon[fade]
+  local -A part all
+  local -i room columns=$COLUMNS
+  local env before name after now points lock red line key small="$_moon[accent]$_moon[small]$_moon[off] "
   strftime -s now %H:%M $EPOCHSECONDS
   _moon_env
-  _moon_version
   _moon_place
   part=(
-    time $now host "$_moon[host]" address "$_moon[address]" user "$_moon[user]" env "$env" version "$version"
-    branch "$_moon[branch]" doing "$_moon[doing]" changed "$_moon[changed]" new "$_moon[new_files]" clash "$_moon[clash]"
+    time $now env "$env" doing "$_moon[doing]" changed "$_moon[changed]" lasted "$_moon[lasted]"
+    clash "$_moon[clash]" failed "$_moon[failed]"
   )
+  [[ -n $_moon[branch] ]] && part[branch]=$_moon[branch]$_moon[apart]
   (( SHLVL > 1 )) && part[level]=$SHLVL
-  (( $#jobstates == 1 )) && part[jobs]='1 job'
-  (( $#jobstates > 1 )) && part[jobs]="$#jobstates jobs"
-  if [[ -n $_moon[branch] ]]; then
-    local -i most=$(( COLUMNS / 3 ))
-    (( ${#_moon[branch]} > most )) && part[branch]=${_moon[branch][1,most-1]}$_moon[more]
-    part[branch]+=$_moon[apart]
-  fi
-  [[ -w $PWD ]] || part[locked]=$_moon[locked]
-
-  # How many cells it takes: each part and the gap beside it, a joint for what stands on a ground of its own
-  local -A cells
+  (( $#jobstates )) && part[jobs]=$#jobstates
+  # A name may hold anything; what would steer the terminal is left out
   for key in ${(k)part}; do
-    [[ -n $part[$key] ]] || continue
-    # A name may hold anything; what would steer the terminal is left out
-    part[$key]=${_moon[.$key]}${part[$key]//[[:cntrl:]]}
-    cells[$key]=$(( ${(m)#part[$key]} + 2 ))
-    [[ -n $_moon[bar] && $key == (time|host|user|clash) ]] && (( cells[$key] += 1 ))
-    (( used += cells[$key] ))
+    [[ -n $part[$key] ]] && part[$key]=$_moon[.$key]${part[$key]//[[:cntrl:]]}
   done
   before=${before//[[:cntrl:]]} name=${name//[[:cntrl:]]} after=${after//[[:cntrl:]]}
-  # The fade at the beginning, the folder without its name, and the joints in between
-  [[ -n $_moon[bar] ]] && (( used += 3 + 3 + 3 ))
-  # What does not fit goes, one after the other; the folder keeps at least a third
-  need=$(( ${(m)#before} + ${(m)#name} + ${(m)#after} ))
-  (( need > room / 3 )) && need=$(( room / 3 ))
-  for key in address version user time jobs new fade changed env level doing branch clash locked host; do
-    (( used + need <= room )) && break
-    if [[ $key == fade ]]; then
-      [[ -n $_moon[bar] ]] && fade= && (( used -= 3 ))
-    elif [[ -n $part[$key] && ! ( $key == user && EUID -eq 0 ) ]]; then
-      (( used -= cells[$key] ))
-      part[$key]=
-    fi
-  done
-  _moon_shorten $(( room - used > 6 ? room - used : 6 ))
+  # Both stand on red, as one
+  part[red]=${part[clash]}${${part[clash]:+${part[failed]:+  }}}$part[failed]
+  unset 'part[clash]' 'part[failed]'
+  # The name goes first where there is little room, but not over SSH, and not that of the one who may do everything
+  if [[ -n $_moon[host] ]]; then part+=(host "$_moon[host]" user "$_moon[user]@")
+  elif (( EUID == 0 )); then part[host]=$_moon[user]
+  else part[name]=$_moon[user]
+  fi
+  [[ -w $PWD ]] || lock=$_moon[locked]
+
+  # Beside the command, or over it when that would leave too little of both
+  all=("${(@kv)part}")
+  _moon[over]=0
+  if ! _moon_fit $(( columns - _moon[space] - 1 )); then
+    part=("${(@kv)all}") _moon[over]=1
+    _moon_fit $(( columns - 1 )) 1
+  fi
+  _moon_shorten $room
   # For a prompt a % is the beginning of something
   part=("${(@kv)part//\%/%%}")
   before=${before//\%/%%} name=${name//\%/%%} after=${after//\%/%%}
 
+  local who=$part[user]$part[host]$part[name]
+  local -a plate
+  for key in level env jobs branch doing changed lasted time; do
+    [[ -n $part[$key] ]] && plate+=("$part[$key]")
+  done
   if [[ -n $_moon[bar] ]]; then
-    _moon_fill 234 250 $part[time]
-    _moon_fill 238 255 ${part[host]:+%B$part[host]%b} $part[address]
-    # The one who may do everything stands on the colour of the picture
-    if (( EUID == 0 )); then _moon_fill 5 232 ${part[user]:+%B$part[user]%b}
-    else _moon_fill 53 255 $part[user]
+    local joint=$_moon[joint] last=255
+    line="%F{5}$_moon[begin]%K{5}%F{16}%B$_moon[sign] ${who:+ $who }%b%F{5}%K{255}$joint"
+    line+="%F{16} $lock$before%B$name%b$after "
+    if (( $#plate )); then
+      for key in ${points:+${=_moon[points]}}; do
+        line+="%F{$last}%K{$key}$joint" last=$key
+      done
+      line+="%F{$last}%K{17}$joint%F{255} ${(j:  :)plate} " last=17
     fi
-    # A narrow point in the second colour
-    [[ -n $last ]] && line+="%F{$last}%K{4}$_moon[joint]" last=4
-    local -a shell=($part[level] $part[env] $part[jobs])
-    local -a tree=($part[branch] ${part[doing]:+%B$part[doing]%b} $part[changed] $part[new] $part[version])
-    if (( $#shell && $#tree )); then
-      _moon_fill 17 255 "${(j:  :)shell} %F{4}$_moon[thin]%F{255} ${(j:  :)tree}"
-    else
-      _moon_fill 17 255 $shell $tree
-    fi
-    _moon_fill 1 232 ${part[clash]:+%B$part[clash]%b}
-    _moon_fill 5 232 "$part[locked]$before%B$name%b$after"
-    line+="%k%F{5}$_moon[joint]%f"
+    [[ -n $part[red] ]] && line+="%F{$last}%K{160}$joint%F{255}%B $part[red] %b" last=160
+    line+="%k%F{$last}$_moon[end]%f "
   else
-    local -A ink=(time "$_moon[faint]" host "%B$_moon[second]" branch "$_moon[second]" clash "$_moon[alert]")
-    for key in address env jobs changed new version locked; do ink[$key]=$_moon[faint]; done
-    local -a parts
-    for key in time host address user level env jobs branch doing changed new version clash locked; do
-      [[ -n $part[$key] ]] && parts+=("$ink[$key]$part[$key]${ink[$key]:+$_moon[off]%b}")
-    done
-    parts+=("$_moon[faint]$before$_moon[off]%B$_moon[accent]$name$_moon[off]%b$after")
-    line=${(j:  :)parts}
+    line=${who:+$who  }$_moon[accent]%B$lock$before$name$after%b$_moon[off]
+    (( $#plate )) && line+="  ${(j:  :)plate}"
+    [[ -n $part[red] ]] && line+="  $_moon[alert]$part[red]$_moon[off]"
+    line+=' '
+    (( _moon[over] )) || line+=$small
   fi
 
-  _moon[line]=$line
-  local moon="$_moon[accent]$_moon[full]$_moon[off]"
-  case $_moon[went] in
-    failed) moon="$_moon[alert]$_moon[new]$_moon[off]" ;;
-    stopped) moon="$_moon[accent]$_moon[half]$_moon[off]" ;;
-  esac
-  line=$_moon[air]$line$'\n'"$moon "
-  # Where the prompt is expanded, the name of a branch or a folder must not run as a command
-  [[ -n $_moon[subst] ]] && line=${line//(#m)[\$\`\\]/\\$MATCH}
-  _moon_put $line
+  # How many cells stand in front of the command, and in the line over it
+  _moon[wide]=${(m)#${${(%)line}//$'\e'(\[[0-9;]#[a-zA-Z]|\(B)}//$'\x0f'}
+  if (( _moon[over] )); then
+    _moon+=(over $(( _moon[wide] - 1 )) wide 2)
+    line=${line% }$_moon[newline]$small
+  fi
+  _moon[prompt]=$line _moon[drawn]=$columns
 }
 
-# Sets the prompt to $1, with its marks. Ghostty puts its own there, but only before the line editor starts: what is
-# drawn later brings them along.
-_moon_put() {
-  local begin= more= end=
-  if [[ -n $_moon[marks] ]] || { (( $+_ghostty_state )) && zle }; then
-    begin=$'%{\e]133;A;cl=line\a%}' more=$'%{\e]133;P;k=s\a%}' end=$'%{\e]133;B\a%}'
+# ---- another width of the window
+
+# Sets rows: how many lines there are above the cursor in a window of $1 columns, and cells: where it stands in the
+# text of its own line
+_moon_rows() {
+  local -a lines=("${(@f)_moon[left]}")
+  local -i wide=$_moon[wide] index
+  local row
+  rows=0
+  if [[ -n $_moon[within] ]]; then wide=2
+  elif (( _moon[over] )); then rows=$(( (_moon[over] - 1) / $1 + 1 ))
   fi
-  PROMPT=$begin$_moon[mark]${1//$'\n'/$'\n'$more}$end
-  PROMPT2="$more$_moon[faint]$_moon[stroke]$_moon[off] $end"
+  for (( index = 1; index <= $#lines; index++ )); do
+    row=${(l:$wide:)}$lines[index] wide=0
+    while [[ $row == *$'\t'* ]]; do
+      row=${row/$'\t'/${(l:8 - ${(m)#row%%$'\t'*} % 8:)}}
+    done
+    if (( index < $#lines )); then (( rows += (${(m)#row} ? ${(m)#row} - 1 : 0) / $1 + 1 ))
+    else (( rows += (cells = ${(m)#row}) / $1 ))
+    fi
+  done
+}
+
+# zsh asks for this whenever it is about to show the prompt. When the window has another width it goes up as many lines
+# as there were before and clears what follows. But the terminal has broken the lines anew by then: a narrower window
+# would keep a rest of the pill, and a wider one would lose lines that are not ours. So what is ours is cleared here,
+# the cursor goes where zsh believes it to be, and the pill is made for the new width.
+_moon_turn() {
+  emulate -L zsh -o extended_glob
+  # While somebody drags the window the next width may come at any point in here
+  local -i columns=$COLUMNS
+  if [[ -n $_moon[live] ]] && (( columns != _moon[cols] )); then
+    if [[ -n $_moon[flows] ]]; then
+      local -i rows was cells
+      _moon_rows $_moon[cols]
+      was=rows
+      _moon_rows $columns
+      # In tmux it stays behind the last cell of a line that is full, where others go to the next one
+      if [[ $_moon[flows] == tmux && $_moon[right] == (|$'\n') ]] &&
+        (( cells && cells % columns == 0 && cells % _moon[cols] )); then
+        (( rows -= 1 ))
+      fi
+      # If it did, zsh has shown the prompt anew already
+      (( COLUMNS == columns )) && print -rn -- ${${rows:#0}:+$'\e['${rows}A}$'\r\e[J'${(pl:$was::\n:)}
+    fi
+    _moon[cols]=$COLUMNS
+  fi
+  [[ -z $_moon[shrunk] ]] && (( COLUMNS != _moon[drawn] )) && _moon_draw
+  (( 0 ))
+}
+functions -M _moon_turn 0 0
+
+# What stands around the cursor, for the day the window changes
+_moon_typed() {
+  local right=$RBUFFER$POSTDISPLAY
+  _moon+=(left "$LBUFFER" right "${right[1]}")
+}
+
+_moon_again() {
+  emulate -L zsh -o prompt_subst
+  zle .reset-prompt
 }
 
 # ---- before and after a command
@@ -379,7 +458,6 @@ _moon_preexec() {
   [[ -n $_moon[marks] ]] && print -n '\e]133;C\a'
   # Not the time one spent reading, writing or in another shell
   local -a words=(${(z)3})
-  [[ $words[-1] == (clear|reset) && $words[-2] == (|\;|'&&'|'||') ]] && _moon[wiped]=1
   while [[ $words[1] == (sudo|env|command|exec|noglob|nice|-*|*=*) ]]; do shift words || break; done
   case ${words[1]:t} in
     man|less|more|bat|cat|vi|vim|nvim|nano|hx|emacs|ssh|mosh|su|sudo|*sh|tmux|screen|top|htop|btop|watch|fzf|lazygit|\
@@ -390,16 +468,13 @@ _moon_preexec() {
   esac
 }
 
-# Sets word and went for the way a command ended
-_moon_word() {
-  went=failed word=$1
+# Sets failed for the way a command ended
+_moon_failed() {
   case $1 in
-    0 | 141) went= word= ;;              # 141: a pager was left before the end
-    126) word='126 not allowed' ;;
-    127) word='127 not found' ;;
-    130) went=stopped word=stopped ;;
-    146 | 147 | 148) went= word= ;;      # put aside with Ctrl Z; the prompt counts it
-    <129-192>) word="$1 ${signals[$1-127]:l}" ;;
+    # 130: Ctrl C, 141: a pager was left before the end, 146 to 148: put aside with Ctrl Z, which counts as a job
+    0 | 130 | 141 | 146 | 147 | 148) _moon[failed]= ;;
+    <129-192>) _moon[failed]=${signals[$1-127]:l} ;;
+    *) _moon[failed]=$1 ;;
   esac
 }
 
@@ -415,81 +490,78 @@ _moon_lasted() {
 
 _moon_precmd() {
   local -i code=$?
-  [[ -o prompt_subst ]] && _moon[subst]=1 || _moon[subst]=
-  emulate -L zsh -o extended_glob
-  if [[ -n $_moon[shown] && $PROMPT != *$_moon[mark]* ]]; then
+  if [[ $PROMPT != *_moon_turn* ]]; then
     # Somebody set a prompt of their own
     add-zsh-hook -d precmd _moon_precmd
     add-zsh-hook -d preexec _moon_preexec
     add-zsh-hook -d zshexit _moon_leave
     _moon_drop
-    unset '_moon[shown]'
+    _moon[live]=
+    [[ $PROMPT == *['$`']* ]] || unsetopt prompt_subst
     return
   fi
-  local went word lasted line
+  setopt prompt_subst
+  _moon_next $code
+}
+
+_moon_next() {
+  emulate -L zsh -o extended_glob
+  local lasted
+  _moon[failed]= _moon[lasted]=
   if [[ -n $_moon[began] ]]; then
-    _moon_word $code
-    # A `clear` that failed has cleared nothing
-    (( code )) && _moon[wiped]=
+    _moon_failed $1
     local -F took=$(( EPOCHREALTIME - _moon[began] ))
     [[ -z $_moon[reads] ]] && (( took >= _moon[slow] )) && _moon_lasted $took
-    if [[ -n $word || -n $lasted ]]; then
-      line="$_moon[second]$_moon[full]$_moon[off]"
-      [[ $went == failed ]] && line="$_moon[alert]$_moon[new] $word$_moon[off]"
-      [[ $went == stopped ]] && line="$_moon[second]$_moon[half]$_moon[off] $_moon[faint]$word$_moon[off]"
-      [[ -n $lasted ]] && line+="${word:+ } $_moon[faint]$lasted$_moon[off]"
-      # zsh filled the line with spaces before (PROMPT_SP), which would break it when the window gets narrower
-      print -rP -- $'\r\e[K'$line
-    fi
+    _moon[lasted]=$lasted
+    [[ -n $_moon[marks] ]] && print -n "\e]133;D;$1\a"
   fi
-  [[ -n $_moon[marks] && -n $_moon[began] ]] && print -n "\e]133;D;$code\a"
-  # Ctrl D with a job that is stopped: zsh stays, and says so on the line under the bar
+  # Ctrl D with a job that is stopped: zsh stays, and says so on the line under the pill
   if [[ -n $_moon[live] ]] && (( COLUMNS > 40 )) && ! zle; then
-    print -n '\e[3A\e[2M\e[B'
+    print -n "\e[$(( _moon[over] ? 3 : 2 ))A\e[$(( _moon[over] ? 2 : 1 ))M\e[B"
   fi
-  _moon[began]= _moon[reads]= _moon[shrunk]= _moon[live]= _moon[went]=$went
+  _moon+=(began '' reads '' shrunk '' live '' left '')
   _moon_git
-  # A line of air above, but not at the top of the window: when it is new, and after `clear`
-  [[ -n $_moon[gone] ]] || _moon[top]=$_moon[wiped]
-  _moon[gone]= _moon[wiped]= _moon[shown]=1
-  [[ -n $_moon[top] ]] && _moon[air]= || _moon[air]=$'\n'
   _moon_draw
 }
 
-# The prompt that is done becomes a stroke
+# The prompt that is done becomes a small sign
 _moon_shrink() {
-  emulate -L zsh
-  [[ $PROMPT == *$_moon[mark]* ]] || return 0
-  _moon[shrunk]=1 _moon[live]=
+  emulate -L zsh -o prompt_subst
+  [[ $PROMPT == *_moon_turn* ]] || return 0
+  _moon+=(shrunk 1 live '')
   # What was only suggested was not typed
   [[ -n $WIDGET ]] && POSTDISPLAY=
   if [[ $CONTEXT == start && $BUFFER != *[^[:space:]]* ]]; then
-    # Nothing was typed, so nothing stays: the next bar comes where this one was. After Enter both reach the screen as
+    # Nothing was typed, so nothing stays: the next pill comes where this one was. After Enter both reach the screen as
     # one picture (mode 2026).
     [[ $KEYS == [$'\r\n'] ]] && _moon[held]=1 && print -n '\e[?2026h'
-    _moon[gone]=1
     # With a blank in the line zsh has nothing left to clear
-    BUFFER=' ' PROMPT=$_moon[mark]
+    BUFFER=' ' _moon[prompt]=
     zle .reset-prompt
     zle -R
     # zsh goes to the next line now, which is one too far. It does not know about this way back.
     print -n '\e[A'
     return
   fi
-  _moon_put "$_moon[air]$_moon[accent]$_moon[stroke]$_moon[off] "
+  _moon[prompt]="$_moon[accent]$_moon[small]$_moon[off] "
   zle .reset-prompt
 }
 
-_moon_finish() { [[ $CONTEXT == start ]] && _moon_shrink }
+_moon_finish() {
+  if [[ $CONTEXT == start ]]; then _moon_shrink
+  else _moon[live]=
+  fi
+}
 
 _moon_begin() {
-  [[ $CONTEXT == start ]] || return 0
-  # After Ctrl C zsh calls no precmd: the prompt is still the stroke when the next line begins
-  if [[ -n $_moon[shrunk] ]]; then
+  _moon[within]=
+  [[ $CONTEXT == cont ]] && _moon[within]=1
+  # After Ctrl C zsh calls no precmd: the prompt is still the small sign when the next line begins
+  if [[ $CONTEXT == start && -n $_moon[shrunk] ]]; then
     _moon_precmd
-    zle .reset-prompt
+    zle _moon_again
   fi
-  _moon[live]=1
+  [[ $CONTEXT == (start|cont) ]] && _moon+=(live 1 cols $COLUMNS left "$LBUFFER" right '')
   if [[ -n $_moon[held] ]]; then
     _moon[held]=
     zle -R
@@ -497,38 +569,14 @@ _moon_begin() {
   fi
 }
 
-# The window has another width: the bar is made anew for it
-_moon_fit() {
-  [[ $PROMPT == *$_moon[mark]* && -z $_moon[shrunk] && $CONTEXT == start ]] || return 0
-  emulate -L zsh -o extended_glob
-  local -i wide=${(m)#${${(%)_moon[line]}//$'\e'\[[0-9;]#m}}
-  _moon_draw
-  # tmux breaks the old bar into rows of the new width, and Ghostty does so with the place where it was. zsh does not
-  # know of these rows, and they would stay as empty lines.
-  if (( wide > COLUMNS )) && [[ -n $TMUX || $TERM == xterm-ghostty ]]; then
-    print -n "\e[$(( (wide - 1) / COLUMNS ))A"
-  fi
-  zle .reset-prompt
-}
-
-# Ctrl D ends the line without a word to the line editor, so the bar is still there: over it when the shell ends
+# Ctrl D ends the line without a word to the line editor, so the pill is still there: over it when the shell ends
 _moon_leave() {
-  [[ $PROMPT == *$_moon[mark]* && -n $_moon[live] ]] || return 0
-  print -n "\e[$(( ${#_moon[air]} + 2 ))A\e[J"
+  [[ $PROMPT == *_moon_turn* && -n $_moon[live] && -z $_moon[within] ]] || return 0
+  print -n "\e[$(( _moon[over] ? 2 : 1 ))A\e[J"
 }
 
-# Ctrl L: the bar at the very top, without the line of air
-_moon_wipe() {
-  if [[ $PROMPT == *$_moon[mark]* && $CONTEXT == start ]]; then
-    _moon[top]=1 _moon[air]=
-    _moon_draw
-  fi
-  zle .clear-screen
-}
-
+setopt prompt_subst
 _moon_setup
-# The first prompt of a window stands at its top; in a shell inside another one something is above
-[[ $SHLVL == 1 && -z $SSH_CONNECTION ]] && _moon[wiped]=1
 add-zsh-hook preexec _moon_preexec
 add-zsh-hook precmd _moon_precmd
 add-zsh-hook zshexit _moon_leave
@@ -536,19 +584,13 @@ add-zsh-hook zshexit _moon_leave
 precmd_functions=(_moon_precmd ${precmd_functions:#_moon_precmd})
 add-zle-hook-widget line-init _moon_begin
 add-zle-hook-widget line-finish _moon_finish
+add-zle-hook-widget line-pre-redraw _moon_typed
 zle -N _moon_shrink
-zle -N _moon_fit
-zle -N clear-screen _moon_wipe
-# Ctrl C on a half written line leaves a stroke as well, unless somebody has a trap of their own
+zle -N _moon_again
+# Ctrl C on a half written line leaves the small sign as well, unless somebody has a trap of their own
 if (( ! $+functions[TRAPINT] )); then
   TRAPINT() {
     zle && zle _moon_shrink
     return $(( 128 + $1 ))
-  }
-fi
-if (( ! $+functions[TRAPWINCH] )); then
-  TRAPWINCH() {
-    zle && zle _moon_fit
-    return 0
   }
 fi

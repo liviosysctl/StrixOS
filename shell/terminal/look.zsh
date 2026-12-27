@@ -1,30 +1,30 @@
 # What one types in zsh and what the completion shows (modules/apps/terminal.nix). Colours go by number, as everywhere
 # in the terminal (packages/theme-engine/src/terminal.rs): 5 is the colour of the picture, 4 its partner, 1 wrong,
-# 8 what may be overlooked, 236 the ground of a chosen row.
+# 2 what can be run, 3 text in quotes, 6 a switch, 8 what may be overlooked, 236 the ground of a chosen row.
 
 # ---- while typing
 
-# A command in the colour of the picture, its switches in the second one, red for what does not exist. Nothing is
+# A command in green, its switches in cyan, red for what does not exist. Nothing is
 # underlined: that a path is there shows when it completes.
 typeset -gA ZSH_HIGHLIGHT_STYLES
 ZSH_HIGHLIGHT_STYLES+=(
   default none
   unknown-token fg=1
   reserved-word fg=4
-  command fg=5
-  builtin fg=5
-  function fg=5
-  alias fg=5
-  suffix-alias fg=5
-  global-alias fg=5
-  hashed-command fg=5
-  precommand fg=5
-  autodirectory fg=5
-  arg0 fg=5
+  command fg=2
+  builtin fg=2
+  function fg=2
+  alias fg=2
+  suffix-alias fg=2
+  global-alias fg=2
+  hashed-command fg=2
+  precommand fg=2
+  autodirectory fg=2
+  arg0 fg=2
   path none
   path_prefix none
-  single-hyphen-option fg=4
-  double-hyphen-option fg=4
+  single-hyphen-option fg=6
+  double-hyphen-option fg=6
   single-quoted-argument fg=3
   double-quoted-argument fg=3
   dollar-quoted-argument fg=3

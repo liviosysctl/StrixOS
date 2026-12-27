@@ -36,7 +36,7 @@ pub fn tokens(theme: &Theme, variant: &Variant) -> Value {
         "folders": folders(variant),
         "colors": colors,
         "terminal": {
-            "background": terminal.background.hex(),
+            "background": terminal::ground(variant).hex(),
             "foreground": terminal.foreground.hex(),
             "cursor": terminal::light(variant).hex(),
             "selection": terminal::selection(variant).hex(),
@@ -915,9 +915,9 @@ mod tests {
         assert_eq!(value["colors"].as_object().unwrap().len(), 11);
         assert_eq!(value["terminal"]["palette"].as_array().unwrap().len(), 16);
         // The numbers of the terminal carry the tokens (terminal.rs)
-        let error = theme.variants["dark"].color("error").hex();
-        assert_eq!(value["terminal"]["palette"][1], error);
-        assert_eq!(value["terminal"]["palette"][5], "#c8102e");
+        let palette = terminal::palette(&theme.variants["dark"]);
+        assert_eq!(value["terminal"]["palette"][1], palette[1].hex());
+        assert_eq!(value["terminal"]["palette"][5], palette[5].hex());
     }
 
     #[test]
@@ -928,7 +928,8 @@ mod tests {
         variant.terminal.foreground = Rgb::new(250, 251, 252);
         let bytes = console_palette(variant);
         assert_eq!(&bytes[0..3], &[1, 2, 3]);
-        assert_eq!(&bytes[15..18], &[200, 16, 46]);
+        let accent = terminal::palette(variant)[5];
+        assert_eq!(&bytes[15..18], &[accent.r, accent.g, accent.b]);
         assert_eq!(&bytes[21..24], &[250, 251, 252]);
         assert_eq!(&bytes[45..48], &[255, 255, 255]);
     }
@@ -974,8 +975,10 @@ mod tests {
     #[test]
     fn palette_listing() {
         let theme = good();
-        let lines = palette_lines(&theme.variants["dark"]);
+        let variant = &theme.variants["dark"];
+        let lines = palette_lines(variant);
         assert_eq!(lines.len(), 16);
-        assert_eq!(lines[5], "magenta        #c8102e");
+        let accent = terminal::palette(variant)[5].hex();
+        assert_eq!(lines[5], format!("magenta        {accent}"));
     }
 }

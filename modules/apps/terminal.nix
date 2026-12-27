@@ -57,8 +57,8 @@ let
     postBuild = "wrapProgram $out/bin/delta --set XDG_CACHE_HOME ${code}";
   };
 
-  # Of a listing only the folders, what can be run and what is odd are colored; who may do what, the
-  # owner and the date step back. "reset" drops the colors eza has for the endings of files.
+  # In a listing every kind has its color and its sign: folders, what can be run, the files a project
+  # begins with (underlined), code, pictures; who may do what, the owner and the date step back.
   colors =
     entries: lib.concatStringsSep ":" (lib.mapAttrsToList (key: value: "${key}=${value}") entries);
   listing = {
@@ -80,57 +80,62 @@ let
       st = "1;35";
     }
   );
-  ezaColors =
-    "reset:"
-    + colors (
-      listing
-      // lib.genAttrs [
-        "ur"
-        "uw"
-        "gr"
-        "gw"
-        "gx"
-        "tr"
-        "tw"
-        "tx"
-        "uu"
-        "gu"
-        "da"
-        "in"
-        "bl"
-        "hd"
-        "lp"
-        "xx"
-        "xa"
-        "gi"
-        "ff"
-      ] (_: "90")
-      // {
-        ux = "32";
-        ue = "32";
-        su = "33"; # runs as somebody else
-        sf = "33";
-        un = "33"; # belongs to somebody else
-        gn = "33";
-        sn = "39";
-        sb = "90";
-        lc = "34";
-        cc = "31";
-        bO = "31";
-        ga = "32"; # git: new, changed, gone, moved, in conflict
-        gm = "33";
-        gd = "31";
-        gv = "34";
-        gt = "34";
-        gc = "1;31";
-        im = "36"; # pictures, films and sound
-        vi = "36";
-        mu = "36";
-        lo = "36";
-        tm = "90"; # left over by programs
-        cm = "90";
-      }
-    );
+  ezaColors = colors (
+    listing
+    // lib.genAttrs [
+      "ur"
+      "uw"
+      "gr"
+      "gw"
+      "gx"
+      "tr"
+      "tw"
+      "tx"
+      "uu"
+      "gu"
+      "da"
+      "in"
+      "bl"
+      "hd"
+      "lp"
+      "xx"
+      "xa"
+      "gi"
+      "ff"
+    ] (_: "90")
+    // {
+      ux = "32";
+      ue = "32";
+      su = "33"; # runs as somebody else
+      sf = "33";
+      un = "33"; # belongs to somebody else
+      gn = "33";
+      uR = "33";
+      gR = "33";
+      sn = "39";
+      sb = "90";
+      lc = "34";
+      cc = "31";
+      bO = "31";
+      ga = "32"; # git: new, changed, gone, moved, in conflict
+      gm = "33";
+      gd = "31";
+      gv = "34";
+      gt = "34";
+      gc = "1;31";
+      bu = "1;4;33"; # Cargo.toml, package.json, README and the like
+      sc = "33"; # code
+      im = "34"; # pictures and films
+      vi = "34";
+      mu = "36"; # sound
+      lo = "36";
+      do = "39"; # documents
+      cr = "1;32"; # keys
+      co = "90"; # packed
+      tm = "90"; # left over by programs
+      cm = "90";
+    }
+  );
 
   # fzf: a stroke beside the chosen line, no frame
   fzfOptions = [
@@ -224,10 +229,10 @@ in
         ++ lib.optional desktop delta;
 
       environment.shellAliases = {
-        ls = "eza --group-directories-first";
-        ll = "eza --group-directories-first --long --git";
-        la = "eza --group-directories-first --long --git --all";
-        tree = "eza --tree";
+        ls = "eza --icons=auto --group-directories-first";
+        ll = "eza --icons=auto --group-directories-first --long --git";
+        la = "eza --icons=auto --group-directories-first --long --git --all";
+        tree = "eza --icons=auto --tree";
         cat = "bat --paging=never --style=plain";
         lg = "lazygit";
         ff = "fastfetch";
