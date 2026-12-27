@@ -55,6 +55,9 @@ impl Lab {
             self.tell(Change::Home(home["data"].clone()));
         }
         self.events.emit("home", home.clone());
+        if home["kept"] == false {
+            self.learn_name().await;
+        }
         home
     }
 

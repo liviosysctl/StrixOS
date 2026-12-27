@@ -33,6 +33,8 @@ pub fn status() -> Result<(), String> {
         return Ok(());
     }
     let home = call("home", Value::Null)?;
+    // the name comes with the first page
+    let account = call("account", Value::Null)?;
     match account["user"].as_str().unwrap_or_default() {
         "" => println!("Signed in."),
         user => println!("Signed in as {user}."),

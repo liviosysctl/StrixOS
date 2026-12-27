@@ -104,8 +104,8 @@ async fn signs_in_with_a_code_and_out_everywhere() {
     let place = Place::new().await;
     place.homelab.break_("hurry");
     let lab = place.signed_in().await;
-    assert_eq!(account(&lab).await["user"], "tester");
     let home = call(&lab, "home", Value::Null).await;
+    assert_eq!(account(&lab).await["user"], "tester");
     assert_eq!(home["data"]["bills"].as_array().unwrap().len(), 2);
     call(&lab, "account.sign_out", Value::Null).await;
     assert_eq!(account(&lab).await["signed_in"], false);

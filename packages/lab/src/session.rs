@@ -3,6 +3,7 @@
 //! window or put into an error.
 
 mod flow;
+mod name;
 #[cfg(test)]
 mod tests;
 mod tokens;

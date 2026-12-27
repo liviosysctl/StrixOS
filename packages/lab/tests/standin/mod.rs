@@ -178,8 +178,8 @@ impl Homelab {
         inner.refresh.insert(refresh.clone());
         json!({
             "access_token": access, "refresh_token": refresh, "expires_in": inner.lifetime,
-            // {"preferred_username":"tester"}
-            "id_token": "made-up.eyJwcmVmZXJyZWRfdXNlcm5hbWUiOiJ0ZXN0ZXIifQ.token",
+            // {}: Authelia leaves the name out
+            "id_token": "made-up.e30.token",
         })
     }
 
@@ -205,6 +205,7 @@ impl Homelab {
             .route("/api/oidc/device-authorization", post(device))
             .route("/api/oidc/token", post(token))
             .route("/api/oidc/revocation", post(revoke))
+            .route("/api/me", get(me))
             .route("/api/home", get(home))
             .route("/api/documents", get(list))
             .route("/api/documents/{id}", patch(change).get(one))
@@ -310,6 +311,11 @@ async fn revoke(State(lab): State<Homelab>, Form(form): Form<HashMap<String, Str
 
 fn is_open(document: &&Value) -> bool {
     document["bill"].is_object() && document["bill"]["paid"] == false
+}
+
+async fn me(State(lab): State<Homelab>, headers: HeaderMap) -> Answer {
+    lab.admit(&headers)?;
+    Ok(Json(json!({ "name": "tester" })))
 }
 
 async fn home(State(lab): State<Homelab>, headers: HeaderMap) -> Answer {
