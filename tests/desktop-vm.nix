@@ -250,21 +250,19 @@ pkgs.testers.runNixOSTest {
         image = Image.open(machine.out_dir / "desktop.png").convert("RGB")
         colors = len(image.getcolors(1 << 24) or [])
         assert colors > 200, f"the screen has {colors} colors, the wallpaper is missing"
-        # The frame (Frame): a long stretch in the middle of each side of the screen, in the ground of
-        # the theme with a little light on it, and the picture in the four corners
+        # The frame (Frame): all around the screen, in the ground of the theme, and the picture in it
         _, ground = border_of(shown())
         w, h = image.size
         for side, points in {
-            "top": [(w * part // 10, 3) for part in (3, 5, 7)], "bottom": [(w * part // 10, h - 4) for part in (3, 5, 7)],
-            "left": [(3, h * part // 10) for part in (3, 5, 7)], "right": [(w - 4, h * part // 10) for part in (3, 5, 7)],
+            "top": [(w * part // 10, 3) for part in (0, 3, 7)], "bottom": [(w * part // 10, h - 4) for part in (0, 3, 7)],
+            "left": [(3, h * part // 10) for part in (1, 5, 9)], "right": [(w - 4, h * part // 10) for part in (1, 5, 9)],
         }.items():
             for at in points:
                 found = list(image.crop((at[0], at[1], at[0] + 1, at[1] + 1)).tobytes())
                 assert all(abs(int(ground[i:i + 2], 16) - part) <= 12 for i, part in zip((1, 3, 5), found)), f"no frame at the {side}: {found} at {at}, the ground is {ground}"
-        a, b = w // 20, h // 20
-        for corner in [(0, 0, a, b), (w - a, 0, w, b), (0, h - b, a, h), (w - a, h - b, w, h)]:
-            colors = len(image.crop(corner).getcolors(1 << 24) or [])
-            assert colors > 12, f"the picture does not reach the corner {corner}: {colors} colors"
+        for beside in [(10, h // 2, 60, h // 2 + 50), (w - 60, h // 2, w - 10, h // 2 + 50), (w // 2, h - 60, w // 2 + 50, h - 10)]:
+            colors = len(image.crop(beside).getcolors(1 << 24) or [])
+            assert colors > 12, f"the picture does not reach the frame at {beside}: {colors} colors"
         # What the desktop starts with: a plate of the first album, the theme is that plate's
         first = session("state")
         assert first["album"] and first["plate"], first

@@ -1,33 +1,41 @@
-// One side of the frame around the picture: a thin dark stretch in the middle of a side of the screen,
-// which runs out into the edge at both ends in a long soft curve, so the corners belong to the picture.
-// It is there to be seen and for nothing else: it takes no pointer and has no name. The bar is the same
-// frame where it is deeper (Bar), the dock and the answer to the volume keys come out of it (EdgePiece).
-// All four lie on the picture (Background), under the windows, which keep clear of them.
-//   Frame { side: Edges.Left }
+// The frame around the picture, in one piece: as deep as the bar at the top (Bar stands on it), narrow at the
+// other three sides, round in the four corners of the picture. It is cut from the dark sheet of every plate,
+// and its inner edge lies in the light of the sky, as theirs does (Lit in StrixUI): bright where it looks at the
+// sun or the moon of the picture. It lies on the picture (Background), under the windows, which keep clear of it.
+// The dock and the answer to the volume keys come out of it (EdgePiece).
+//   Frame { anchors.fill: parent; barred: true }
 import QtQuick
-import Quickshell
+import QtQuick.Shapes
 import Strix
 
-EdgeForm {
+Item {
     id: root
 
-    /// How much of the side it takes
-    property real share: 0.64
-    /// It is at least as long as this
-    property real least: 0
+    /// The bar stands on its upper side. Hidden, that side is as narrow as the others
+    property bool barred: true
 
-    readonly property real whole: parent ? (root.upright ? parent.height : parent.width) : 0
-    readonly property real along: 2 * Math.round(Math.max(root.least, root.share * root.whole) / 2)
+    /// How deep it is at the sides. While one plays, nothing stands around the game that is only to be seen (Play)
+    property real deep: Play.framed ? Theme.space2 : 0
+    /// And at the top
+    property real head: root.barred ? Theme.barHeight : root.deep
+    readonly property real round: Theme.radiusLg * root.deep / Theme.space2
+    Behavior on deep { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+    Behavior on head { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 
-    runs: Math.min(240, 0.16 * root.whole)
-    lies: 0
-    dust: 0
-    // Nothing that is only to be seen stands around a game
-    opacity: Play.framed ? 1 : 0
-    visible: opacity > 0
-    Behavior on opacity { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-    width: root.upright ? root.frame : root.along
-    height: root.upright ? root.along : root.frame
-    x: root.side === Edges.Left || !parent ? 0 : (parent.width - width) / (root.upright ? 1 : 2)
-    y: root.side === Edges.Top || !parent ? 0 : (parent.height - height) / (root.upright ? 2 : 1)
+    Shape {
+        anchors.fill: parent
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+            fillColor: Theme.surface
+            strokeColor: "transparent"
+            fillRule: ShapePath.OddEvenFill
+            PathRectangle { width: root.width; height: root.height }
+            PathRectangle { x: opening.x; y: opening.y; width: opening.width; height: opening.height; radius: root.round }
+        }
+    }
+    Item {
+        id: opening
+        anchors { fill: parent; margins: root.deep; topMargin: root.head }
+        Lit { turn: -1; radius: root.round; lies: 0; dust: 0; edge: 1.1; answers: false; opacity: root.deep / Theme.space2 }
+    }
 }

@@ -25,7 +25,7 @@ ShellRoot {
     }
 
     // Covered by the lock screen or the theme picker, the wallpaper changes without its reveal
-    Background { quiet: lock.active || picker.present }
+    Background { quiet: lock.active || picker.present; barred: bar.shown }
     Bar { id: bar; messages: notifications }
     Dock { bar: bar }
     Lock { id: lock; themeFile: themeFile }

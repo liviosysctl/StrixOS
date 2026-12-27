@@ -1,7 +1,6 @@
 // A form that grows out of an edge: out of a side of the screen, or out of one that is there already. Towards
-// the picture it is round, at its foot it runs out into the edge in a hollow curve. One that is low for the size
-// of these two bends has them meet before they have come round: large bends make the one long curve of the
-// frame. The light of the sky falls on it as on every plate (lit.frag of StrixUI, whose measures these are).
+// the picture it is round, at its foot it runs out into the edge in a hollow curve. While it is still low for the
+// size of these two bends, on its way out, they meet before they have come round. The light of the sky falls on it as on every plate (lit.frag of StrixUI, whose measures these are).
 #version 440
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;

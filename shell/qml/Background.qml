@@ -1,8 +1,7 @@
 // The plate of the current theme behind everything, on every screen, in the light of the hour
 // (SkyPlate). When the plate changes, the new one fades in over the old (motion.md); while something
-// covers the desktop (the lock screen, the theme picker) it changes at once. It reaches the corners of the
-// screen; in the middle of every side a stretch of the frame lies on it (Frame), under the clock of the
-// desktop (DesktopClock) and the widgets.
+// covers the desktop (the lock screen, the theme picker) it changes at once. The frame lies on it (Frame),
+// then the clock of the desktop (DesktopClock) and the widgets.
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -14,6 +13,8 @@ Variants {
     model: Quickshell.screens
     /// Change without the fade: nobody sees the desktop right now
     property bool quiet: false
+    /// The bar shows on the frame
+    property bool barred: true
 
     PanelWindow {
         id: window
@@ -108,10 +109,7 @@ Variants {
                 }
             }
 
-            Repeater {
-                model: [Edges.Top, Edges.Right, Edges.Bottom, Edges.Left]
-                Frame { required property int modelData; side: modelData }
-            }
+            Frame { anchors.fill: parent; barred: root.barred }
 
             // Over the picture
             DesktopClock {

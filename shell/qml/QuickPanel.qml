@@ -25,6 +25,6 @@ Panel {
         active: root.under !== null
         anchors.fill: parent
         z: -1
-        sourceComponent: Hang { from: root.under; radius: root.radius; slide: root.under.slide }
+        sourceComponent: Hang { from: root.under; radius: root.radius; slide: root.under.slide; joins: root.under.joins }
     }
 }

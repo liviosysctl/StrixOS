@@ -1,12 +1,10 @@
-// The form of everything that grows out of an edge: the frame in the middle of the four sides of the
-// screen (Frame), the bar where it is deeper (Bar), what comes out of it for a while (EdgePiece) and the
-// panels that hang from the bar (Hang). It is the dark sheet of every plate (Surface in StrixUI), bends
-// away from the picture at both ends, runs out into the edge in a hollow curve, and lies in the light of
-// the sky (edge.frag). How long it is and how far it reaches into the picture is the size of this item;
-// the curves go on outside of it, at both ends.
-//   EdgeForm { side: Edges.Top; anchors { top: parent.top; horizontalCenter: parent.horizontalCenter }
+// The form of everything that grows out of the frame around the picture (Frame): what comes out of it for
+// a while (EdgePiece) and the panels that hang from the bar (Hang). It is the dark sheet of every plate
+// (Surface in StrixUI), has round corners towards the picture, runs out into the edge in a hollow curve,
+// and lies in the light of the sky (edge.frag). How long it is and how far it reaches into the picture is
+// the size of this item; the curves go on outside of it, at both ends.
+//   EdgeForm { side: Edges.Bottom; anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
 //       width: 720; height: Theme.barHeight }
-//   EdgeForm { side: Edges.Left; runs: 200; width: frame; height: 900 }
 // Where Qt draws in software it is a plain sheet.
 import QtQuick
 import QtQuick.Window
@@ -20,17 +18,12 @@ Item {
     property int side: Edges.Top
     /// How deep the frame at the sides of the screen is
     readonly property real frame: Theme.space2
-    /// The length of the one long curve in which it runs out into the edge, half of it outside of this
-    /// item. 0: a round corner and a small hollow curve
-    property real runs: 0
-    /// The two bends of the long curve, of one size: so large that they have met when it has run out
-    readonly property real bend: root.runs > 0 && root.deep > 0 ? (root.runs * root.runs / root.deep + root.deep) / 4 : 0
     /// Its corners towards the picture. The buttons stand a small step inside, theirs run parallel
-    property real radius: root.runs > 0 ? root.bend : Theme.radiusMd + (Theme.barHeight - Theme.control) / 2
+    property real radius: Theme.radiusMd + (Theme.barHeight - Theme.control) / 2
     /// The hollow curve at its foot
-    property real hollow: root.runs > 0 ? root.bend : Theme.space4
+    property real hollow: Theme.space4
     /// How far the curves reach over its ends
-    readonly property real over: root.runs > 0 ? Math.ceil(root.runs / 2) : root.hollow
+    readonly property real over: root.hollow
     /// How far it goes on behind the edge, to cover the light of what it grows out of
     property real foot: 0
     /// How strong the light is that lies on it, and its dots; the edge has that of every plate
@@ -46,7 +39,8 @@ Item {
     }
 
     readonly property bool upright: root.side === Edges.Left || root.side === Edges.Right
-    readonly property real deep: root.upright ? root.width : root.height
+    /// Where the light stands, seen from here
+    readonly property point light: Qt.point(sheet.from.x + sheet.x, sheet.from.y + sheet.y)
 
     Rectangle {
         visible: GraphicsInfo.api === GraphicsInfo.Software

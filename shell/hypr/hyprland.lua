@@ -34,8 +34,8 @@ end
 hl.config({
     general = {
         -- The grid of the shell: windows float over the picture, two steps of four from each other, from
-        -- the bar and from the frame, which is itself two steps deep (Frame.qml): four steps from every
-        -- side of the screen, so none lies on it
+        -- the bar and from the frame around the picture, which is itself two steps deep (Frame.qml): four
+        -- steps from every side of the screen, so none lies on it
         gaps_in = 4,
         gaps_out = 16,
         border_size = 1,
