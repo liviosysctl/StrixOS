@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use crate::evening::Evening;
 use crate::exchange::{Clip, FoundFile};
 use crate::update::{UpdateControl, UpdateState};
 use crate::watch::{Desk, DeskControl, Macros, Stats, Topic};
@@ -186,7 +187,6 @@ pub enum Message {
         path: String,
     },
 
-    /// What a newer version of the other end says and this one does not know yet; it is skipped.
     /// Desktop: the text it read in the photo with this number (`FileHeader::scan`), now on its
     /// clipboard; empty when it found none (feature "scan").
     Scanned {
@@ -194,6 +194,68 @@ pub enum Message {
         text: String,
     },
 
+    /// Desktop: whether its lock screen is up, on connect and whenever that changes (feature
+    /// "locked"). Until it is unlocked it hands out no files, no clipboard and no windows and takes
+    /// no macro keys; the empty answers of the views then mean nothing.
+    Locked {
+        on: bool,
+    },
+    /// Desktop: it did not do what the phone just asked for, or did something else with it, with a
+    /// sentence to show (feature "locked").
+    NotDone {
+        why: String,
+    },
+
+    /// Desktop: it is late and nobody is there, or how the plan of this evening stands; `None` when
+    /// there is nothing (any more). On connect and whenever it changes (feature "evening").
+    Evening {
+        evening: Option<Evening>,
+    },
+    /// Phone: turn off when all is done, or leave it on; `off: false` also cancels a plan that
+    /// runs. `anyway`: after `Stays`, although something is not saved.
+    EveningAnswer {
+        id: u64,
+        off: bool,
+        #[serde(default)]
+        anyway: bool,
+    },
+
+    /// Desktop: make the key that unlocks this desktop (feature "unlock").
+    UnlockEnrol {
+        id: u64,
+    },
+    /// Phone: its public key (SPKI, base64), or why there is none, as a sentence.
+    UnlockKey {
+        id: u64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        key: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        why: Option<String>,
+    },
+    /// Desktop: somebody pressed Enter at the lock screen. Sign this text within so many seconds
+    /// ([`crate::unlock::Challenge`]).
+    UnlockAsk {
+        id: u64,
+        text: String,
+        seconds: u32,
+    },
+    /// Phone: the signature (DER, base64), or why not: "no", "finger" (the key died), "busy".
+    UnlockAnswer {
+        id: u64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        signature: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        why: Option<String>,
+    },
+    /// Desktop: the question with this id is over, take it away.
+    UnlockDone {
+        id: u64,
+        unlocked: bool,
+    },
+    /// Either end: the key is withdrawn; the other one deletes its half.
+    UnlockForget,
+
+    /// What a newer version of the other end says and this one does not know yet; it is skipped.
     #[serde(other)]
     Unknown,
 }
@@ -406,6 +468,52 @@ mod tests {
         let message: Message =
             serde_json::from_str(r#"{"type": "teleport", "to": "the moon"}"#).unwrap();
         assert_eq!(message, Message::Unknown);
+    }
+
+    #[test]
+    fn what_is_asked_and_answered_keeps_its_shape_on_the_wire() {
+        use crate::{EveningState, Why};
+        let round = |message: Message, wire: &str| {
+            assert_eq!(serde_json::to_string(&message).unwrap(), wire);
+            assert_eq!(serde_json::from_str::<Message>(wire).unwrap(), message);
+        };
+        round(
+            Message::Locked { on: true },
+            r#"{"type":"locked","on":true}"#,
+        );
+        round(
+            Message::Evening {
+                evening: Some(Evening {
+                    id: 7,
+                    state: EveningState::Asks,
+                    why: Why::Backup,
+                    text: "Its backup is running.".into(),
+                    until: None,
+                    backup: None,
+                    anyway: false,
+                }),
+            },
+            r#"{"type":"evening","evening":{"id":7,"state":"asks","why":"backup","text":"Its backup is running."}}"#,
+        );
+        round(
+            Message::UnlockAnswer {
+                id: 3,
+                signature: None,
+                why: Some("finger".into()),
+            },
+            r#"{"type":"unlock_answer","id":3,"why":"finger"}"#,
+        );
+        round(Message::UnlockForget, r#"{"type":"unlock_forget"}"#);
+        // an answer without `anyway` is a plain one
+        assert_eq!(
+            serde_json::from_str::<Message>(r#"{"type":"evening_answer","id":7,"off":true}"#)
+                .unwrap(),
+            Message::EveningAnswer {
+                id: 7,
+                off: true,
+                anyway: false
+            }
+        );
     }
 
     #[test]

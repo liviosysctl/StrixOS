@@ -17,6 +17,7 @@ pub mod control;
 pub mod discovery;
 mod endpoint;
 mod error;
+mod evening;
 mod exchange;
 mod identity;
 mod message;
@@ -25,6 +26,7 @@ pub mod receive;
 mod session;
 mod tls;
 pub mod touch;
+pub mod unlock;
 mod update;
 pub mod wake;
 mod watch;
@@ -33,6 +35,7 @@ mod wire;
 pub use brand::Brand;
 pub use endpoint::{Endpoint, Incoming};
 pub use error::{Error, Result};
+pub use evening::{BackupEnd, Evening, EveningState, Why};
 pub use exchange::{Clip, FoundFile};
 pub use identity::{Fingerprint, Identity, write_private};
 pub use message::{
@@ -55,11 +58,20 @@ pub const PROTOCOL: u32 = 1;
 /// "macros": the macro keys. "power": shut down, restart, stay awake. "inbox": notes and files
 /// kept for the desktop. "clips": its clipboard history. "files": finding files in its home.
 /// "scan": the text in a photo, read onto the desktop's clipboard. "mic": the phone as the
-/// desktop's microphone. "touch": the touchpad in datagrams ([`touch`]).
-pub const FEATURES: [&str; 12] = [
+/// desktop's microphone. "touch": the touchpad in datagrams ([`touch`]). "locked": the desktop says
+/// whether its lock screen is up, and what it does not do meanwhile.
+pub const FEATURES: [&str; 13] = [
     "notices", "update", "monitor", "desks", "macros", "power", "inbox", "clips", "files", "scan",
-    "mic", "touch",
+    "mic", "touch", "locked",
 ];
+
+/// Late in the evening the desktop asks whether to turn off ([`Evening`]). Not among [`FEATURES`]:
+/// a phone names it only once it shows the question.
+pub const EVENING: &str = "evening";
+
+/// The finger on the phone opens the lock screen of the desktop ([`unlock`]). Not among
+/// [`FEATURES`]: a phone names it only when it can make such a key.
+pub const UNLOCK: &str = "unlock";
 
 /// [`FEATURES`] as a hello carries them.
 pub fn features() -> Vec<String> {
