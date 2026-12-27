@@ -6,8 +6,9 @@
 # Settings opens at a page and a row and stores a default app. Everything of the shell that opens is
 # opened and left with Escape. At the end no service of the
 # session may have failed or been started again, and the shell's QML may have logged no mistake.
-# Screenshots of each step; those with a reference in shots/desktop are compared with it at the
-# end (dev shots, see shots/README.md).
+# Screenshots of each step. One with a reference in shots/desktop is compared with it at the end
+# (dev shots); none has one now, and the test says so: how the screens look it does not check
+# (shots/README.md has the reason).
 # Keys come from shell/menu.toml, colors from the theme shown, and the shell itself says (ipc) what
 # is open, so new words, symbols or keys do not break the test.
 #
@@ -606,8 +607,14 @@ pkgs.testers.runNixOSTest {
         mistakes = [line for line in said if any(word in line for word in ["TypeError", "ReferenceError", "Unable to assign", "Cannot assign"])]
         assert not mistakes, "\n".join(mistakes)
 
-    with subtest("the screens look as they did"):
-        import subprocess
+    import pathlib
+    import subprocess
+
+    # Without a picture to compare with this finds nothing, and must not read as if it had looked
+    references = sorted(file.name for file in pathlib.Path("${references}").glob("*.png"))
+    if not references:
+        print("NOTHING IS COMPARED: tests/shots/desktop holds no reference picture. How the screens look is checked by nobody here")
+    with subtest(f"the screens with a reference look as they did: {', '.join(references) or 'none has one'}"):
         compared = subprocess.run(
             ["${dev}/bin/dev", "shots", "compare", "${references}", str(machine.out_dir), str(machine.out_dir)],
             capture_output=True, text=True,
