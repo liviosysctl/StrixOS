@@ -178,26 +178,38 @@ Scope {
                 anchors.fill: parent
                 opacity: presence.shown
 
-                // The picker is opaque, so the compositor draws nothing behind it. Behind the cards
-                // the plate that is looked at, dimmed and decoded small: two layers that fade into
-                // each other as the choice changes
-                Rectangle { anchors.fill: parent; color: Theme.background }
+                // Behind the cards the plate that is looked at, dimmed and decoded small: two layers that
+                // fade into each other as the choice changes, each only once its picture is there. Until the
+                // first one is, the desktop shows through a veil as dark as they are.
+                Rectangle { anchors.fill: parent; color: "black"; opacity: 1 - Theme.dimWallpaper }
                 Item {
                     id: backdrop
                     anchors.fill: parent
                     readonly property url wanted: Theme.plateFile(picker.album, picker.plate)
                     property bool upper: false
-                    onWantedChanged: rest.restart()
-                    // Leafing fast does not load every plate on the way
-                    Timer {
-                        id: rest
-                        interval: Theme.durBase
-                        onTriggered: {
-                            if (backdrop.upper) lower.source = backdrop.wanted
-                            else over.source = backdrop.wanted
-                            backdrop.upper = !backdrop.upper
-                        }
+                    readonly property Item shown: upper ? over : lower
+                    readonly property Item hidden: upper ? lower : over
+                    /// The hidden layer has the plate that is wanted, but not its picture yet
+                    property bool waits: false
+                    function bring() {
+                        backdrop.waits = false
+                        if (String(backdrop.shown.source) === String(backdrop.wanted)) return
+                        // The layer that is still fading away keeps its picture until it is gone
+                        if (fade.running) { rest.restart(); return }
+                        backdrop.hidden.source = backdrop.wanted
+                        backdrop.waits = true
+                        backdrop.turn()
                     }
+                    function turn() {
+                        if (!backdrop.waits || backdrop.hidden.status !== Image.Ready) return
+                        backdrop.waits = false
+                        backdrop.upper = !backdrop.upper
+                    }
+                    onWantedChanged: rest.restart()
+                    Component.onCompleted: { rest.stop(); lower.source = wanted }
+                    // Leafing fast does not load every plate on the way
+                    Timer { id: rest; interval: Theme.durBase; onTriggered: backdrop.bring() }
+                    Connections { target: backdrop.hidden; function onStatusChanged() { backdrop.turn() } }
                     // In the light of the hour, as the desktop will show it
                     component Behind: SkyPlate {
                         anchors.fill: parent
@@ -207,11 +219,17 @@ Scope {
                         // look: colour because black over a picture takes its light and not its hue
                         Rectangle { anchors.fill: parent; color: "black"; opacity: 1 - Theme.dimWallpaper }
                     }
-                    Behind { id: lower }
+                    Behind {
+                        id: lower
+                        property bool come: false
+                        onStatusChanged: if (status === Image.Ready) come = true
+                        opacity: come ? 1 : 0
+                        Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
+                    }
                     Behind {
                         id: over
                         opacity: backdrop.upper ? 1 : 0
-                        Behavior on opacity { NumberAnimation { duration: Theme.durSlow; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut } }
+                        Behavior on opacity { NumberAnimation { id: fade; duration: Theme.durSlow; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut } }
                     }
                 }
 
