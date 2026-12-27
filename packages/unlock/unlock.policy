@@ -2,8 +2,9 @@
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
   "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
 <!-- Settings › Phone sets the phone up through pkexec: with this action the password window says
-     what it is for instead of showing a store path. It asks every time; taking the right away
-     needs no password and does not come by here. -->
+     what it is for instead of showing a store path. pkexec compares the path with every link in it
+     followed, so it is the one in the store. It asks every time; taking the right away needs no
+     password and does not come by here. -->
 <policyconfig>
   <action id="@id@.unlock.enrol">
     <description>Let a phone open the lock screen</description>
@@ -13,6 +14,6 @@
       <allow_inactive>no</allow_inactive>
       <allow_active>auth_admin</allow_active>
     </defaults>
-    <annotate key="org.freedesktop.policykit.exec.path">/run/current-system/sw/bin/@id@-unlock</annotate>
+    <annotate key="org.freedesktop.policykit.exec.path">@program@</annotate>
   </action>
 </policyconfig>
