@@ -14,8 +14,9 @@
 //!   5  magenta  the colour of the picture (`accent-text`): the place, folders, what is chosen
 //!   6  cyan     what belongs to something: a switch, a name in brackets
 //!   8  grey     what may be overlooked (`text-faint`)
-//!  17  navy     a filled ground in the second colour, deep enough for text (the bar of the prompt)
-//!  53  plum     the same in the colour of the picture
+//!  16  black    text on a filled ground of any bright colour (the pill of the prompt)
+//!  17  navy     a dark filled ground with bright text on it, plainly apart from the slate
+//! 160  red      the filled ground of what went wrong, as deep as bright text needs it
 //!
 //! 2, 3 and 6 are clear and the same in every theme, so that kinds stand apart at a glance whatever the
 //! two colours of the picture are. The other numbers are the theme's own.
@@ -24,8 +25,8 @@ use crate::adapters::extra_or;
 use crate::color::Rgb;
 use crate::theme::{Theme, Variant};
 
-/// How much of a colour a filled ground with text on it has
-const FILL: f64 = 0.36;
+/// How much of the second colour the dark plate in the pill of the prompt has
+const PLATE: f64 = 0.28;
 /// The three clear colours no picture gives: green, yellow and cyan
 const CLEAR: [(usize, Rgb); 3] = [
     (2, Rgb::new(0xa9, 0xcf, 0x5c)),
@@ -136,19 +137,25 @@ pub fn palette(variant: &Variant) -> [Rgb; 16] {
 
 /// The colours above the 16, with their numbers: the 24 greys run from the ground of the terminal to
 /// its text, as far apart as in any terminal, so a program that asks for a grey gets one of the theme.
-/// The dark greens and reds are the grounds of a diff (delta asks for these four by itself), the dark
-/// blue and magenta those of the bar in the prompt: a terminal without the theme has them dark as well.
+/// The dark greens and reds are the grounds of a diff (delta asks for these four by itself), the black, the
+/// dark blue and the full red are for the pill of the prompt: a terminal without the theme has them alike.
 pub fn above(variant: &Variant) -> Vec<(u8, Rgb)> {
     let ground = ground(variant);
     let green = CLEAR[0].1;
     let red = alert(variant);
+    let wrong = extra_or(variant, "alert", "error");
+    let wrong = (0..=20u8)
+        .map(|step| wrong.mix(ground, f64::from(step) / 20.0))
+        .find(|fill| fill.contrast(variant.terminal.foreground) >= 4.5)
+        .unwrap_or(ground);
     let mut colors = vec![
-        (17, ground.mix(second(variant), FILL)),
+        (16, variant.terminal.background),
+        (17, ground.mix(second(variant), PLATE)),
         (22, ground.mix(green, 0.14)),
         (28, ground.mix(green, 0.36)),
         (52, ground.mix(red, 0.14)),
-        (53, ground.mix(accent(variant), FILL)),
         (124, ground.mix(red, 0.38)),
+        (160, wrong),
     ];
     colors.extend((0..24u8).map(|step| {
         let share = f64::from(8 + 10 * u32::from(step)) / 238.0;
@@ -349,7 +356,7 @@ mod tests {
         let text = ghostty(&theme, variant);
         assert!(text.starts_with("# The colors of Test (test:dark)"));
         assert!(text.contains(&format!("background = {}\n", ground(variant).hex())));
-        assert_eq!(text.matches("palette = ").count(), 16 + 6 + 24);
+        assert_eq!(text.matches("palette = ").count(), 16 + 7 + 24);
         assert!(text.contains(&format!("palette = 5={}\n", colors[5].hex())));
     }
 
@@ -357,7 +364,7 @@ mod tests {
     fn the_greys_run_from_the_ground_to_the_text() {
         let theme = good();
         let variant = &theme.variants["dark"];
-        let greys: Vec<_> = above(variant).split_off(6);
+        let greys: Vec<_> = above(variant).split_off(7);
         assert_eq!(greys[0].0, 232);
         assert_eq!(greys[23].0, 255);
         for pair in greys.windows(2) {
@@ -367,16 +374,18 @@ mod tests {
     }
 
     #[test]
-    fn text_on_the_bar_of_the_prompt_can_be_read() {
+    fn text_on_the_pill_of_the_prompt_can_be_read() {
         let theme = with(&[("accent-text", "#ffb09a"), ("second-text", "#a0c8e0")]);
         let variant = &theme.variants["dark"];
         let colors = above(variant);
         let get = |number| colors.iter().find(|(n, _)| *n == number).unwrap().1;
-        for ground in [234, 238, 17, 53] {
-            assert!(get(ground).contrast(get(255)) > 4.5, "{ground}");
-        }
-        // The folder: the ground of the terminal as the ink, on the colour of the picture
-        assert!(get(232).contrast(accent(variant)) > 4.5);
+        // The name and the folder, then the plate and what went wrong
+        assert!(get(16).contrast(palette(variant)[5]) > 4.5);
+        assert!(get(16).contrast(get(255)) > 4.5);
+        assert!(get(17).contrast(get(255)) > 4.5);
+        assert!(get(160).contrast(get(255)) >= 4.5);
+        // The plate stands out from the slate
+        assert!(get(17).contrast(ground(variant)) > 1.5);
     }
 
     #[test]
