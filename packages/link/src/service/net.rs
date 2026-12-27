@@ -63,23 +63,47 @@ pub fn wake() -> Option<Wake> {
     })
 }
 
-/// Whether the other end is in the network of one of this desktop's own cards: at home, not over
-/// Tailscale, another VPN or the network of a VM. It says where the packets come from, no more.
-pub fn at_home(ip: &IpAddr) -> bool {
-    let IpAddr::V4(ip) = ip.to_canonical() else {
-        return false;
-    };
+/// Where a phone is, as far as its packets tell.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Place {
+    /// In the network of one of this desktop's own cards, with nothing in between.
+    Home,
+    /// Somewhere: Tailscale carries it. That it may take a direct way through the network at home
+    /// is no proof: whoever is in there can pass on the packets of a phone that is far away.
+    Tailnet,
+    /// The packets come from the network at home, but not from an address of the phone: a router
+    /// or a server of a VPN passes them on, and the phone may be anywhere.
+    Behind,
+    Away,
+}
+
+/// `named` is what the phone calls its own addresses (its greeting, which only it can write).
+pub fn place(seen: &IpAddr, named: &[SocketAddr]) -> Place {
+    let seen = trial::phone(*seen).to_canonical();
     // the phone of a trial is on the same machine
-    if trial::runs() && ip.is_loopback() {
-        return true;
+    if trial::runs() && seen.is_loopback() {
+        return Place::Home;
     }
     let cards = if_addrs::get_if_addrs().unwrap_or_default();
-    cards.iter().any(|card| match &card.addr {
-        if_addrs::IfAddr::V4(own) => {
+    let near = cards.iter().any(|card| match (&card.addr, seen) {
+        (if_addrs::IfAddr::V4(own), IpAddr::V4(ip)) => {
             own.ip != ip && same_network(ip, own.ip, own.netmask) && is_a_card(&card.name)
         }
-        if_addrs::IfAddr::V6(_) => false,
-    })
+        _ => false,
+    });
+    place_of(&seen, near, named)
+}
+
+fn place_of(seen: &IpAddr, near: bool, named: &[SocketAddr]) -> Place {
+    if link::is_tailnet(seen) {
+        Place::Tailnet
+    } else if !near {
+        Place::Away
+    } else if named.iter().any(|own| own.ip().to_canonical() == *seen) {
+        Place::Home
+    } else {
+        Place::Behind
+    }
 }
 
 fn same_network(ip: Ipv4Addr, own: Ipv4Addr, mask: Ipv4Addr) -> bool {
@@ -126,5 +150,26 @@ mod tests {
         assert!(!home("10.8.0.2", "10.8.0.2", "255.255.255.255"));
         assert!(!home("203.0.113.5", "192.168.1.10", "0.0.0.0"));
         assert!(!home("127.0.0.1", "127.0.0.1", "255.0.0.0"));
+    }
+
+    #[test]
+    fn a_phone_is_at_home_where_it_says_itself_that_it_is() {
+        let ip = |text: &str| text.parse::<IpAddr>().unwrap();
+        let named = |all: &[&str]| -> Vec<SocketAddr> {
+            all.iter()
+                .map(|text| SocketAddr::new(ip(text), 0))
+                .collect()
+        };
+        let own = named(&["::ffff:192.168.1.20", "100.101.102.103"]);
+        let place = |seen: &str, near, named: &[SocketAddr]| place_of(&ip(seen), near, named);
+        assert_eq!(place("192.168.1.20", true, &own), Place::Home);
+        // the server that passes on what comes in over a VPN, and the router
+        assert_eq!(place("192.168.1.5", true, &own), Place::Behind);
+        assert_eq!(place("192.168.1.20", true, &[]), Place::Behind);
+        // a friend's network with the same numbers is not the one of the desktop's card
+        assert_eq!(place("192.168.1.20", false, &own), Place::Away);
+        // Tailscale names an address of the phone too, and says nothing about the place
+        assert_eq!(place("100.101.102.103", true, &own), Place::Tailnet);
+        assert_eq!(place("fd7a:115c:a1e0::1", true, &own), Place::Tailnet);
     }
 }

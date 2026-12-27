@@ -1,7 +1,8 @@
 //! Unlocking with the finger on the phone: the link carries the question of the verifier
 //! (packages/unlock, a service of root) to the phone and the signature back. It holds no key and
 //! decides nothing that opens the desktop; what it adds is what only it can know: that the phone is
-//! at home, that the desktop is locked, and that nobody pressed Enter with the phone itself.
+//! at home (crate::net), that the desktop is locked, and that nobody pressed Enter with the phone
+//! itself.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -13,7 +14,8 @@ use serde_json::{Value, json};
 use tokio::sync::oneshot;
 
 use super::{Daemon, Phone};
-use crate::{net, paths, system};
+use crate::net::{self, Place};
+use crate::{paths, system};
 
 /// The phone takes its question away by itself after so many seconds.
 const ASKED: u32 = 25;
@@ -46,6 +48,7 @@ struct Open {
 }
 
 /// Why this phone cannot be asked, for Settings and for the lock screen.
+#[derive(Clone, Copy)]
 struct Not {
     long: &'static str,
     short: &'static str,
@@ -104,8 +107,9 @@ impl Daemon {
         let mut said = said.unwrap_or(Value::Null);
         if said["on"] == true {
             let phone = Fingerprint::decode(said["phone"].as_str().unwrap_or_default());
-            let there = phone.is_some_and(|phone| self.can_ask(phone).is_ok());
-            said["ready"] = json!(there && said["closed"].is_null());
+            let not = phone.and_then(|phone| self.can_ask(phone).err());
+            said["why"] = json!(not.map(|not| not.long));
+            said["ready"] = json!(phone.is_some() && not.is_none() && said["closed"].is_null());
         }
         said
     }
@@ -133,13 +137,19 @@ impl Daemon {
                 short: SILENT,
             });
         }
-        if !net::at_home(&session.address().ip()) {
-            return Err(Not {
-                long: "The phone is not in the network at home.",
-                short: "Not at home, use your password",
-            });
-        }
-        Ok(session)
+        let long = match net::place(&session.address().ip(), &session.peer.addresses) {
+            Place::Home => return Ok(session),
+            Place::Tailnet => {
+                "The phone comes in over Tailscale, so the PC cannot tell that it is at home. \
+                 Both have to be in the same network."
+            }
+            Place::Behind => {
+                "Another device stands between the phone and the PC, so the phone may be anywhere."
+            }
+            Place::Away => "The phone is not in the network at home.",
+        };
+        let short = "Not at home, use your password";
+        Err(Not { long, short })
     }
 
     /// The question of the lock screen: the text of the verifier goes to the phone it names.

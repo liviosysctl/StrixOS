@@ -277,6 +277,9 @@ pub struct Hello {
     /// Desktop: where it can be reached at this moment, the home network first, then Tailscale.
     /// The phone keeps them in place of those of the pairing code, so a desktop that joins a
     /// tailnet after pairing, or gets another address at home, is still found.
+    /// Phone: its own addresses in the networks it is in, without those of a VPN (the port says
+    /// nothing). The desktop asks for the finger only where one of them is the address it sees:
+    /// then nothing in between passes on what comes from elsewhere.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub addresses: Vec<std::net::SocketAddr>,
     /// What this end understands beyond the first version of the protocol ([`crate::FEATURES`]);

@@ -237,7 +237,7 @@ async fn a_locked_desktop_keeps_its_version() {
     ];
     desk.locks(true);
     a_moment().await;
-    for control in changes.clone() {
+    for control in changes {
         phone.says(Message::UpdateControl { control }).await;
     }
     assert_eq!(

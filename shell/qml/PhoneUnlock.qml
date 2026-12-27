@@ -93,7 +93,8 @@ SettingsGroup {
         title: root.on ? "Unlock with " + root.stands.name : "Unlock with this phone"
         text: root.problem !== "" ? root.problem
             : root.step === "phone" ? "The phone asks whether it may. Say yes there."
-            : root.on ? "Press Enter at the lock screen, then touch the phone. Only at home."
+            // Why it would not work right now, such as a phone that comes in over Tailscale
+            : root.on ? root.stands.why || "Press Enter at the lock screen, then touch the phone. Only at home."
             : root.step === "" && root.phone && !root.phone.unlock ? root.phone.unlock_why
             : "Your fingerprint on the phone opens the lock screen. Only at home. The password still works."
         problem: root.problem !== ""

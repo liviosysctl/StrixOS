@@ -10,7 +10,9 @@
 //!                               its stdin says goes from then on
 //!     --without FEATURE         does not name a feature, as an older app
 //!     --at IP:PORT              goes to this address instead of the one it paired at
+//!     --names IP                says that this is its own address, instead of those it has
 
+use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -26,7 +28,8 @@ struct Phone {
     brand: Brand,
     without: Vec<String>,
     evening: Option<bool>,
-    at: Option<std::net::SocketAddr>,
+    at: Option<SocketAddr>,
+    names: Option<IpAddr>,
     finger: Option<Finger>,
 }
 
@@ -105,6 +108,7 @@ impl Phone {
             without: Vec::new(),
             evening: None,
             at: None,
+            names: None,
             finger: None,
         };
         for flag in flags.chunks(2) {
@@ -116,6 +120,7 @@ impl Phone {
                 "--finger" => phone.finger = Some(Finger::new(dir, value)?),
                 "--without" => phone.without.push(value.clone()),
                 "--at" => phone.at = Some(value.parse().map_err(|_| "--at IP:PORT")?),
+                "--names" => phone.names = Some(value.parse().map_err(|_| "--names IP")?),
                 other => return Err(format!("unknown flag {other}")),
             }
         }
@@ -129,6 +134,13 @@ impl Phone {
             features.push(link::UNLOCK.to_owned());
         }
         features.retain(|feature| !self.without.contains(feature));
+        let own = || {
+            let cards = if_addrs::get_if_addrs().unwrap_or_default();
+            let ips = cards.into_iter().map(|card| card.ip());
+            ips.filter(|ip| !ip.is_loopback() && !link::is_tailnet(ip))
+                .collect()
+        };
+        let own: Vec<IpAddr> = self.names.map_or_else(own, |ip| vec![ip]);
         Hello {
             name: "Trial phone".into(),
             kind: Kind::Phone,
@@ -136,7 +148,7 @@ impl Phone {
             protocol: link::PROTOCOL,
             pair,
             wake: None,
-            addresses: Vec::new(),
+            addresses: own.into_iter().map(|ip| SocketAddr::new(ip, 0)).collect(),
             features,
         }
     }

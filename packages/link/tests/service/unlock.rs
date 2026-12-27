@@ -232,6 +232,38 @@ async fn what_the_link_does_not_let_through() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn over_tailscale_nobody_is_at_home() {
+    let desk = Desk::new();
+    let verifier = Verifier::beside(&desk);
+    let _phone = desk.phone(&NEW).await;
+    let name = device(&desk)["fingerprint"].as_str().unwrap().to_owned();
+    desk.write("from", "100.101.102.103");
+    let why = "The phone comes in over Tailscale, so the PC cannot tell that it is at home. \
+               Both have to be in the same network.";
+    let there = device(&desk);
+    assert_eq!(
+        (&there["unlock"], &there["unlock_why"]),
+        (&json!(false), &json!(why))
+    );
+    verifier.has(&name);
+    desk.locks(true);
+    let status = desk.call("unlock", Value::Null).unwrap();
+    assert_eq!(
+        (&status["ready"], &status["why"]),
+        (&json!(false), &json!(why))
+    );
+    let refused = ask(&desk, &name, &text(&desk, &name)).join().unwrap();
+    assert_eq!(refused.unwrap_err(), "Not at home, use your password");
+    // and at home again
+    std::fs::remove_file(desk.path("from")).unwrap();
+    let status = desk.call("unlock", Value::Null).unwrap();
+    assert_eq!(
+        (&status["ready"], &status["why"]),
+        (&json!(true), &Value::Null)
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn an_older_app_is_not_asked() {
     let desk = Desk::new();
     let verifier = Verifier::beside(&desk);
