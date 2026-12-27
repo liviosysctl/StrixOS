@@ -90,7 +90,7 @@ want 'a shell inside another one, with an environment' "$line" $'*\ue0b0 \uf489 
 SHLVL=1
 (
   TERM=xterm-ghostty; _moon_setup; COLUMNS=40; _moon_draw
-  want 'the marks of Ghostty, where nobody else sets them' "$PROMPT$_moon[prompt]" $'*133;A;cl=line*133;B\a%}*133;P;k=s*'
+  want 'the marks of Ghostty, where nobody else sets them' "$PROMPT$_moon[prompt]" $'*133;A;redraw=0;cl=line*133;B\a%}*133;P;k=s*'
 ) || exit 1
 TERM=linux; _moon_setup; ended 1
 want 'no pill on the text console' "$line" $'*  \\~/projects/observatory/src/instruments  side  [0-9][0-9]:[0-9][0-9]  failed 1 > '

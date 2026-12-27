@@ -72,6 +72,9 @@ _moon_setup() {
       _moon[marks]=1
       begin=$'%{\e]133;A;cl=line\a%}' more=$'%{\e]133;P;k=s\a%}' end=$'%{\e]133;B\a%}'
     fi
+    # Ghostty would blank the prompt by itself when the window changes, and with a command that goes over several lines
+    # it takes the prompt above for a part of it. _moon_turn clears what is ours, so Ghostty is told not to.
+    [[ $TERM == xterm-ghostty ]] && begin=$'%{\e]133;A;redraw=0;cl=line\a%}'
   fi
   # Whether the terminal breaks its lines anew when the window gets another width
   _moon[flows]=
