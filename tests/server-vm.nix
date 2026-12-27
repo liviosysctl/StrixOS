@@ -10,7 +10,8 @@ let
   branding = import ../branding.nix;
   inherit (branding) id;
   keys = import "${pkgs.path}/nixos/tests/ssh-keys.nix" pkgs;
-  ssh = "ssh -i /root/key -o StrictHostKeyChecking=no -o BatchMode=yes";
+  # -n: ssh would read the input of the shell the test driver talks to, and its next answer is lost
+  ssh = "ssh -n -i /root/key -o StrictHostKeyChecking=no -o BatchMode=yes";
 in
 pkgs.testers.runNixOSTest {
   name = "${id}-server";
@@ -56,14 +57,14 @@ pkgs.testers.runNixOSTest {
         machine.wait_for_unit("sshd.socket")
         machine.succeed("${ssh} root@localhost true")
         machine.succeed("${ssh} alice@localhost true")
-        machine.fail("ssh -o StrictHostKeyChecking=no -o BatchMode=yes -o PreferredAuthentications=password alice@localhost true")
+        machine.fail("ssh -n -o StrictHostKeyChecking=no -o BatchMode=yes -o PreferredAuthentications=password alice@localhost true")
         machine.succeed("${ssh} alice@localhost sudo -n true")
 
     with subtest("the terminal of the desktop, without its theme engine"):
         machine.fail("systemctl cat ${id}-theme.service")
         machine.succeed("${ssh} alice@localhost 'echo $SHELL' | grep -q zsh")
         # The prompt of shell/terminal names the host over SSH
-        machine.succeed("${ssh} -t alice@localhost 'TERM=xterm-256color zsh -i -c \"_moon_precmd; print -P \\$PROMPT\"' | grep -q machine")
+        machine.succeed("${ssh} -tt alice@localhost 'TERM=xterm-256color zsh -i -c \"_moon_precmd; print -P \\$PROMPT\"' | grep -q machine")
         machine.succeed("${ssh} alice@localhost fastfetch --pipe | grep -q Kernel")
 
     with subtest("an activation goes back unless it is confirmed"):
