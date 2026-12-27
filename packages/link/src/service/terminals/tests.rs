@@ -1,5 +1,8 @@
 //! Made-up processes in a folder that looks like /proc and /dev, and a clock that is moved by hand.
 
+use std::collections::BTreeSet;
+use std::fs::Permissions;
+use std::os::unix::fs::PermissionsExt;
 use std::time::{Duration, SystemTime};
 
 use super::*;
@@ -94,6 +97,20 @@ impl Machine {
         self.file(&format!("proc/{pid}/task/{pid}/io"), &text);
     }
 
+    /// What was typed to start it.
+    fn typed(&self, pid: u32, words: &[&str]) {
+        let line: String = words.iter().map(|word| format!("{word}\0")).collect();
+        self.file(&format!("proc/{pid}/cmdline"), &line);
+    }
+
+    /// What it reads and writes is told to nobody else; `user` is what it may do.
+    fn closed(&self, pid: u32, user: u32) {
+        let ids = format!("Name:\tx\nUid:\t1000\t{user}\t{user}\t{user}\n");
+        self.file(&format!("proc/{pid}/status"), &ids);
+        let io = self.dir.path().join(format!("proc/{pid}/task/{pid}/io"));
+        std::fs::set_permissions(io, Permissions::from_mode(0o0)).unwrap();
+    }
+
     fn at(&self, now: i64) -> SystemTime {
         let far = Duration::from_secs(now.unsigned_abs());
         if now < 0 {
@@ -134,7 +151,22 @@ fn first(processes: &[P]) -> Found {
 const NOTHING: Found = Found {
     works: Seen::No,
     editor: false,
+    open: Open {
+        hosts: BTreeSet::new(),
+        closed: BTreeSet::new(),
+    },
 };
+
+/// Nothing works, but these connections are open and these programs closed.
+fn open(hosts: &[&str], closed: &[bool]) -> Found {
+    Found {
+        open: Open {
+            hosts: hosts.iter().map(|&host| host.to_owned()).collect(),
+            closed: closed.iter().copied().collect(),
+        },
+        ..NOTHING
+    }
+}
 
 #[test]
 fn a_shell_and_what_only_shows_something_never_count() {
@@ -186,8 +218,8 @@ fn a_shell_and_what_only_shows_something_never_count() {
 #[test]
 fn an_editor_always_counts() {
     let editor = Found {
-        works: Seen::No,
         editor: true,
+        ..NOTHING
     };
     for name in [
         "vi",
@@ -378,18 +410,107 @@ fn what_cannot_be_read_is_no_no() {
     let mut nowhere = Terminals::new(gone.clone(), gone);
     assert_eq!(nowhere.look(0, SystemTime::now()).works, Seen::Unknown);
 
-    // how much a program of root copies is not told; its door and its shell copy nothing. A folder
-    // in the place of the file cannot be read either
-    let closed = |name| {
-        let mut machine = Machine::new(&[runs(101, name)]);
-        let io = machine.dir.path().join("proc/101/task/101/io");
-        std::fs::remove_file(&io).unwrap();
-        std::fs::create_dir(&io).unwrap();
-        machine.look().works
+    // a folder in the place of the file cannot be read, but not because it is closed
+    let mut machine = Machine::new(&[runs(101, "rsync")]);
+    let io = machine.dir.path().join("proc/101/task/101/io");
+    std::fs::remove_file(&io).unwrap();
+    std::fs::create_dir(&io).unwrap();
+    assert_eq!(machine.look().works, Seen::Unknown);
+}
+
+#[test]
+fn a_program_of_root_is_named_and_counts_only_when_it_is_seen_at_work() {
+    let closed = |name, user| {
+        let machine = Machine::new(&[runs(101, name)]);
+        machine.closed(101, user);
+        machine
     };
-    assert_eq!(closed("rsync"), Seen::Unknown);
-    assert_eq!(closed("sudo"), Seen::No);
-    assert_eq!(closed("bash"), Seen::No);
+    let of_root = open(&[], &[true]);
+    let mut python = closed("python3", 0);
+    assert_eq!(python.look(), of_root);
+    // some of the owner's own programs, and those of a third user, are closed as well
+    let other = open(&[], &[false]);
+    assert_eq!(closed("agent", 1000).look(), other);
+    // the door, a shell that waits, what only shows something
+    for name in ["sudo", "bash", "btop"] {
+        assert_eq!(closed(name, 0).look(), NOTHING, "{name}");
+    }
+    let editor = Found {
+        editor: true,
+        ..NOTHING
+    };
+    assert_eq!(closed("vim", 0).look(), editor);
+    // the processor and the terminal are told
+    python.is(P {
+        ticks: 9_000,
+        ..runs(101, "python3")
+    });
+    assert_eq!(python.after(60), Seen::Yes);
+    assert_eq!(python.look().open, of_root.open);
+}
+
+#[test]
+fn an_open_connection_is_named_and_counts_only_when_it_is_seen_at_work() {
+    let connected = open(&["hv01"], &[]);
+    let ssh = runs(101, "ssh");
+    let mut machine = Machine::new(&[ssh]);
+    machine.typed(101, &["ssh", "-p", "22", "ada@hv01", "make", "world"]);
+    assert_eq!(machine.look(), connected);
+    machine.written(1, machine.now + 60);
+    assert_eq!(machine.after(60), Seen::Yes);
+    assert_eq!(machine.look().open, connected.open);
+
+    // started by another program, and one of root: the computer is known, so that is enough
+    let scp = P {
+        parent: 101,
+        ..runs(102, "ssh")
+    };
+    let machine = Machine::new(&[runs(101, "scp"), scp]);
+    machine.typed(102, &["ssh", "-x", "-l", "ada", "--", "hv01", "sftp"]);
+    machine.closed(102, 0);
+    let mut machine = machine;
+    assert_eq!(machine.look(), connected);
+
+    // the way over another computer is an ssh of its own
+    let way = P {
+        parent: 101,
+        ..runs(102, "ssh")
+    };
+    let machine = Machine::new(&[ssh, way]);
+    machine.typed(101, &["ssh", "-J", "gate", "hv01"]);
+    machine.typed(102, &["ssh", "-W", "[hv01]:22", "gate"]);
+    let mut machine = machine;
+    assert_eq!(machine.look(), connected);
+}
+
+#[test]
+fn each_computer_is_named_once() {
+    let machine = Machine::new(&[
+        runs(101, "ssh"),
+        runs(102, "mosh-client"),
+        runs(103, "ssh"),
+        runs(104, "et"),
+        runs(105, "python3"),
+    ]);
+    machine.typed(101, &["ssh", "s1"]);
+    machine.typed(102, &["mosh-client", "-# hv01 |", "192.0.2.7", "60001"]);
+    machine.typed(103, &["ssh", "ada@s1"]);
+    machine.typed(104, &["et", "--command", "secret", "hv02"]);
+    machine.closed(105, 0);
+    let mut machine = machine;
+    let all = open(&["another computer", "hv01", "s1"], &[true]);
+    assert_eq!(machine.look(), all);
+    // what is outside of a terminal is no window that closes, and one that is gone is none
+    let service = P {
+        terminal: None,
+        session: 201,
+        parent: 1,
+        ..runs(201, "ssh")
+    };
+    let machine = Machine::new(&[service, runs(202, "ssh")]);
+    std::fs::remove_dir_all(machine.dir.path().join("proc/202/task")).unwrap();
+    let mut machine = machine;
+    assert_eq!(machine.look(), NOTHING);
 }
 
 #[test]

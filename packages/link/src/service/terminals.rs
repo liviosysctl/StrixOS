@@ -5,11 +5,15 @@
 //! - An editor always counts: its text may not be saved.
 //! - Everything else counts until it has rested for ten minutes, in the background too: it used the
 //!   processor, read or wrote files, or its terminal was written to.
+//! - What works where this cannot see it is named instead, and nothing waits for it: a program on
+//!   another computer behind an open `ssh`, and one of root, whose reading and writing is told to
+//!   nobody else.
 //!
 //! The kernel says how much a program used since it began, not when. So this remembers what it saw
 //! and has to look now and then, from a while before the answer is needed. Only read, never touched;
 //! what cannot be read is `Seen::Unknown`.
 
+mod host;
 #[cfg(test)]
 mod tests;
 
@@ -18,7 +22,7 @@ use std::io::ErrorKind;
 use std::path::PathBuf;
 use std::time::SystemTime;
 
-use crate::evening::Seen;
+use crate::evening::{Open, Seen};
 
 /// They show what happens elsewhere, or a text one reads.
 const SHOWS: [&str; 18] = [
@@ -62,7 +66,7 @@ const EDITORS: [&str; 15] = [
 ];
 /// The one of the terminal waits for its owner; in a script it is a program like any other.
 const SHELLS: [&str; 8] = ["zsh", "bash", "fish", "sh", "dash", "ksh", "nu", "elvish"];
-/// They only pass on what the program in them does, and are not to be looked into (root).
+/// They only pass on what the program in them does.
 const DOORS: [&str; 3] = ["sudo", "su", "doas"];
 /// A service does their work, and nothing of it is seen here: they count as long as they run.
 const ELSEWHERE: [&str; 3] = ["nix", "nix-build", "nix-store"];
@@ -79,12 +83,13 @@ const BYTES: u64 = REST as u64 * 10_000;
 const NEW_PLATE: u64 = 30;
 
 /// What a look at the terminals found.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Found {
     /// A program works.
     pub works: Seen,
     /// An editor is open.
     pub editor: bool,
+    pub open: Open,
 }
 
 pub struct Terminals {
@@ -139,6 +144,8 @@ enum Kind {
     Nothing,
     Editor,
     Program,
+    /// To another computer.
+    Connection,
 }
 
 /// Whether the last sign of work is less than ten minutes old.
@@ -235,10 +242,11 @@ fn is_editor(name: &str) -> bool {
 fn kind(process: &Process, all: &HashMap<u32, Process>) -> Kind {
     // from itself up to the first; a list that changes while it is read may lead in a circle
     let line = std::iter::successors(Some(process), |p| all.get(&p.parent)).take(64);
-    let (mut in_terminal, mut shows) = (false, false);
+    let (mut in_terminal, mut shows, mut connections) = (false, false, 0);
     for above in line {
         in_terminal |= above.terminal.is_some();
         shows |= SHOWS.contains(&above.name.as_str());
+        connections += u32::from(host::connects(&above.name));
     }
     let name = process.name.as_str();
     if !in_terminal || process.ended {
@@ -247,7 +255,10 @@ fn kind(process: &Process, all: &HashMap<u32, Process>) -> Kind {
         Kind::Editor
     } else if shows || process.is_shell() || MIRRORS.contains(&name) {
         Kind::Nothing
+    } else if host::connects(name) && connections == 1 {
+        Kind::Connection
     } else {
+        // also the way of an ssh over another computer, which is an ssh as well
         Kind::Program
     }
 }
@@ -270,20 +281,38 @@ impl Terminals {
         let mut found = Found {
             works: if whole { Seen::No } else { Seen::Unknown },
             editor: false,
+            open: Open::default(),
         };
         let mut before = std::mem::take(&mut self.programs);
         let mut terminals = Vec::new();
         for process in all.values() {
-            match kind(process, &all) {
-                Kind::Nothing => {}
-                Kind::Editor => found.editor = true,
-                Kind::Program => {
-                    let known = before.remove(&(process.pid, process.began));
-                    let by_hand = process.by_hand(all.get(&process.parent));
-                    found.works = found.works.or(self.works(process, by_hand, known, up, now));
-                    terminals.extend(process.terminal);
+            let is_connection = match kind(process, &all) {
+                Kind::Nothing => continue,
+                Kind::Editor => {
+                    found.editor = true;
+                    continue;
                 }
+                Kind::Program => false,
+                Kind::Connection => true,
+            };
+            let bytes = self.bytes(process.pid);
+            if bytes.as_ref().is_err_and(is_gone) {
+                continue;
             }
+            let name = process.name.as_str();
+            if is_connection {
+                found.open.hosts.extend(self.host(process));
+            } else if bytes.as_ref().is_err_and(is_closed)
+                && !DOORS.contains(&name)
+                && !SHELLS.contains(&name)
+            {
+                found.open.closed.insert(self.is_of_root(process.pid));
+            }
+            let known = before.remove(&(process.pid, process.began));
+            let by_hand = process.by_hand(all.get(&process.parent));
+            let works = self.works(process, &bytes, by_hand, known, up, now);
+            found.works = found.works.or(works);
+            terminals.extend(process.terminal);
         }
         self.written
             .retain(|terminal, _| terminals.contains(terminal));
@@ -293,6 +322,28 @@ impl Terminals {
             found.works = found.works.or(self.is_written(terminal, now, clock));
         }
         found
+    }
+
+    /// The other end of a connection; `None` when it is gone meanwhile.
+    fn host(&self, process: &Process) -> Option<String> {
+        let line = std::fs::read(self.root.join(format!("proc/{}/cmdline", process.pid)));
+        match line {
+            Err(e) if is_gone(&e) => None,
+            line => {
+                let host = host::host(&process.name, &line.unwrap_or_default());
+                Some(host.unwrap_or_else(|| "another computer".to_owned()))
+            }
+        }
+    }
+
+    /// Whether it may do what root may.
+    fn is_of_root(&self, pid: u32) -> bool {
+        let status = std::fs::read_to_string(self.root.join(format!("proc/{pid}/status")));
+        let is_root = |line: &str| {
+            let ids = line.strip_prefix("Uid:");
+            ids.and_then(|ids| ids.split_whitespace().nth(1)) == Some("0")
+        };
+        status.is_ok_and(|status| status.lines().any(is_root))
     }
 
     /// All processes, and whether each could be read. One that is gone meanwhile is none.
@@ -330,17 +381,12 @@ impl Terminals {
     fn works(
         &mut self,
         process: &Process,
+        bytes: &std::io::Result<u64>,
         by_hand: bool,
         known: Option<Use>,
         up: Option<u64>,
         now: i64,
     ) -> Seen {
-        let name = process.name.as_str();
-        let bytes = match self.bytes(process.pid) {
-            Ok(bytes) => Some(bytes),
-            Err(e) if is_gone(&e) => return Seen::No,
-            Err(_) => None,
-        };
         let mut this = match (known, up) {
             (Some(known), _) => known,
             (None, Some(up)) => {
@@ -349,27 +395,27 @@ impl Terminals {
                 Use {
                     began,
                     ticks: Meter::new(process.ticks, TICKS, began, now),
-                    bytes: Meter::new(bytes.unwrap_or_default(), BYTES, began, now),
+                    bytes: Meter::new(*bytes.as_ref().unwrap_or(&0), BYTES, began, now),
                 }
             }
             (None, None) => return Seen::Unknown,
         };
         this.ticks.is(process.ticks, TICKS, now);
-        if let Some(bytes) = bytes {
-            this.bytes.is(bytes, BYTES, now);
+        if let Ok(bytes) = bytes {
+            this.bytes.is(*bytes, BYTES, now);
         }
         let began = this.began;
         let used = at_work(this.ticks.last, now);
         let copied = match bytes {
-            Some(_) => at_work(this.bytes.last, now),
-            // a program of root: how much it copies is not told
-            None if DOORS.contains(&name) || SHELLS.contains(&name) => Seen::No,
-            None => Seen::Unknown,
+            Ok(_) => at_work(this.bytes.last, now),
+            // named in the question instead
+            Err(e) if is_closed(e) => Seen::No,
+            Err(_) => Seen::Unknown,
         };
         self.programs.insert((process.pid, process.began), this);
         // just started from the shell; what a program starts by itself says nothing yet
         let fresh = by_hand && now - began < REST.into();
-        let elsewhere = ELSEWHERE.contains(&name);
+        let elsewhere = ELSEWHERE.contains(&process.name.as_str());
         used.or(copied).or((fresh || elsewhere).into())
     }
 
@@ -427,6 +473,11 @@ impl Terminals {
         known.time = written;
         at_work(known.last, now)
     }
+}
+
+/// Told to nobody but its owner.
+fn is_closed(e: &std::io::Error) -> bool {
+    e.kind() == ErrorKind::PermissionDenied
 }
 
 fn is_gone(e: &std::io::Error) -> bool {

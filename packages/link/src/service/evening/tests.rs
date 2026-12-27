@@ -25,6 +25,7 @@ fn quiet() -> Facts {
         awake: Seen::No,
         terminal: Seen::No,
         editor: false,
+        open: Open::default(),
         backup_end: None,
         windows: Some(Vec::new()),
     }
@@ -538,6 +539,92 @@ fn an_editor_is_not_waited_for_but_asked_about_at_once() {
     is(&machine, EveningState::Waits, "Its backup is running.");
     machine.step(&at(400), &editor);
     is(&machine, EveningState::Stays, EDITOR);
+}
+
+#[test]
+fn what_is_open_unseen_is_in_every_question_and_keeps_nothing_on() {
+    let ssh = "Connected to hv01 in a terminal.";
+    let root = "A program of root is open in a terminal, it cannot be read.";
+    let open = |set: Change| {
+        let mut facts = busy(set);
+        facts.open.hosts.insert("hv01".into());
+        facts.open.closed.insert(true);
+        facts
+    };
+    let mut machine = asked(&open(|_| {}));
+    is(&machine, EveningState::Asks, &format!("{ssh} {root}"));
+    assert_eq!(machine.told().unwrap().why, Why::Nothing);
+    // the same again is no news
+    assert_eq!(machine.step(&at(5), &open(|_| {})), []);
+    // nothing of it is waited for: a minute, then off
+    let id = machine.told().unwrap().id;
+    machine.answer(id, true, false, &at(6), &open(|_| {}));
+    let acts = run(&mut machine, 7..90, &open(|_| {}));
+    assert_eq!(acts.last(), Some(&Act::TurnOff));
+
+    // behind what leads the question, but not behind what it waits for after the yes
+    let backup = open(|f| f.backup = Seen::Yes);
+    let says = format!("Its backup is running. {ssh} {root}");
+    is(&asked(&backup), EveningState::Asks, &says);
+    is(
+        &agreed(&backup),
+        EveningState::Waits,
+        "Its backup is running.",
+    );
+
+    // "turn off anyway" is a question as well, "somebody is using it" is none
+    let editor = agreed(&open(|f| f.editor = true));
+    let says = format!("{EDITOR} {ssh} {root}");
+    is(&editor, EveningState::Stays, &says);
+    let mut machine = agreed(&open(|_| {}));
+    let window = open(|f| f.windows = Some(vec!["Text Editor".into()]));
+    run(&mut machine, 2..90, &window);
+    let says = format!("Text Editor wants to know something first. {ssh} {root}");
+    is(&machine, EveningState::Stays, &says);
+    let mut machine = agreed(&open(|_| {}));
+    machine.step(&at(10), &open(|f| f.unused = Some(0)));
+    is(&machine, EveningState::Stays, USED);
+}
+
+#[test]
+fn a_question_that_stands_keeps_what_it_has_named() {
+    let to = |hosts: &[&str]| {
+        let mut facts = quiet();
+        facts.open.hosts = hosts.iter().map(|&host| host.to_owned()).collect();
+        facts
+    };
+    let mut machine = asked(&to(&[]));
+    assert_eq!(machine.step(&at(5), &to(&["hv01"])), [Act::Tell]);
+    is(
+        &machine,
+        EveningState::Asks,
+        "Connected to hv01 in a terminal.",
+    );
+    // a program that looks there now and then changes nothing any more
+    for look in 2..20 {
+        let hosts: &[&str] = if look % 2 == 0 { &[] } else { &["hv01"] };
+        assert_eq!(machine.step(&at(look * 5), &to(hosts)), []);
+    }
+    assert_eq!(machine.step(&at(100), &to(&["s1", "gate"])), [Act::Tell]);
+    let says = "Connected to gate, hv01 and s1 in terminals.";
+    is(&machine, EveningState::Asks, says);
+    // what leads it still changes
+    let backup = busy(|f| f.backup = Seen::Yes);
+    assert_eq!(machine.step(&at(105), &backup), [Act::Tell]);
+    let says = format!("Its backup is running. {says}");
+    is(&machine, EveningState::Asks, &says);
+    // the next evening begins without them
+    machine.step(&at(24 * 3600), &quiet());
+    machine.step(&at(24 * 3600 + 5), &quiet());
+    is(&machine, EveningState::Asks, sentence(Why::Nothing));
+}
+
+#[test]
+fn a_program_of_somebody_else_is_not_said_to_be_of_root() {
+    let closed = busy(|f| f.open.closed = [false, true].into());
+    let says = "A program is open in a terminal, it cannot be read. \
+                A program of root is open in a terminal, it cannot be read.";
+    is(&asked(&closed), EveningState::Asks, says);
 }
 
 #[test]

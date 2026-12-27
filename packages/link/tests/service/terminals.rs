@@ -1,5 +1,7 @@
 //! What works in a terminal, and what only stands there: whether the evening waits for it.
 
+use std::fs::Permissions;
+use std::os::unix::fs::PermissionsExt;
 use std::time::{Duration, SystemTime};
 
 use link::{EveningState, Message, Why};
@@ -32,6 +34,23 @@ fn runs(desk: &Desk, program: &Program, used: u64) {
             "{pid} ({name}) S {parent} {pid} 100 34817 {pid} 0 0 0 0 0 {used} 0 0 0 20 0 1 0 560000 0 0\n"
         ),
     );
+}
+
+/// What was typed to start it.
+fn typed(desk: &Desk, program: &Program, words: &[&str]) {
+    let line = words.iter().map(|word| format!("{word}\0"));
+    desk.write(
+        &format!("proc/{}/cmdline", program.pid),
+        &line.collect::<String>(),
+    );
+}
+
+/// It belongs to root: what it reads and writes is told to nobody else.
+fn of_root(desk: &Desk, program: &Program) {
+    let pid = program.pid;
+    desk.write(&format!("proc/{pid}/status"), "Uid:\t0\t0\t0\t0\n");
+    let io = desk.path(&format!("proc/{pid}/task/{pid}/io"));
+    std::fs::set_permissions(io, Permissions::from_mode(0o0)).unwrap();
 }
 
 /// The terminal pts/1 was written to so many seconds ago, by the clock of the desktop.
@@ -163,6 +182,53 @@ async fn the_colours_of_a_new_plate_wake_nothing() {
     let now = SystemTime::now() + Duration::from_secs(clock.ahead);
     theme.set_modified(now - Duration::from_secs(3)).unwrap();
     written(&desk, &clock, 1);
+    yes(&phone, question.id).await;
+    stands(&phone, EveningState::Counts);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_open_ssh_is_named_and_not_waited_for() {
+    let desk = Desk::new();
+    let (mut clock, phone) = begins(&desk).await;
+    let ssh = Program {
+        pid: 101,
+        name: "ssh",
+        parent: 100,
+    };
+    runs(&desk, &ssh, 40);
+    let words = [
+        "ssh",
+        "-p",
+        "2222",
+        "-ikey",
+        "ada@hv01",
+        "make",
+        "TOKEN=abc",
+    ];
+    typed(&desk, &ssh, &words);
+    minutes(&desk, &mut clock, 1).await;
+    let question = stands(&phone, EveningState::Asks);
+    let says = "Connected to hv01 in a terminal.";
+    assert_eq!((question.why, question.text.as_str()), (Why::Nothing, says));
+    yes(&phone, question.id).await;
+    stands(&phone, EveningState::Counts);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_program_of_root_is_asked_about() {
+    let desk = Desk::new();
+    let (mut clock, phone) = begins(&desk).await;
+    let python = Program {
+        pid: 101,
+        name: "python3",
+        parent: 100,
+    };
+    runs(&desk, &python, 40);
+    of_root(&desk, &python);
+    minutes(&desk, &mut clock, 1).await;
+    let question = stands(&phone, EveningState::Asks);
+    let says = "A program of root is open in a terminal, it cannot be read.";
+    assert_eq!((question.why, question.text.as_str()), (Why::Nothing, says));
     yes(&phone, question.id).await;
     stands(&phone, EveningState::Counts);
 }
