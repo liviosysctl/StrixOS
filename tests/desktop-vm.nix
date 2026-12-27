@@ -629,6 +629,37 @@ pkgs.testers.runNixOSTest {
             alice_until("qs -c ${id} ipc call lock locked | grep -qx false")
             assert "false" in as_alice("hyprctl -j locked")
 
+    # systemd gives up a unit that falls over five times in ten seconds; without the shell nobody
+    # could enter the password any more
+    with subtest("a shell that dies at every start behind the lock is started again until it stays"):
+        def restarts():
+            return int(as_alice("systemctl --user show ${id}-shell.service -P NRestarts").strip())
+
+        as_alice("qs -c ${id} ipc call lock lock")
+        alice_until("qs -c ${id} ipc call lock ready | grep -qx true")
+        before = restarts()
+        as_alice("sh -c 'for look in $(seq 80); do pid=$(systemctl --user show ${id}-shell.service -P MainPID); [ $pid = 0 ] || kill -KILL $pid; sleep 0.25; done'")
+        died = restarts() - before
+        assert "true" in as_alice("hyprctl -j locked")
+        # and not as fast as it can: that would keep the machine busy with a shell that is broken
+        assert 3 <= died <= 8, f"started again {died} times in 20 seconds"
+        alice_until("qs -c ${id} ipc call lock ready | grep -qx true", timeout=120)
+        assert "true" in as_alice("hyprctl -j locked")
+        machine.send_chars("${password}\n")
+        alice_until("qs -c ${id} ipc call lock locked | grep -qx false")
+
+    with subtest("a shell that cannot start is tried now and then, and comes back once it can"):
+        broken = "/run/user/$(id -u alice)/systemd/user/${id}-shell.service.d"
+        machine.succeed(f"mkdir -p {broken}; printf '[Service]\\nExecStart=\\nExecStart=${pkgs.lib.getExe' pkgs.quickshell "qs"} -c nowhere\\n' > {broken}/broken.conf")
+        as_alice("systemctl --user daemon-reload")
+        as_alice("systemctl --user restart ${id}-shell")
+        machine.sleep(20)
+        tried = restarts()
+        assert 3 <= tried <= 8, f"started again {tried} times in 20 seconds"
+        machine.succeed(f"rm -r {broken}")
+        as_alice("systemctl --user daemon-reload")
+        alice_until("qs -c ${id} ipc call lock locked | grep -qx false", timeout=120)
+
     import pathlib
     import subprocess
 

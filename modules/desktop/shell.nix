@@ -223,6 +223,8 @@ in
       partOf = [ "graphical-session.target" ];
       after = [ "graphical-session.target" ];
       wantedBy = [ "graphical-session.target" ];
+      # Never given up: behind the lock screen only the shell takes the password
+      startLimitIntervalSec = 0;
       environment = {
         # Programs started from here (Search, the bar, the keys) need the session's commands on
         # PATH: NixOS gives a user service only a handful of tools
@@ -240,7 +242,10 @@ in
       serviceConfig = {
         ExecStart = "${lib.getExe' pkgs.quickshell "qs"} -c ${id}";
         Restart = "on-failure";
+        # 1 s, then longer each time, half a minute from the ninth on
         RestartSec = 1;
+        RestartSteps = 8;
+        RestartMaxDelaySec = 30;
         # Apps started from the bar, Search and Settings outlive a restart of the shell (an update
         # restarts it)
         KillMode = "process";
