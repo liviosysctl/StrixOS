@@ -22,6 +22,8 @@ import ./phone-pair.nix { inherit self pkgs; } {
       inherit password;
     };
     environment.systemPackages = [ pkgs.pamtester ];
+    # The shell is made to fall over here, and what it held is larger than the disk of the VM
+    systemd.coredump.settings.Coredump.Storage = "none";
   };
 
   script = ''
@@ -133,6 +135,40 @@ import ./phone-pair.nix { inherit self pkgs; } {
         phone.wait_until_succeeds("tail -n 5 /root/heard | grep -q '\"unlocked\":false'")
         machine.succeed("${id}-theme set nocturne:dark")
 
+    with subtest("a shell that falls over behind the lock takes it back, and opens nothing"):
+        def starts():
+            return int(machine.succeed("journalctl -b --no-pager -o cat _UID=1000 | grep -c 'Launching config' || true"))
+
+        def falls_over(signal):
+            """Quickshell starts itself again after a crash, systemd after a kill"""
+            before = starts()
+            as_alice(f"systemctl --user kill -s {signal} ${id}-shell")
+            assert "true" in as_alice("hyprctl -j locked")
+            machine.wait_until_succeeds(f"[ $(journalctl -b --no-pager -o cat _UID=1000 | grep -c 'Launching config') -gt {before} ]", timeout=60)
+            alice_until(f"{lock} ready | grep -qx true", timeout=60)
+            assert "true" in as_alice("hyprctl -j locked")
+
+        finger("never")
+        locks()
+        falls_over("SEGV")
+        machine.sleep(2)
+        machine.screenshot("unlock-again")
+        types_password()
+        assert "false" in as_alice("hyprctl -j locked")
+        # with the question on the phone still open: whatever comes of it opens nothing
+        locks()
+        phone_is("ready")
+        enter()
+        phone_is("asked")
+        falls_over("KILL")
+        finger("yes")
+        machine.sleep(5)
+        assert "true" in as_alice(f"{lock} locked")
+        phone_is("ready")
+        enter()
+        opens()
+        assert "false" in as_alice("hyprctl -j locked")
+
     with subtest("another signature, another key and an old answer do not, and the third closes it"):
         locks()
         for does in ["wrong", "foreign"]:
@@ -180,6 +216,17 @@ import ./phone-pair.nix { inherit self pkgs; } {
         machine.fail("runuser -u bob -- pamtester ${id}-lock-phone bob authenticate")
         assert "No phone" in status("bob")
         machine.fail("runuser -u bob -- ${id}-unlock withdraw")
+        types_password()
+
+    with subtest("not when something else passes on what the phone says"):
+        connect("--finger yes --names 10.9.9.2")
+        device = tell("status")["devices"][0]
+        assert "192.168.1.2" in device["address"], device
+        assert device["unlock_why"].startswith("Another device stands between"), device
+        locks()
+        assert as_alice(f"{lock} phone").strip() == ""
+        machine.fail("runuser -u alice -- pamtester ${id}-lock-phone alice authenticate")
+        phone.fail("grep unlock_ask /root/heard")
         types_password()
 
     with subtest("not from another network"):
