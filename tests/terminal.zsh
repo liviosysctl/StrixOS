@@ -49,10 +49,11 @@ setopt extended_glob
 ended 0
 want 'the pill: name, folder, branch, changes, time' "$line" \
   $'\ue0b6\U000f1105  *\ue0b0 \\~/projects/observatory \ue0b0\ue0b0\ue0b0\ue0b0 \uf126  main  \uf040  1  \uf017  [0-9][0-9]:[0-9][0-9] \ue0b4 '
-want 'the folder stands on the colour of the text' "$_moon[prompt]" '*%K{255}*%F{232} \~/projects/%Bobservatory%b %F{255}*'
+want 'the folder stands on the colour of the text' "$_moon[prompt]" '*%K{255}*%F{16} \~/projects/%Bobservatory%b %F{255}*'
 want 'a command leaves nothing but what it writes' "<$said>" '<>'
 ended 1
 want 'a failure is in the pill' "$line" $'*:[0-9][0-9] \ue0b0 \uf00d  1 \ue0b4 '
+want 'on red' "$_moon[prompt]" $'*%K{160}\ue0b0%F{255}%B \uf00d  1 %b%k%F{160}\ue0b4%f '
 ended 139
 want 'and says what it means' "$line" $'* \ue0b0 \uf00d  segv \ue0b4 '
 ended 0 75
@@ -224,10 +225,23 @@ unsetopt prompt_subst
 git checkout -q main
 
 # ---- the prompt of bash
-want 'bash' "$(bash --norc --noprofile -c 'SHLVL=1; source '$dir'/prompt.bash; false; _moon_precmd; printf "%s\n" "${PS1@P}"' | sed $'s/\e\\[[0-9;]*m//g; s/[\001\002]//g')" \
-  $'○ 1\n\n░▒▓ \U000f1105  \uf017  [0-9][0-9]:[0-9][0-9] \ue0b0*\ue0b0 \uf126  main \ue0b0 \\~/projects/observatory \ue0b0\n○ '
-want 'bash on the text console' "$(TERM=linux bash --norc --noprofile -c 'SHLVL=1; source '$dir'/prompt.bash; _moon_precmd; printf "%s\n" "${PS1@P}"' | sed $'s/\e\\[[0-9;]*m//g; s/[\001\002]//g')" \
-  $'\n[0-9][0-9]:[0-9][0-9]  *  main  \\~/projects/observatory\n\\* '
+# bashed WIDTH CODE [TERM]: its prompt in a window of WIDTH columns after a command that ended with CODE, without colours
+bashed() {
+  TERM=${3:-$TERM} COLUMNS=$1 bash --norc --noprofile -c 'SHLVL=1 COLUMNS='$1'; source '$dir'/prompt.bash
+    (exit '$2'); _moon_precmd; printf "%s\n" "${PS1@P}"' | sed $'s/\e\\[[0-9;]*m//g; s/[\001\002]//g'
+}
+want 'bash' "$(bashed 120 0)" \
+  $'\ue0b6\U000f1105  *\ue0b0 \\~/projects/observatory \ue0b0\ue0b0\ue0b0\ue0b0 \uf126  main  \uf017  [0-9][0-9]:[0-9][0-9] \ue0b4 '
+want 'bash after a failure' "$(bashed 120 7)" $'* \ue0b0 \uf00d  7 \ue0b4 '
+want 'bash in a narrow window' "$(bashed 50 0)" $'\ue0b6*observatory * main *\ue0b4\n❯ '
+want 'bash on the text console' "$(bashed 120 1 linux)" \
+  $'*  \\~/projects/observatory  main  [0-9][0-9]:[0-9][0-9]  failed 1 > '
+for wide in 12 20 30 37 45 60 73 80 95 110 140; do
+  shown=$(bashed $wide 1)
+  if [[ $shown == *$'\n'* ]]; then most=$(( wide - 1 )); else most=$(( wide - 36 )); fi
+  (( ${#${shown%%$'\n'*}} <= most )) || { print -r -- "wrong: bash too wide for $wide: $shown"; exit 1 }
+done
+print 'ok: bash fits every window'
 
 # ---- fast: nothing on the way to the prompt starts a program
 local -F began=$EPOCHREALTIME
