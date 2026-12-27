@@ -181,7 +181,7 @@ Scope {
                 // Behind the cards the plate that is looked at, dimmed and decoded small: two layers that
                 // fade into each other as the choice changes, each only once its picture is there. Until the
                 // first one is, the desktop shows through a veil as dark as they are.
-                Rectangle { anchors.fill: parent; color: "black"; opacity: 1 - Theme.dimWallpaper }
+                Rectangle { anchors.fill: parent; color: Theme.alpha(Theme.scrim, 1 - Theme.dimWallpaper) }
                 Item {
                     id: backdrop
                     anchors.fill: parent
