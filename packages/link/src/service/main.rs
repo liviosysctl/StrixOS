@@ -1,6 +1,7 @@
 //! `<id>-link`, the desktop's end of the link to the phone.
 //!
-//!   <id>-link serve               the user service
+//!   <id>-link serve [--port N]    the user service; with a port of its own it is a trial beside the
+//!                                 real one and announces nothing on the network
 //!   <id>-link send FILE...        send files to the phone
 //!   <id>-link pair                print a pairing code for a phone (the QR code is in Settings)
 //!   <id>-link clipboard-changed   called by `wl-paste --watch` with the copied text on stdin
@@ -19,6 +20,7 @@ mod hypr;
 mod inbox;
 mod input;
 mod layout;
+mod locked;
 mod macros;
 mod media;
 mod monitor;
@@ -48,12 +50,14 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("serve") => {
+            let port = args.get(2).filter(|_| args[1] == "--port");
+            let port = port.map(|port| port.parse().expect("--port takes a number"));
             let runtime = tokio::runtime::Builder::new_multi_thread()
                 .worker_threads(2)
                 .enable_all()
                 .build()
                 .expect("a runtime");
-            runtime.block_on(daemon::run())
+            runtime.block_on(daemon::run(port))
         }
         Some("send") if args.len() > 1 => {
             let paths: Vec<String> = args[1..]

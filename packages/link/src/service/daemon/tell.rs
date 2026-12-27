@@ -131,7 +131,7 @@ impl Daemon {
     /// the owner looks at it: its terminal in front and the screen not locked.
     pub(super) async fn command_ended(&self, params: &Value) -> bool {
         let focused = params["focused"].as_bool().unwrap_or(false);
-        if focused && !self.locked.load(Ordering::Relaxed) {
+        if focused && !self.is_locked() {
             return false;
         }
         let command = params["command"].as_str().unwrap_or_default();
@@ -150,7 +150,7 @@ impl Daemon {
     /// screen is locked. What the link shows itself is about the phone and stays here.
     pub(super) async fn desktop_notified(&self, params: &Value) -> bool {
         let app = params["app"].as_str().unwrap_or_default();
-        if !self.locked.load(Ordering::Relaxed) || app == system::APP {
+        if !self.is_locked() || app == system::APP {
             return false;
         }
         let summary = params["summary"].as_str().unwrap_or_default();

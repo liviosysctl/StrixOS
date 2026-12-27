@@ -1,12 +1,13 @@
 //! What a phone watches while one of its views is open: how busy the desktop is, the desks with
 //! their windows, the macro keys for the window in front. A phone renews what it watches every
 //! few seconds; what nobody renews runs out, and what nobody watches is not read. Apart from
-//! that, a look at disk and temperature once a minute, for the warnings.
+//! that, a look at disk and temperature once a minute, for the warnings. While the desktop is locked,
+//! the desks and the macro keys are empty and the monitor names no process.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use link::{DeskControl, Fingerprint, Message, NoticeKind, Session, Topic};
+use link::{DeskControl, Fingerprint, Macros, Message, NoticeKind, Session, Topic};
 use tokio::io::{BufReader, Lines};
 use tokio::net::UnixStream;
 
@@ -119,7 +120,11 @@ impl Daemon {
             let Some(sampler) = sampler.as_mut() else {
                 continue;
             };
-            let stats = tokio::task::block_in_place(|| sampler.sample());
+            let mut stats = tokio::task::block_in_place(|| sampler.sample());
+            // how busy it is may be known, what runs on it not
+            if self.is_locked() {
+                stats.processes.clear();
+            }
             let message = Message::Stats { stats };
             for session in watchers {
                 let _ = session.send(&message).await;
@@ -144,8 +149,13 @@ impl Daemon {
                 if desk_watchers.is_empty() && macro_watchers.is_empty() {
                     break;
                 }
+                let locked = self.is_locked();
                 if !desk_watchers.is_empty() {
-                    let desks = tokio::task::block_in_place(desks::desks).unwrap_or_default();
+                    let desks = if locked {
+                        Vec::new()
+                    } else {
+                        tokio::task::block_in_place(desks::desks).unwrap_or_default()
+                    };
                     if told_desks.as_ref() != Some(&desks) {
                         let message = Message::Desks {
                             desks: desks.clone(),
@@ -157,8 +167,13 @@ impl Daemon {
                     }
                 }
                 if !macro_watchers.is_empty() {
-                    let app = tokio::task::block_in_place(desks::front_app);
-                    let macros = self.macros.lock().ok().map(|mut book| book.keys_for(&app));
+                    let macros = if locked {
+                        Some(Macros::default())
+                    } else {
+                        let app = tokio::task::block_in_place(desks::front_app);
+                        let book = self.macros.lock().ok();
+                        book.map(|mut book| book.keys_for(&app))
+                    };
                     if let Some(macros) = macros
                         && told_macros.as_ref() != Some(&macros)
                     {

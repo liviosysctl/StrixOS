@@ -1,6 +1,7 @@
 //! The service: listens for the phone, keeps the paired devices, and answers the shell.
 
 mod exchange;
+mod locked;
 mod tell;
 mod watch;
 
@@ -25,6 +26,7 @@ use crate::notices::Choices;
 use crate::store::Store;
 use crate::waiting::Waiting;
 use crate::{media, net, paths, system};
+use locked::Presence;
 
 /// How long a pairing code on the screen stays valid.
 const INVITE_TTL: Duration = Duration::from_secs(300);
@@ -37,6 +39,8 @@ struct Phone {
     since: Instant,
     /// What it watches, and when it last said so (watch.rs).
     watching: HashMap<Topic, Instant>,
+    /// The last it was told of something that is not done now, and when (locked.rs).
+    refused: Option<(String, Instant)>,
 }
 
 pub struct Daemon {
@@ -54,8 +58,8 @@ pub struct Daemon {
     art: Mutex<Option<(String, String)>>,
     theme: Mutex<Option<Value>>,
     transfers: AtomicU64,
-    /// The lock screen is up, as the shell says.
-    locked: AtomicBool,
+    /// Whether somebody is there and the lock screen is up, as the shell says (locked.rs)
+    presence: Mutex<Presence>,
     update: Mutex<Option<UpdateState>>,
     /// The number of the next notice. They rise over a restart too.
     notices: AtomicU64,
@@ -75,7 +79,10 @@ pub struct Daemon {
     choices: Mutex<Choices>,
 }
 
-pub async fn run() -> ExitCode {
+/// Runs the service. A trial has a `port` of its own and stays unannounced: phones at home look
+/// for the real one.
+pub async fn run(trial: Option<u16>) -> ExitCode {
+    let port = trial.unwrap_or(link::PORT);
     let brand = Brand::new(&paths::id());
     let state = paths::state();
     let identity = match Identity::load_or_create(&state.join("identity.json")) {
@@ -85,19 +92,20 @@ pub async fn run() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let endpoint = match Endpoint::server(identity, brand.clone(), link::PORT) {
+    let endpoint = match Endpoint::server(identity, brand.clone(), port) {
         Ok(endpoint) => endpoint,
         Err(e) => {
-            eprintln!("cannot listen on port {}: {e}", link::PORT);
+            eprintln!("cannot listen on port {port}: {e}");
             return ExitCode::FAILURE;
         }
     };
-    let port = endpoint.port().unwrap_or(link::PORT);
+    let port = endpoint.port().unwrap_or(port);
     let fingerprint = endpoint.fingerprint();
     let name = net::host_name();
-    let _announcement = discovery::Announcement::start(&brand, fingerprint, &name, port)
-        .map_err(|e| eprintln!("not announced on the network: {e}"))
-        .ok();
+    let _announcement = trial.is_none().then(|| {
+        discovery::Announcement::start(&brand, fingerprint, &name, port)
+            .map_err(|e| eprintln!("not announced on the network: {e}"))
+    });
     let daemon = Arc::new(Daemon {
         hello: Hello {
             name,
@@ -123,7 +131,7 @@ pub async fn run() -> ExitCode {
         art: Mutex::new(None),
         theme: Mutex::new(None),
         transfers: AtomicU64::new(1),
-        locked: AtomicBool::new(false),
+        presence: Mutex::new(Presence::default()),
         update: Mutex::new(None),
         notices: AtomicU64::new(1000 * tell::now()),
         waiting: Mutex::new(Waiting::default()),
@@ -257,6 +265,7 @@ impl Daemon {
                     battery: None,
                     since: Instant::now(),
                     watching: HashMap::new(),
+                    refused: None,
                 },
             )
         });
@@ -287,14 +296,16 @@ impl Daemon {
                             daemon.file_in(session, fingerprint, file, entry).await;
                         }),
                         (None, Some(photo)) => tokio::spawn(async move {
-                            daemon.scan_in(session, file, photo).await;
+                            daemon.scan_in(session, fingerprint, file, photo).await;
                         }),
                         (None, None) => tokio::spawn(daemon.receive(session, file)),
                     };
                 }
                 Event::Sound(sound) => {
                     let (daemon, session) = (self.clone(), session.clone());
-                    tokio::spawn(async move { daemon.sound_in(session, sound).await });
+                    tokio::spawn(async move {
+                        daemon.sound_in(session, fingerprint, sound).await;
+                    });
                 }
             }
         };
@@ -346,6 +357,10 @@ impl Daemon {
         {
             let _ = session.send(&Message::Update { state }).await;
         }
+        if session.peer.supports("locked") {
+            let on = self.is_locked();
+            let _ = session.send(&Message::Locked { on }).await;
+        }
         if session.peer.supports("power") {
             let on = system::awake(&paths::id(), None).await;
             let _ = session.send(&Message::Awake { on: Some(on) }).await;
@@ -353,6 +368,9 @@ impl Daemon {
     }
 
     async fn message(&self, session: &Arc<Session>, fingerprint: Fingerprint, message: Message) {
+        if !self.may(session, fingerprint, &message).await {
+            return;
+        }
         match message {
             Message::Battery { level, charging } => {
                 if let Ok(mut phones) = self.phones.lock()
@@ -749,7 +767,8 @@ impl control::Handler for Daemon {
                 Ok(Value::Null)
             }
             "clipboard.changed" => {
-                if let Some(text) = text("text")
+                if !self.is_locked()
+                    && let Some(text) = text("text")
                     && let Some(text) = self.clipboard.changed(text).await
                 {
                     self.to_phones(&Message::Clipboard { text }).await;
@@ -757,9 +776,7 @@ impl control::Handler for Daemon {
                 Ok(Value::Null)
             }
             "presence" => {
-                let locked = params.get("locked").and_then(Value::as_bool);
-                self.locked
-                    .store(locked.unwrap_or(false), Ordering::Relaxed);
+                self.presence(&params).await;
                 Ok(Value::Null)
             }
             "notice.command" => Ok(json!(self.command_ended(&params).await)),

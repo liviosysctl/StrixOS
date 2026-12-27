@@ -12,14 +12,14 @@ use super::Daemon;
 use crate::clips::{self, Taken};
 use crate::inbox::Kind;
 use crate::sound::Microphone;
-use crate::{find, paths, scan, system};
+use crate::{find, locked, paths, scan, system};
 
 fn origin(fingerprint: Fingerprint, entry: u64) -> String {
     format!("{}:{entry}", fingerprint.encode())
 }
 
 impl Daemon {
-    fn inbox_changed(&self) {
+    pub(super) fn inbox_changed(&self) {
         if let Ok(inbox) = self.inbox.lock() {
             self.events.emit("inbox", inbox.told());
         }
@@ -130,7 +130,13 @@ impl Daemon {
 
     /// A photo whose text goes onto the clipboard. The photo stays in memory and is deleted once
     /// it is read; the phone hears the text, or that there was none.
-    pub(super) async fn scan_in(&self, session: Arc<Session>, file: IncomingFile, photo: u64) {
+    pub(super) async fn scan_in(
+        &self,
+        session: Arc<Session>,
+        fingerprint: Fingerprint,
+        file: IncomingFile,
+        photo: u64,
+    ) {
         let dir = paths::runtime().join("scan");
         let text = match link::receive::save(file, &dir, |_| {}).await {
             Ok((_, path)) => {
@@ -143,7 +149,10 @@ impl Daemon {
                 String::new()
             }
         };
-        if !text.is_empty() {
+        if !text.is_empty() && self.is_locked() {
+            self.keep(&session, fingerprint, &text, "The text of the photo")
+                .await;
+        } else if !text.is_empty() {
             self.clipboard.set(&text).await;
             let title = format!("Text from the camera of {}, copied", session.peer.name);
             system::notify(&title, &text, "edit-paste", &[], |_| {});
@@ -153,7 +162,18 @@ impl Daemon {
 
     /// Sound from the phone's microphone: a source of PipeWire for as long as it comes. One
     /// phone at a time; a second one is refused while the first is heard.
-    pub(super) async fn sound_in(&self, session: Arc<Session>, mut sound: IncomingSound) {
+    pub(super) async fn sound_in(
+        &self,
+        session: Arc<Session>,
+        fingerprint: Fingerprint,
+        mut sound: IncomingSound,
+    ) {
+        // what is heard already goes on when the desktop locks, as a call does
+        if self.is_locked() {
+            self.not_done(&session, fingerprint, locked::MICROPHONE)
+                .await;
+            return sound.stop();
+        }
         if self.microphone.swap(true, Ordering::SeqCst) {
             return sound.stop();
         }
