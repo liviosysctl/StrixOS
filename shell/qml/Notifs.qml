@@ -27,6 +27,14 @@ Singleton {
     /// called Files or Phone too, but it names its desktop entry, which notify-send does not
     readonly property var parts: ["Strix", "System", "Power", "Network", "Files", "Phone", "Capture", "Timer", "Widgets"]
     function own(n) { return n.desktopEntry === "" && root.parts.indexOf(n.appName) >= 0 }
+    /// What the owl of such a message turns into (StrixMark): the sign the message names with its icon
+    /// (--icon=strix-backup, packages/logo/icons.nix), else that of the part; "" is the owl itself
+    readonly property var signs: ({ Power: "power", Network: "network", Files: "files", Capture: "albums" })
+    function sign(n) {
+        // notify-send gives the name of an icon as a hint
+        const icon = n.hints["image-path"] || n.appIcon
+        return icon.startsWith("strix-") ? icon.slice(6) : root.signs[n.appName] || ""
+    }
 
     /// The sound of a message (Sounds): what Capture did (packages/desk, capture.rs says it in
     /// these words) and the timer of the desktop (DeskBoard) have their own; what is critical

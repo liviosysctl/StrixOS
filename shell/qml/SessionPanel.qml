@@ -62,9 +62,21 @@ QuickPanel {
 
     reading: Quickshell.env("USER") || "Session"
     implicitWidth: 240
+    // The owl beside the name does what the row under the pointer or the keys would do
+    aside: StrixMark {
+        width: 60
+        height: 60
+        ink: Theme.text
+        quiet: true
+        sign: at(lock) ? "locked" : at(sleep) ? "" : "power"
+        open: at(sleep) ? 0 : 1
+        bad: root.answer !== null
+        function at(row) { return row.hovered || row.visualFocus }
+        Behavior on open { NumberAnimation { duration: Theme.durSlow; easing.type: Easing.InOutQuad } }
+    }
 
-    ListRow { width: parent.width; iconName: "lock"; text: "Lock"; detail: "Super Esc"; onClicked: root.run(["loginctl", "lock-session"]) }
-    ListRow { width: parent.width; iconName: "moon"; text: "Suspend"; onClicked: root.run(["systemctl", "suspend"]) }
+    ListRow { id: lock; width: parent.width; iconName: "lock"; text: "Lock"; detail: "Super Esc"; onClicked: root.run(["loginctl", "lock-session"]) }
+    ListRow { id: sleep; width: parent.width; iconName: "moon"; text: "Suspend"; onClicked: root.run(["systemctl", "suspend"]) }
     Ending { id: out; what: "log-out"; iconName: "log-out"; title: "Log out"; question: "Log out now?"; command: ["hyprctl", "dispatch", "hl.dsp.exit()"] }
     Ending { id: again; what: "restart"; iconName: "rotate-cw"; title: "Restart"; question: "Restart now?"; command: ["systemctl", "reboot"] }
     Ending { id: off; what: "shut-down"; iconName: "power"; title: "Shut down"; question: "Shut down now?"; command: ["systemctl", "poweroff"] }

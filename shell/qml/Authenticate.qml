@@ -113,6 +113,7 @@ Scope {
                                 id: owl
                                 width: 88
                                 mood: "asleep"
+                                typing: field.text !== ""
                                 bad: root.error !== ""
                                 Timer { interval: 320; running: true; onTriggered: owl.mood = "awake" }
                             }

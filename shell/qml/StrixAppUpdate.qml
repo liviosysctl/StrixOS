@@ -89,14 +89,25 @@ Item {
                 spacing: Theme.space3
                 Item {
                     width: parent.width
-                    height: line.height
+                    height: Math.max(sign.height, line.height)
                     readonly property bool current: root.current && !Updater.checking
-                    // A ring while it looks, the full moon when there is nothing to do
-                    WaitRing { id: ring; visible: Updater.checking; width: 24; anchors.verticalCenter: parent.verticalCenter; hole: Theme.background; Accessible.ignored: true }
-                    Phase { visible: parent.current; width: 24; anchors.verticalCenter: parent.verticalCenter; full: 1; glow: 1 }
+                    // Its line runs while it looks and goes with the update; all of it is whole when there
+                    // is nothing to do
+                    WorkMark {
+                        id: sign
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 60
+                        height: 60
+                        sign: "update"
+                        working: Updater.checking || Updater.busy
+                        share: Updater.job.running ? Words.course(root.job).share : -1
+                        rest: parent.current ? 1 : 0.5
+                        bad: !!root.end && !root.well
+                    }
                     Label {
                         id: line
-                        x: ring.visible || parent.current ? 24 + Theme.space4 : 0
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: sign.width + Theme.space4
                         width: parent.width - x
                         wrapMode: Text.WordWrap
                         textStyle: "title"

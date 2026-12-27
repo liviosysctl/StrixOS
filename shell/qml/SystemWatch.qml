@@ -24,8 +24,9 @@ Scope {
         memory.setText(JSON.stringify(next) + "\n")
     }
 
-    function tell(urgent, title, body) {
-        Quickshell.execDetached(["notify-send", "--app-name=System", urgent ? "--urgency=critical" : "--urgency=normal", title, body])
+    /// `sign` is what its owl turns into (Notifs)
+    function tell(sign, urgent, title, body) {
+        Quickshell.execDetached(["notify-send", "--app-name=System", "--icon=strix-" + sign, urgent ? "--urgency=critical" : "--urgency=normal", title, body])
     }
 
     FileView {
@@ -57,7 +58,7 @@ Scope {
             try { record = JSON.parse(text()) } catch (e) { return }
             if (!record.at || record.at === root.said.wentBack || root.now() - record.at > root.week) return
             root.remember("wentBack", record.at)
-            root.tell(true, "The new version did not start",
+            root.tell("update", true, "The new version did not start",
                 record.failed + " did not come up twice, so " + record.kept
                 + " started instead and stays until an update brings a fixed one.")
         }
@@ -75,7 +76,7 @@ Scope {
             try { status = JSON.parse(text()) } catch (e) { return }
             if (status.state === "failed" && status.at !== root.said.backupFailed) {
                 root.remember("backupFailed", status.at)
-                root.tell(false, "The backup failed", status.message || "Settings › Backup says more.")
+                root.tell("backup", false, "The backup failed", status.message || "Settings › Backup says more.")
                 return
             }
             // A week without a backup that worked, said once a week
@@ -83,7 +84,7 @@ Scope {
             if (status.state !== "off" && last > 0 && root.now() - last > root.week
                 && root.now() - (root.said.backupOld || 0) > root.week) {
                 root.remember("backupOld", root.now())
-                root.tell(false, "No backup for a week", status.message || "Settings › Backup makes one now.")
+                root.tell("backup", false, "No backup for a week", status.message || "Settings › Backup makes one now.")
             }
         }
     }

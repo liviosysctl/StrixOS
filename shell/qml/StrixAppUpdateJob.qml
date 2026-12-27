@@ -43,7 +43,7 @@ Scope {
     function stop() { Quickshell.execDetached(["systemctl", "stop", "--no-block"].concat(root.units)) }
     function say(title, text, urgent) {
         // The action waits until the notification is gone, so each has a process of its own
-        teller.createObject(root, { command: ["notify-send", "--app-name=Strix", "--urgency=" + (urgent ? "critical" : "normal"), "--action=default=Open", "--", title, text || ""] }).running = true
+        teller.createObject(root, { command: ["notify-send", "--app-name=Strix", "--icon=strix" + (root.name === "update" ? "-update" : ""), "--urgency=" + (urgent ? "critical" : "normal"), "--action=default=Open", "--", title, text || ""] }).running = true
     }
 
     Component {

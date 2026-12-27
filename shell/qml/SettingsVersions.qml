@@ -6,6 +6,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Strix
+import "StrixAppUpdateWords.js" as Words
 
 SettingsPage {
     id: page
@@ -21,6 +22,9 @@ SettingsPage {
     readonly property var current: page.list.find(v => v.current) || null
     readonly property int waiting: page.update && page.update.available ? (page.update.changes || []).length : 0
     readonly property bool ready: !!(page.update && page.update.available)
+
+    working: Updater.busy
+    share: Updater.job.running ? Words.course(Updater.job.state).share : -1
 
     status: page.settings ? page.settings.version + (page.current ? ", from " + page.when(page.current.date) : "") : ""
 

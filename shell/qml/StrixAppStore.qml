@@ -133,6 +133,7 @@ Item {
                 // From one edge of the window to the other
                 width: root.room
                 reach: width + 2 * root.air
+                sign: root.shelf.problem !== "" ? "network" : "search"
                 title: root.reading !== "" ? ""
                     : root.shelf.problem !== "" ? (root.none ? "The list of the apps could not be fetched" : "The store does not answer")
                     : root.none && root.words !== "" ? "This computer has no list of the apps yet"

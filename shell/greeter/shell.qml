@@ -170,6 +170,7 @@ ShellRoot {
                 width: 148
                 mood: root.leaving ? "awake" : stillThere.isIdle ? "asleep" : "watch"
                 blinks: true
+                typing: pass.text !== "" || root.busy
                 bad: root.error !== ""
             }
             Item { width: 1; height: Theme.space2 }

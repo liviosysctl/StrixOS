@@ -152,9 +152,10 @@ Scope {
                     }
                 }
 
-                Contours {
+                EmptyMap {
                     visible: root.groups.length === 0 && root.filter !== ""
                     width: parent.width
+                    sign: "search"
                     title: "No key does “" + root.filter + "”"
                     text: "The filter looks at what a key does and at its name."
                 }

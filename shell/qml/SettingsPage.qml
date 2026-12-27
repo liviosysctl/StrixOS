@@ -15,6 +15,14 @@ Column {
     property string title: ""
     /// How things stand, under the title; empty where the first rows say it
     property string status: ""
+    /// Its sign beside the title (StrixMark), where it is another than that of SettingsIndex just now
+    property string sign: ""
+    /// What the page is about is being done just now, and how far it is: -1 while nobody knows. Its sign
+    /// beside the title shows both
+    property bool working: false
+    property real share: -1
+    /// It went wrong the last time
+    property bool failed: false
     /// One control at the right of the title
     property Component aside: null
 

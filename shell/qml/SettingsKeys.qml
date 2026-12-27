@@ -6,6 +6,7 @@ import Strix
 SettingsPage {
     id: page
 
+    sign: ring.unlocked ? "" : "locked"
     status: ring.unlocked ? "Open until you leave this page" : ""
     aside: Button { visible: ring.unlocked; iconName: "lock"; text: "Lock"; onClicked: ring.lock() }
     onActiveChanged: if (!active) ring.lock()

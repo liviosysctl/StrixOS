@@ -218,10 +218,11 @@ Scope {
                     // there is nothing at all
                     height: root.left.length === 0 ? nothing.implicitHeight : Math.min(18 * Theme.control, overlay.height * 0.62)
 
-                    Contours {
+                    EmptyMap {
                         id: nothing
                         visible: root.shown.length === 0 && store.loaded
                         anchors.fill: parent
+                        sign: root.left.length === 0 ? "files" : "search"
                         title: root.left.length === 0 ? "Nothing copied yet" : "Nothing matches"
                         text: root.left.length === 0 ? "What you copy stands here, to be taken again." : "Another word finds it, or another kind."
                     }

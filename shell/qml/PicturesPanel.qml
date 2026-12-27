@@ -27,13 +27,14 @@ Surface {
         // Between the brackets of a viewfinder
         Button { id: take; effect: "brackets"; text: "Take this screen"; onClicked: Captures.soon("screen") }
     }
-    Contours {
+    EmptyMap {
         id: none
         visible: root.all.length === 0
         x: Theme.space4
         y: grid.y
         width: parent.width - 2 * x
         height: 200
+        sign: "albums"
         title: "No pictures yet"
         text: "Screenshots you take stay here."
     }

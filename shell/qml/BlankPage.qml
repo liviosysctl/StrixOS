@@ -7,6 +7,8 @@ import Strix
 Column {
     id: root
 
+    /// What the owl over the words turns into (StrixMark)
+    property string sign
     property string title
     property string text
     property string action
@@ -28,10 +30,11 @@ Column {
         while (p && p.contentHeight === undefined) p = p.parent
         return p ? p.width : root.width
     }
-    Contours {
+    EmptyMap {
         x: (root.width - width) / 2
         width: root.reach
         height: 200
+        sign: root.sign
         title: root.title
     }
     // Under the lines, not in them: it is there to be read

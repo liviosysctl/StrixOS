@@ -3,9 +3,10 @@
 //   watch    awake: the logo as it stands
 //   asleep   its lids are down, when nobody has been there for a while
 //   awake    wide open, when somebody signed in or something needs an answer
-// blink() closes both eyes for a moment, and with `blinks` it does so by itself now and then. With
-// `bad` its beak turns red: a wrong password. With reduced motion the owl stands still in every mood.
-// It stands on a picture as text does, in the colour of the text.
+// blink() closes both eyes for a moment, and with `blinks` it does so by itself now and then. While
+// somebody is `typing` a password it shuts one eye, and with `bad` its beak turns red: a wrong one.
+// With reduced motion its moods are not seen. It stands on a picture as text does, in the colour of
+// the text.
 //   Owl { width: 148; mood: root.idle ? "asleep" : "watch"; blinks: true; bad: root.error !== "" }
 import QtQuick
 import Strix
@@ -15,6 +16,7 @@ StrixMark {
 
     property string mood: "watch"
     property bool blinks: false
+    property bool typing: false
 
     /// The mood that is seen
     readonly property string shows: Theme.reducedMotion ? "watch" : root.mood
@@ -23,6 +25,8 @@ StrixMark {
     property real shut: 0
 
     ink: Theme.text
+    sign: root.typing && root.shows === "watch" ? "login" : ""
+    quiet: true
     open: root.lids * (1 - root.shut)
     wide: root.shows === "awake" ? 1 : 0
 
@@ -31,7 +35,7 @@ StrixMark {
     Behavior on wide { NumberAnimation { duration: Theme.durSlow; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 
     function blink() {
-        if (root.shows === "watch") closing.restart()
+        if (root.shows === "watch" && root.sign === "") closing.restart()
     }
 
     SequentialAnimation {

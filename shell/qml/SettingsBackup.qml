@@ -15,6 +15,10 @@ SettingsPage {
     readonly property bool on: page.state !== "off"
     readonly property var last: page.report.last || null
 
+    // Nobody knows how long one takes
+    working: page.state === "running"
+    failed: page.state === "failed"
+
     FileView {
         path: "/var/lib/strix/backup/status.json"
         watchChanges: true

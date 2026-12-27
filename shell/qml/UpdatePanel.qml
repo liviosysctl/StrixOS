@@ -18,6 +18,7 @@ QuickPanel {
     unit: root.changes.length === 1 ? "change" : root.changes.length > 1 ? "changes" : ""
     caption: "A newer version is ready"
     implicitWidth: 340
+    aside: StrixMark { width: 60; height: 60; ink: Theme.text; sign: "update"; arrive: true }
 
     Repeater {
         model: root.changes.slice(0, 8)

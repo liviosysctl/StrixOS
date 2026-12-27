@@ -216,14 +216,26 @@ Item {
             spacing: Theme.space6
             transform: Translate { id: shift }
 
-            // The name of the page and how things stand
+            // The name of the page and how things stand, beside the sign of the page
             Item {
                 id: head
                 width: parent.width
                 height: words.height
+                WorkMark {
+                    id: sign
+                    visible: root.about.sign !== null
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 60
+                    height: 60
+                    sign: root.page && root.page.sign || root.about.sign || ""
+                    working: !!root.page && root.page.working
+                    share: root.page ? root.page.share : -1
+                    bad: !!root.page && root.page.failed
+                }
                 Column {
                     id: words
-                    width: parent.width - (aside.width > 0 ? aside.width + Theme.space4 : 0)
+                    x: sign.visible ? sign.width + Theme.space4 : 0
+                    width: parent.width - x - (aside.width > 0 ? aside.width + Theme.space4 : 0)
                     spacing: Theme.space1
                     Label { width: parent.width; textStyle: "title-lg"; text: root.page && root.page.title || root.about.title; elide: Text.ElideRight }
                     Label { visible: text !== ""; width: parent.width; color: Theme.textMuted; text: root.page ? root.page.status : ""; elide: Text.ElideRight }

@@ -102,7 +102,8 @@ PanelWindow {
                     // Its shadow falls beside it, which the message itself would cut off
                     clip: false
 
-                    /// Strix itself sent it: then its owl stands where the symbol is
+                    /// Strix itself sent it: then its owl stands where the symbol is, and turns into the sign
+                    /// of what it is about
                     readonly property bool own: Notifs.own(modelData)
 
                     // It arrives from the edge of the screen, cut in from there, and goes by folding
@@ -155,9 +156,17 @@ PanelWindow {
                     // In the place of the symbol and a little larger, reaching into the margin
                     Loader {
                         active: note.own
-                        x: Theme.space3 - (width - Theme.icon) / 2
+                        x: Theme.space1
                         y: Theme.space3 + (Theme.styles.label.lineHeight - height) / 2
-                        sourceComponent: Owl { width: 28; bad: note.urgency === "critical" }
+                        sourceComponent: StrixMark {
+                            width: 28
+                            height: 28
+                            ink: Theme.text
+                            sign: Notifs.sign(note.modelData)
+                            // In the panel it is there already
+                            arrive: !Notifs.open
+                            bad: note.urgency === "critical"
+                        }
                     }
                     // the panel keeps them; a popup leaves after its time, a critical one never
                     Timer {
@@ -193,10 +202,11 @@ PanelWindow {
                     y: Theme.space2
                     width: parent.width - 2 * Theme.space2
 
-                    Contours {
+                    EmptyMap {
                         visible: Notifs.earlier.length === 0 && Notifs.count === 0 && !undo.shown
                         width: parent.width
                         height: 200
+                        sign: "notifications"
                         title: "No messages"
                         text: "What apps have to say stands here."
                     }
