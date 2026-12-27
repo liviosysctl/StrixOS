@@ -9,7 +9,9 @@
 // What plays can be paused or skipped from the corner without unlocking. In the evening the last
 // minute before the desktop turns off is counted there too.
 // Restart and shut down ask once more (PowerRow); Escape takes the question back, then what is typed.
-// The password goes to PAM, service strix-lock.
+// The password goes to PAM, service strix-lock. Enter in the empty field asks the phone instead, where
+// it is set up and at home (PhoneUnlock): PAM service strix-lock-phone, which the owner's finger
+// answers. The password works meanwhile, and whoever types it is not asked twice.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -35,6 +37,10 @@ Scope {
     property string error: ""
     property int tries: 0
     property bool busy: false
+    /// The phone is asked for its owner's finger, and what came of it when it did not open
+    property bool asking: false
+    property string phoneSaid: ""
+    property bool byPhone: false
     /// Seconds until the next try after three wrong ones
     property int wait: 0
     /// The compositor shows the lock and the password field takes keys
@@ -46,6 +52,7 @@ Scope {
     property bool active: false
 
     function unlocked() {
+        stopAsking()
         root.leaving = false
         // The desktop's theme back while the lock still covers it, so the wallpaper changes unseen
         // and the colours stand at once
@@ -70,7 +77,11 @@ Scope {
         root.error = ""
         root.tries = 0
         root.password = ""
+        root.phoneSaid = ""
+        root.byPhone = false
         root.leaving = false
+        // How it stands with the phone may have changed since the last time
+        PhoneLink.refresh()
         ways.no()
         caps.forget()
         // The sound first: what folds back as the lock comes up then says nothing over it (Sounds)
@@ -87,6 +98,22 @@ Scope {
         pam.start()
     }
 
+    function askPhone() {
+        if (root.asking || root.busy || root.leaving || root.wait > 0 || !PhoneLink.unlocks || ways.asking !== "") return
+        root.phoneSaid = ""
+        root.error = ""
+        root.asking = true
+        finger.start()
+    }
+
+    /// Escape, or a hand on the keys: the phone's question goes too
+    function stopAsking() {
+        if (!root.asking) return
+        root.asking = false
+        finger.abort()
+        PhoneLink.call("unlock.over", { unlocked: false })
+    }
+
     /// The theme the login shows, which strix-theme writes for the whole machine
     FileView {
         id: machineTheme
@@ -101,7 +128,8 @@ Scope {
         function lock(): void { root.lock() }
         function locked(): bool { return sessionLock.locked }
         function ready(): bool { return sessionLock.secure && root.fieldReady }
-        function error(): string { return root.error }
+        function error(): string { return root.error || root.phoneSaid }
+        function phone(): string { return root.asking ? "asked" : PhoneLink.unlocks ? "ready" : "" }
     }
 
     PamContext {
@@ -115,6 +143,8 @@ Scope {
             root.password = ""
             if (result === PamResult.Success) {
                 root.leaving = true
+                // The phone may ask for a finger again from now on
+                if (PhoneLink.status.unlock?.on) Quickshell.execDetached(["strix-unlock", "password"])
                 return
             }
             root.tries += 1
@@ -126,6 +156,24 @@ Scope {
                 root.error = "Wrong password"
             }
         }
+    }
+
+    PamContext {
+        id: finger
+        config: "strix-lock-phone"
+        onCompleted: result => {
+            root.asking = false
+            if (result === PamResult.Success) {
+                root.byPhone = true
+                root.leaving = true
+            } else if (root.phoneSaid === "") {
+                root.phoneSaid = "The phone did not answer"
+            }
+        }
+    }
+    Connections {
+        target: PhoneLink
+        function onUnlockOver(unlocked, why) { if (root.asking && !unlocked) root.phoneSaid = why }
     }
 
     Timer {
@@ -175,8 +223,11 @@ Scope {
 
             Shortcut {
                 sequence: "Escape"
-                enabled: ways.asking === "" && root.typed !== ""
-                onActivated: root.typed = ""
+                enabled: ways.asking === "" && (root.typed !== "" || root.asking)
+                onActivated: {
+                    root.typed = ""
+                    root.stopAsking()
+                }
             }
 
             // Unlocking: everything grows a little and fades, then the session comes back. The
@@ -223,7 +274,7 @@ Scope {
                         area: wall
                         source: wall.source
                         visible: !!Theme.aboutPlate && !Theme.aboutPlate.light
-                        mode: root.busy ? "think" : "rest"
+                        mode: root.busy || root.asking ? "think" : "rest"
                     }
 
                     // The left of the picture darker, so the column reads on any plate
@@ -309,15 +360,24 @@ Scope {
                                         // The round groove of a SearchField, with its line of light
                                         ground: "FieldSoft.qml"
                                         size: Theme.control + Theme.space2
-                                        // The password is being looked at
-                                        WaitCells { visible: root.busy; running: visible; width: Theme.icon }
+                                        // The password is being looked at, or the finger waited for
+                                        WaitCells { visible: root.busy || root.asking; running: visible; width: Theme.icon }
                                         echoMode: TextInput.Password
-                                        placeholderText: root.wait > 0 ? "Try again in " + root.wait + " s" : root.idle ? "Are you still there?" : "Password"
+                                        placeholderText: root.wait > 0 ? "Try again in " + root.wait + " s"
+                                            : root.byPhone ? "Welcome back"
+                                            : root.asking ? "Touch your phone"
+                                            : root.idle ? "Are you still there?"
+                                            : PhoneLink.unlocks ? "Enter for the phone, or password" : "Password"
                                         enabled: !root.busy && root.wait === 0
                                         error: root.error
                                         // The keyboard may be on any screen: what one field takes, all show
                                         Binding on text { value: root.typed }
-                                        onTextChanged: root.typed = text
+                                        onTextChanged: {
+                                            root.typed = text
+                                            if (text === "") return
+                                            root.phoneSaid = ""
+                                            root.stopAsking()
+                                        }
                                         // The surface gets the keyboard only once it is shown, and a disabled field
                                         // loses focus while PAM checks: take it back whenever it is missing
                                         Timer {
@@ -336,6 +396,7 @@ Scope {
                                         }
                                         Component.onDestruction: if (field.field.activeFocus) root.focused -= 1
                                         onAccepted: {
+                                            if (root.typed === "") root.askPhone()
                                             root.tryUnlock(root.typed)
                                             root.typed = ""
                                         }
@@ -343,6 +404,16 @@ Scope {
                                             target: root
                                             function onErrorChanged() { if (root.error !== "") field.shake() }
                                         }
+                                    }
+                                    // Why the phone did not open it: nothing shakes, the password works
+                                    Label {
+                                        x: Theme.space2
+                                        width: parent.width - 2 * x
+                                        visible: root.phoneSaid !== "" && !root.asking && root.error === ""
+                                        wrapMode: Text.WordWrap
+                                        textStyle: "caption"
+                                        color: Theme.textMuted
+                                        text: root.phoneSaid
                                     }
                                     PowerRow { width: parent.width; ask: ways; typed: root.typed !== ""; capsLock: caps.on }
                                 }

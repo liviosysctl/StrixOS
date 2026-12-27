@@ -55,6 +55,14 @@ type = "action"
 words = ["pair", "connect", "qr", "code", "android", "app"]
 
 [[row]]
+id = "unlock"
+page = "phone"
+title = "Unlock with the phone"
+description = "Your fingerprint on the phone opens the lock screen"
+type = "action"
+words = ["fingerprint", "finger", "lock screen", "password", "biometric"]
+
+[[row]]
 id = "notices"
 page = "phone"
 title = "Tell the phone"
