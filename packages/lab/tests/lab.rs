@@ -305,10 +305,14 @@ async fn what_changed_while_the_line_was_down_is_there_after_it_is_back() {
     );
     place.homelab.mend("down");
     lab.network();
-    let Change::Home(home) = heard(&mut changes).await else {
-        panic!("the first page is read again");
-    };
-    assert_eq!(open_bills(&home), [1]);
+    // the line may have told of the bill itself before it was cut
+    loop {
+        if let Change::Home(home) = heard(&mut changes).await
+            && open_bills(&home) == [1]
+        {
+            break;
+        }
+    }
     assert_eq!(account(&lab).await["signed_in"], true);
 }
 

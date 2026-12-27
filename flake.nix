@@ -259,6 +259,9 @@
         # The link to the phone (the Strix app on Android): its protocol and the desktop's service
         link = pkgs.callPackage ./packages/link { };
 
+        # The homelab on the desktop: the sign-in, documents and bills; the phone has the library
+        lab = pkgs.callPackage ./packages/lab { };
+
         # The keys of a person and of the machine, behind Settings › Keys
         keys = pkgs.callPackage ./packages/keys { };
 

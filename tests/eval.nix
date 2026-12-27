@@ -119,6 +119,29 @@ in
     assert cfg.environment.etc ? "xdg/${id}/macros.toml";
     ok "phone-link";
 
+  # One program holds the sign-in to the homelab: exactly one unit of the user starts <id>-lab, none
+  # of the system does, and the live system has none
+  homelab =
+    let
+      cfg = reference.config;
+      inherit (branding) id;
+      starts =
+        services:
+        lib.attrNames (
+          lib.filterAttrs (
+            _: service:
+            lib.any (lib.hasInfix "${id}-lab") (
+              lib.toList (service.serviceConfig.ExecStart or "") ++ [ (service.script or "") ]
+            )
+          ) services
+        );
+    in
+    assert starts cfg.systemd.user.services == [ "${id}-lab" ];
+    assert starts cfg.systemd.services == [ ];
+    assert lib.hasSuffix " serve" cfg.systemd.user.services."${id}-lab".serviceConfig.ExecStart;
+    assert !(iso.systemd.user.services ? "${id}-lab");
+    ok "homelab";
+
   # The keyring is oo7, not GNOME's: it opens with the login and changes with passwd, and the
   # agent for SSH keys is OpenSSH's. The live system has none of it.
   keyring =

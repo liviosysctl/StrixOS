@@ -12,6 +12,7 @@ in
     ./ui.nix
     ./search.nix
     ./link.nix
+    ./lab.nix
     ./theme.nix
     ./theme-session.nix
     ./hyprland.nix
