@@ -262,6 +262,9 @@
         # The homelab on the desktop: the sign-in, documents and bills; the phone has the library
         lab = pkgs.callPackage ./packages/lab { };
 
+        # The finger on the phone opens the lock screen: what checks its signature
+        unlock = pkgs.callPackage ./packages/unlock { };
+
         # The keys of a person and of the machine, behind Settings › Keys
         keys = pkgs.callPackage ./packages/keys { };
 
