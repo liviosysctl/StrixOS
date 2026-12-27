@@ -31,8 +31,8 @@ want 'eza colours folders' "$(eza --color=always .)" $'*1;35msrc*'
 # ---- the prompt of zsh
 unsetopt err_exit no_unset
 source $dir/prompt.zsh
-COLUMNS=100 SHLVL=1
-# ended CODE [SECONDS]: a command is over. said is what it leaves, line the prompt after it, both without colours
+COLUMNS=130 SHLVL=1
+# ended CODE [SECONDS] [COMMAND]: a command is over. said is what it leaves, line the prompt after it, without colours
 ended() {
   _moon_preexec x x ${3:-make}
   _moon[began]=$(( EPOCHREALTIME - ${2:-0} ))
@@ -41,70 +41,70 @@ ended() {
   _moon_drop
   _moon_count "$(git status --porcelain=v2 --branch 2>/dev/null)"
   _moon_draw
-  said=${"$(<$HOME/said)"//$'\e'\[[0-9;]#[mK]} line=${${(%)PROMPT}//$'\e'\[[0-9;]#m}
   # The text console ends a colour with a Ctrl O as well
-  said=${said//[$'\r\x0f']} line=${${line#$'\n'}//$'\x0f'}
+  said=$(<$HOME/said) line=${${${(%)_moon[prompt]}//$'\e'(\[[0-9;]#m|\(B)}//$'\x0f'}
 }
 setopt extended_glob
 
 ended 0
-want 'the bar: time, user, branch, changes, folder' "$line" \
-  $'░▒▓ \U000f1105  \uf017  [0-9][0-9]:[0-9][0-9] \ue0b0 \uf2bd  *\ue0b0\ue0b0 \uf126  main  1 changed \ue0b0 \\~/projects/observatory \ue0b0\n● '
-want 'the folder stands on the colour of the picture' "$PROMPT" '*%K{5}*%F{232} \~/projects/%Bobservatory%b %k%F{5}*'
-want 'a good end leaves nothing' "<$said>" '<>'
+want 'the pill: name, folder, branch, changes, time' "$line" \
+  $'\ue0b6\U000f1105  *\ue0b0 \\~/projects/observatory \ue0b0\ue0b0\ue0b0\ue0b0 \uf126  main  \uf040  1  \uf017  [0-9][0-9]:[0-9][0-9] \ue0b4 '
+want 'the folder stands on the colour of the text' "$_moon[prompt]" '*%K{255}*%F{232} \~/projects/%Bobservatory%b %F{255}*'
+want 'a command leaves nothing but what it writes' "<$said>" '<>'
 ended 1
-want 'a failure leaves its code and a ring' "$said / $line" $'○ 1 / *\n○ '
-ended 127
-want 'and says what it means' "$said" '○ 127 not found'
+want 'a failure is in the pill' "$line" $'*:[0-9][0-9] \ue0b0 \uf00d  1 \ue0b4 '
+ended 139
+want 'and says what it means' "$line" $'* \ue0b0 \uf00d  segv \ue0b4 '
 ended 0 75
-want 'a slow command leaves its time' "$said" '● 1 min 15 s'
-print '[package]\nname = "observatory"\nversion = "0.3.0"' > Cargo.toml; ended 0
-want 'the version of the project' "$line" $'*1 new  \uf487  v0.3.0 \ue0b0*'
-print '{ "name": "x", "version": "$(touch ran)" }' > package.json; rm Cargo.toml; ended 0
-want 'a version is a number' "$line" $'*2 new|*1 new \ue0b0 \\~*'
-rm package.json
+want 'and how long it took' "$line" $'*  \uf252  1 min 15 s  \uf017*'
+ended 0
+want 'both only once' "$line" $'*\uf040  1  \uf017  [0-9][0-9]:[0-9][0-9] \ue0b4 '
 ended 0 75 'sudo man zsh'
-want 'reading is not slow' "<$said>" '<>'
+want 'reading is not slow' "$line" $'*\uf040  1  \uf017*'
 ended 130
-want 'stopped is not failed' "$said" '◐ stopped'
+want 'stopped is not failed' "$line" $'*:[0-9][0-9] \ue0b4 '
 
 git commit -qam 'fix: another day'
 git checkout -qb side HEAD~1; print 'fn moon() { 31 }' > src/moon.rs; git commit -qam 'feat: one more'
 git merge main >/dev/null 2>&1
 ended 1
-want 'a merge in conflict' "$line" $'*  side  merging \ue0b0 1 in conflict \ue0b0*'
+want 'a merge in conflict' "$line" $'*  side  merging  * \ue0b0 \uf419  1  \uf00d  1 \ue0b4 '
 git merge --abort
 
-cd src/instruments; ended 0
-want 'a folder in the project' "$line" $'*side \ue0b0 \\~/projects/observatory/src/instruments \ue0b0*'
-COLUMNS=160 SSH_CONNECTION='192.0.2.1 5 192.0.2.9 22' HOST=mercury.lan; _moon_setup; ended 0
-want 'the machine, over SSH' "$line" $'*\ue0b0 \U000f1616  \U000f0379  mercury  \U000f0a5f  192.0.2.9 \ue0b0*'
+cd src/instruments; COLUMNS=120; ended 0
+want 'a folder in the project' "$line" $'* \\~/projects/observatory/src/instruments \ue0b0* side *'
+COLUMNS=160 SSH_CONNECTION='192.0.2.1 5 192.0.2.9 22' HOST=mercury.lan; _moon_setup; ended 1
+want 'the machine, over SSH' "$line" $'\ue0b6\U000f048b  *@mercury \ue0b0 \\~*'
 for COLUMNS in {10..160}; do
-  ended 0
-  (( ${#${line%%$'\n'*}} < COLUMNS )) || { print -r -- "wrong: too wide for $COLUMNS: $line"; exit 1 }
+  ended 1
+  # Beside the command there is room for it, and a line of its own is no wider than the window
+  if [[ $line == *$'\n'* ]]; then most=$COLUMNS; else most=$(( COLUMNS - 36 )); fi
+  (( ${#${line%%$'\n'*}} <= most )) || { print -r -- "wrong: too wide for $COLUMNS: $line"; exit 1 }
+  (( COLUMNS < 75 )) || [[ $line == *$'\uf126  side '* ]] || { print -r -- "wrong: no branch in $COLUMNS: $line"; exit 1 }
 done
 print 'ok: fits every window'
 unset SSH_CONNECTION; _moon_setup
-SHLVL=2 COLUMNS=100; ended 0
-want 'a shell inside another one, with an environment' "$line" $'*\uf489  2  nix \ue0b1 \uf126  side*'
+SHLVL=2 COLUMNS=130; ended 0
+want 'a shell inside another one, with an environment' "$line" $'*\ue0b0 \uf489  2  nix  \uf126  side *'
 SHLVL=1
 (
-  TERM=xterm-ghostty; _moon_setup; _moon_draw
-  want 'the marks of Ghostty, where nobody else sets them' "$PROMPT" $'*133;A;cl=line*133;P;k=s*133;P;k=s*133;B\a%}'
+  TERM=xterm-ghostty; _moon_setup; COLUMNS=40; _moon_draw
+  want 'the marks of Ghostty, where nobody else sets them' "$PROMPT$_moon[prompt]" $'*133;A;cl=line*133;B\a%}*133;P;k=s*'
 ) || exit 1
 TERM=linux; _moon_setup; ended 1
-want 'no bar on the text console' "$said / $line" $'o 1 / [0-9][0-9]:[0-9][0-9]  *  side  \\~/projects/observatory/src/instruments\no '
+want 'no pill on the text console' "$line" $'*  \\~/projects/observatory/src/instruments  side  [0-9][0-9]:[0-9][0-9]  failed 1 > '
 TERM=xterm-256color NO_COLOR=1; _moon_setup; _moon_draw
-want 'NO_COLOR' "${${(%)PROMPT}//$'\e'\[(0|1|22)#m}" $'[^\e]#'
+want 'NO_COLOR' "${${(%)_moon[prompt]}//$'\e'\[(0|1|22)#m}" $'[^\e]#'
 unset NO_COLOR; _moon_setup
 
-# ---- on a screen: one bar, at the lowest place
+# ---- on a screen: one pill, at the lowest place, and no empty line
 cd $repo
 print -r -- "autoload -U compinit; compinit -u; bindkey -e; setopt hist_ignore_space
 source $dir/prompt.zsh
 later() { print -n \$? > \$HOME/later }; add-zsh-hook precmd later
-listens() { print -n . >> \$HOME/listens }; add-zle-hook-widget line-init listens" > $HOME/.zshrc
-print -n > $HOME/listens
+listens() { print -n . >> \$HOME/listens }; add-zle-hook-widget line-init listens
+TRAPWINCH() { print -n \$COLUMNS > \$HOME/width }" > $HOME/.zshrc
+print -n > $HOME/listens; print -n > $HOME/width
 screen() { tmux -L test -f /dev/null "$@" }
 typed() { screen send-keys -t 0 "$@" }
 # soon COMMAND...: waits until COMMAND is true, six seconds at most
@@ -113,7 +113,9 @@ soon() { repeat 60; do "$@" && return; sleep 0.1; done; return 1 }
 # the middle of the output, as it does with every prompt.
 listened() { (( $(wc -c < $HOME/listens) > $1 )) }
 runs() { [[ $(screen display-message -p '#{pane_current_command}') == $1 ]] }
-shows() { [[ $(screen capture-pane -p) == ${~1} ]] }
+# All that is on the screen and above it. The pill stands there as "pill".
+shown() { screen capture-pane -p -S - | sed $'s/^\ue0b6.*\ue0b4/pill/' }
+shows() { [[ $(shown) == ${~1} ]] }
 # enter KEYS...: types a line and Enter, and waits until the shell listens again
 enter() { answered "$@" Enter }
 answered() {
@@ -121,66 +123,92 @@ answered() {
   typed "$@"
   soon listened $dots || { print -r -- "wrong: no prompt after $*"; screen kill-server; exit 1 }
 }
-# sees NAME TEXT: the window shows TEXT, or does so soon. The line of the bar stands there as "bar".
+# sees NAME TEXT: the window shows TEXT, or does so soon
+same() { [[ $(shown) == $1 ]] }
 sees() {
-  local shown i
-  for i in {1..60}; do
-    shown=$(screen capture-pane -p -S - | sed $'s/^.*\ue0b0.*$/bar/')
-    [[ $shown == $2 ]] && { print -r -- "ok: $1"; return }
-    sleep 0.1
-  done
-  print -r -- "wrong: $1, wanted:"; print -r -- "$2"; print 'got:'; print -r -- "$shown"
+  soon same $2 && { print -r -- "ok: $1"; return }
+  print -r -- "wrong: $1, wanted:"; print -r -- "$2"; print 'got:'; shown
   screen kill-server; exit 1
 }
-fresh() { enter; typed C-l; sees 'Ctrl L: the bar at the very top' $'bar\n●' }
+# After another width tmux may count what it had on the screen as history
+empty() { [[ $(screen capture-pane -p) == $'\ue0b6'*$'\ue0b4' ]] }
+fresh() { enter; typed C-l; soon empty || :; screen clear-history; sees 'Ctrl L: the pill at the very top' pill }
 
-screen new-session -d -x 100 -y 24 'sleep 0.5; exec env SHLVL=0 zsh -i'
+screen new-session -d -x 120 -y 24 'sleep 0.5; exec env SHLVL=0 zsh -i'
 # An empty screen that is cleared is no history
 screen set -g scroll-on-clear off
 soon listened 0
-sees 'a new window' $'bar\n●'
-enter 'echo one'
-sees 'after Return the command alone stays' $'│ echo one\none\n\nbar\n●'
+sees 'a new window' pill
+typed 'echo one'; sees 'the command stands behind the pill' 'pill echo one'
+enter; sees 'after Return the command alone stays' $'❯ echo one\none\npill'
 enter; enter; enter '  '; enter 'echo two'
-sees 'an empty line leaves nothing' $'│ echo one\none\n\n│ echo two\ntwo\n\nbar\n●'
+sees 'an empty line leaves nothing' $'❯ echo one\none\n❯ echo two\ntwo\npill'
 fresh
-typed 'half a line'; sees 'a line half written' $'bar\n● half a line'
-answered C-c; sees 'Ctrl C' $'│ half a line\n\nbar\n●'
+typed 'half a line'; sees 'a line half written' 'pill half a line'
+answered C-c; sees 'Ctrl C' $'❯ half a line\npill'
 answered C-c; answered C-c; enter false
-sees 'a failure, after Ctrl C on nothing' $'│ half a line\n\n│ false\n○ 1\n\nbar\n○'
+sees 'a failure, after Ctrl C on nothing' $'❯ half a line\n❯ false\npill'
+want 'it is in the pill' "$(screen capture-pane -p)" $'*\uf00d  1 \ue0b4'
 want 'the hooks of others get the code' "$(<$HOME/later)" 1
 fresh
-enter 'for i in 1 2; do'; enter 'echo $i'; sees 'a command of several lines, half way' $'│ for i in 1 2; do\n│ echo $i\n│'
-enter done; sees 'and at its end' $'│ for i in 1 2; do\n│ echo $i\n│ done\n1\n2\n\nbar\n●'
+enter 'for i in 1 2; do'; enter 'echo $i'; sees 'a command of several lines, half way' $'❯ for i in 1 2; do\n│ echo $i\n│'
+enter done; sees 'and at its end' $'❯ for i in 1 2; do\n│ echo $i\n│ done\n1\n2\npill'
 fresh
-long=${(l:120::x:)}
-enter ": $long"; sees 'a command longer than the window' $'│ : '${long[1,96]}$'\n'${long[97,-1]}$'\n\nbar\n●'
+long=": ${(l:200::0123456789:)}"
+goes_on() { [[ ${$(shown)//$'\n'} == "pill $long" ]] }
+typed $long; soon goes_on || :
+want 'a long command goes on in the next line' "${$(shown)//$'\n'}" "pill $long"
+enter; sees 'and stays whole' "❯ ${long[1,118]}"$'\n'${long[119,-1]}$'\npill'
 fresh
-screen set-buffer $'echo a\necho b'; screen paste-buffer -p; sees 'several lines pasted' $'bar\n● echo a\necho b'
-enter; sees 'and run' $'│ echo a\necho b\na\nb\n\nbar\n●'
+screen set-buffer $'echo a\necho b'; screen paste-buffer -p; sees 'several lines pasted' $'pill echo a\necho b'
+enter; sees 'and run' $'❯ echo a\necho b\na\nb\npill'
 fresh
-typed 'echo src/m' Tab; soon shows '*echo src/moon.rs*'; typed C-u 'ls src/' Tab; sees 'the completion' $'bar\n● ls src/\ninstruments/  moon.rs'
-enter; sees 'Return while it is open' $'│ ls src/\ninstruments  moon.rs\n\nbar\n●'
-typed C-r 'echo tw'; soon shows '*● echo two*echo tw_*'; enter
-sees 'Return in the search of the history' $'│ ls src/\ninstruments  moon.rs\n\n│ echo two\ntwo\n\nbar\n●'
-enter clear; sees clear $'bar\n●'
-enter 'clear() { false }; clear'; sees 'a clear that fails' $'│ clear() { false }; clear\n○ 1\n\nbar\n○'
-enter 'unfunction clear; clear'; sees 'clear, once more' $'bar\n●'
-enter zsh; sees 'a shell in the shell' $'│ zsh\n\nbar\n●'
+typed 'echo src/m' Tab; soon shows '*echo src/moon.rs*'
+typed C-u 'ls src/' Tab; sees 'the completion' $'pill ls src/\ninstruments/  moon.rs'
+enter; sees 'Return while it is open' $'❯ ls src/\ninstruments  moon.rs\npill'
+typed C-r 'echo tw'; soon shows '*pill echo two*echo tw_*'; enter
+sees 'Return in the search of the history' $'❯ ls src/\ninstruments  moon.rs\n❯ echo two\ntwo\npill'
+enter clear; sees clear pill
+enter zsh; sees 'a shell in the shell' $'❯ zsh\npill'
 typed 'sleep 60' Enter; soon runs sleep; answered C-z
-sees 'a job put aside' $'│ zsh\n\n│ sleep 60\n^Z\nzsh: suspended  sleep 60\n\nbar\n●'
-answered C-d; sees 'Ctrl D while a job waits' $'│ zsh\n\n│ sleep 60\n^Z\nzsh: suspended  sleep 60\n\nzsh: you have suspended jobs.\n\nbar\n●'
+sees 'a job put aside' $'❯ zsh\n❯ sleep 60\n^Z\nzsh: suspended  sleep 60\npill'
+answered C-d
+sees 'Ctrl D while a job waits' $'❯ zsh\n❯ sleep 60\n^Z\nzsh: suspended  sleep 60\nzsh: you have suspended jobs.\npill'
 answered C-d; enter 'echo out'
-sees 'Ctrl D' $'│ zsh\n\n│ sleep 60\n^Z\nzsh: suspended  sleep 60\n\nzsh: you have suspended jobs.\n\n│ echo out\nout\n\nbar\n●'
-fresh
-enter 'echo one'; enter 'echo two'; typed 'echo here'
-sees 'before the window changes' $'│ echo one\none\n\n│ echo two\ntwo\n\nbar\n● echo here'
-for wide in 60 40 100 30 120; do
-  screen resize-window -x $wide -y 24; sleep 0.4
-  sees "a window of $wide columns" $'│ echo one\none\n\n│ echo two\ntwo\n\nbar\n● echo here'
+sees 'Ctrl D' $'❯ zsh\n❯ sleep 60\n^Z\nzsh: suspended  sleep 60\nzsh: you have suspended jobs.\n❯ echo out\nout\npill'
+
+# ---- the window gets another width, with a short command, a long one and one of several lines
+# becomes WIDTH TYPED: what was there before stays, and the prompt and what is typed follow, once and without a rest
+becomes() {
+  local -a rows
+  local rest
+  screen resize-window -x $1 -y 24
+  soon fits $1 "$2" && return
+  print -r -- "wrong: a window of $1 columns, with $2, got:"; shown
+  screen kill-server; exit 1
+}
+fits() {
+  # tmux takes its time to tell the shell
+  [[ $(<$HOME/width) == $1 ]] || return
+  rest=$(shown)
+  [[ $rest == "$above"pill* ]] || return
+  rest=${rest#*pill}
+  # In a narrow window the command has a line of its own
+  if [[ $rest == $'\n❯'* ]]; then (( $1 < 100 )) || return; rest=${rest#$'\n❯'}; fi
+  [[ ${rest//[$'\n' ]} == ${2//[$'\n' ]} ]]
+}
+# tmux puts lines into its history when it breaks others, and there no shell reaches them: some have to stand above
+above=$'❯ seq 14\n'${(F)${:-{1..14}}}$'\n❯ echo two\ntwo\n'
+for line in '' 'echo here' "$long" $'echo a\necho b' "echo a"$'\n'"$long"; do
+  fresh; enter 'seq 14'; enter 'echo two'
+  [[ -z $line ]] || { screen set-buffer -- "$line"; screen paste-buffer -p }
+  for wide in 100 60 61 44 130 38 120 85 200 47 46 45 160 30 120; do becomes $wide "$line"; done
+  print -r -- "ok: other widths, with ${${line//$'\n'/ and }[1,24]:-nothing} typed"
+  answered C-c
 done
-typed C-u; enter 'seq 40'; enter; enter; enter
-sees 'at the bottom of the window' $'│ echo one\none\n\n│ echo two\ntwo\n\n│ seq 40\n'${(F)${:-{1..40}}}$'\n\nbar\n●'
+fresh
+enter 'echo one'; enter 'echo two'; enter 'seq 40'; enter; enter; enter
+sees 'at the bottom of the window' $'❯ echo one\none\n❯ echo two\ntwo\n❯ seq 40\n'${(F)${:-{1..40}}}$'\npill'
 screen kill-server
 
 # A name with a command in it stays a name
