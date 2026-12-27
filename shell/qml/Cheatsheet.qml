@@ -152,7 +152,7 @@ Scope {
                     }
                 }
 
-                EmptyMap {
+                Contours {
                     visible: root.groups.length === 0 && root.filter !== ""
                     width: parent.width
                     sign: "search"

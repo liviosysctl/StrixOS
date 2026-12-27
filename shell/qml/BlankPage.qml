@@ -30,7 +30,7 @@ Column {
         while (p && p.contentHeight === undefined) p = p.parent
         return p ? p.width : root.width
     }
-    EmptyMap {
+    Contours {
         x: (root.width - width) / 2
         width: root.reach
         height: 200

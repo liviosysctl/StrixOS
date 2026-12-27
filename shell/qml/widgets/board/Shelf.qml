@@ -5,7 +5,6 @@
 // give the room back.
 import QtQuick
 import Strix
-import qs
 import qs.widgets
 import qs.widgets.parts
 
@@ -135,7 +134,7 @@ FocusScope {
             delegate: Tile { shelf: root; view: grid }
         }
         // Nothing found
-        EmptyMap {
+        Contours {
             anchors.centerIn: grid
             width: Math.min(implicitWidth, grid.width)
             height: Math.min(implicitHeight, grid.height)

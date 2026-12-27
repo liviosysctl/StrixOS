@@ -218,7 +218,7 @@ Scope {
                     // there is nothing at all
                     height: root.left.length === 0 ? nothing.implicitHeight : Math.min(18 * Theme.control, overlay.height * 0.62)
 
-                    EmptyMap {
+                    Contours {
                         id: nothing
                         visible: root.shown.length === 0 && store.loaded
                         anchors.fill: parent

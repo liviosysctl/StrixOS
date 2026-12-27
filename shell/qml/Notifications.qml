@@ -202,7 +202,7 @@ PanelWindow {
                     y: Theme.space2
                     width: parent.width - 2 * Theme.space2
 
-                    EmptyMap {
+                    Contours {
                         visible: Notifs.earlier.length === 0 && Notifs.count === 0 && !undo.shown
                         width: parent.width
                         height: 200
