@@ -26,7 +26,19 @@ struct Desk {
     elsewhere: Elsewhere,
 }
 
+/// The tokens stand in the memory of this process: no core dump keeps it, and no other program of
+/// the same user reads it. The unit says the same for a crash before this (modules/desktop/lab.nix).
+fn keep_memory_to_itself() -> Result<(), String> {
+    // SAFETY: this call takes plain numbers and changes nothing but a flag of this process
+    if unsafe { libc::prctl(libc::PR_SET_DUMPABLE, 0, 0, 0, 0) } == 0 {
+        return Ok(());
+    }
+    let why = std::io::Error::last_os_error();
+    Err(format!("cannot keep its memory to itself: {why}"))
+}
+
 pub fn run(keyring: Keyring) -> Result<(), String> {
+    keep_memory_to_itself()?;
     let path = paths::config();
     let Some(homelab) = config::read(&path)? else {
         println!("no homelab is set up in {}", path.display());

@@ -128,6 +128,25 @@ pkgs.testers.runNixOSTest {
         machine.fail("tr '\\0' ' ' < /proc/$(pgrep -u alice -f 'lab serve')/cmdline | grep made-up-")
         assert machine.succeed("stat -c '%a %U' /home/alice/.local/state/${id}/lab/session.bin").strip() == "600 alice"
 
+    with subtest("a crash leaves no token behind"):
+        def cores():
+            return machine.succeed("ls /var/lib/systemd/coredump").split()
+
+        # of anything else one is kept
+        machine.succeed("systemd-run --unit=crash --uid=alice sleep 100")
+        machine.wait_until_succeeds("pgrep -f '^[^ ]*sleep 100'", timeout=60)
+        machine.succeed("systemctl kill -s SEGV crash")
+        machine.wait_until_succeeds("ls /var/lib/systemd/coredump | grep .", timeout=60)
+        before = cores()
+        serves = machine.succeed("pgrep -u alice -f 'lab serve'").strip()
+        machine.succeed(f"kill -SEGV {serves}")
+        machine.wait_until_succeeds(f"pgrep -u alice -f 'lab serve' | grep -vx {serves}", timeout=60)
+        says("${id}-lab status", "Signed in as tester")
+        machine.sleep(3)
+        assert cores() == before, cores()
+        # nor does it hand them to another program of the same user
+        machine.fail("runuser -u alice -- cat /proc/$(pgrep -u alice -f 'lab serve')/environ")
+
     with subtest("the sign-in is there again after a keyring that opened late"):
         # the service starts while the keyring is still closed
         machine.succeed("systemctl stop user@$(id -u alice).service")

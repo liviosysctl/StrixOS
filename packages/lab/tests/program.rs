@@ -215,10 +215,14 @@ fn no_token_is_seen_anywhere_and_only_one_service_runs() {
     let _ = watch.kill();
     let _ = watch.wait();
     let process = PathBuf::from(format!("/proc/{}", pc.service.as_ref().unwrap().id()));
-    let mut places = vec![process.join("cmdline"), process.join("environ")];
-    for open in std::fs::read_dir(process.join("fd")).unwrap().flatten() {
-        places.extend(std::fs::read_link(open.path()).ok().filter(|p| p.is_file()));
-    }
+    // no other program of the same user gets at its memory, and no core dump keeps it: the kernel
+    // then guards all of this together
+    let refused = Err(std::io::ErrorKind::PermissionDenied);
+    let environ = std::fs::read(process.join("environ")).map(drop);
+    assert_eq!(environ.map_err(|e| e.kind()), refused);
+    let files = std::fs::read_dir(process.join("fd")).map(drop);
+    assert_eq!(files.map_err(|e| e.kind()), refused);
+    let mut places = vec![process.join("cmdline")];
     let mut folders = vec![pc.dir.path().to_owned()];
     while let Some(folder) = folders.pop() {
         for entry in std::fs::read_dir(folder).unwrap().flatten() {

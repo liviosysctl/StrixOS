@@ -34,6 +34,8 @@ in
         ExecStart = "${lib.getExe lab} serve";
         Restart = "on-failure";
         RestartSec = 5;
+        # its memory holds the tokens of the sign-in
+        LimitCORE = 0;
       };
     };
   };

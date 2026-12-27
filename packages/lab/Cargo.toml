@@ -20,7 +20,7 @@ required-features = ["pc"]
 
 [features]
 default = ["pc"]
-pc = ["dep:futures-util", "dep:oo7", "dep:ring", "dep:rustls-native-certs", "dep:toml", "dep:zbus"]
+pc = ["dep:futures-util", "dep:libc", "dep:oo7", "dep:ring", "dep:rustls-native-certs", "dep:toml", "dep:zbus"]
 
 [dependencies]
 data-encoding = "2"
@@ -33,6 +33,7 @@ serde_json = "1"
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 
 futures-util = { version = "0.3", default-features = false, optional = true }
+libc = { version = "0.2", optional = true }
 # The keyring of the desktop: the Secret Service, as oo7-daemon offers it
 oo7 = { version = "0.7", optional = true }
 ring = { version = "0.17", optional = true }
