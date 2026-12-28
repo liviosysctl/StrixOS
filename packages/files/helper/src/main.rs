@@ -140,7 +140,12 @@ fn answer(ask: &Value, shared: &Shared) -> Answer {
         }
         "taken" => change::taken(&many("from"), &path()?),
         "copy" => change::copy(&many("from"), &path()?, word("job"), word("how")),
-        "move" => change::shift(&many("from"), &path()?, word("job"), word("how")),
+        "move" => {
+            let to = path()?;
+            extras::cut(&ask["cut"], || {
+                change::shift(&many("from"), &to, word("job"), word("how"))
+            })
+        }
         "back" => {
             let count = change::back(items(), word("job"));
             // What had been replaced comes back in the same go, or the window could be closed in between. Where something
@@ -165,7 +170,6 @@ fn answer(ask: &Value, shared: &Shared) -> Answer {
         }
         "clip" => extras::clip(),
         "hold" => extras::hold(&ask["urls"], ask["cut"] == true),
-        "let" => extras::let_go(&ask["paths"]),
         "paste" => extras::paste(&path()?, word("kind")),
         "globs" => extras::globs(&many("mimes")),
         "unpack" => archive::unpack(&path()?, word("job"), word("password")),

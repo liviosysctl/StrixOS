@@ -61,14 +61,11 @@ Item {
         const job = Date.now() + "-" + (++last)
         const put = now => { const all = Object.assign({}, jobs); if (now) all[job] = now; else delete all[job]; jobs = all }
         put({ verb: verb, title: paths.length === 1 ? called(paths[0]) : Words.things(paths.length), done: 0, total: 0 })
-        // What was cut leaves the clipboard before it goes, so that nobody pastes it twice. Where nothing went it comes
-        // back, unless something else was copied meanwhile
+        // The helper takes what was cut out of the clipboard, and puts it back where nothing went
         const cut = what.do === "move" && clip?.cut && Words.among(clip.paths)[what.from[0]] ? clip.paths : null
-        const stays = () => { if (cut) peek(got => { if (got.empty) hold(cut, true) }) }
-        const begin = () => ask(Object.assign({ job: job }, what), got => { put(null); if (![got?.done, got?.made].some(all => all?.length > 0)) stays(); then(got); look() }, error => { put(null); stays(); if (otherwise) otherwise(error); else failed(error) })
-        if (!cut) return begin()
-        clip = null
-        ask({ do: "let", paths: cut }, begin, begin)
+        if (cut) clip = null
+        const over = () => { put(null); if (cut) peek() }
+        ask(Object.assign({ job: job, cut: cut?.map(Words.url) }, what), got => { over(); then(got); look() }, error => { over(); if (otherwise) otherwise(error); else failed(error) })
     }
     function stop(job) { ask({ do: "stop", job: job }) }
 
