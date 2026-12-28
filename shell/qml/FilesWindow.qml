@@ -16,6 +16,8 @@ Stage {
     property bool second: false
     readonly property FilesPane pane: second && split ? two.item : one
     readonly property FilesPane other: second && split ? one : two.item
+    // The keys go along where they were on the other side
+    onSecondChanged: { const was = second ? one : two.item, now = second ? two.item : one; if (was?.activeFocus) now?.forceActiveFocus() }
     readonly property real air: split ? Theme.space4 : Theme.space5
 
     /// What another program asks for (FilesAnswer), and what is chosen from the beginning
@@ -25,11 +27,11 @@ Stage {
     property bool looks: false
     signal answered(var answer)
 
-    FilesStore { id: files; onFailed: text => toast.show(text, null); onReturned: root.refresh() }
+    FilesStore { id: files; onFailed: text => root.say(text); onReturned: root.refresh() }
     FilesDeeds {
         id: deeds
         store: files; pane: root.pane; other: root.split ? root.other : null
-        onSaid: (text, undo) => toast.show(text, undo)
+        onSaid: (text, undo) => root.say(text, undo)
         onRefreshed: root.refresh()
         onRenaming: things => names.ask(things)
         onAsked: what => question.ask(what)
@@ -50,8 +52,19 @@ Stage {
         onLoaded: { root.known = text(); try { root.pins = JSON.parse(text()).pins ?? [] } catch (e) {} root.kept = true }
         onLoadFailed: root.kept = true
     }
-    function pin(path) { if (!pins.includes(path)) { pins = pins.concat(path); toast.show(Words.nameOf(path) + " is pinned", null) } }
+    /// In one line, whatever another program had to say
+    function say(text, undo) { toast.show(text.length > 100 ? text.slice(0, 64) + "…" + text.slice(-34) : text, undo ?? null) }
+    function pin(path) {
+        if (path === "trash:" || pins.concat(files.folders.map(f => f.path)).includes(path)) return say(deeds.called(path) + " is at the left already")
+        pins = pins.concat(path)
+        say(deeds.called(path) + " is pinned")
+    }
 
+    /// To the folder beside
+    function over(things, copies) {
+        if (other.path === pane.path) say("Both sides show the same folder")
+        else deeds.drop(things.map(e => e.path), other.path, copies)
+    }
     function refresh() { one.refresh(); two.item?.refresh(); files.look() }
     function act(what, things) { if (what === "with") opens.ask(things[0].path); else if (what === "enter") root.enter(things); else deeds.act(what, things) }
     /// While a program waits for a file, that is what opening one means
@@ -74,7 +87,7 @@ Stage {
     Key { sequences: ["Ctrl+Shift+Tab", "Ctrl+Backtab"]; onActivated: root.pane.takeTab((root.pane.tab + root.pane.tabs.length - 1) % root.pane.tabs.length) }
     Key { sequences: ["F3"]; onActivated: root.across() }
     Key { sequences: ["F6"]; onActivated: if (root.split) { root.second = !root.second; root.pane.forceActiveFocus() } }
-    Key { sequences: ["F5"]; onActivated: if (root.split && !root.pane.bin) deeds.copy(root.pane.things.map(e => e.path), root.other.path); else root.refresh() }
+    Key { sequences: ["F5"]; onActivated: if (root.split && !root.pane.bin && !root.other.bin) root.over(root.pane.things, true); else root.refresh() }
     Key { sequences: ["Ctrl+L", "F7"]; onActivated: root.pane.write() }
     Key { sequences: [StandardKey.Find]; onActivated: side.search() }
     Key { sequences: [StandardKey.Back]; onActivated: root.pane.back() }
@@ -118,6 +131,7 @@ Stage {
         onDropped: (paths, to, copies) => deeds.drop(paths, to, copies)
         Keys.onReturnPressed: if (words !== "") root.pane.forceActiveFocus()
         Keys.onDownPressed: if (words !== "") root.pane.forceActiveFocus()
+        Keys.onEscapePressed: root.pane.forceActiveFocus()
     }
 
     Item {
@@ -132,7 +146,7 @@ Stage {
             active: root.pane === one; alone: !root.split; request: answer.item; lenient: root.request !== null; shown: root.shown; looks: root.looks
             onUsed: root.second = false
             onActiveFocusChanged: if (activeFocus) root.second = false
-            onSaid: (text, undo) => toast.show(text, undo)
+            onSaid: (text, undo) => root.say(text, undo)
             onLooked: of => look.show(of)
             onAsked: (what, things) => { root.second = false; root.act(what, things) }
             onPinned: path => root.pin(path)
@@ -154,7 +168,7 @@ Stage {
                 active: root.pane === beside; alone: false; request: answer.item; lenient: root.request !== null
                 onUsed: root.second = true
                 onActiveFocusChanged: if (activeFocus) root.second = true
-                onSaid: (text, undo) => toast.show(text, undo)
+                onSaid: (text, undo) => root.say(text, undo)
                 onLooked: of => look.show(of)
                 onAsked: (what, things) => { root.second = true; root.act(what, things) }
                 onPinned: path => root.pin(path)
@@ -166,13 +180,15 @@ Stage {
 
         PickBar {
             readonly property var things: root.pane?.things ?? []
+            /// Not all of it has room; the menu has the rest
+            readonly property bool brief: root.split && parent.width < 700
             anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Theme.space4 }
             width: Math.min(implicitWidth + 90, parent.width - 2 * Theme.space4)
             count: things.length > 1 && !root.request ? things.length : 0
             actions: root.pane?.bin ? [{ text: "Bring back", icon: "undo-2", does: "restore" }, { text: "Delete for good", icon: "x", does: "erase" }]
                 : root.pane?.past ? [{ text: "Bring back", icon: "undo-2", does: "here" }]
-                : [{ text: "Copy", icon: "copy", does: "copy" }, { text: "Rename", icon: "pencil", does: "rename" }, { text: "Pack", icon: "archive", does: "pack" }].concat(root.split ? [{ text: "To the other side", icon: "arrow-right", does: "over" }] : []).concat({ text: "Trash", icon: "trash-2", does: "trash" })
-            onActed: i => { const does = actions[i].does; if (does === "over") deeds.move(things.map(e => e.path), root.other.path); else root.act(does, things) }
+                : [{ text: "Copy", icon: "copy", does: "copy" }].concat(brief ? [] : [{ text: "Rename", icon: "pencil", does: "rename" }, { text: "Pack", icon: "archive", does: "pack" }]).concat(root.split ? [{ text: "To the other side", icon: "arrow-right", does: "over" }] : []).concat({ text: "Trash", icon: "trash-2", does: "trash" })
+            onActed: i => { const does = actions[i].does; if (does === "over") root.over(things, false); else root.act(does, things) }
             onCleared: root.pane.chosen = []
         }
     }
@@ -186,7 +202,7 @@ Stage {
         onAsked: what => { close(); root.act(what, [of]) }
     }
     FilesRename { id: names; onRenamed: plan => deeds.rename(plan); onClosed: root.pane.forceActiveFocus() }
-    FilesQuestion { id: question; onClosed: if (opened) return; else if (answer.item?.saves) answer.item.write(); else root.pane.forceActiveFocus() }
+    FilesQuestion { id: question; onClosed: if (visible || later.length > 0) return; else if (answer.item?.saves) answer.item.write(); else root.pane.forceActiveFocus() }
     FilesWith { id: opens; store: files; onClosed: root.pane.forceActiveFocus() }
     Loader {
         id: answer

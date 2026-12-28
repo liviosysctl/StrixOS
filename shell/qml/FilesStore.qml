@@ -50,13 +50,18 @@ Item {
     }
     /// The terminal, in a window that lives on its own
     readonly property var terminal: ["ghostty", "--quit-after-last-window-closed=true"]
-    function open(path) { start(["xdg-open", path]) }
+    function open(path) { start(["xdg-open", Words.url(path)]) }
+
+    /// The drive, the phone or the share something lies on, null for what lies on the system itself
+    function drive(path) { return drives.filter(d => d.path !== "" && d.path !== "/" && Words.lies(path, d.path)).sort((a, b) => b.path.length - a.path.length)[0] ?? null }
+    /// What the window calls a folder
+    function called(path) { return path === home ? "Home" : path === "/" ? "This PC" : path === "trash:" ? "Trash" : drives.find(d => d.path === path)?.name ?? Words.nameOf(path) }
 
     /// Something that takes a while: it stands at the left with how far it is, and can be stopped there
     function work(verb, paths, what, then, otherwise) {
         const job = Date.now() + "-" + (++last)
         const put = now => { const all = Object.assign({}, jobs); if (now) all[job] = now; else delete all[job]; jobs = all }
-        put({ verb: verb, title: paths.length === 1 ? Words.nameOf(paths[0]) : Words.things(paths.length), done: 0, total: 0 })
+        put({ verb: verb, title: paths.length === 1 ? called(paths[0]) : Words.things(paths.length), done: 0, total: 0 })
         ask(Object.assign({ job: job }, what), got => { put(null); then(got); look() }, error => { put(null); if (otherwise) otherwise(error); else failed(error) })
     }
     function stop(job) { ask({ do: "stop", job: job }) }

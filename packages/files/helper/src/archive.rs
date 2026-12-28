@@ -3,6 +3,7 @@
 
 use crate::{
     change::{free_name, name_of, rename_raw, split, stopped},
+    names::as_text,
     plain, run_job,
 };
 use serde_json::{Value, json};
@@ -53,16 +54,16 @@ pub fn unpack(path: &Path, job: &str, password: &str) -> Answer {
         // The folder may have the very name the thing in it has: it steps aside
         let aside = free_name(folder, &format!(".{}", name_of(&into)?));
         if rename_raw(&into, &aside).is_ok() {
-            let place = free_name(folder, &one.file_name().to_string_lossy());
+            let place = free_name(folder, &as_text(one.file_name()));
             if rename_raw(&aside.join(one.file_name()), &place).is_ok() {
                 // Only an empty folder can go this way
                 let _ = fs::remove_dir(&aside);
-                return Ok(json!(place));
+                return Ok(json!(as_text(place)));
             }
             let _ = rename_raw(&aside, &into);
         }
     }
-    Ok(json!(into))
+    Ok(json!(as_text(into)))
 }
 
 /// Packs things of one folder. The ending of the name says how: .zip, .tar.zst, .tar.gz, .7z
@@ -104,7 +105,7 @@ pub fn pack(from: &[PathBuf], name: &str, job: &str) -> Answer {
             error
         });
     }
-    Ok(json!(to))
+    Ok(json!(as_text(to)))
 }
 
 /// The names in an archive, for a look at it

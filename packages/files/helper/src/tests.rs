@@ -187,6 +187,15 @@ fn a_search_reads_names_and_lines() {
     assert_eq!(hits("moon", false).len(), 0);
     assert_eq!(hits("moon rises", true)[0]["line"]["number"], 2);
     assert_eq!(hits("PLAN", false).len(), 1);
+    assert_eq!(hits("  ", true).len(), 0);
+    for name in ["tide 10", "deep/tide 1", "tide 9"] {
+        fs::write(dir.join(name), "").unwrap();
+    }
+    let tides: Vec<Value> = hits("tide", false)
+        .iter()
+        .map(|h| h["name"].clone())
+        .collect();
+    assert_eq!(tides, ["tide 9", "tide 10", "tide 1"]);
 }
 
 #[test]
@@ -244,4 +253,25 @@ fn a_program_of_the_terminal_gets_the_file() {
             "/tmp/a \"b\" $c.md"
         ]
     );
+}
+
+#[test]
+fn a_name_that_is_no_text_does_not_stand_in_the_way() {
+    use std::os::unix::ffi::OsStrExt;
+    own_trash();
+    let dir = place("bytes");
+    let odd = dir.join(OsStr::from_bytes(b"M\xfcller.pdf"));
+    fs::write(&odd, "x").unwrap();
+    let shared = Shared::default();
+    let got = list(&dir, None, &shared).unwrap();
+    assert_eq!(got["entries"][0]["name"], "M\u{fffd}ller.pdf");
+    let said = got["entries"][0]["path"].as_str().unwrap();
+    assert_eq!(from_text(said), odd);
+    // To the trash and back under the name it had
+    let gone = trash::trash(&[from_text(said)]).unwrap();
+    assert!(!odd.exists());
+    trash::restore(gone["done"].as_array().unwrap()).unwrap();
+    assert_eq!(text(&odd), "x");
+    let made = copy(&[odd], &dir, "", "both").unwrap();
+    assert!(from_text(made["made"][0].as_str().unwrap()).exists());
 }

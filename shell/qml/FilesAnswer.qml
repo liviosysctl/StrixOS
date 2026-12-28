@@ -37,7 +37,7 @@ Item {
             store.ask({ do: "entries", paths: [path] }, got => {
                 if (got.length === 0) return end([path])
                 if (got[0].folder) return pane.go(path)
-                asked({ title: "Replace " + Words.nameOf(path) + "?", text: "It is there already (" + Words.when(got[0].time) + "). The program writes over it.", ways: [{ text: "Replace", look: "danger", then: () => end([path]) }] })
+                asked({ title: "Replace " + Words.brief(Words.nameOf(path)) + "?", text: "It is there already (" + Words.when(got[0].time) + "). The program writes over it.", ways: [{ text: "Replace", look: "danger", then: () => end([path]) }] })
             })
         } else if (request.kind === "open") { if (picked.length > 0) end(picked.map(e => e.path)); else pane.go(pane.things[0].path) }
         else end(request.kind === "folder" && picked.length > 0 ? picked.map(e => e.path) : [pane.path])
@@ -86,7 +86,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 elide: Text.ElideMiddle
                 color: root.picked.length > 0 ? Theme.text : Theme.textMuted
-                text: root.request.kind === "saves" ? Words.things(root.request.names.length) + " will be saved in here" : root.picked.length === 1 ? root.picked[0].name : root.picked.length > 1 ? Words.things(root.picked.length) : root.request.kind === "folder" ? "This folder, " + (root.pane?.path === root.store.home ? "Home" : Words.nameOf(root.pane?.path ?? "")) : root.request.title || (root.request.many ? "Choose one or more, with Ctrl or a frame" : "Choose a file")
+                text: root.request.kind === "saves" ? Words.things(root.request.names.length) + " will be saved in here" : root.picked.length === 1 ? root.picked[0].name : root.picked.length > 1 ? Words.things(root.picked.length) : root.request.kind === "folder" ? "This folder, " + root.store.called(root.pane?.path ?? "") : root.request.title || (root.request.many ? "Choose one or more, with Ctrl or a frame" : "Choose a file")
             }
             Row {
                 id: ends

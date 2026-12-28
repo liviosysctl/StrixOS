@@ -3,6 +3,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Templates as T
 import Strix
 import "FilesWords.js" as Words
 
@@ -40,6 +41,7 @@ FocusScope {
         leftPadding: Theme.space3
         selected: path !== "" && root.path === path && root.words === "" || over.containsDrag
         onClicked: if (path !== "") root.opened(path)
+        onActiveFocusChanged: if (activeFocus) lane.sight(place)
         Keys.onDownPressed: nextItemInFocusChain(true).forceActiveFocus(Qt.TabFocusReason)
         Keys.onUpPressed: nextItemInFocusChain(false).forceActiveFocus(Qt.BacktabFocusReason)
         Keys.onReturnPressed: clicked()
@@ -68,43 +70,67 @@ FocusScope {
             Keys.onEscapePressed: event => { if (text === "") event.accepted = false; else text = "" }
             Timer { id: wait; interval: 220; onTriggered: root.searched(find.text.trim()) }
         }
-        CheckBox { visible: find.text !== ""; x: Theme.space3; height: Theme.control + Theme.space2; text: "In the texts as well"; checked: root.inside; onToggled: { root.inside = checked; wait.restart() } }
-        Item { width: 1; height: Theme.space3 }
-        Repeater { model: root.store.folders; Place { required property var modelData; text: modelData.name; path: modelData.path; iconName: modelData.icon } }
-        Head { visible: root.pins.length > 0; text: "Pinned" }
-        Repeater {
-            model: root.pins
-            Place {
-                id: pin
-                required property string modelData
-                text: Words.nameOf(modelData); path: modelData; iconName: "pin"
-                IconButton { visible: pin.hovered || hovered; anchors { right: parent.right; verticalCenter: parent.verticalCenter } focusPolicy: Qt.NoFocus; iconName: "x"; Accessible.name: "Take the pin off"; onClicked: root.unpinned(pin.path) }
-            }
+        CheckBox { visible: find.text !== ""; x: Theme.space3; height: Theme.control + Theme.space2; text: "In the texts as well"; checked: root.inside; onToggled: { root.inside = checked; wait.restart(); find.field.forceActiveFocus(Qt.OtherFocusReason) } }
+    }
+    // Between the search and the trash, to be scrolled where the window is low
+    Flickable {
+        id: lane
+        x: root.inset
+        y: top.y + top.height
+        width: root.width - 2 * x
+        height: foot.y - y
+        contentHeight: list.height
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        acceptedButtons: Qt.NoButton
+        interactive: contentHeight > height
+        T.ScrollBar.vertical: ScrollBar { parent: root; anchors { right: parent.right; top: lane.top; bottom: lane.bottom } }
+        function sight(place) {
+            const y = place.mapToItem(list, 0, 0).y, frame = Theme.space2
+            if (y < list.height) contentY = Math.max(0, Math.min(y - frame, Math.max(contentY, Math.min(contentHeight, y + place.height + frame) - height)))
         }
-        Head {
-            text: "Drives"
-            width: top.width - 2 * Theme.space3
-            IconButton { id: plus; anchors { right: parent.right; rightMargin: -Theme.space2; bottom: parent.bottom } implicitWidth: 30; implicitHeight: 30; iconName: "plus"; focusPolicy: Qt.NoFocus; Accessible.name: "Connect to a server"; onClicked: root.connecting(); ToolTip { text: "Connect to a server"; visible: plus.hovered } }
-        }
-        Repeater {
-            model: root.store.drives
-            Column {
-                id: drive
-                required property var modelData
-                width: top.width
+        Column {
+            id: list
+            width: parent.width
+            Item { width: 1; height: Theme.space3 }
+            Repeater { model: root.store.folders; Place { required property var modelData; text: modelData.name; path: modelData.path; iconName: modelData.icon } }
+            Head { visible: root.pins.length > 0; text: "Pinned" }
+            Repeater {
+                model: root.pins
                 Place {
-                    id: way
-                    text: drive.modelData.name; path: drive.modelData.path; iconName: drive.modelData.icon
-                    detail: out.visible ? "" : drive.modelData.uri ? "Open" : drive.modelData.net ? "" : Words.size(drive.modelData.free) + " free"
-                    takes: path !== ""
-                    onClicked: if (drive.modelData.uri) root.mounted(drive.modelData.uri)
-                    IconButton { id: out; visible: drive.modelData.loose && (way.hovered || hovered); anchors { right: parent.right; verticalCenter: parent.verticalCenter } focusPolicy: Qt.NoFocus; iconName: "log-out"; Accessible.name: "Let go of it"; onClicked: root.ejected(drive.modelData); ToolTip { text: drive.modelData.net ? "Close it" : "Let go of it, to pull it out"; visible: out.hovered } }
+                    id: pin
+                    required property string modelData
+                    text: Words.nameOf(modelData); path: modelData; iconName: "pin"
+                    rightPadding: off.visible ? off.width : Theme.space2
+                    IconButton { id: off; visible: pin.hovered || hovered; anchors { right: parent.right; verticalCenter: parent.verticalCenter } focusPolicy: Qt.NoFocus; iconName: "x"; Accessible.name: "Take the pin off"; onClicked: root.unpinned(pin.path) }
                 }
-                Item { visible: !drive.modelData.net; width: parent.width; height: Theme.space2; ProgressBar { x: Theme.space3; width: parent.width - 2 * x; value: 1 - drive.modelData.free / Math.max(1, drive.modelData.all) } }
+            }
+            Head {
+                text: "Drives"
+                width: list.width - 2 * Theme.space3
+                IconButton { id: plus; anchors { right: parent.right; rightMargin: -Theme.space2; bottom: parent.bottom } implicitWidth: 30; implicitHeight: 30; iconName: "plus"; focusPolicy: Qt.NoFocus; Accessible.name: "Connect to a server"; onClicked: root.connecting(); ToolTip { text: "Connect to a server"; visible: plus.hovered } }
+            }
+            Repeater {
+                model: root.store.drives
+                Column {
+                    id: drive
+                    required property var modelData
+                    width: list.width
+                    Place {
+                        id: way
+                        text: drive.modelData.name; path: drive.modelData.path; iconName: drive.modelData.icon
+                        detail: out.visible ? "" : drive.modelData.uri ? "Open" : drive.modelData.net ? "" : Words.size(drive.modelData.free) + " free"
+                        takes: path !== ""
+                        onClicked: if (drive.modelData.uri) root.mounted(drive.modelData.uri)
+                        IconButton { id: out; visible: drive.modelData.loose && (way.hovered || hovered); anchors { right: parent.right; verticalCenter: parent.verticalCenter } focusPolicy: Qt.NoFocus; iconName: "log-out"; Accessible.name: "Let go of it"; onClicked: root.ejected(drive.modelData); ToolTip { text: drive.modelData.net ? "Close it" : "Let go of it, to pull it out"; visible: out.hovered } }
+                    }
+                    Item { visible: !drive.modelData.net; width: parent.width; height: Theme.space2; ProgressBar { x: Theme.space3; width: parent.width - 2 * x; value: 1 - drive.modelData.free / Math.max(1, drive.modelData.all) } }
+                }
             }
         }
     }
     Column {
+        id: foot
         x: root.inset
         y: root.height - height - Theme.space3
         width: root.width - 2 * x

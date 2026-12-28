@@ -1,7 +1,7 @@
 //! Where one can go: the folders of the home, the drives, phones and shares of the network. Those last ones are mounted
 //! by GVfs, which shows them as folders below $XDG_RUNTIME_DIR/gvfs.
 
-use crate::{home, run, trash};
+use crate::{home, names::as_text, run, trash};
 use serde_json::{Value, json};
 use std::{
     ffi::CString,
@@ -152,7 +152,7 @@ pub fn places() -> Answer {
     for item in fs::read_dir(net_root()).into_iter().flatten().flatten() {
         let (name, icon) = net_name(&item.file_name().to_string_lossy());
         drives.push(
-            json!({ "name": name, "path": item.path(), "net": true, "loose": true, "icon": icon }),
+            json!({ "name": name, "path": as_text(item.path()), "net": true, "loose": true, "icon": icon }),
         );
     }
     // Phones that are plugged in and not opened yet
@@ -264,11 +264,15 @@ pub fn mount(uri: &str, user: &str, password: &str) -> Answer {
     // Its folder is there a moment later
     for _ in 0..if known_already { 0 } else { 20 } {
         if let Some(new) = open_ones().iter().find(|p| !before.contains(p)) {
-            return Ok(json!(new));
+            return Ok(json!(as_text(new)));
         }
         std::thread::sleep(Duration::from_millis(100));
     }
-    Ok(Value::Null)
+    // It was open before
+    let told = run("gio", &["info", "-a", "standard::name", uri], 5).unwrap_or_default();
+    Ok(json!(
+        told.lines().find_map(|l| l.strip_prefix("local path: "))
+    ))
 }
 
 /// Answers what gio asks. What only a person can decide ends it with a word on why
@@ -330,7 +334,9 @@ pub fn eject(path: &Path) -> Answer {
             "gio",
             &["mount".as_ref(), "-u".as_ref(), path.as_os_str()],
             20,
-        )?;
+        )
+        // It says its address first
+        .map_err(|e| e.rsplit(": ").next().unwrap_or_default().to_owned())?;
         return Ok(json!(false));
     }
     if !path.starts_with("/run/media") {

@@ -24,15 +24,29 @@ function when(seconds) {
 /// The same inside a sentence
 function within(seconds) { return when(seconds).replace(/^(Today|Yesterday)/, w => w.toLowerCase()) }
 function things(n) { return n === 1 ? "1 thing" : n + " things" }
-function nameOf(path) { return path === "/" ? "/" : path.replace(/\/$/, "").split("/").pop() }
+// A byte of a name that is no text comes from the helper as a sign of its own (names.rs)
+const odd = /[\uEF80-\uEFFF\x00-\x1F]/g
+function nameOf(path) { return path === "/" ? "/" : path.replace(/\/$/, "").split("/").pop().replace(odd, "\uFFFD") }
+/// A name inside a sentence: its beginning and its end where it is long
+function brief(name) { return name.length > 44 ? name.slice(0, 26) + "…" + name.slice(-16) : name }
+/// Whether something is this folder or lies in it
+function lies(path, folder) { return path === folder || path.startsWith(folder === "/" ? "/" : folder + "/") }
 function folderOf(path) { const cut = path.lastIndexOf("/"); return cut <= 0 ? "/" : path.slice(0, cut) }
 function join(folder, name) { return folder === "/" ? "/" + name : folder + "/" + name }
 function short(path, home) { return path === home ? "~" : path.startsWith(home + "/") ? "~" + path.slice(home.length) : path }
 function ending(name) { const cut = name.lastIndexOf("."); return cut > 0 ? name.slice(cut + 1) : "" }
 /// Behind a cable or in the network: nothing big is read from there unasked
 function far(path) { return path.includes("/gvfs/") }
-function url(path) { return "file://" + path.split("/").map(encodeURIComponent).join("/") }
-function local(url) { return decodeURIComponent(String(url).replace(/^file:\/\//, "")) }
+function url(path) {
+    const whole = path.split("/").map(encodeURIComponent).join("/")
+    return "file://" + whole.replace(/%EE%B([EF])%(..)/g, (_, half, low) => "%" + (parseInt(low, 16) + (half === "F" ? 0x40 : 0)).toString(16).toUpperCase())
+}
+function local(url) {
+    const path = String(url).replace(/^file:\/\//, "")
+    try { return decodeURIComponent(path) } catch (e) {}
+    const signs = run => { try { return decodeURIComponent(run) } catch (e) { return run.replace(/%(..)/g, (_, byte) => String.fromCharCode(0xEF00 + parseInt(byte, 16))) } }
+    return decodeURIComponent(path.replace(/(%[89A-F][0-9A-F])+/gi, signs))
+}
 
 const icons = { folder: "folder", image: "image", video: "video", audio: "music", archive: "archive", text: "file-text", code: "square-terminal", sheet: "layout-grid", slides: "monitor", document: "file-text", pdf: "book-open", disk: "disc-3", model: "package", other: "file" }
 const names = { folder: "Folder", image: "Picture", video: "Video", audio: "Sound", archive: "Archive", text: "Text", code: "Code", sheet: "Sheet", slides: "Slides", document: "Document", pdf: "PDF", disk: "Disk image", model: "3D model", other: "File" }

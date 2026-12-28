@@ -25,8 +25,8 @@ Item {
         steps = steps.filter(s => s !== back)
         back()
     }
-    function count(list) { return list.length === 1 ? Words.nameOf(list[0]) : Words.things(list.length) }
-    function called(path) { return path === store.home ? "Home" : Words.nameOf(path) }
+    function count(list) { return list.length === 1 ? Words.brief(Words.nameOf(list[0])) : Words.things(list.length) }
+    function called(path) { return path === "trash:" ? "The trash" : Words.brief(store.called(path)) }
     /// What was just made goes to the trash, and what had to go for it comes back
     function unmake(made, gone) {
         store.ask({ do: "trash", from: made }, () => { if (gone?.length > 0) store.ask({ do: "restore", items: gone }, () => root.refreshed()); else root.refreshed() })
@@ -53,7 +53,7 @@ Item {
         store.ask({ do: "taken", from: paths, path: to }, names => {
             if (names.length === 0) return then("both")
             asked({
-                title: names.length === 1 ? called(to) + " has a " + names[0] + " already" : called(to) + " has " + names.length + " of these names already",
+                title: names.length === 1 ? called(to) + " has a " + Words.brief(names[0]) + " already" : called(to) + " has " + names.length + " of these names already",
                 text: "What is replaced goes to the trash.",
                 ways: (paths.length > names.length ? [{ text: "Leave out", then: () => then("skip") }] : []).concat([{ text: "Replace", then: () => then("replace") }, { text: "Keep both", look: "primary", then: () => then("both") }])
             })
@@ -98,7 +98,7 @@ Item {
         store.ask({ do: "clip" }, got => {
             const own = store.clip && got.paths && store.clip.paths.join("\n") === got.paths.join("\n")
             if (got.paths?.length > 0) { if (own ? store.clip.cut : got.cut) { store.letGo(); move(got.paths, to) } else copy(got.paths, to) }
-            else if (got.image) store.ask({ do: "paste", path: to, kind: got.image }, made => { pane.wish = made; did("The picture is " + Words.nameOf(made), () => unmake([made])); root.refreshed() })
+            else if (got.image) store.ask({ do: "paste", path: to, kind: got.image }, made => { pane.wish = made; did("The picture is " + count([made]), () => unmake([made])); root.refreshed() })
             else said("Nothing to paste", null)
         })
     }
@@ -110,7 +110,7 @@ Item {
             if (--open > 0) return
             if (done.length > 0) {
                 pane.wish = done[0].to
-                did(done.length === 1 ? "Renamed to " + Words.nameOf(done[0].to) : done.length + " things renamed", () => { for (const d of done.slice().reverse()) store.ask({ do: "rename", path: d.to, to: d.from }, () => root.refreshed()) })
+                did(done.length === 1 ? "Renamed to " + count([done[0].to]) : done.length + " things renamed", () => { for (const d of done.slice().reverse()) store.ask({ do: "rename", path: d.to, to: d.from }, () => root.refreshed()) })
             }
             root.refreshed()
         }
@@ -123,17 +123,17 @@ Item {
 
     function pack(paths) {
         const folder = Words.folderOf(paths[0])
-        const name = paths.length > 1 ? called(folder) : Words.nameOf(paths[0])
+        const name = paths.length > 1 ? store.called(folder) : Words.nameOf(paths[0])
         asked({
             title: "Pack " + count(paths), text: "Zip opens everywhere, 7z and tar.zst are smaller.",
             fields: [{ label: "Name", value: name }], kinds: ["zip", "7z", "tar.zst"],
-            ways: [{ text: "Pack", look: "primary", then: (values, kind) => store.work("Packing", paths, { do: "pack", from: paths, name: (values[0].trim() || name) + "." + kind }, made => { pane.wish = made; did("Packed into " + Words.nameOf(made), () => unmake([made])); root.refreshed() }) }]
+            ways: [{ text: "Pack", look: "primary", then: (values, kind) => store.work("Packing", paths, { do: "pack", from: paths, name: (values[0].trim() || name) + "." + kind }, made => { pane.wish = made; did("Packed into " + count([made]), () => unmake([made])); root.refreshed() }) }]
         })
     }
     function unpack(path, password) {
-        store.work("Unpacking", [path], { do: "unpack", path: path, password: password ?? "" }, made => { pane.wish = made; did("Unpacked into " + Words.nameOf(made), () => unmake([made])); root.refreshed() }, error => {
+        store.work("Unpacking", [path], { do: "unpack", path: path, password: password ?? "" }, made => { pane.wish = made; did("Unpacked into " + count([made]), () => unmake([made])); root.refreshed() }, error => {
             if (error !== "It has a password") said(error, null)
-            else asked({ title: Words.nameOf(path) + " has a password", text: password ? "That was not the right one." : "", fields: [{ label: "Password", secret: true }], ways: [{ text: "Unpack", look: "primary", then: values => unpack(path, values[0]) }] })
+            else asked({ title: count([path]) + " has a password", text: password ? "That was not the right one." : "", fields: [{ label: "Password", secret: true }], ways: [{ text: "Unpack", look: "primary", then: values => unpack(path, values[0]) }] })
         })
     }
     function connect(address, name, why) {
@@ -146,7 +146,7 @@ Item {
     function mount(address, name, password) {
         store.work("Opening", [address], { do: "mount", uri: address, user: name, password: password }, path => { if (path) pane.go(path); else said("It is open", null) }, error => address.startsWith("mtp:") || address.startsWith("gphoto2:") ? said(error + ". Unlock the phone and let it share files", null) : connect(address, name, error + "."))
     }
-    function eject(drive) { store.work("Letting go of", [drive.name], { do: "eject", path: drive.path }, off => { said(off ? drive.name + " can be pulled out" : drive.name + " is closed", null); if (pane.path.startsWith(drive.path)) pane.go(store.home); if (other?.path.startsWith(drive.path)) other.go(store.home) }) }
+    function eject(drive) { store.work("Letting go of", [drive.name], { do: "eject", path: drive.path }, off => { said(off ? drive.name + " can be pulled out" : drive.name + " is closed", null); for (const p of [pane, other]) if (p && Words.lies(p.path, drive.path)) p.go(store.home) }) }
 
     function act(what, things) {
         const paths = things.map(e => e.path)
@@ -157,7 +157,7 @@ Item {
         else if (what === "edit") store.start([Quickshell.env("FILES_EDITOR"), paths[0] ?? pane.path])
         else if (paths.length === 0) return
         else if (what === "restore") store.ask({ do: "restore", items: outOfTrash(things) }, got => { said(got.error ?? count(got.done) + (got.done.length === 1 ? " is back" : " are back"), null); root.refreshed() })
-        else if (what === "erase") { if (pane.bin) asked({ title: "Delete " + (things.length === 1 ? things[0].name : Words.things(things.length)) + " for good?", text: "This cannot be taken back.", ways: [{ text: "Delete for good", look: "danger", then: () => empty(things) }] }); else erase(paths) }
+        else if (what === "erase") { if (pane.bin) asked({ title: "Delete " + (things.length === 1 ? Words.brief(things[0].name) : Words.things(things.length)) + " for good?", text: "This cannot be taken back.", ways: [{ text: "Delete for good", look: "danger", then: () => empty(things) }] }); else erase(paths) }
         else if (what === "copy" || what === "cut") { store.hold(paths, what === "cut"); said(count(paths) + (what === "cut" ? " ready to be moved" : " copied, ready to paste"), null) }
         else if (what === "path") { store.start(["wl-copy", paths.join("\n")]); said("The path is copied", null) }
         else if (pane.bin) return

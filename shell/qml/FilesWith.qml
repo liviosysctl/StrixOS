@@ -26,7 +26,7 @@ Dialog {
 
     contentItem: Column {
         spacing: Theme.space3
-        Label { width: parent.width; text: "Open " + Words.nameOf(root.path) + " with"; textStyle: "title"; wrapMode: Text.Wrap }
+        Label { width: parent.width; text: "Open " + Words.brief(Words.nameOf(root.path)) + " with"; textStyle: "title"; wrapMode: Text.Wrap }
         Label { visible: root.apps.length === 0; width: parent.width; text: "No program on this PC says that it can open this."; color: Theme.textMuted; wrapMode: Text.Wrap }
         Column {
             width: parent.width
