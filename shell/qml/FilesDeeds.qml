@@ -130,10 +130,12 @@ Item {
             ways: [{ text: "Pack", look: "primary", then: (values, kind) => store.work("Packing", paths, { do: "pack", from: paths, name: (values[0].trim() || name) + "." + kind }, made => { pane.wish = made; did("Packed into " + count([made]), () => unmake([made])); root.refreshed() }) }]
         })
     }
+    /// Asks for the password for as long as it is not the right one
     function unpack(path, password) {
         store.work("Unpacking", [path], { do: "unpack", path: path, password: password ?? "" }, made => { pane.wish = made; did("Unpacked into " + count([made]), () => unmake([made])); root.refreshed() }, error => {
-            if (error !== "It has a password") said(error, null)
-            else asked({ title: count([path]) + " has a password", text: password ? "That was not the right one." : "", fields: [{ label: "Password", secret: true }], ways: [{ text: "Unpack", look: "primary", then: values => unpack(path, values[0]) }] })
+            const wrong = error.startsWith("That was not the right one")
+            if (error === "It has a password" || wrong) asked({ title: count([path]) + " has a password", text: wrong ? error + "." : "", fields: [{ label: "Password", secret: true }], ways: [{ text: "Unpack", look: "primary", then: values => unpack(path, values[0]) }] })
+            else said(error === "Stopped" ? error : count([path]) + " could not be unpacked: " + error.replace(/^[A-Z](?=[a-z]* )/, c => c.toLowerCase()), null)
         })
     }
     function connect(address, name, why) {

@@ -7,13 +7,15 @@
 mod archive;
 mod change;
 mod extras;
+mod git;
 mod names;
 mod order;
 mod places;
+mod tool;
 mod trash;
 
 use names::{as_text, from_text};
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 use std::{
     collections::HashMap,
     ffi::OsStr,
@@ -107,7 +109,7 @@ fn answer(ask: &Value, shared: &Shared) -> Answer {
     let items = || ask["items"].as_array().map_or(&[][..], Vec::as_slice);
     match word("do") {
         "list" => list(&path()?, ask["pane"].as_str(), shared),
-        "git" => git(&path()?),
+        "git" => git::git(&path()?),
         "sizes" => sizes(&path()?, word("pane"), shared),
         "find" => find(&path()?, word("words"), ask["inside"] == true, shared),
         "read" => read(&path()?),
@@ -172,64 +174,11 @@ fn run<S: AsRef<OsStr>>(program: &str, args: &[S], seconds: u32) -> Result<Strin
 }
 
 fn last_words(text: &str, program: &str) -> String {
-    let line = text
-        .lines()
-        .map(str::trim)
-        .rfind(|l| !l.is_empty() && !l.ends_with("Error exit delayed from previous errors."));
+    let line = text.lines().map(str::trim).rfind(|l| !l.is_empty());
     line.map_or_else(
         || format!("{program} did not get it done"),
         |l| l.trim_start_matches(&format!("{program}: ")).to_owned(),
     )
-}
-
-/// A program that may take long and can be stopped
-fn run_job<S: AsRef<OsStr>>(program: &str, args: &[S], job: &str) -> Result<(), String> {
-    let mut child = Command::new(program)
-        .args(args)
-        .env("LC_ALL", "C.UTF-8")
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|e| format!("{program} could not be started: {e}"))?;
-    let errors = child.stderr.take();
-    let reader = thread::spawn(move || {
-        let mut text = String::new();
-        for line in errors
-            .map(io::BufReader::new)
-            .map(BufRead::lines)
-            .into_iter()
-            .flatten()
-            .map_while(Result::ok)
-        {
-            // The last words count; a flood of them is let go
-            if text.len() > 20_000 {
-                text.clear();
-            }
-            text.push_str(&line);
-            text.push('\n');
-        }
-        text
-    });
-    loop {
-        match child.try_wait() {
-            Ok(Some(status)) => {
-                let text = reader.join().unwrap_or_default();
-                return if status.success() {
-                    Ok(())
-                } else {
-                    Err(last_words(&text, program))
-                };
-            }
-            Ok(None) if change::stopped(job) => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err("Stopped".to_owned());
-            }
-            Ok(None) => thread::sleep(Duration::from_millis(60)),
-            Err(e) => return Err(format!("{program}: {e}")),
-        }
-    }
 }
 
 // Reading
@@ -340,46 +289,6 @@ fn watch(shared: &Shared) {
             }
         }
     }
-}
-
-fn git(path: &Path) -> Answer {
-    let run = |args: &[&str]| {
-        Command::new("git")
-            .arg("-C")
-            .arg(path)
-            .args(["--no-optional-locks"])
-            .args(args)
-            .output()
-            .ok()
-            .filter(|o| o.status.success())
-    };
-    let Some(top) = run(&["rev-parse", "--show-prefix"]) else {
-        return Ok(Value::Null);
-    };
-    let prefix = String::from_utf8_lossy(&top.stdout).trim().to_owned();
-    let branch = run(&["branch", "--show-current"])
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned());
-    let mut marks = Map::new();
-    if let Some(out) = run(&["status", "--porcelain=v1", "-z", "--no-renames", "--", "."]) {
-        for line in String::from_utf8_lossy(&out.stdout)
-            .split('\0')
-            .filter(|l| l.len() > 3)
-        {
-            let (state, file) = line.split_at(3);
-            let rest = file.strip_prefix(&prefix).unwrap_or(file);
-            let name = rest.split('/').next().unwrap_or(rest);
-            let word = if state.starts_with("??") {
-                "new"
-            } else {
-                "changed"
-            };
-            // A folder with both is a changed one
-            if word == "changed" || !marks.contains_key(name) {
-                marks.insert(name.to_owned(), json!(word));
-            }
-        }
-    }
-    Ok(json!({ "branch": branch, "marks": marks }))
 }
 
 /// How much lies in every folder of this one, told one after the other
