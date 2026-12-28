@@ -1,5 +1,6 @@
 // The disks and how full they are: one df a minute for all of them. A disk mounted at several places
-// (the subvolumes of btrfs) is one, named after the shortest of them.
+// (the subvolumes of btrfs) is one, named after the shortest of them. What the machine starts from and
+// images that only can be read are none, as for Settings (packages/desk/src/disks.rs).
 pragma Singleton
 import QtQuick
 import Quickshell.Io
@@ -22,9 +23,9 @@ Reader {
                 const found = {}
                 for (const line of text.split("\n").slice(1)) {
                     const f = line.trim().split(/\s+/)
-                    if (f.length < 6 || !f[0].startsWith("/dev/") || /^(vfat|squashfs|erofs|iso9660)$/.test(f[1])) continue
+                    if (f.length < 6 || !f[0].startsWith("/dev/") || /^(squashfs|erofs|iso9660|udf|cramfs|romfs)$/.test(f[1])) continue
                     const path = f.slice(5).join(" "), had = found[f[0]]
-                    if (had && had.path.length <= path.length) continue
+                    if (/^\/(boot|efi)(\/|$)/.test(path) || had && had.path.length <= path.length) continue
                     // What only the administrator may fill counts as used: free is what one can still save
                     const free = Number(f[4]), used = Number(f[3])
                     found[f[0]] = { path: path, name: root.nameOf(path), size: used + free, used: used, free: free }
