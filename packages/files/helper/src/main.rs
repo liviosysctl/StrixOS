@@ -7,13 +7,14 @@
 mod archive;
 mod change;
 mod extras;
+mod git;
 mod names;
 mod order;
 mod places;
 mod trash;
 
 use names::{as_text, from_text};
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 use std::{
     collections::HashMap,
     ffi::OsStr,
@@ -107,7 +108,7 @@ fn answer(ask: &Value, shared: &Shared) -> Answer {
     let items = || ask["items"].as_array().map_or(&[][..], Vec::as_slice);
     match word("do") {
         "list" => list(&path()?, ask["pane"].as_str(), shared),
-        "git" => git(&path()?),
+        "git" => git::git(&path()?),
         "sizes" => sizes(&path()?, word("pane"), shared),
         "find" => find(&path()?, word("words"), ask["inside"] == true, shared),
         "read" => read(&path()?),
@@ -340,46 +341,6 @@ fn watch(shared: &Shared) {
             }
         }
     }
-}
-
-fn git(path: &Path) -> Answer {
-    let run = |args: &[&str]| {
-        Command::new("git")
-            .arg("-C")
-            .arg(path)
-            .args(["--no-optional-locks"])
-            .args(args)
-            .output()
-            .ok()
-            .filter(|o| o.status.success())
-    };
-    let Some(top) = run(&["rev-parse", "--show-prefix"]) else {
-        return Ok(Value::Null);
-    };
-    let prefix = String::from_utf8_lossy(&top.stdout).trim().to_owned();
-    let branch = run(&["branch", "--show-current"])
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned());
-    let mut marks = Map::new();
-    if let Some(out) = run(&["status", "--porcelain=v1", "-z", "--no-renames", "--", "."]) {
-        for line in String::from_utf8_lossy(&out.stdout)
-            .split('\0')
-            .filter(|l| l.len() > 3)
-        {
-            let (state, file) = line.split_at(3);
-            let rest = file.strip_prefix(&prefix).unwrap_or(file);
-            let name = rest.split('/').next().unwrap_or(rest);
-            let word = if state.starts_with("??") {
-                "new"
-            } else {
-                "changed"
-            };
-            // A folder with both is a changed one
-            if word == "changed" || !marks.contains_key(name) {
-                marks.insert(name.to_owned(), json!(word));
-            }
-        }
-    }
-    Ok(json!({ "branch": branch, "marks": marks }))
 }
 
 /// How much lies in every folder of this one, told one after the other
