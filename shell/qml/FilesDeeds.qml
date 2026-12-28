@@ -95,9 +95,8 @@ Item {
     function paste() {
         if (pane.bin || pane.hits !== null) return
         const to = pane.path
-        store.ask({ do: "clip" }, got => {
-            const own = store.clip && got.paths && store.clip.paths.join("\n") === got.paths.join("\n")
-            if (got.paths?.length > 0) { if (own ? store.clip.cut : got.cut) { store.letGo(); move(got.paths, to) } else copy(got.paths, to) }
+        store.peek(got => {
+            if (got.paths) { if (got.cut) move(got.paths, to); else copy(got.paths, to) }
             else if (got.image) store.ask({ do: "paste", path: to, kind: got.image }, made => { pane.wish = made; did("The picture is " + count([made]), () => unmake([made])); root.refreshed() })
             else said("Nothing to paste", null)
         })

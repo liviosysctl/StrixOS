@@ -46,6 +46,9 @@ Item {
     Connections { target: root.pane; function onChosenChanged() { if (root.saves && root.picked.length === 1) name.text = root.picked[0].name } }
     function write() { name.field.forceActiveFocus(Qt.OtherFocusReason); name.field.select(0, Words.ending(name.text) === "" ? name.text.length : name.text.length - Words.ending(name.text).length - 1) }
 
+    // As in the folder above it: from the name, the lists and the buttons too. What is open in front takes the key first
+    Keys.onEscapePressed: cancelled()
+
     height: rows.height + 2 * Theme.space3
     Rectangle { width: parent.width; height: Theme.lineHair; color: Theme.border }
     Column {
