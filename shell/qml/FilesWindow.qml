@@ -25,7 +25,7 @@ Stage {
     property bool looks: false
     signal answered(var answer)
 
-    FilesStore { id: files; onFailed: text => toast.show(text, null) }
+    FilesStore { id: files; onFailed: text => toast.show(text, null); onReturned: root.refresh() }
     FilesDeeds {
         id: deeds
         store: files; pane: root.pane; other: root.split ? root.other : null
@@ -35,16 +35,19 @@ Stage {
         onAsked: what => question.ask(what)
     }
 
-    // What the window keeps: what is pinned and how one looked at it
+    // What is pinned, the same in every window
     property var pins: []
     property bool kept: false
-    onPinsChanged: if (kept) file.setText(JSON.stringify({ pins: pins }))
+    property string known: ""
+    onPinsChanged: { const text = JSON.stringify({ pins: pins }); if (kept && text !== known) { known = text; file.setText(text) } }
     FileView {
         id: file
         path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/strix-files/window.json"
         blockLoading: true
         printErrors: false
-        onLoaded: { if (root.kept) return; try { root.pins = JSON.parse(text()).pins ?? [] } catch (e) {} root.kept = true }
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: { root.known = text(); try { root.pins = JSON.parse(text()).pins ?? [] } catch (e) {} root.kept = true }
         onLoadFailed: root.kept = true
     }
     function pin(path) { if (!pins.includes(path)) { pins = pins.concat(path); toast.show(Words.nameOf(path) + " is pinned", null) } }
@@ -74,8 +77,8 @@ Stage {
     Key { sequences: ["F5"]; onActivated: if (root.split && !root.pane.bin) deeds.copy(root.pane.things.map(e => e.path), root.other.path); else root.refresh() }
     Key { sequences: ["Ctrl+L", "F7"]; onActivated: root.pane.write() }
     Key { sequences: [StandardKey.Find]; onActivated: side.search() }
-    Key { sequences: ["Alt+Left", StandardKey.Back]; onActivated: root.pane.back() }
-    Key { sequences: ["Alt+Right", StandardKey.Forward]; onActivated: root.pane.onward() }
+    Key { sequences: [StandardKey.Back]; onActivated: root.pane.back() }
+    Key { sequences: [StandardKey.Forward]; onActivated: root.pane.onward() }
     Key { sequences: ["Alt+Up"]; onActivated: root.pane.up() }
     Key { sequences: ["Ctrl+H"]; onActivated: root.pane.hidden = !root.pane.hidden }
     Key { sequences: ["Ctrl+1"]; onActivated: root.pane.show("list") }
@@ -163,7 +166,6 @@ Stage {
 
         PickBar {
             readonly property var things: root.pane?.things ?? []
-            readonly property real heavy: things.reduce((n, e) => n + (e.size ?? 0), 0)
             anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Theme.space4 }
             width: Math.min(implicitWidth + 90, parent.width - 2 * Theme.space4)
             count: things.length > 1 && !root.request ? things.length : 0

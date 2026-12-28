@@ -21,6 +21,8 @@ function when(seconds) {
     if (ago < 7) return days[d.getDay()] + " " + clock
     return d.getDate() + " " + months[d.getMonth()] + (d.getFullYear() === now.getFullYear() ? "" : " " + d.getFullYear())
 }
+/// The same inside a sentence
+function within(seconds) { return when(seconds).replace(/^(Today|Yesterday)/, w => w.toLowerCase()) }
 function things(n) { return n === 1 ? "1 thing" : n + " things" }
 function nameOf(path) { return path === "/" ? "/" : path.replace(/\/$/, "").split("/").pop() }
 function folderOf(path) { const cut = path.lastIndexOf("/"); return cut <= 0 ? "/" : path.slice(0, cut) }
@@ -37,21 +39,16 @@ const names = { folder: "Folder", image: "Picture", video: "Video", audio: "Soun
 // The colours one knows these files by, as in the chat
 const colours = { sheet: "#1f7a4d", slides: "#b9502a", document: "#2f62b5", pdf: "#b3302a", text: "#5d5b57", code: "#4a5568", archive: "#7a5c2e", audio: "#6b4a86", video: "#3b5f73", disk: "#4d4d55", model: "#3f6f68", image: "#5b6a3a", other: "#55534f" }
 
-function order(entries, by, down) {
-    const names = new Intl_less()
-    const key = { name: (a, b) => names.compare(a.name, b.name), time: (a, b) => b.time - a.time || names.compare(a.name, b.name), size: (a, b) => (b.size ?? -1) - (a.size ?? -1) || names.compare(a.name, b.name) }[by]
+/// To ask of many paths whether one is among them. (A Set of this engine looks through all of them each time)
+function among(paths) { const all = Object.create(null); for (const p of paths) all[p] = true; return all }
+/// The helper tells of things in the order of their names. That is kept, so that nothing has to be compared here
+function ranked(entries) { for (let i = 0; i < entries.length; i++) entries[i].rank = i; return entries }
+/// By "name", "time" or "size", the folders before the files. `weight` says how much a thing weighs
+function order(entries, by, down, weight) {
+    const key = {
+        name: (a, b) => a.rank - b.rank,
+        time: (a, b) => b.time - a.time || a.rank - b.rank,
+        size: (a, b) => (weight(b) ?? -1) - (weight(a) ?? -1) || a.rank - b.rank
+    }[by]
     return entries.slice().sort((a, b) => (b.folder - a.folder) || (down ? -1 : 1) * key(a, b))
-}
-// "Bild 2" stands before "Bild 10"
-function Intl_less() {
-    this.compare = (a, b) => {
-        const x = a.toLowerCase().match(/\d+|\D+/g) ?? [], y = b.toLowerCase().match(/\d+|\D+/g) ?? []
-        for (let i = 0; i < Math.min(x.length, y.length); i++) {
-            if (x[i] === y[i]) continue
-            const p = Number(x[i]), q = Number(y[i])
-            if (!isNaN(p) && !isNaN(q) && p !== q) return p - q
-            return x[i] < y[i] ? -1 : 1
-        }
-        return x.length - y.length
-    }
 }

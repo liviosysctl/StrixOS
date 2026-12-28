@@ -97,7 +97,7 @@ Item {
         const to = pane.path
         store.ask({ do: "clip" }, got => {
             const own = store.clip && got.paths && store.clip.paths.join("\n") === got.paths.join("\n")
-            if (got.paths?.length > 0) { if (own ? store.clip.cut : got.cut) { store.clip = null; move(got.paths, to) } else copy(got.paths, to) }
+            if (got.paths?.length > 0) { if (own ? store.clip.cut : got.cut) { store.letGo(); move(got.paths, to) } else copy(got.paths, to) }
             else if (got.image) store.ask({ do: "paste", path: to, kind: got.image }, made => { pane.wish = made; did("The picture is " + Words.nameOf(made), () => unmake([made])); root.refreshed() })
             else said("Nothing to paste", null)
         })
@@ -153,13 +153,13 @@ Item {
         if (what === "folder") make("mkdir", "New folder")
         else if (what === "file") make("touch", "New file.txt")
         else if (what === "paste") paste()
-        else if (what === "terminal") Quickshell.execDetached(["ghostty", "--quit-after-last-window-closed=true", "--working-directory=" + (pane.bin ? store.home : things.length === 1 && things[0].folder ? paths[0] : pane.path)])
-        else if (what === "edit") Quickshell.execDetached([Quickshell.env("FILES_EDITOR"), paths[0] ?? pane.path])
+        else if (what === "terminal") store.start(store.terminal.concat("--working-directory=" + (pane.bin ? store.home : things.length === 1 && things[0].folder ? paths[0] : pane.path)))
+        else if (what === "edit") store.start([Quickshell.env("FILES_EDITOR"), paths[0] ?? pane.path])
         else if (paths.length === 0) return
         else if (what === "restore") store.ask({ do: "restore", items: outOfTrash(things) }, got => { said(got.error ?? count(got.done) + (got.done.length === 1 ? " is back" : " are back"), null); root.refreshed() })
         else if (what === "erase") { if (pane.bin) asked({ title: "Delete " + (things.length === 1 ? things[0].name : Words.things(things.length)) + " for good?", text: "This cannot be taken back.", ways: [{ text: "Delete for good", look: "danger", then: () => empty(things) }] }); else erase(paths) }
         else if (what === "copy" || what === "cut") { store.hold(paths, what === "cut"); said(count(paths) + (what === "cut" ? " ready to be moved" : " copied, ready to paste"), null) }
-        else if (what === "path") { Quickshell.execDetached(["wl-copy", paths.join("\n")]); said("The path is copied", null) }
+        else if (what === "path") { store.start(["wl-copy", paths.join("\n")]); said("The path is copied", null) }
         else if (pane.bin) return
         else if (what === "here") bring(paths, pane.path, count(paths) + (paths.length === 1 ? " is back" : " are back"))
         else if (pane.past) return
@@ -167,6 +167,6 @@ Item {
         else if (what === "trash") trash(paths)
         else if (what === "pack") pack(paths)
         else if (what === "unpack") for (const p of paths) unpack(p)
-        else if (what === "phone") { Quickshell.execDetached([Quickshell.env("FILES_PHONE"), "send"].concat(paths)); said(count(paths) + (paths.length === 1 ? " goes to the phone" : " go to the phone"), null) }
+        else if (what === "phone") { store.start([Quickshell.env("FILES_PHONE"), "send"].concat(paths)); said(count(paths) + (paths.length === 1 ? " goes to the phone" : " go to the phone"), null) }
     }
 }

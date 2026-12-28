@@ -19,7 +19,7 @@ Dialog {
         if (out.text !== "") now = now.split(out.text).join(into.text)
         return { path: e.path, was: e.name, to: now + end }
     })
-    readonly property bool clean: plan.every(p => p.to !== "" && p.to !== "." && p.to !== ".." && !p.to.includes("/")) && new Set(plan.map(p => Words.folderOf(p.path) + "/" + p.to)).size === plan.length
+    readonly property bool clean: plan.every(p => p.to !== "" && p.to !== "." && p.to !== ".." && !p.to.includes("/")) && Object.keys(Words.among(plan.map(p => Words.folderOf(p.path) + "/" + p.to))).length === plan.length
     signal renamed(var plan)
 
     function ask(things) {
@@ -44,7 +44,7 @@ Dialog {
         spacing: Theme.space3
         Label { width: parent.width; text: root.many ? "Rename " + root.things.length + " things" : "Rename"; textStyle: "title" }
         Label { visible: root.many; width: parent.width; text: "Leave the first field empty to keep the names and only exchange words in them."; color: Theme.textMuted; wrapMode: Text.WordWrap }
-        TextField { id: name; visible: !root.many; width: parent.width; error: root.many || root.clean ? "" : "A name needs letters and cannot have a / in it"; onAccepted: root.done() }
+        TextField { id: name; field.Accessible.name: "New name"; visible: !root.many; width: parent.width; error: root.many || root.clean ? "" : "A name needs letters and cannot have a / in it"; onAccepted: root.done() }
         TextField { id: whole; visible: root.many; width: parent.width; label: "New name, # counts"; placeholderText: "Holiday ##"; onAccepted: root.done() }
         Row {
             visible: root.many
