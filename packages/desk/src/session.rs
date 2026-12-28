@@ -435,16 +435,16 @@ mod tests {
     #[test]
     fn an_entry_is_found_by_its_class_or_its_name() {
         let entries = vec![
-            ("org.gnome.Nautilus.desktop".to_string(), String::new()),
+            ("org.gnome.Loupe.desktop".to_string(), String::new()),
             ("mpv.desktop".to_string(), "mpv".to_string()),
         ];
         assert_eq!(
-            entry_for("org.gnome.Nautilus", &entries).as_deref(),
-            Some("org.gnome.Nautilus.desktop")
+            entry_for("org.gnome.Loupe", &entries).as_deref(),
+            Some("org.gnome.Loupe.desktop")
         );
         assert_eq!(
-            entry_for("nautilus", &entries).as_deref(),
-            Some("org.gnome.Nautilus.desktop")
+            entry_for("loupe", &entries).as_deref(),
+            Some("org.gnome.Loupe.desktop")
         );
         assert_eq!(entry_for("MPV", &entries).as_deref(), Some("mpv.desktop"));
         assert!(entry_for("other", &entries).is_none());

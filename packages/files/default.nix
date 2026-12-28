@@ -142,7 +142,7 @@ let
       "filesystem"
     ];
     categories = [
-      "Utility"
+      "System"
       "FileManager"
     ];
     mimeTypes = [

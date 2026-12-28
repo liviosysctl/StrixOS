@@ -54,7 +54,9 @@ in
     assert !(cfg.${id} ? theme) && !(cfg.systemd.services ? "${id}-theme");
     assert lib.hasInfix "prompt.zsh" cfg.programs.zsh.promptInit;
     assert (builtins.fromJSON fastfetch).logo.type == "none" && lib.hasInfix ''"modules"'' fastfetch;
-    assert cfg.programs.neovim.enable;
+    # Neovim is the editor of a server; the one of the desktop is not there
+    assert cfg.programs.neovim.enable && cfg.environment.variables.EDITOR == "nvim";
+    assert !(cfg.${id} ? code) && !(cfg.${id} ? files);
     ok "server-terminal";
 
   # Cheap when idle, fair under load: no oomd, deploys behind the services, nothing of

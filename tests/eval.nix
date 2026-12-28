@@ -850,17 +850,99 @@ in
     assert used -> settings.extra-trusted-public-keys != [ ];
     ok "cache";
 
-  # Neovim is the editor and follows the theme through its colorscheme files
-  neovim =
+  # Files opens folders and archives, answers the dialogs of other programs and "show in folder",
+  # and nothing else on the machine does; what Hyprland's portal is asked for stays as it was. The
+  # live session has no file manager.
+  files =
     let
       cfg = reference.config;
+      inherit (branding) id;
+      files = cfg.${id}.files.package;
+      opens = cfg.xdg.mime.defaultApplications;
+      portals = cfg.environment.etc."xdg/xdg-desktop-portal/hyprland-portals.conf".text;
+      unit = cfg.systemd.user.services."${id}-files-portal";
     in
-    assert cfg.programs.neovim.enable && cfg.programs.neovim.defaultEditor;
-    assert cfg.environment.etc ? "xdg/nvim/colors/${branding.id}.lua";
-    assert cfg.environment.etc ? "xdg/nvim/plugin/${branding.id}.lua";
-    assert cfg.environment.etc ? "xdg/nvim/plugin/${branding.id}-editor.lua";
-    assert cfg.environment.etc ? "xdg/nvim/plugin/${branding.id}-languages.lua";
-    assert cfg.environment.etc ? "xdg/nvim/${branding.id}/cheatsheet.txt";
-    assert cfg.programs.neovim.configure.packages.${branding.id}.start != [ ];
+    assert lib.all (type: opens.${type} == "${id}-files.desktop") (
+      [ "inode/directory" ] ++ files.archives
+    );
+    assert lib.hasInfix "default=hyprland;gtk\n" portals;
+    assert lib.hasInfix "org.freedesktop.impl.portal.FileChooser=${id}\n" portals;
+    assert lib.hasInfix "/run/current-system/sw/bin" unit.environment.PATH;
+    assert lib.elem files cfg.services.dbus.packages;
+    assert
+      !lib.any (
+        p:
+        lib.elem (lib.getName p) [
+          "nautilus"
+          "file-roller"
+        ]
+      ) (cfg.environment.systemPackages ++ cfg.services.dbus.packages);
+    assert !iso.${id}.files.enable && !(iso.systemd.user.services ? "${id}-files-portal");
+    pkgs.runCommand "check-files" { nativeBuildInputs = [ pkgs.desktop-file-utils ]; } ''
+      desktop-file-validate ${files}/share/applications/*.desktop
+      # The service the bus starts is the one of the session
+      grep -hx "SystemdService=${id}-files-portal.service" ${files}/share/dbus-1/services/*.service | wc -l | grep -qx 2
+      grep -qx "DBusName=${unit.serviceConfig.BusName}" ${files}/share/xdg-desktop-portal/portals/${id}.portal
+      touch $out
+    '';
+
+  # Text and code open in the editor. EDITOR is that editor in the desktop, for a person, and micro
+  # everywhere else; a line to begin at is handed on.
+  editor =
+    let
+      cfg = reference.config;
+      inherit (branding) id;
+      opens = cfg.xdg.mime.defaultApplications;
+      edit = lib.findFirst (p: lib.getName p == "${id}-edit") null cfg.environment.systemPackages;
+    in
+    assert cfg.environment.variables.EDITOR == "${id}-edit";
+    assert lib.all (type: opens.${type} == "${id}-code.desktop") cfg.${id}.code.package.mimeTypes;
+    pkgs.runCommand "check-editor"
+      {
+        nativeBuildInputs = [
+          edit
+          pkgs.socat
+          (pkgs.writeShellScriptBin "${id}-code" ''printf '<%s>' "$@"'')
+        ];
+      }
+      ''
+        export HOME=$TMPDIR XDG_RUNTIME_DIR=$TMPDIR WAYLAND_DISPLAY=screen
+        socat UNIX-LISTEN:screen,fork /dev/null &
+        for _ in $(seq 50); do [ -S screen ] && break; sleep 0.1; done
+        same() { [ "$1" = "$2" ] || { echo "$1 is not $2"; exit 1; }; }
+        same "$(${id}-edit 'a b.txt')" "<--wait><a b.txt>"
+        same "$(${id}-edit +12 a.txt b.txt)" "<--wait><--goto><a.txt:12><b.txt>"
+        # micro says that it has no terminal here
+        micro() { "$@" ${id}-edit a.txt < /dev/null > said.txt 2>&1 && exit 1; ! grep "wait" said.txt; }
+        micro env SSH_CONNECTION=1
+        micro env WAYLAND_DISPLAY=gone
+        micro env -u WAYLAND_DISPLAY
+        kill %1
+        touch $out
+      '';
+
+  # Neovim is off where the desktop has its editor, stays beside it when it is asked for, and is the
+  # editor again without it. It follows the theme through its colorscheme files.
+  neovim =
+    let
+      inherit (branding) id;
+      machine = module: (reference.extendModules { modules = [ { ${id} = module; } ]; }).config;
+      beside = machine { neovim.enable = true; };
+      alone = machine {
+        neovim.enable = true;
+        code.enable = false;
+      };
+      opens = cfg: cfg.xdg.mime.defaultApplications."text/plain";
+    in
+    assert !reference.config.programs.neovim.enable;
+    assert beside.programs.neovim.enable && beside.environment.variables.EDITOR == "${id}-edit";
+    assert opens beside == "${id}-code.desktop";
+    assert alone.environment.variables.EDITOR == "nvim" && opens alone == "${id}-neovim.desktop";
+    assert alone.environment.etc ? "xdg/nvim/colors/${id}.lua";
+    assert alone.environment.etc ? "xdg/nvim/plugin/${id}.lua";
+    assert alone.environment.etc ? "xdg/nvim/plugin/${id}-editor.lua";
+    assert alone.environment.etc ? "xdg/nvim/plugin/${id}-languages.lua";
+    assert alone.environment.etc ? "xdg/nvim/${id}/cheatsheet.txt";
+    assert alone.programs.neovim.configure.packages.${id}.start != [ ];
     ok "neovim";
 }
