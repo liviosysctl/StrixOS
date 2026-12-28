@@ -301,17 +301,16 @@ pkgs.testers.runNixOSTest {
 
     with subtest("the store opens in a terminal"):
         # This machine has no window Strix (strix.desktop.chat.enable)
-        as_alice("${id}-app store")
-        alice_until("hyprctl -j clients | grep -qF '\"${id}.store\"'", timeout=120)
-        machine.sleep(3)
+        store = "hyprctl clients | grep -c 'class: ${id}.store'"
+        for _ in range(2):
+            as_alice("hyprctl dispatch 'hl.dsp.exec_cmd(\"${id}-app store\")'")
+            alice_until(f"{store} | grep -qx 1", timeout=120)
+            machine.sleep(3)
         machine.screenshot("store")
-        # Once more goes to the same window
-        as_alice("${id}-app store")
-        machine.sleep(2)
-        clients = as_alice("hyprctl -j clients")
-        assert clients.count('"class": "${id}.store"') == 1, clients
+        # The second call went to the window that was there
+        assert as_alice(store).strip() == "1"
         press("close-window")
-        alice_until("! hyprctl -j clients | grep -qF '\"${id}.store\"'", timeout=60)
+        machine.wait_until_fails(f"runuser -u alice -- env {env} {store}", timeout=60)
 
     with subtest("Search and the cheat sheet open"):
         press("search")
