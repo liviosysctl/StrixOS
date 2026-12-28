@@ -124,7 +124,7 @@ SideSheet {
         visible: root.facts !== null
         width: parent.width
         model: root.facts && root.of ? [
-            { label: "Lies in", value: Words.short(Words.folderOf(root.of.path), root.store.home) },
+            { label: root.of.from ? "Lay in" : "Lies in", value: Words.short(Words.folderOf(root.of.from || root.of.path), root.store.home) },
             { label: "Changed", value: new Date(root.of.time * 1000).toLocaleString(Qt.locale("en_GB"), "d MMMM yyyy, HH:mm") }
         ].concat(root.facts.made ? [{ label: "Made", value: new Date(root.facts.made * 1000).toLocaleString(Qt.locale("en_GB"), "d MMMM yyyy, HH:mm") }] : [], root.facts.link ? [{ label: "Points to", value: root.facts.link }] : [], [{ label: "Belongs to", value: root.facts.owner + ", " + root.facts.rights }]) : []
     }

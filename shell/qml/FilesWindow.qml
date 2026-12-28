@@ -131,6 +131,7 @@ Stage {
         onDropped: (paths, to, copies) => deeds.drop(paths, to, copies)
         Keys.onReturnPressed: if (words !== "") root.pane.forceActiveFocus()
         Keys.onDownPressed: if (words !== "") root.pane.forceActiveFocus()
+        Keys.onEscapePressed: root.pane.forceActiveFocus()
     }
 
     Item {
