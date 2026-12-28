@@ -194,6 +194,8 @@ fn a_password_stands_in_no_arguments() {
         }
         run.join().unwrap().unwrap();
         assert!(seen > 0, "{name}: it was over before anybody looked");
+        // More than half a gigabyte
+        fs::remove_dir_all(place(name)).unwrap();
     }
 }
 
