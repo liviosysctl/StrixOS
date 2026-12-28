@@ -1,5 +1,5 @@
 //! Names for several files that go into one folder: a name that is taken gets a number, the way
-//! the window does it when it copies.
+//! the window does it when it copies. And names out of the window's answer, which is text.
 
 use std::ffi::{OsStr, OsString};
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
@@ -9,6 +9,19 @@ use std::path::{Component, Path, PathBuf};
 pub fn is_one(name: &OsStr) -> bool {
     let mut parts = Path::new(name).components();
     matches!(parts.next(), Some(Component::Normal(only)) if only == name)
+}
+
+/// The path an answer of the window means. JSON is text and a name is bytes: a byte that is no text
+/// travels as a sign from U+EF80 to U+EFFF (`as_text` in helper/src/names.rs).
+pub fn from_text(text: &str) -> PathBuf {
+    let mut bytes = Vec::with_capacity(text.len());
+    for sign in text.chars() {
+        match u32::from(sign) {
+            code @ 0xef80..=0xefff => bytes.push((code & 0xff) as u8),
+            _ => bytes.extend_from_slice(sign.encode_utf8(&mut [0; 4]).as_bytes()),
+        }
+    }
+    OsString::from_vec(bytes).into()
 }
 
 /// A place in the folder for each name, in the same order: never one that exists, and never the
@@ -60,6 +73,18 @@ mod tests {
         assert_eq!(after(".tar.gz"), ".tar (2).gz");
         assert_eq!(after("README"), "README (2)");
         assert_eq!(after(".profile"), ".profile (2)");
+    }
+
+    #[test]
+    fn a_byte_that_is_no_text_comes_back() {
+        for (text, path) in [
+            ("/a/ü.md", "/a/ü.md".as_bytes()),
+            ("/a/M\u{effc}ller.pdf", b"/a/M\xfcller.pdf"),
+            // A sign of that range that is really in the name comes byte by byte
+            ("/\u{efee}\u{efbe}\u{ef81}", "/\u{ef81}".as_bytes()),
+        ] {
+            assert_eq!(from_text(text).as_os_str().as_bytes(), path, "{text}");
+        }
     }
 
     #[test]

@@ -251,6 +251,12 @@ fn an_answer_becomes_addresses() {
         ["file:///a", "file:///%C3%BC"]
     );
 
+    // A name in the letters of another system
+    assert_eq!(
+        uris(&one, r#"{"paths":["/M\ueffcller"]}"#),
+        ["file:///M%FCller"]
+    );
+
     let folder = ask("OpenFile", vec![("directory", Box::new(true))]);
     assert_eq!(
         uris(&folder, r#"{"paths":["/home//me/"]}"#),

@@ -1,6 +1,6 @@
 //! What the window answers, as the program that asked gets it.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use dbus::arg::{PropMap, RefArg, Variant};
 use serde_json::Value;
@@ -70,5 +70,5 @@ impl Ask {
 fn chosen(path: &Value) -> Option<PathBuf> {
     let path = path.as_str()?;
     (path.starts_with('/') && !path.contains('\0'))
-        .then(|| Path::new(path).components().collect::<PathBuf>())
+        .then(|| names::from_text(path).components().collect())
 }
