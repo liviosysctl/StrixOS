@@ -45,7 +45,7 @@ pub struct Caller {
     pub handle: String,
     /// Its own name on the bus
     name: String,
-    /// What it gets, still without its content
+    /// The answer, still without its content
     reply: Message,
 }
 
@@ -220,9 +220,8 @@ impl Service {
     fn close(&mut self, these: impl Fn(&Caller) -> bool) -> bool {
         let mut callers = self.gtk.close(&self.bus, &these);
         let closed = self.dialogs.extract_if(.., |d| these(&d.caller));
-        for Dialog { caller, window, .. } in closed {
-            window.close(false);
-            self.closing.push((window, Instant::now() + GRACE));
+        for Dialog { caller, window, .. } in closed.collect::<Vec<_>>() {
+            self.end(window);
             callers.push(caller);
         }
         let any = !callers.is_empty();
@@ -232,19 +231,25 @@ impl Service {
         any
     }
 
+    /// Asks a window to end, whose answer nobody waits for any more
+    fn end(&mut self, window: Window) {
+        window.close(false);
+        self.closing.push((window, Instant::now() + GRACE));
+    }
+
     /// Looks which windows have ended, and answers for them
     fn look(&mut self) {
+        let now = Instant::now();
         for mut dialog in mem::take(&mut self.dialogs) {
             if let Some(end) = dialog.window.ended() {
                 self.finish(dialog, end);
-            } else if dialog.start.is_some_and(|end| Instant::now() >= end)
-                && screen::has(dialog.window.group()) == Some(false)
-            {
-                dialog.window.close(false);
-                self.closing.push((dialog.window, Instant::now() + GRACE));
+            } else if dialog.start.is_none_or(|end| now < end) {
+                self.dialogs.push(dialog);
+            } else if screen::has(dialog.window.group()) == Some(false) {
+                self.end(dialog.window);
                 self.pass_on(dialog.caller, dialog.question, "no window came up");
             } else {
-                dialog.start = dialog.start.filter(|end| Instant::now() < *end);
+                dialog.start = None;
                 self.dialogs.push(dialog);
             }
         }
@@ -252,9 +257,9 @@ impl Service {
             if window.ended().is_some() {
                 return false;
             }
-            if Instant::now() >= *end {
+            if now >= *end {
                 window.close(true);
-                *end = Instant::now() + GRACE;
+                *end = now + GRACE;
             }
             true
         });

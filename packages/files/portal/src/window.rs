@@ -204,6 +204,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn an_error_later_on_is_no_failed_start() {
+        let fault = || Err("fault".to_owned());
+        let before = Instant::now().checked_sub(START).unwrap();
+        assert_eq!(started(fault(), Instant::now()), fault());
+        assert_eq!(started(fault(), before), Ok(()));
+        assert_eq!(started(Ok(()), Instant::now()), Ok(()));
+    }
+
+    #[test]
     fn only_an_error_is_one() {
         // As wait gives it: the code in the second byte, the signal in the first
         let after = |code: i32, signal: i32| end(ExitStatus::from_raw(code << 8 | signal));

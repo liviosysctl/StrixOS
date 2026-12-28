@@ -11,7 +11,7 @@
 //! | `FILES_ASK` | the question of another program (window.rs) |
 //! | `FILES_EDITOR`, `FILES_PHONE` | `<id>-code` and `<id>-link`, where they are installed |
 //! | `QS_APP_ID` | the class of the window, `<id>-files` or `<id>-files-ask` |
-//! | `QS_DISABLE_CRASH_HANDLER` | `1` for a question: Quickshell's own window about a crash would stand beside the dialog of GTK that asks then |
+//! | `QS_DISABLE_CRASH_HANDLER` | `1` for a question: a crash is its end, without a window about it |
 //!
 //! A window hands its environment to every terminal it opens, so what is not meant is taken out.
 
