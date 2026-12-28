@@ -27,6 +27,10 @@ function things(n) { return n === 1 ? "1 thing" : n + " things" }
 // A byte of a name that is no text comes from the helper as a sign of its own (names.rs)
 const odd = /[\uEF80-\uEFFF\x00-\x1F]/g
 function nameOf(path) { return path === "/" ? "/" : path.replace(/\/$/, "").split("/").pop().replace(odd, "\uFFFD") }
+/// A name inside a sentence: its beginning and its end where it is long
+function brief(name) { return name.length > 44 ? name.slice(0, 26) + "…" + name.slice(-16) : name }
+/// Whether something is this folder or lies in it
+function lies(path, folder) { return path === folder || path.startsWith(folder === "/" ? "/" : folder + "/") }
 function folderOf(path) { const cut = path.lastIndexOf("/"); return cut <= 0 ? "/" : path.slice(0, cut) }
 function join(folder, name) { return folder === "/" ? "/" + name : folder + "/" + name }
 function short(path, home) { return path === home ? "~" : path.startsWith(home + "/") ? "~" + path.slice(home.length) : path }

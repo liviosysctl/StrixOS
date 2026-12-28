@@ -293,7 +293,7 @@ FocusScope {
         IconButton { id: prev; iconName: "chevron-left"; raised: true; focusPolicy: Qt.NoFocus; enabled: root.here.back.length > 0 || root.hits !== null; Accessible.name: "Back"; onClicked: root.back(); ToolTip { text: "Back, Alt Left"; visible: prev.hovered } }
         IconButton { id: next; visible: root.here.forward.length > 0; iconName: "chevron-right"; raised: true; focusPolicy: Qt.NoFocus; Accessible.name: "Forward"; onClicked: root.onward(); ToolTip { text: "Forward, Alt Right"; visible: next.hovered } }
     }
-    Label { id: title; anchors { left: arrows.right; leftMargin: Theme.space4 } y: Theme.space4; width: Math.min(implicitWidth, tools.x - x - Theme.space3); textStyle: "title-lg"; elide: Text.ElideRight; opacity: root.active ? 1 : 0.55; text: root.past ? "Gone from " + Words.nameOf(root.path) : root.hits !== null ? "Found" : root.bin ? "Trash" : root.path === root.store.home ? "Home" : root.path === "/" ? "This PC" : Words.nameOf(root.path) }
+    Label { id: title; anchors { left: arrows.right; leftMargin: Theme.space4 } y: Theme.space4; width: Math.min(implicitWidth, tools.x - x - Theme.space3); textStyle: "title-lg"; elide: Text.ElideRight; opacity: root.active ? 1 : 0.55; text: root.past ? "Gone from " + root.store.called(root.path) : root.hits !== null ? "Found" : root.store.called(root.path) }
     Label {
         anchors { left: title.right; leftMargin: Theme.space4; right: tools.left; rightMargin: Theme.space3; baseline: title.baseline }
         visible: width > 70
@@ -328,7 +328,7 @@ FocusScope {
                 required property var modelData
                 required property int index
                 width: Math.min(190, (root.width - 2 * root.air) / root.tabs.length - Theme.space1)
-                text: modelData.path === root.store.home ? "Home" : modelData.path === "trash:" ? "Trash" : Words.nameOf(modelData.path)
+                text: root.store.called(modelData.path)
                 iconName: "folder"
                 selected: index === root.tab
                 focusPolicy: Qt.NoFocus
@@ -350,16 +350,17 @@ FocusScope {
         y: heads.y + heads.height
         width: root.width - 2 * root.air
         height: Theme.control
-        readonly property bool below: root.path === root.store.home || root.path.startsWith(root.store.home + "/")
-        readonly property var parts: root.bin ? ["Trash"] : (below ? ["Home"].concat(root.path.slice(root.store.home.length).split("/")) : ["This PC"].concat(root.path.split("/"))).filter(p => p !== "")
+        // From the home, or from the drive it lies on
+        readonly property string origin: root.bin || Words.lies(root.path, root.store.home) ? (root.bin ? root.path : root.store.home) : root.store.drive(root.path)?.path ?? "/"
+        readonly property var parts: root.path.slice(origin.length).split("/").filter(p => p !== "")
         // look: pointer because Ctrl L does the same
         MouseArea { anchors.fill: parent; cursorShape: Qt.IBeamCursor; onClicked: root.write() }
         Crumbs {
             visible: !root.writes
             width: Math.min(implicitWidth, parent.width - sieve.width - Theme.space5)
             anchors.verticalCenter: parent.verticalCenter
-            model: way.parts
-            onActivated: i => { const tail = way.parts.slice(1, i + 1).join("/"); root.go(way.below ? root.store.home + (tail ? "/" + tail : "") : "/" + tail) }
+            model: [root.store.called(way.origin)].concat(way.parts.map(Words.nameOf))
+            onActivated: i => root.go(way.parts.slice(0, i).reduce(Words.join, way.origin))
         }
         Loader {
             active: root.writes

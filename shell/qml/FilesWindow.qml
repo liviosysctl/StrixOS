@@ -25,11 +25,11 @@ Stage {
     property bool looks: false
     signal answered(var answer)
 
-    FilesStore { id: files; onFailed: text => toast.show(text, null); onReturned: root.refresh() }
+    FilesStore { id: files; onFailed: text => root.say(text); onReturned: root.refresh() }
     FilesDeeds {
         id: deeds
         store: files; pane: root.pane; other: root.split ? root.other : null
-        onSaid: (text, undo) => toast.show(text, undo)
+        onSaid: (text, undo) => root.say(text, undo)
         onRefreshed: root.refresh()
         onRenaming: things => names.ask(things)
         onAsked: what => question.ask(what)
@@ -50,15 +50,17 @@ Stage {
         onLoaded: { root.known = text(); try { root.pins = JSON.parse(text()).pins ?? [] } catch (e) {} root.kept = true }
         onLoadFailed: root.kept = true
     }
+    /// In one line, whatever another program had to say
+    function say(text, undo) { toast.show(text.length > 100 ? text.slice(0, 64) + "…" + text.slice(-34) : text, undo ?? null) }
     function pin(path) {
-        if (path === "trash:" || pins.concat(files.folders.map(f => f.path)).includes(path)) return toast.show(deeds.called(path) + " is at the left already", null)
+        if (path === "trash:" || pins.concat(files.folders.map(f => f.path)).includes(path)) return say(deeds.called(path) + " is at the left already")
         pins = pins.concat(path)
-        toast.show(Words.nameOf(path) + " is pinned", null)
+        say(deeds.called(path) + " is pinned")
     }
 
     /// To the folder beside
     function over(things, copies) {
-        if (other.path === pane.path) toast.show("Both sides show the same folder", null)
+        if (other.path === pane.path) say("Both sides show the same folder")
         else deeds.drop(things.map(e => e.path), other.path, copies)
     }
     function refresh() { one.refresh(); two.item?.refresh(); files.look() }
@@ -141,7 +143,7 @@ Stage {
             active: root.pane === one; alone: !root.split; request: answer.item; lenient: root.request !== null; shown: root.shown; looks: root.looks
             onUsed: root.second = false
             onActiveFocusChanged: if (activeFocus) root.second = false
-            onSaid: (text, undo) => toast.show(text, undo)
+            onSaid: (text, undo) => root.say(text, undo)
             onLooked: of => look.show(of)
             onAsked: (what, things) => { root.second = false; root.act(what, things) }
             onPinned: path => root.pin(path)
@@ -163,7 +165,7 @@ Stage {
                 active: root.pane === beside; alone: false; request: answer.item; lenient: root.request !== null
                 onUsed: root.second = true
                 onActiveFocusChanged: if (activeFocus) root.second = true
-                onSaid: (text, undo) => toast.show(text, undo)
+                onSaid: (text, undo) => root.say(text, undo)
                 onLooked: of => look.show(of)
                 onAsked: (what, things) => { root.second = true; root.act(what, things) }
                 onPinned: path => root.pin(path)

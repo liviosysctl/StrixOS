@@ -268,7 +268,11 @@ pub fn mount(uri: &str, user: &str, password: &str) -> Answer {
         }
         std::thread::sleep(Duration::from_millis(100));
     }
-    Ok(Value::Null)
+    // It was open before
+    let told = run("gio", &["info", "-a", "standard::name", uri], 5).unwrap_or_default();
+    Ok(json!(
+        told.lines().find_map(|l| l.strip_prefix("local path: "))
+    ))
 }
 
 /// Answers what gio asks. What only a person can decide ends it with a word on why
@@ -330,7 +334,9 @@ pub fn eject(path: &Path) -> Answer {
             "gio",
             &["mount".as_ref(), "-u".as_ref(), path.as_os_str()],
             20,
-        )?;
+        )
+        // It says its address first
+        .map_err(|e| e.rsplit(": ").next().unwrap_or_default().to_owned())?;
         return Ok(json!(false));
     }
     if !path.starts_with("/run/media") {
