@@ -225,7 +225,7 @@ function write(tokensFile, out, options = {}) {
         let old; try { old = fs.readFileSync(file, "utf8"); } catch { /* the first time */ }
         if (old !== text) fs.writeFileSync(file, text);
     };
-    put("plate.json", { ...picture(tokens, options.pictures), album: tokens.album, plate: tokens.plate, light: p.light, accentText: p.accentText, hours: p.hours });
+    put("plate.json", { ...picture(tokens, options), album: tokens.album, plate: tokens.plate, light: p.light, accentText: p.accentText, hours: p.hours });
     const theme = { name: "Strix", type: p.light ? "light" : "dark", semanticHighlighting: true, colors: { ...workbench(p), ...aboveSixteen(tokensFile) }, tokenColors: tokenColors(k), semanticTokenColors: semanticColors(k) };
     // One file for each side: which one is shown is a setting of the editor, and only the shown one is read
     put(p.light ? "light.json" : "dark.json", theme);
@@ -235,23 +235,23 @@ function write(tokensFile, out, options = {}) {
 }
 
 /** The picture of the plate and the place of its own light, from the list of the albums */
-function picture(tokens, folder) {
-    if (!folder) return {};
+function picture(tokens, { albums, pictures }) {
+    if (!albums || !pictures) return {};
     try {
         const own = path.join(tokens.dir || "", "wallpaper.jpg");
-        const plate = JSON.parse(fs.readFileSync(path.join(folder, "albums.json"), "utf8")).find(a => a.id === tokens.album)?.plates.find(x => x.id === tokens.plate);
+        const plate = JSON.parse(fs.readFileSync(albums, "utf8")).find(a => a.id === tokens.album)?.plates.find(x => x.id === tokens.plate);
         if (!plate) return fs.existsSync(own) ? { picture: own } : {};
         const file = tokens.appearance === "light" && plate.light ? plate.file.replace(".jpg", "-light.jpg") : plate.file;
-        return { picture: path.join(folder, "assets/Wallpapers", file), glow: plate.glow || undefined };
+        return { picture: path.join(pictures, file), glow: plate.glow || undefined };
     } catch { return {}; }
 }
 
 /** The tokens of the session, else those of the machine */
 function tokensFile() {
-    const runtime = process.env.XDG_RUNTIME_DIR;
-    return [runtime && path.join(runtime, "strix/theme/tokens.json"), "/run/strix/theme/tokens.json"].find(f => f && fs.existsSync(f));
+    const session = process.env.STRIX_CODE_SESSION || "strix/theme";
+    return [process.env.XDG_RUNTIME_DIR, "/run"].filter(Boolean).map(run => path.join(run, session, "tokens.json")).find(f => fs.existsSync(f));
 }
-const options = () => ({ pictures: process.env.STRIX_CODE_PICTURES, signFont: process.env.STRIX_CODE_SIGNS });
+const options = () => ({ albums: process.env.STRIX_CODE_ALBUMS, pictures: process.env.STRIX_CODE_PICTURES, signFont: process.env.STRIX_CODE_SIGNS });
 
 /** The colours of the terminal above the sixteen which a theme of the desktop sets: some of the cube, all the greys */
 const above = [16, 17, 22, 28, 52, 124, 160, ...Array.from({ length: 24 }, (_, i) => 232 + i)];
