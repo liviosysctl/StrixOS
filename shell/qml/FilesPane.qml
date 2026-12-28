@@ -107,16 +107,23 @@ FocusScope {
     // The list and the tiles have a line for each row and look up by its number what stands there. So no line is made
     // anew when the order or the folder changes, and ten thousand of them are there as fast as ten
     ListModel { id: lines }
+    property var had: []
     readonly property var none: ({ name: "", path: "", folder: false, kind: "other", size: null, holds: null, time: 0, link: null })
     onRowsChanged: {
         const more = rows.length - lines.count
         if (more > 0) lines.append(Array.from({ length: more }, () => ({ any: 0 })))
         else if (more < 0) lines.remove(rows.length, -more)
-        // The keys stay on the thing they stood on, wherever it is now
+        const was = had
+        had = rows
+        // The keys stay on the thing they stood on, wherever it is now, or go to the next one that is left
         if (at < 0 || rows[at]?.path === stands) return
-        const n = rows.findIndex(e => e.path === stands)
-        if (n >= 0) from = at = n
-        else { at = Math.min(at, rows.length - 1); stands = rows[at]?.path ?? "" }
+        let n = rows.findIndex(e => e.path === stands)
+        if (n < 0) {
+            const there = Words.among(rows.map(e => e.path)), next = was.slice(at).find(e => there[e.path])
+            n = next ? rows.findIndex(e => e.path === next.path) : rows.length - 1
+        }
+        from = at = n
+        stands = rows[n]?.path ?? ""
     }
     function load(keep) {
         const at = path

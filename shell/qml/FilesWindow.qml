@@ -56,6 +56,11 @@ Stage {
         toast.show(Words.nameOf(path) + " is pinned", null)
     }
 
+    /// To the folder beside
+    function over(things, copies) {
+        if (other.path === pane.path) toast.show("Both sides show the same folder", null)
+        else deeds.drop(things.map(e => e.path), other.path, copies)
+    }
     function refresh() { one.refresh(); two.item?.refresh(); files.look() }
     function act(what, things) { if (what === "with") opens.ask(things[0].path); else if (what === "enter") root.enter(things); else deeds.act(what, things) }
     /// While a program waits for a file, that is what opening one means
@@ -78,7 +83,7 @@ Stage {
     Key { sequences: ["Ctrl+Shift+Tab", "Ctrl+Backtab"]; onActivated: root.pane.takeTab((root.pane.tab + root.pane.tabs.length - 1) % root.pane.tabs.length) }
     Key { sequences: ["F3"]; onActivated: root.across() }
     Key { sequences: ["F6"]; onActivated: if (root.split) { root.second = !root.second; root.pane.forceActiveFocus() } }
-    Key { sequences: ["F5"]; onActivated: if (root.split && !root.pane.bin) deeds.copy(root.pane.things.map(e => e.path), root.other.path); else root.refresh() }
+    Key { sequences: ["F5"]; onActivated: if (root.split && !root.pane.bin && !root.other.bin) root.over(root.pane.things, true); else root.refresh() }
     Key { sequences: ["Ctrl+L", "F7"]; onActivated: root.pane.write() }
     Key { sequences: [StandardKey.Find]; onActivated: side.search() }
     Key { sequences: [StandardKey.Back]; onActivated: root.pane.back() }
@@ -176,7 +181,7 @@ Stage {
             actions: root.pane?.bin ? [{ text: "Bring back", icon: "undo-2", does: "restore" }, { text: "Delete for good", icon: "x", does: "erase" }]
                 : root.pane?.past ? [{ text: "Bring back", icon: "undo-2", does: "here" }]
                 : [{ text: "Copy", icon: "copy", does: "copy" }, { text: "Rename", icon: "pencil", does: "rename" }, { text: "Pack", icon: "archive", does: "pack" }].concat(root.split ? [{ text: "To the other side", icon: "arrow-right", does: "over" }] : []).concat({ text: "Trash", icon: "trash-2", does: "trash" })
-            onActed: i => { const does = actions[i].does; if (does === "over") deeds.move(things.map(e => e.path), root.other.path); else root.act(does, things) }
+            onActed: i => { const does = actions[i].does; if (does === "over") root.over(things, false); else root.act(does, things) }
             onCleared: root.pane.chosen = []
         }
     }
