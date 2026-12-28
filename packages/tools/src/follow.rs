@@ -1,5 +1,5 @@
 //! A job followed in a terminal: its service is started, and what it tells is printed until it
-//! ends. The Strix app starts the same services and reads the same files.
+//! ends. The window Strix starts the same services and reads the same files.
 
 use crate::events::{Event, Follower};
 use crate::job::Kind;

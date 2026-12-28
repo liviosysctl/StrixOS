@@ -172,6 +172,7 @@ impl App {
             self.dashboard = true;
         } else {
             self.run = Run::default();
+            self.dashboard = false;
             self.code = 0;
         }
     }
@@ -256,7 +257,8 @@ impl App {
         }
     }
 
-    /// Takes what the update told since the last look
+    /// Takes what the update told since the last look. One that was started elsewhere meanwhile (the
+    /// button in the bar opens this and starts it, the phone may too) is shown like its own
     fn follow(&mut self) {
         for event in self.follower.next() {
             let Some(event) = event else {
@@ -265,6 +267,10 @@ impl App {
             };
             if self.run.starting.is_some() || self.run.state.over() {
                 self.run = Run::fresh();
+            }
+            if matches!(event, Event::Start { .. }) {
+                self.run.active = true;
+                self.dashboard = true;
             }
             self.run.state.take(&event);
             match event {
@@ -723,6 +729,33 @@ mod tests {
         let text = screen(&mut app);
         assert!(text.contains("Update to bbbbbbb (build(nix): update StrixUI)?"));
         assert!(text.contains(" y yes"));
+    }
+
+    #[test]
+    fn an_update_started_elsewhere_is_shown() {
+        use crate::events::Sink;
+        let dir = crate::scratch::Scratch::new().unwrap();
+        let path = dir.path().join("update.events");
+        let begin = || {
+            Sink::create(&path).unwrap().send(&Event::Start {
+                run: "1".into(),
+                kind: Kind::Update,
+                subject: String::new(),
+                at: 0,
+            });
+        };
+        let mut app = app();
+        app.follower = Follower::new(path.clone());
+
+        // Nothing holds the lock: that one is history
+        begin();
+        app.attach();
+        assert!(!app.dashboard && !app.run.active);
+
+        // The bar starts one while the overview stands here
+        begin();
+        app.follow();
+        assert!(app.dashboard && app.run.active);
     }
 
     #[test]
