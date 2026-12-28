@@ -98,16 +98,17 @@ let
     categories = [ "Settings" ];
   };
 
-  # The Strix app (StrixApp.qml), among the apps as "Strix": <id>-app [PART]
+  # The store and the update (StrixApp.qml), among the apps as "Apps and updates": <id>-app [PART].
+  # "Strix" alone is the window with the chat (chat.nix)
   appCommand = pkgs.writeShellScriptBin "${id}-app" ''
     exec ${lib.getExe' pkgs.quickshell "qs"} -c ${id} ipc call app open "''${1:-}"
   '';
   appEntry = pkgs.makeDesktopItem {
     name = "${id}-app";
-    desktopName = "Strix";
+    desktopName = "Apps and updates";
     comment = "Apps to install, and the update of the system";
     exec = "${id}-app";
-    icon = "${id}-app";
+    icon = "${id}-app-update";
     categories = [ "System" ];
   };
 

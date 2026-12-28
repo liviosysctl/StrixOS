@@ -23,7 +23,10 @@ let
   branding = import ../../branding.nix;
   inherit (branding) id;
   # The apps of the distro that have a sign of their own
-  apps = [ "settings" ];
+  apps = [
+    "settings"
+    "update"
+  ];
 in
 runCommand "${id}-icons" { nativeBuildInputs = [ librsvg ]; } ''
   icons=$out/share/icons/hicolor

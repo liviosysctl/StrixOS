@@ -2,8 +2,8 @@
 // parts: the store and the update of the system itself. Neither needs an account.
 // The look is StrixUI's, in the theme of the session.
 //
-// Opened by strix-app [PART] (ipc: app open), from Search as "Strix" among the apps. The window is
-// made when it is first opened and let go a while after it was closed.
+// Opened by strix-app [PART] (ipc: app open), from Search as "Apps and updates" among the apps. The
+// window is made when it is first opened and let go a while after it was closed.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -50,7 +50,7 @@ Scope {
     function start(part) {
         root.used = true
         // Open already, but maybe on another workspace: one goes there
-        if (root.open) Hyprland.dispatch("hl.dsp.focus({ window = \"title:^Strix$\" })")
+        if (root.open) Hyprland.dispatch("hl.dsp.focus({ window = \"title:^Apps and updates$\" })")
         root.open = true
         // A name nobody has opens the first part, and not silently the one from before
         if (part) root.go(root.parts.some(p => p.id === part) ? part : root.parts[0].id)
@@ -72,7 +72,7 @@ Scope {
         FloatingWindow {
             id: frame
             visible: root.open
-            title: "Strix"
+            title: "Apps and updates"
             readonly property var on: {
                 const focused = Hyprland.focusedMonitor
                 return Quickshell.screens.find(s => focused && s.name === focused.name) || Quickshell.screens[0] || null
