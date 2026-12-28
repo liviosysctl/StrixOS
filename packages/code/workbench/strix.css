@@ -1,0 +1,349 @@
+/* The shape of Strix on the workbench of VSCodium. Colours come from the theme the desktop is on (--vscode-strix-*, see
+   extension/theme.js), the picture and the place of its light from strix.js. The sizes and the smooth curves are those
+   of the design system (tokens.css). Only looks are set here: no part is moved, so the editor's own layout stays right. */
+
+:root {
+    --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 18px; --s-5: 26px;
+    --s-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --s-title: "Big Shoulders Display", "Big Shoulders", "Barlow", sans-serif;
+    --s-text: "Barlow", sans-serif;
+    --s-code: "JetBrainsMono Nerd Font", "JetBrains Mono", monospace;
+    --strix-light: #cfd8e4; --strix-lit: #b9cf9c; --strix-sun-x: 0.5; --strix-sun-y: 0.2; --strix-night: 0;
+
+    /* The picture is larger than the window, and its light stands beside the middle of the head (AppGlass.qml) */
+    --s-w: max(150vw, 180vh);
+    --s-h: calc(var(--s-w) * 9 / 16);
+    --s-x: clamp(100vw - var(--s-w), 64vw - var(--strix-sun-x) * var(--s-w), 0px);
+    --s-y: clamp(100vh - var(--s-h), 12vh - var(--strix-sun-y) * var(--s-h), 0px);
+    --s-light-x: calc(var(--s-x) + var(--strix-sun-x) * var(--s-w));
+}
+
+/* Twice the class: the editor writes the same variables later, with one */
+.monaco-workbench.monaco-workbench {
+    /* Rounder than the editor's own cards */
+    --vscode-cornerRadius-xSmall: 4px;
+    --vscode-cornerRadius-small: 7px;
+    --vscode-cornerRadius-medium: 9px;
+    --vscode-cornerRadius-large: 12px;
+    --vscode-cornerRadius-xLarge: 12px;
+
+    /* The editor writes in 10 to 13 px where Strix writes in 13.5 to 17 */
+    --vscode-fontSize-heading1: 30px; --vscode-fontSize-heading2: 24px; --vscode-fontSize-heading3: 17px;
+    --vscode-fontSize-body1: 16px; --vscode-fontSize-body2: 15px;
+    --vscode-fontSize-label1: 15px; --vscode-fontSize-label2: 14px; --vscode-fontSize-label3: 13.5px;
+    --vscode-bodyFontSize: 16px; --vscode-bodyFontSize-small: 15px; --vscode-bodyFontSize-xSmall: 14px;
+
+    --s-ink: var(--vscode-strix-text);
+    --s-hover: color-mix(in srgb, var(--s-ink) 5%, transparent);
+    --s-line: color-mix(in srgb, var(--s-ink) 9%, transparent);
+    --s-field: color-mix(in srgb, var(--s-ink) 5%, transparent);
+    --s-field-over: color-mix(in srgb, var(--s-ink) 8.5%, transparent);
+    /* What is chosen lies in the light: brighter to the right, with a bright edge at the top and the right */
+    --s-lit: linear-gradient(100deg, color-mix(in srgb, var(--s-ink) 5%, transparent), color-mix(in srgb, var(--strix-light) 17%, transparent));
+    --s-lit-edge: inset 0 1px 0 color-mix(in srgb, var(--strix-light) 34%, transparent), inset -1px 0 0 color-mix(in srgb, var(--strix-light) 20%, transparent);
+    --s-ground: var(--vscode-strix-background);
+    --s-sheet-shadow: 0 1px 0 color-mix(in srgb, var(--strix-light) 22%, transparent) inset, 0 18px 50px rgb(0 0 0 / 0.45);
+}
+
+/* ---- The ground: the picture of the desktop behind smoked glass ------------------------------------------------ */
+
+.monaco-workbench {
+    background-color: var(--s-ground) !important;
+    isolation: isolate;
+}
+.monaco-workbench::before,
+.monaco-workbench::after {
+    content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    background-repeat: no-repeat;
+    background-size: auto, var(--s-w) var(--s-h);
+    background-position: 0 0, var(--s-x) var(--s-y);
+}
+/* Blurred everywhere … */
+.monaco-workbench::before {
+    background-image: linear-gradient(color-mix(in srgb, var(--s-ground) calc(58% + 8% * var(--strix-night)), transparent)), var(--strix-soft, none);
+}
+/* … and sharp at the head, where the light stands */
+.monaco-workbench::after {
+    background-image: linear-gradient(color-mix(in srgb, var(--s-ground) calc(26% + 22% * var(--strix-night)), transparent), var(--s-ground) 260px), var(--strix-picture, none);
+    mask-image: linear-gradient(#000 20px, transparent 240px);
+}
+
+.monaco-workbench .part.titlebar, .monaco-workbench .part.activitybar, .monaco-workbench .part.sidebar,
+.monaco-workbench .part.auxiliarybar, .monaco-workbench .part.statusbar, .monaco-workbench .part.banner,
+.monaco-workbench .part.sidebar > .content, .monaco-workbench .part.activitybar > .content,
+.monaco-workbench .part.auxiliarybar > .content, .monaco-workbench .part > .title,
+.monaco-workbench .monaco-grid-view, .monaco-workbench .monaco-grid-branch-node { background-color: transparent !important; }
+
+/* ---- The cards on it ------------------------------------------------------------------------------------------- */
+
+/* The rail and the list are one card of darker glass. The panes and lists in it paint themselves in the same colour,
+   so theirs is taken away and only the card has one */
+.monaco-workbench :is(.part.sidebar, .part.auxiliarybar) { --vscode-sideBar-background: transparent; --vscode-sideBarSectionHeader-background: transparent; }
+.monaco-workbench.modern-ui.floating-panels :is(.part.activitybar, .part.sidebar, .part.auxiliarybar) {
+    background-color: color-mix(in srgb, var(--s-ground) 40%, transparent) !important;
+    border-color: var(--s-line) !important;
+}
+/* The code lies on the slate of the terminal, opaque: a picture behind letters makes reading hard */
+.monaco-workbench .part.editor, .monaco-workbench .part.panel {
+    background-color: var(--vscode-strix-ground) !important;
+    border-color: var(--s-line) !important;
+    box-shadow: 0 1px 0 color-mix(in srgb, var(--strix-light) 26%, transparent) inset;
+}
+
+/* While nothing is open there is nothing to read, and the picture may be seen, with the owl in its middle */
+.monaco-workbench .part.editor:has(> .content .editor-group-container.empty):not(:has(> .content .editor-group-container:not(.empty))) { background-color: color-mix(in srgb, var(--s-ground) 24%, transparent) !important; --vscode-editor-background: transparent; }
+.monaco-workbench .part.editor:has(> .content .editor-group-container.empty) > .content { background-color: transparent !important; }
+.monaco-workbench.monaco-workbench .part.editor > .content .editor-group-container > .editor-group-watermark-wrapper .editor-group-watermark .letterpress { background-image: var(--strix-mark, none) !important; background-size: contain; background-repeat: no-repeat; background-position: center; opacity: 0.75; }
+
+/* The start page, a window without a folder: the owl, what one can begin with, and what was open last. The guides and
+   the news of VSCodium are left out */
+.monaco-workbench .part.editor:has(.gettingStartedContainer .showCategories) { background-color: color-mix(in srgb, var(--s-ground) 24%, transparent) !important; }
+.monaco-workbench .part.editor:has(.gettingStartedContainer .showCategories) :is(.content, .editor-container, .gettingStartedContainer, .title, .tabs-and-actions-container, .sticky-tabs-background) { background-color: transparent !important; }
+.monaco-workbench .gettingStartedContainer .categories-column-right, .monaco-workbench .gettingStartedContainer .footer, .monaco-workbench .gettingStartedContainer .header .subtitle { display: none !important; }
+.monaco-workbench .part.editor > .content .gettingStartedContainer .gettingStartedSlideCategories > .gettingStartedCategoriesContainer { display: block !important; width: 620px; max-width: 100%; height: auto; padding: 13vh 0 var(--s-5); }
+.monaco-workbench .part.editor > .content .gettingStartedContainer .gettingStartedSlideCategories > .gettingStartedCategoriesContainer > .header { padding: 0 var(--s-3) var(--s-4); }
+.monaco-workbench .part.editor > .content .gettingStartedContainer .header::before { content: ""; display: block; width: 104px; height: 72px; margin: 0 0 var(--s-2) -6px; background: var(--strix-mark, none) left center / contain no-repeat; }
+.monaco-workbench .part.editor > .content .gettingStartedContainer h1.product-name { font: 700 46px/52px var(--s-title) !important; color: var(--s-ink) !important; padding: 0; overflow: visible; }
+.monaco-workbench .part.editor > .content .gettingStartedContainer .index-list h2 { font: 600 24px/32px var(--s-title) !important; color: var(--s-ink) !important; padding: 0 var(--s-3); margin-bottom: var(--s-1); }
+.monaco-workbench .part.editor > .content .gettingStartedContainer .index-list ul { line-height: 34px; }
+.monaco-workbench .part.editor > .content .gettingStartedContainer .index-list li { height: 34px; padding: 0 var(--s-3) !important; border-radius: 9px; font: 400 17px/34px var(--s-text); display: flex; align-items: center; }
+.monaco-workbench .part.editor > .content .gettingStartedContainer .index-list li:hover { background: var(--s-hover); }
+.monaco-workbench .part.editor > .content .gettingStartedContainer .index-list li .button-link { font: 400 17px/34px var(--s-text) !important; color: var(--s-ink) !important; padding: 0 !important; display: flex; align-items: center; gap: 10px; text-decoration: none !important; }
+.monaco-workbench .part.editor > .content .gettingStartedContainer .index-list li .button-link .icon-widget { color: var(--vscode-strix-muted) !important; padding: 0; top: 0; font-size: 18px; }
+.monaco-workbench .part.editor > .content .gettingStartedContainer .index-list li .path { color: var(--vscode-strix-faint) !important; font-size: 15px; padding-left: var(--s-3); }
+
+.monaco-workbench .vscode_getting_started_page-name-file-icon.file-icon::before { background-image: var(--strix-mark, none) !important; }
+
+/* ---- Title bar ------------------------------------------------------------------------------------------------- */
+
+.monaco-workbench .part.titlebar { border: 0 !important; }
+.monaco-workbench .part.titlebar .window-appicon { display: none !important; }
+.monaco-workbench .part.titlebar .command-center .action-item.command-center-center {
+    height: 26px; border: 0 !important; border-radius: 13px !important;
+    background: color-mix(in srgb, var(--s-ground) 42%, transparent) !important;
+    box-shadow: inset 0 0 0 1px var(--s-line);
+    transition: background 140ms var(--s-ease);
+}
+.monaco-workbench .part.titlebar .command-center .action-item.command-center-center:hover { background: color-mix(in srgb, var(--s-ground) 24%, transparent) !important; }
+.monaco-workbench .part.titlebar .command-center :is(.command-center-center > .monaco-toolbar, .command-center-quick-pick) { width: 100%; justify-content: center;
+    font: 500 15px/1 var(--s-text); color: var(--vscode-strix-muted); }
+.monaco-workbench .part.titlebar .command-center .command-center-quick-pick > .search-label { margin: 0 auto; }
+.monaco-workbench .part.titlebar .command-center .command-center-quick-pick:hover { color: var(--s-ink); }
+
+/* ---- Rail ------------------------------------------------------------------------------------------------------ */
+
+.monaco-workbench .activitybar .composite-bar .action-label.codicon,
+.monaco-workbench .activitybar .monaco-action-bar .action-label.codicon { font-size: 22px !important; }
+.monaco-workbench .activitybar .monaco-action-bar .action-label.uri-icon { mask-size: 20px !important; -webkit-mask-size: 20px !important; }
+.monaco-workbench .activitybar .action-item .action-label:not(.monaco-menu *) { color: var(--vscode-strix-muted) !important; border-radius: 12px !important; transition: color 140ms var(--s-ease); }
+.monaco-workbench .activitybar .action-item .action-label.uri-icon { background-color: var(--vscode-strix-muted) !important; }
+.monaco-workbench .activitybar .action-item:hover .action-label:not(.monaco-menu *) { color: var(--s-ink) !important; }
+.monaco-workbench .activitybar .action-item:hover .action-label.uri-icon { background-color: var(--s-ink) !important; }
+.monaco-workbench .activitybar .action-item.checked .action-label:not(.monaco-menu *) { color: var(--strix-lit) !important; text-shadow: 0 0 14px color-mix(in srgb, var(--strix-lit) 55%, transparent); }
+.monaco-workbench .activitybar .action-item.checked .action-label.uri-icon { background-color: var(--strix-lit) !important; }
+.monaco-workbench .activitybar .action-item .active-item-indicator { border-radius: 12px !important; background: none !important; }
+.monaco-workbench .activitybar .action-item .active-item-indicator::before { display: none !important; }
+.monaco-workbench .activitybar .action-item.checked .active-item-indicator { background: var(--s-lit) !important; box-shadow: var(--s-lit-edge); }
+/* No account to sign in to */
+.monaco-workbench .activitybar .action-item:has(.codicon-accounts-view-bar-icon) { display: none !important; }
+/* The menu of the window opens from the owl */
+.monaco-workbench .activitybar .menubar.compact .menubar-menu-title::before { content: "" !important; }
+.monaco-workbench .activitybar .menubar.compact .menubar-menu-title { background: var(--strix-mark, none) center / 30px no-repeat !important; border-radius: 12px !important; outline: 0 !important; }
+.monaco-workbench .activitybar .menubar.compact .menubar-menu-button:hover .menubar-menu-title,
+.monaco-workbench .activitybar .menubar.compact .menubar-menu-button.open .menubar-menu-title { background-color: var(--s-hover) !important; }
+
+/* ---- Side bar -------------------------------------------------------------------------------------------------- */
+
+.monaco-workbench .part.sidebar > .title > .title-label h2,
+.monaco-workbench .part.auxiliarybar > .title > .title-label h2 {
+    font: 600 26px/32px var(--s-title) !important; letter-spacing: 0.01em; text-transform: none !important; color: var(--s-ink) !important;
+}
+.monaco-workbench .pane > .pane-header { background: transparent !important; border: 0 !important; color: var(--vscode-strix-muted) !important; border-radius: 9px; }
+.monaco-workbench .pane > .pane-header h3.title { font: 600 15px/1 var(--s-text) !important; text-transform: none !important; letter-spacing: 0.02em; }
+.monaco-workbench .split-view-view > .pane, .monaco-workbench .split-view-container { border-color: transparent !important; }
+.monaco-workbench .part.sidebar .monaco-list .monaco-list-row, .monaco-workbench .part.auxiliarybar .monaco-list .monaco-list-row,
+.monaco-workbench .part.sidebar .monaco-icon-label, .monaco-workbench .part.sidebar .label-name { font-size: 17px; }
+
+/* ---- Lists and trees, everywhere ------------------------------------------------------------------------------- */
+
+.monaco-workbench .monaco-list .monaco-list-row { border-radius: 9px !important; }
+.monaco-workbench .monaco-list:not(.drop-target) .monaco-list-row:hover:not(.selected):not(.focused) { background: var(--s-hover) !important; }
+.monaco-workbench .part .monaco-list .monaco-list-row.selected { background: var(--s-lit) !important; box-shadow: var(--s-lit-edge) !important; outline: 0 !important; color: var(--s-ink) !important; }
+.monaco-workbench .monaco-tl-indent > .indent-guide { border-color: var(--s-line) !important; }
+.monaco-workbench .monaco-tl-twistie::before { font-size: 16px; opacity: 0.7; }
+
+/* Under the title of a view: the message of a commit, what a search found, an extension */
+.monaco-workbench .scm-view .scm-editor-container { border-radius: 12px !important; background: var(--s-field) !important; border: 0 !important; outline: 0 !important; }
+.monaco-workbench .scm-view .scm-editor .monaco-editor, .monaco-workbench .scm-view .scm-editor .monaco-editor-background { background: transparent !important; }
+.monaco-workbench .search-view .messages { font: 400 15px/22px var(--s-text); color: var(--vscode-strix-muted); }
+.monaco-workbench .extensions-list .extension-list-item .publisher, .monaco-workbench .extensions-list .extension-list-item .footer { font-size: 14px !important; }
+.monaco-workbench .monaco-count-badge { font: 600 13.5px/20px var(--s-text) !important; min-width: 20px; height: 20px; padding: 0 6px !important; border-radius: 10px !important; }
+
+/* The folder that stays at the head of the tree lies on the same glass, thick enough to hide what passes under it */
+.monaco-workbench .monaco-tree-sticky-container { background: color-mix(in srgb, var(--s-ground) 80%, transparent) !important; backdrop-filter: blur(18px); border-radius: 9px; }
+.monaco-workbench .monaco-tree-sticky-container .monaco-list-row { background: transparent !important; }
+.monaco-workbench .monaco-tree-sticky-container .monaco-tree-sticky-container-shadow { display: none; }
+
+/* The signs of the files are a little smaller than their names */
+.monaco-workbench .monaco-icon-label.file-icon::before, .monaco-workbench .monaco-icon-label.folder-icon::before { font-size: 17px !important; }
+
+/* ---- Tabs ------------------------------------------------------------------------------------------------------ */
+
+.monaco-workbench .part.editor .tab { background: transparent !important; border: 0 !important; color: var(--vscode-strix-muted) !important; }
+.monaco-workbench .part.editor .tab .tab-fill { border-radius: 9px !important; border: 0 !important; background: transparent !important; }
+.monaco-workbench .part.editor .tab:hover .tab-fill { background: var(--s-hover) !important; }
+.monaco-workbench .part.editor .tab.active { color: var(--s-ink) !important; }
+.monaco-workbench .part.editor .tab.active .tab-fill { background: var(--s-lit) !important; box-shadow: var(--s-lit-edge); }
+.monaco-workbench .part.editor .title, .monaco-workbench .part.editor .tabs-and-actions-container { --tabs-border-bottom-color: transparent !important; --title-border-bottom-color: transparent !important; }
+.monaco-workbench .monaco-breadcrumbs .monaco-breadcrumb-item { font-size: 15px !important; color: var(--vscode-strix-faint) !important; }
+
+/* ---- Buttons, fields, switches --------------------------------------------------------------------------------- */
+
+.monaco-workbench .monaco-button {
+    border: 0 !important; border-radius: 12px !important;
+    background: var(--s-field) !important; color: var(--s-ink) !important; transition: background 140ms var(--s-ease);
+}
+.monaco-workbench .monaco-button:hover { background: var(--s-field-over) !important; }
+.monaco-workbench .monaco-button:not(.secondary):not(.monaco-text-button-link):not(.disabled) { background: var(--strix-lit) !important; color: var(--vscode-strix-onLight) !important; box-shadow: 0 0 22px color-mix(in srgb, var(--strix-lit) 22%, transparent); }
+.monaco-workbench .monaco-button:not(.secondary):not(.disabled):hover { background: color-mix(in srgb, var(--strix-lit) 88%, white) !important; }
+
+/* A button of a sign alone keeps the font of the signs */
+.monaco-workbench .monaco-button:not(.codicon) { min-height: 32px; padding: 4px 16px !important; font: 500 16px/22px var(--s-text) !important; }
+.monaco-workbench .monaco-button-dropdown > .monaco-button:first-child { border-radius: 12px 0 0 12px !important; }
+.monaco-workbench .monaco-button-dropdown > .monaco-button:last-child { border-radius: 0 12px 12px 0 !important; }
+.monaco-workbench .monaco-button-dropdown > .monaco-button-dropdown-separator { background: var(--strix-lit) !important; padding: 0 !important; }
+.monaco-workbench .monaco-button-dropdown > .monaco-button-dropdown-separator > div { background: color-mix(in srgb, var(--vscode-strix-onLight) 24%, transparent) !important; }
+.monaco-workbench .search-view .search-widget .toggle-replace-button { background: transparent !important; color: var(--vscode-strix-muted) !important; box-shadow: none !important; border-radius: 9px !important; }
+.monaco-workbench .search-view .search-widget .toggle-replace-button:hover { background: var(--s-hover) !important; color: var(--s-ink) !important; }
+
+/* A field is a pill that opens into a card while one writes, with a line of light at its foot (Field.qml, soft) */
+.monaco-workbench .monaco-inputbox, .monaco-workbench .suggest-input-container, .monaco-workbench .monaco-select-box {
+    border: 0 !important; border-radius: 16px !important; background-color: var(--s-field) !important; color: var(--s-ink) !important; outline: 0 !important;
+    transition: border-radius 220ms var(--s-ease), background-color 140ms var(--s-ease);
+}
+.monaco-workbench .monaco-inputbox:hover, .monaco-workbench .suggest-input-container:hover, .monaco-workbench .monaco-select-box:hover { background-color: var(--s-field-over) !important; }
+.monaco-workbench .monaco-inputbox:focus-within, .monaco-workbench .suggest-input-container.synthetic-focus, .monaco-workbench .suggest-input-container:focus-within {
+    border-radius: 9px !important; outline: 0 !important;
+    background-image: linear-gradient(90deg, transparent, var(--strix-lit), transparent) !important; background-size: 100% 2px !important; background-position: 0 100% !important; background-repeat: no-repeat !important;
+}
+.monaco-workbench .monaco-inputbox > .ibwrapper > .input, .monaco-workbench .monaco-inputbox > .ibwrapper > .mirror { font: 400 16px/22px var(--s-text) !important; padding-left: 14px !important; }
+.monaco-workbench .monaco-inputbox > .ibwrapper > input.input { padding-top: 0 !important; padding-bottom: 0 !important; }
+
+/* The field that finds something in a file */
+.monaco-workbench .part .monaco-editor .find-widget { height: auto; padding: 5px 6px 5px 10px; }
+.monaco-workbench .monaco-editor .find-widget .monaco-sash { background-color: transparent !important; }
+.monaco-workbench .part .monaco-editor .find-widget .matchesCount { font: 400 15px/26px var(--s-text); height: 26px; padding: 0 4px; margin: 0 4px; color: var(--vscode-strix-muted); display: flex; align-items: center; }
+.monaco-workbench .part .monaco-editor .find-widget .button { border-radius: 7px !important; }
+
+/* ---- Scroll bars ----------------------------------------------------------------------------------------------- */
+
+.monaco-workbench .monaco-scrollable-element > .scrollbar > .slider { border-radius: 99px !important; background: color-mix(in srgb, var(--s-ink) 14%, transparent) !important; background-clip: padding-box !important; border: 3px solid transparent !important; }
+.monaco-workbench .monaco-scrollable-element > .scrollbar > .slider:hover { background-color: color-mix(in srgb, var(--s-ink) 28%, transparent) !important; }
+.monaco-workbench .monaco-scrollable-element > .scrollbar > .slider.active { background-color: color-mix(in srgb, var(--s-ink) 50%, transparent) !important; }
+.monaco-workbench .monaco-scrollable-element > .shadow { box-shadow: none !important; }
+
+/* ---- Sheets: menus, palette, hovers, suggestions, messages ----------------------------------------------------- */
+
+.monaco-workbench .quick-input-widget, .monaco-workbench .monaco-menu, .monaco-workbench .suggest-widget, .monaco-workbench .monaco-hover,
+.monaco-workbench .editor-widget.find-widget, .monaco-workbench .notifications-center, .monaco-workbench .notification-toast,
+.monaco-workbench .monaco-dialog-box, .monaco-workbench .action-widget, .monaco-workbench .parameter-hints-widget, .monaco-workbench .rename-box {
+    background: var(--vscode-strix-surface) !important; color: var(--s-ink); border: 1px solid var(--s-line) !important; border-radius: 12px !important; box-shadow: var(--s-sheet-shadow) !important; backdrop-filter: none !important;
+}
+.monaco-workbench .quick-input-widget { border-radius: 20px !important; padding: 6px; overflow: hidden; font-size: 17px; }
+.monaco-workbench .quick-input-widget .quick-input-titlebar { background: transparent !important; }
+.monaco-workbench .quick-input-widget .quick-input-title { font: 600 22px/30px var(--s-title) !important; }
+.monaco-workbench .quick-input-widget .quick-input-filter .monaco-inputbox { border-radius: 14px !important; height: 36px; }
+.monaco-workbench .quick-input-widget .quick-input-filter .monaco-inputbox:focus-within { border-radius: 14px 14px 9px 9px !important; }
+.monaco-workbench .quick-input-widget .quick-input-filter .monaco-inputbox .input { font-size: 17px !important; line-height: 24px !important; padding: 6px 14px !important; }
+.monaco-workbench .quick-input-list { line-height: 34px; }
+.monaco-workbench .quick-input-list .monaco-list { max-height: 482px; }
+.monaco-workbench .quick-input-list .monaco-icon-label, .monaco-workbench .quick-input-list .label-name { font-size: 17px; line-height: 34px; }
+.monaco-workbench .quick-input-list .label-description { font-size: 15px !important; color: var(--vscode-strix-muted); }
+.monaco-workbench .quick-input-list .quick-input-list-label-meta { font-size: 15px; line-height: 20px; }
+.monaco-workbench .quick-input-list .quick-input-list-rows > .quick-input-list-row { align-items: center; }
+.monaco-workbench .quick-input-list .quick-input-list-icon, .monaco-workbench .quick-input-list .quick-input-list-entry-action-bar .action-item { height: 34px; }
+.monaco-workbench .quick-input-list .quick-input-list-entry-action-bar .action-label { margin-top: 6px; }
+.monaco-workbench .quick-input-list .quick-input-list-separator { font-size: 15px !important; color: var(--vscode-strix-faint) !important; }
+.monaco-workbench .quick-input-list .quick-input-list-separator-as-item { padding: 0 6px; font-size: 15px; }
+.monaco-workbench .quick-input-list .monaco-highlighted-label .highlight { color: var(--strix-lit) !important; font-weight: 600; }
+.monaco-workbench .quick-input-list .monaco-list-row .quick-input-list-entry { border: 0 !important; }
+.monaco-workbench .quick-input-list .monaco-list-row.focused { background: var(--s-lit) !important; box-shadow: var(--s-lit-edge) !important; color: var(--s-ink) !important; outline: 0 !important; }
+.monaco-workbench .monaco-keybinding > .monaco-keybinding-key-separator { display: none !important; }
+.monaco-workbench .monaco-keybinding > .monaco-keybinding-key { margin: 0 0 0 4px !important; border: 0 !important; box-shadow: none !important; background: var(--s-field-over) !important; color: var(--vscode-strix-muted) !important; border-radius: 6px !important; font: 500 13.5px/20px var(--s-text) !important; padding: 0 7px !important; }
+
+/* ---- Menus (Menu.qml: a dark sheet, rows of 32) ---------------------------------------------------------------- */
+
+.monaco-workbench .monaco-menu > .monaco-action-bar.vertical { padding: 6px !important; background: transparent !important; }
+.monaco-workbench .monaco-menu .monaco-action-bar.vertical .action-menu-item { height: 32px !important; border-radius: 9px !important; font: 400 16px/32px var(--s-text) !important; }
+.monaco-workbench .monaco-menu .monaco-action-bar.vertical .action-label:not(.separator) { font: 400 16px/32px var(--s-text) !important; background: none !important; padding: 0 12px 0 30px !important; }
+.monaco-workbench .monaco-menu .monaco-action-bar.vertical .keybinding { font: 400 15px/32px var(--s-text) !important; color: var(--vscode-strix-faint) !important; padding: 0 12px !important; }
+.monaco-workbench .monaco-menu .monaco-action-bar.vertical .action-item:hover:not(.disabled) > .action-menu-item, .monaco-workbench .monaco-menu .monaco-action-bar.vertical .action-item.focused:not(.disabled) > .action-menu-item { background: var(--vscode-strix-raised) !important; outline: 0 !important; }
+.monaco-workbench .monaco-menu .monaco-action-bar.vertical .action-label.separator { margin: 6px 8px !important; border-color: var(--s-line) !important; }
+.monaco-workbench .monaco-menu .monaco-action-bar.vertical .menu-item-check { width: 30px; line-height: 32px !important; }
+
+/* ---- Status bar ------------------------------------------------------------------------------------------------ */
+
+.monaco-workbench .part.statusbar { border: 0 !important; color: var(--vscode-strix-muted) !important; }
+.monaco-workbench .part.statusbar::after { display: none !important; }
+.monaco-workbench .part.statusbar .statusbar-item > .statusbar-item-label { border-radius: 9px !important; }
+.monaco-workbench .part.statusbar .statusbar-item:hover > .statusbar-item-label { color: var(--s-ink) !important; background: var(--s-hover) !important; }
+.monaco-workbench .part.statusbar .statusbar-item:has(.codicon-remote) { display: none !important; }
+
+/* What is said about a thing under the pointer */
+.monaco-workbench .monaco-hover { font: 400 16px/23px var(--s-text) !important; }
+.monaco-workbench .monaco-hover code, .monaco-workbench .monaco-hover .monaco-tokenized-source { font: 400 15px/23px var(--s-code) !important; }
+.monaco-workbench .workbench-hover { font: 400 15px/21px var(--s-text) !important; }
+.monaco-workbench .workbench-hover-pointer { display: none !important; }
+.monaco-workbench .suggest-widget .monaco-list-row { border-radius: 9px !important; }
+.monaco-workbench .suggest-widget .monaco-list-row.focused { background: var(--s-lit) !important; box-shadow: var(--s-lit-edge) !important; }
+
+/* No letter of Strix leans */
+.monaco-workbench .monaco-editor .ghost-text-decoration, .monaco-workbench .monaco-editor .suggest-preview-text .ghost-text, .monaco-workbench .monaco-icon-label.italic > .monaco-icon-label-container > .monaco-icon-name-container > .label-name { font-style: normal !important; }
+
+/* ---- Dialogs --------------------------------------------------------------------------------------------------- */
+
+.monaco-workbench .monaco-dialog-box { border-radius: 20px !important; padding: 18px !important; min-width: 460px; }
+.monaco-workbench .monaco-dialog-box .dialog-message-text { font: 600 22px/28px var(--s-title) !important; color: var(--s-ink); }
+.monaco-workbench .monaco-dialog-box .dialog-message-detail { font: 400 16px/23px var(--s-text) !important; color: var(--vscode-strix-muted) !important; }
+
+/* ---- Messages -------------------------------------------------------------------------------------------------- */
+
+.monaco-workbench .notifications-list-container .notification-list-item { font-size: 16px; }
+.monaco-workbench .notifications-list-container .notification-list-item .notification-list-item-message { font: 400 16px/22px var(--s-text); }
+.monaco-workbench .notifications-list-container .notification-list-item-source { font-size: 14px; color: var(--vscode-strix-faint); }
+.monaco-workbench .notifications-list-container .monaco-list-row, .monaco-workbench .notifications-list-container .monaco-list, .monaco-workbench .notifications-list-container .monaco-list-rows { background: transparent !important; box-shadow: none !important; }
+
+/* ---- Pages over the editor: settings, keys --------------------------------------------------------------------- */
+
+.monaco-workbench .part.editor.modal-editor-part { background: var(--vscode-strix-surface) !important; border: 1px solid var(--s-line) !important; border-radius: 20px !important; overflow: hidden; box-shadow: var(--s-sheet-shadow) !important;
+    --vscode-editor-background: var(--vscode-strix-surface); --vscode-settings-headerForeground: var(--s-ink); }
+.monaco-workbench .modal-editor-part .editor-container, .monaco-workbench .part.editor.modal-editor-part > .content { background: transparent !important; }
+.monaco-workbench .modal-editor-header { background: transparent !important; border: 0 !important; }
+.monaco-workbench .modal-editor-header .modal-editor-title .label-name { font: 600 24px/32px var(--s-title) !important; letter-spacing: 0.01em; }
+.monaco-workbench .modal-editor-header .modal-editor-title .monaco-icon-label::before { display: none !important; }
+.monaco-workbench .settings-editor { font-size: 16px; }
+.monaco-workbench .settings-editor > .settings-header > .search-container > .suggest-input-container { border-radius: 14px !important; padding: 1px 8px !important; }
+.monaco-workbench .settings-editor .suggest-input-placeholder { font-size: 16px; line-height: 20px; margin-left: 8px; }
+.monaco-workbench .settings-editor .settings-tabs-widget .action-label { font: 500 15px/22px var(--s-text) !important; border-radius: 9px !important; }
+.monaco-workbench .settings-editor .settings-toc-container .monaco-list-row, .monaco-workbench .settings-editor .settings-toc-entry { font-size: 17px !important; line-height: 32px !important; }
+.monaco-workbench .settings-editor .settings-group-title-label { font: 600 30px/36px var(--s-title) !important; }
+.monaco-workbench .settings-editor .settings-group-level-2, .monaco-workbench .settings-editor .settings-group-level-3 { font: 600 22px/28px var(--s-title) !important; }
+.monaco-workbench .settings-editor .setting-item-title .setting-item-label, .monaco-workbench .settings-editor .setting-item-title .setting-item-category { font: 600 17px/24px var(--s-text) !important; }
+.monaco-workbench .settings-editor .setting-item-title .setting-item-category { color: var(--vscode-strix-muted) !important; }
+.monaco-workbench .settings-editor .setting-item-description, .monaco-workbench .settings-editor .setting-item-description p { font: 400 16px/23px var(--s-text) !important; color: var(--vscode-strix-muted) !important; }
+.monaco-workbench .settings-editor code { font: 500 14px/20px var(--s-code) !important; background: var(--s-field) !important; border-radius: 5px; padding: 0 5px; }
+/* What is said about a setting stays quiet, and that Strix brings another default is no news */
+.monaco-workbench .settings-editor .setting-indicators-container { font: 400 14px/20px var(--s-text) !important; color: var(--vscode-strix-faint) !important; }
+.monaco-workbench .settings-editor .setting-indicators-container * { font-style: normal !important; }
+.monaco-workbench .settings-editor .setting-indicators-container > .setting-item-default-overridden,
+.monaco-workbench .settings-editor .setting-indicators-container > .comma:has(+ .setting-item-default-overridden),
+.monaco-workbench .settings-editor .setting-indicators-container:not(:has(.setting-indicator:not(.setting-item-default-overridden))) { display: none !important; }
+/* What is on is a switch with a moon in it, as in the settings of the desktop (Switch.qml) */
+.monaco-workbench .settings-editor > .settings-body .settings-tree-container .setting-item-bool .setting-value-checkbox {
+    flex: none; width: 46px !important; height: 26px !important; margin-right: 12px; border: 0 !important; border-radius: 13px !important; background: var(--s-field-over) !important; position: relative; transition: background 220ms var(--s-ease);
+}
+.monaco-workbench .settings-editor > .settings-body .settings-tree-container .setting-item-bool .setting-value-checkbox::before {
+    content: "" !important; opacity: 1 !important; position: absolute; left: 4px; top: 4px; width: 18px; height: 18px; border-radius: 50%; background: var(--vscode-strix-muted); transition: transform 220ms var(--s-ease), background 220ms var(--s-ease);
+}
+.monaco-workbench .settings-editor > .settings-body .settings-tree-container .setting-item-bool .setting-value-checkbox.checked { background: var(--strix-lit) !important; box-shadow: 0 0 18px color-mix(in srgb, var(--strix-lit) 26%, transparent); }
+.monaco-workbench .settings-editor > .settings-body .settings-tree-container .setting-item-bool .setting-value-checkbox.checked::before { transform: translateX(20px); background: var(--vscode-strix-onLight); }

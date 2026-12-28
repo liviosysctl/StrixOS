@@ -1,0 +1,29 @@
+{
+  // The defaults of Strix are built into the editor. Here stands only what it accepts from nobody but its user.
+  // Everything can be changed in Settings (Ctrl ,).
+
+  // The sizes of Strix: rows of 32, text of 17
+  "workbench.experimental.fontFamily": "Barlow",
+  "workbench.experimental.fontSize": 17,
+  "workbench.sideBar.experimental.fontSize": 18.909,
+  "workbench.tabs.experimental.fontSize": 17,
+  "workbench.bottomPane.experimental.fontSize": 17,
+  "workbench.statusBar.experimental.fontSize": 15,
+  "workbench.activityBar.experimental.fontSize": 20,
+
+  "window.titleBarStyle": "custom",
+  "window.controlsStyle": "hidden",
+  "window.menuBarVisibility": "compact",
+  "window.dialogStyle": "custom",
+  "window.menuStyle": "custom",
+  "workbench.modernUIFrostedGlass": false,
+
+  "workbench.enableExperiments": false,
+  "workbench.welcomePage.walkthroughs.openOnInstall": false,
+  "workbench.welcomePage.experimentalOnboarding": false,
+  "telemetry.telemetryLevel": "off",
+  "telemetry.feedback.enabled": false,
+  "update.mode": "none",
+  "update.showReleaseNotes": false,
+  "extensions.autoCheckUpdates": false
+}
