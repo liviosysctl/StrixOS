@@ -22,6 +22,8 @@ fn own(dir: &Path, args: &[&str]) -> bool {
         .arg(dir)
         .args(["-c", "user.name=t", "-c", "user.email=t@example.invalid"])
         .args(["-c", "protocol.file.allow=always"])
+        // It would tidy up in the background after a commit, and change the folder while a test looks
+        .args(["-c", "maintenance.auto=false"])
         .args(args)
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .env("GIT_CONFIG_NOSYSTEM", "1")
