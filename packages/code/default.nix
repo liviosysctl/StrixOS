@@ -98,9 +98,17 @@ let
     )
   );
 
+  # The wrapper of nixpkgs adds these for Wayland. Electron takes Wayland by itself now, and the command does not know
+  # them: it printed a warning for each at every call, so at every commit that is written in the editor
+  waylandFlags = ''--add-flags "\''${NIXOS_OZONE_WL:+\''${WAYLAND_DISPLAY:+--ozone-platform-hint=auto --enable-features=WaylandWindowDecorations --enable-wayland-ime=true --wayland-text-input-version=3}}"'';
+
   editor = vscodium.overrideAttrs (old: {
     pname = "${command}-editor";
     nativeBuildInputs = old.nativeBuildInputs ++ [ nodejs ];
+    preFixup =
+      lib.throwIfNot (lib.hasInfix waylandFlags old.preFixup)
+        "packages/code: the wrapper of vscodium adds other flags for Wayland now, look at it anew"
+        (lib.replaceStrings [ waylandFlags ] [ "" ] old.preFixup);
     postInstall = (old.postInstall or "") + ''
       app=$out/lib/vscode/resources/app
       chmod -R u+w $app
@@ -144,7 +152,6 @@ let
           qt6.qtdeclarative
         ]
       }"
-      export NIXOS_OZONE_WL=1
       exec ${editor}/bin/codium --user-data-dir "$data" --extensions-dir "$shared/extensions" --shared-data-dir "$shared/shared" "$@"
     '';
   };

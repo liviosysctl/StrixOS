@@ -227,8 +227,8 @@
 .monaco-workbench .monaco-button-dropdown > .monaco-button:last-child { border-radius: 0 12px 12px 0 !important; }
 .monaco-workbench .monaco-button-dropdown > .monaco-button-dropdown-separator { background: var(--strix-lit) !important; padding: 0 !important; }
 .monaco-workbench .monaco-button-dropdown > .monaco-button-dropdown-separator > div { background: color-mix(in srgb, var(--vscode-strix-onLight) 24%, transparent) !important; }
-.monaco-workbench .search-view .search-widget .toggle-replace-button { background: transparent !important; color: var(--vscode-strix-muted) !important; box-shadow: none !important; border-radius: 9px !important; }
-.monaco-workbench .search-view .search-widget .toggle-replace-button:hover { background: var(--s-hover) !important; color: var(--s-ink) !important; }
+.monaco-workbench .search-view .search-widget .monaco-button.toggle-replace-button.codicon { background: transparent !important; color: var(--vscode-strix-muted) !important; box-shadow: none !important; border-radius: 9px !important; }
+.monaco-workbench .search-view .search-widget .monaco-button.toggle-replace-button.codicon:hover { background: var(--s-hover) !important; color: var(--s-ink) !important; }
 
 /* A field is a pill that opens into a card while one writes, with a line of light at its foot (Field.qml, soft) */
 .monaco-workbench .monaco-inputbox, .monaco-workbench .suggest-input-container, .monaco-workbench .monaco-select-box {
