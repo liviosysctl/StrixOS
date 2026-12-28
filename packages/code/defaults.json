@@ -117,6 +117,8 @@
   "Lua.workspace.checkThirdParty": false,
   "Lua.telemetry.enable": false,
   "Lua.format.enable": false,
+  "Lua.window.statusBar": false,
+  "Lua.diagnostics.workspaceEvent": "None",
   "rust-analyzer.check.command": "clippy",
   "rust-analyzer.lens.enable": false,
   "rust-analyzer.showDependenciesExplorer": false,
