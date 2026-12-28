@@ -913,7 +913,7 @@ in
         same "$(${id}-edit 'a b.txt')" "<--wait><a b.txt>"
         same "$(${id}-edit +12 a.txt b.txt)" "<--wait><--goto><a.txt:12><b.txt>"
         # micro says that it has no terminal here
-        micro() { "$@" ${id}-edit a.txt < /dev/null > said.txt 2>&1 && exit 1; ! grep "wait" said.txt; }
+        micro() { "$@" ${id}-edit a.txt < /dev/null 2>&1 | tee said.txt; grep -q "Micro could not" said.txt; }
         micro env SSH_CONNECTION=1
         micro env WAYLAND_DISPLAY=gone
         micro env -u WAYLAND_DISPLAY
