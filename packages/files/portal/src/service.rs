@@ -4,7 +4,6 @@
 //! first, so any number of questions can be open at once.
 
 use std::ffi::{OsStr, OsString};
-use std::fs;
 use std::iter;
 use std::process::Child;
 use std::time::{Duration, Instant};
@@ -64,8 +63,8 @@ struct Service {
     shown: Vec<Child>,
 }
 
-/// Serves until the session ends. `id` is what the distribution is called.
-pub fn run(id: &str, program: OsString) -> Result<(), String> {
+/// Serves until the session ends. `id` is what the distribution is called, `host` the machine.
+pub fn run(id: &str, program: OsString, host: String) -> Result<(), String> {
     let bus = Bus::new()?;
     // Another file manager may have this one
     bus.own(MANAGER, Taken::Wait)?;
@@ -74,11 +73,10 @@ pub fn run(id: &str, program: OsString) -> Result<(), String> {
     if !bus.own(&backend, Taken::Leave)? {
         return Err(format!("{backend} is taken: another one is running"));
     }
-    let host = fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default();
     Service {
         bus,
         program,
-        host: host.trim().to_owned(),
+        host,
         dialogs: Vec::new(),
         closing: Vec::new(),
         shown: Vec::new(),

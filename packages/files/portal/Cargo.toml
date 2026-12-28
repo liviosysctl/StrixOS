@@ -2,7 +2,7 @@
 name = "strix-files-portal"
 version = "0.1.0"
 edition = "2024"
-description = "The window Files for every other program: the dialogs to open and to save, and showing a file in its folder"
+description = "The command that opens the window Files, and the window for every other program: the dialogs to open and to save, and showing a file in its folder"
 license = "MIT"
 publish = false
 
