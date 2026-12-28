@@ -21,6 +21,8 @@ Stage {
     /// What another program asks for (FilesAnswer), and what is chosen from the beginning
     property var request: null
     property var shown: []
+    /// The first of these is looked at, too
+    property bool looks: false
     signal answered(var answer)
 
     FilesStore { id: files; onFailed: text => toast.show(text, null) }
@@ -94,7 +96,7 @@ Stage {
     Shortcut { enabled: root.free && !root.pane.writes && !(toast.opened && toast.undo) && !side.typing; sequences: [StandardKey.Undo]; onActivated: deeds.undo() }
     Own { sequences: ["Ctrl+Shift+C"]; onActivated: root.act("path", root.pane.things) }
 
-    AppGlass { id: ground; anchors.fill: parent; side: side.width }
+    FilesGlass { id: ground; anchors.fill: parent; side: side.width }
     Lit { lies: 0; dust: 0; radius: Theme.space4 }
 
     FilesSide {
@@ -124,7 +126,7 @@ Stage {
             width: root.split ? Math.floor(parent.width / 2) : parent.width
             height: parent.height
             store: files; name: "a"; glass: ground; air: root.air; start: root.start
-            active: root.pane === one; alone: !root.split; request: answer.item; lenient: root.request !== null; shown: root.shown
+            active: root.pane === one; alone: !root.split; request: answer.item; lenient: root.request !== null; shown: root.shown; looks: root.looks
             onUsed: root.second = false
             onActiveFocusChanged: if (activeFocus) root.second = false
             onSaid: (text, undo) => toast.show(text, undo)

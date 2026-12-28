@@ -1,5 +1,5 @@
-// The ground of the app: the picture of the desktop in the light of the hour, behind smoked glass. The sun or the moon
-// stands at the head of the window, beside the title. What lies on the glass sees the picture through it (AppCard).
+// The ground of the window Files: the picture of the desktop in the light of the hour, behind smoked glass. The sun or the
+// moon stands at the head of the window, beside the title. What lies on the glass sees the picture through it (FilesCard).
 // It is painted when the light or the window changes, once in a minute, and otherwise only shown.
 import QtQuick
 import QtQuick.Effects
@@ -10,8 +10,6 @@ Item {
 
     /// How wide the list at the left is
     property real side: 0
-    /// 1: the picture fills the window (the chat), 0: it is only at the head
-    property real open: 0
     /// The picture as the glass blurs it: a texture of the size of the window
     readonly property Item soft: soft
 
@@ -34,7 +32,7 @@ Item {
         // One picture passes into the next: the new one is read first, and until then the old one stays as it is
         Repeater {
             model: 2
-            GitSkyPlate {
+            SkyPlate {
                 id: plate
                 required property int index
                 /// It is the picture that is wanted: it follows the light
@@ -72,7 +70,6 @@ Item {
         property size size: Qt.size(width, height)
         property real side: root.side
         property color ground: Theme.background
-        property real open: root.open
-        fragmentShader: Qt.resolvedUrl("AppGlass.frag.qsb")
+        fragmentShader: Qt.resolvedUrl("filesglass.frag.qsb")
     }
 }
