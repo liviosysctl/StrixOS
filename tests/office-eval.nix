@@ -47,6 +47,7 @@ in
       grep -q "^Big Shoulders Display, " fonts
       if grep True fonts; then exit 1; fi
       grep -q "^Name=ONLYOFFICE$" ${office}/share/applications/onlyoffice-desktopeditors.desktop
+      grep -q -- --system-title-bar ${office}/bin/onlyoffice-desktopeditors
       touch $out
     '';
 

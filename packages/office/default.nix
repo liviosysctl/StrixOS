@@ -4,13 +4,17 @@
 #
 #   Liberation   for Arial, Times and Courier, and the letters of Strix
 #   Noto Serif   the reports of Strix, as four fixed cuts: that of nixpkgs is one file for every
-#                weight, and ONLYOFFICE knows only files with one weight each
+#                weight, and ONLYOFFICE finds no bold in it
 #   Barlow, Big Shoulders Display, IBM Plex Mono   the design system (`fonts`: its folder of WOFF2)
+#
+# The title bar it draws itself comes with a wide empty edge for its shadow, a hole in a tile. It
+# starts without: a file in /etc/xdg cannot say so, the program writes its own choice over it.
 {
   lib,
   runCommand,
   onlyoffice-desktopeditors,
   liberation_ttf,
+  makeWrapper,
   noto-fonts,
   python3Packages,
   woff2,
@@ -52,6 +56,12 @@ in
   ];
 }).overrideAttrs
   (old: {
+    nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ makeWrapper ];
+    buildCommand = old.buildCommand + ''
+      program=$(readlink $out/bin/onlyoffice-desktopeditors)
+      rm $out/bin/onlyoffice-desktopeditors
+      makeWrapper $program $out/bin/onlyoffice-desktopeditors --add-flags --system-title-bar
+    '';
     passthru = (old.passthru or { }) // {
       inherit typefaces;
     };
