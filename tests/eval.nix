@@ -318,9 +318,9 @@ in
       builtin = "${self.inputs.strixui}/design-system/themes";
     }).dir;
 
-  # The Strix app: what the update and the store say about their jobs
-  strix-app = pkgs.runCommand "check-strix-app" { nativeBuildInputs = [ pkgs.nodejs ]; } ''
-    node ${./strix-app-words.js} ${../shell/qml/StrixAppUpdateWords.js}
+  # What the shell says about an update and about apps that come and go
+  job-words = pkgs.runCommand "check-job-words" { nativeBuildInputs = [ pkgs.nodejs ]; } ''
+    node ${./job-words.js} ${../shell/qml/JobWords.js}
     touch $out
   '';
 
@@ -461,7 +461,7 @@ in
 
   # The shell loads in Quickshell on a Wayland compositor (Weston without a screen): every file of
   # shell/qml, the QML module of StrixUI, no QML error, also in every page of Settings, the welcome,
-  # the news, the frame times and the Strix app once they are opened. PipeWire, Hyprland and D-Bus
+  # the news and the frame times once they are opened. PipeWire, Hyprland and D-Bus
   # are missing here, their warnings are expected. Widgets of a kind that is gone are passed over.
   shell =
     let
@@ -507,7 +507,7 @@ in
           timeout 40 qs -c ${branding.id} > log.txt 2>&1 &
         shell=$!
         # What is only built when it opens: every page of Settings, the welcome, the news, the
-        # frame times, the Strix app. Their mistakes land in the same log
+        # frame times. Their mistakes land in the same log
         sleep 10
         for _ in $(seq 10); do
           widgets=$(qs -c ${branding.id} ipc call widgets count 2>> calls.txt | tail -n 1 || true)
@@ -519,7 +519,7 @@ in
           qs -c ${branding.id} ipc call settings open "$page" "" >> calls.txt 2>&1 || true
           sleep 0.5
         done
-        for call in "welcome open" "news open" "frames toggle" "app open store" "app close" "play toggle"; do
+        for call in "welcome open" "news open" "frames toggle" "play toggle"; do
           qs -c ${branding.id} ipc call $call >> calls.txt 2>&1 || true
           sleep 0.5
         done

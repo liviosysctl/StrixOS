@@ -1,4 +1,4 @@
-# ONLYOFFICE and the window of Strix with the chat: what only has to be evaluated, and the typefaces.
+# ONLYOFFICE and the window Strix: what only has to be evaluated, and the typefaces.
 # Run with: nix flake check
 { self, pkgs }:
 
@@ -52,9 +52,30 @@ in
     '';
 
   # The window comes from a private repository: a machine that did not ask for it is built without a
-  # look into it. Everything here is one of those.
+  # look into it. Everything here is one of those, so without a key for it an evaluation that looks
+  # fails (lib/sources.nix). The store and the update are then a terminal behind the same command.
   chat =
-    assert !reference.${id}.desktop.chat.enable && !(has reference "strix-desktop");
-    assert !iso.${id}.desktop.chat.enable && !(has iso "strix-desktop");
-    pkgs.runCommand "check-chat" { } "touch $out";
+    let
+      command = lib.findFirst (p: p.name == "${id}-app") null reference.environment.systemPackages;
+      entries = cfg: lib.any (p: p.name == "${id}-app.desktop") cfg.environment.systemPackages;
+    in
+    assert !reference.${id}.desktop.chat.enable && !(has reference "strix-app-pc");
+    assert !iso.${id}.desktop.chat.enable && !(has iso "strix-app-pc");
+    assert command != null && entries reference && !(entries iso);
+    pkgs.runCommand "check-chat" { } ''
+      mkdir bin
+      # What it would open, as a line of words
+      printf '#!/bin/sh\necho "$@"\n' | tee bin/uwsm bin/${id}-store > bin/${id}-update
+      # Without windows, and with one of the store
+      printf '#!/bin/sh\n[ "$1" = dispatch ] && echo "$@" >&2 || cat clients\n' > bin/hyprctl
+      chmod +x bin/*
+      export PATH=$PWD/bin:$PATH
+      echo '[]' > clients
+      test "$(${lib.getExe command} store krita)" = "app -- ghostty --class=${id}.store -e ${id}-store"
+      test "$(${lib.getExe command} update)" = "app -- ghostty --class=${id}.update -e ${id}-update"
+      echo '[{ "class": "${id}.store" }]' | sed 's/{ /{\n    /; s/ }/\n}/' > clients
+      ${lib.getExe command} store 2>&1 | tee said
+      if ${lib.getExe command} today; then exit 1; fi
+      touch $out
+    '';
 }

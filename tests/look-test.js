@@ -86,7 +86,7 @@ is("a sign of ours that has its name already", of(page("Bin { }"), { "Bin.qml": 
 is("a component inside the file", of(page('component Key: IconButton { iconName: "x" }\nKey { }\nKey { text: "Back" }')), ["name 4"])
 stands("what the arrows walk through, not Tab", "T.AbstractButton { focusPolicy: Qt.NoFocus }")
 breaks("only for the pointer", "Rectangle { TapHandler { onTapped: root.go() } }", "pointer")
-stands("for the keyboard too", 'Rectangle { TapHandler { onTapped: root.go() } StrixAppFocus { name: "Go" } }')
+stands("for the keyboard too", 'Rectangle { TapHandler { onTapped: root.go() } RowFocus { name: "Go" } }')
 stands("the way back of a mouse", "Item { MouseArea { acceptedButtons: Qt.BackButton; onClicked: root.back() } }")
 stands("a scrim that Escape closes too", "Rectangle { Keys.onEscapePressed: root.shut()\nMouseArea { onClicked: root.shut() } }")
 breaks("a scrim with another key", "Rectangle { Keys.onEscapePressed: root.back(); MouseArea { onClicked: root.shut() } }", "pointer")

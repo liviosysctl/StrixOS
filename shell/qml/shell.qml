@@ -2,8 +2,8 @@
 // lock screen, search, cheat sheet, the overview of the workspaces, notifications, the OSD, the battery
 // warning, the sound of what connects and what leaves, the clipboard history, the theme picker,
 // Settings, the password window of polkit, the last minute before the desktop turns off in the
-// evening, the welcome at the first login, the Strix app
-// (StrixApp), what an update brought, what the system did on its own (a start that went back, a
+// evening, the welcome at the first login, what an update brought, the end of a job of the machine (an
+// update, an app that was installed), what the system did on its own (a start that went back, a
 // backup that failed) and the frame times, built from the QML module of StrixUI (import Strix).
 // The colors are the session's theme (strix-theme session); the plate on the desktop changes every
 // 10 minutes within its album. Widgets stand on a grid on the wallpaper of every screen (DeskWidgets).
@@ -40,7 +40,6 @@ ShellRoot {
     Binding { target: PhoneLink; property: "locked"; value: lock.active }
     Binding { target: Sounds; property: "locked"; value: lock.active }
     SearchPanel {}
-    StrixApp {}
     Cheatsheet {}
     Notifications { id: notifications }
     VolumeOsd {}
@@ -57,5 +56,6 @@ ShellRoot {
     Welcome { picker: picker }
     News {}
     SystemWatch {}
+    JobWatch {}
     FrameTimes {}
 }

@@ -6,7 +6,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Strix
-import "StrixAppUpdateWords.js" as Words
+import "JobWords.js" as Words
 
 SettingsPage {
     id: page
@@ -40,7 +40,7 @@ SettingsPage {
         function onRanAsRoot() { read.running = true }
     }
     // Another version runs, or a new one is there
-    Connections { target: Updater; enabled: page.active; function onStandingChanged() { read.running = true } }
+    Connections { target: Updater; enabled: page.active; function onOver() { read.running = true; check.reload() } }
 
     Process {
         id: read

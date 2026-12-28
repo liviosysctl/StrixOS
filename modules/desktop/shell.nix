@@ -98,11 +98,34 @@ let
     categories = [ "Settings" ];
   };
 
-  # The store and the update (StrixApp.qml), among the apps as "Apps and updates": <id>-app [PART].
-  # "Strix" alone is the window with the chat (chat.nix)
-  appCommand = pkgs.writeShellScriptBin "${id}-app" ''
-    exec ${lib.getExe' pkgs.quickshell "qs"} -c ${id} ipc call app open "''${1:-}"
-  '';
+  # The store and the update, for Search, the bar and the notifications: <id>-app [store [APP]|update].
+  # They are parts of the window "Strix" (chat.nix). A machine without it has them in a terminal, the
+  # interfaces of <id>-store and <id>-update, and among the apps as "Apps and updates".
+  windowed = cfg.chat.enable && !cfg.live;
+  appCommand = pkgs.writeShellScriptBin "${id}-app" (
+    if windowed then
+      ''exec ${lib.getExe cfg.chat.package} "$@"''
+    else
+      ''
+        part=''${1:-store}
+        case $part in
+        store | update) ;;
+        *)
+          echo "${id}-app [store [APP]|update]" >&2
+          exit 2
+          ;;
+        esac
+        if ! command -v "${id}-$part" > /dev/null; then
+          exec ${lib.getExe pkgs.libnotify} --app-name=${branding.name} --icon=${id} -- "Not in the live session" \
+            "The store and the update come with the installed system."
+        fi
+        class="${id}.$part"
+        if hyprctl -j clients 2> /dev/null | ${lib.getExe pkgs.gnugrep} -qF "\"class\": \"$class\""; then
+          exec hyprctl dispatch "hl.dsp.focus({ window = \"class:^$class\$\" })" > /dev/null
+        fi
+        exec uwsm app -- ghostty --class="$class" -e "${id}-$part"
+      ''
+  );
   appEntry = pkgs.makeDesktopItem {
     name = "${id}-app";
     desktopName = "Apps and updates";
@@ -143,7 +166,6 @@ in
         settingsCommand
         settingsEntry
         appCommand
-        appEntry
         captureCommand
         monitorCommand
         instancesCommand
@@ -164,7 +186,8 @@ in
       ++ lib.optionals (!cfg.live) [
         cliphist
         clipboardCommand
-      ];
+      ]
+      ++ lib.optional (!cfg.live && !windowed) appEntry;
 
     # The sound as bars for the clock of the desktop and the media player (Spectrum.qml): cava
     # reads PipeWire and writes one line of 48 numbers (0 to 100) per frame

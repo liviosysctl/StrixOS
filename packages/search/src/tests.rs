@@ -437,8 +437,9 @@ fn the_real_files_pass_the_check() {
     );
 }
 
-/// An update and the apps have a page in the Strix app; Enter goes there, whatever Settings has
-/// and whatever an app offers inside itself (games.desktop has a "Store" and "Settings")
+/// The update and the store are pages of the window Strix, or a terminal where there is none; Enter
+/// goes there, whatever Settings has and whatever an app offers inside itself (games.desktop has a
+/// "Store" and "Settings")
 #[test]
 fn the_update_and_the_store_come_first() {
     let mut c = config();
@@ -472,6 +473,34 @@ fn the_update_and_the_store_come_first() {
     let offered = String::from("app:games.desktop:Store");
     assert!(all("store").contains(&offered));
     assert_eq!(all("games store")[0], offered);
+}
+
+/// The window has the name of the distro, which some actions have in theirs: typing it opens the
+/// window, and nothing else is called so
+#[test]
+fn strix_is_one_window() {
+    let dir = std::env::temp_dir().join(format!("search-window-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("strix-app-pc.desktop"),
+        "[Desktop Entry]\nType=Application\nName=Strix\nExec=strix-app-pc\nIcon=strix-app\n\
+         Comment=What this PC does, the chat with GLaDOS, the store and the update\n",
+    )
+    .unwrap();
+    let mut c = config();
+    c.settings = Some(here("../../shell/settings.toml"));
+    c.app_dirs.push(dir.clone());
+    let i = Index::build(&c);
+    for text in ["strix", "Strix", "stri"] {
+        assert_eq!(
+            first(&i, text, None).id,
+            "app:strix-app-pc.desktop",
+            "{text}"
+        );
+    }
+    let named = i.entries.iter().filter(|e| e.title == "Strix").count();
+    assert_eq!(named, 1);
+    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]

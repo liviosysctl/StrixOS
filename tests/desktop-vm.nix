@@ -266,7 +266,7 @@ pkgs.testers.runNixOSTest {
             raise
         targets = as_alice("qs -c ${id} ipc show")
         print(targets)
-        for target in ["bar", "lock", "search", "cheatsheet", "notifications", "app"]:
+        for target in ["bar", "lock", "search", "cheatsheet", "notifications"]:
             assert f"target {target}" in targets, target
         machine.wait_for_unit("${id}-search.service", "alice")
         machine.sleep(10)
@@ -299,15 +299,19 @@ pkgs.testers.runNixOSTest {
         # The terminal's settings are the person's own, no link into /etc
         machine.succeed("runuser -u alice -- test -w /home/alice/.config/ghostty/config")
 
-    with subtest("the Strix window opens"):
-        # A part it no longer has leads to the first one, not to an empty page
-        as_alice("${id}-app today")
-        alice_until("qs -c ${id} ipc call app isOpen | grep -qx true", timeout=60)
-        assert as_alice("qs -c ${id} ipc call app part").strip() == "store"
+    with subtest("the store opens in a terminal"):
+        # This machine has no window Strix (strix.desktop.chat.enable)
+        as_alice("${id}-app store")
+        alice_until("hyprctl -j clients | grep -qF '\"${id}.store\"'", timeout=120)
         machine.sleep(3)
-        machine.screenshot("app")
+        machine.screenshot("store")
+        # Once more goes to the same window
+        as_alice("${id}-app store")
+        machine.sleep(2)
+        clients = as_alice("hyprctl -j clients")
+        assert clients.count('"class": "${id}.store"') == 1, clients
         press("close-window")
-        alice_until("qs -c ${id} ipc call app isOpen | grep -qx false", timeout=60)
+        alice_until("! hyprctl -j clients | grep -qF '\"${id}.store\"'", timeout=60)
 
     with subtest("Search and the cheat sheet open"):
         press("search")

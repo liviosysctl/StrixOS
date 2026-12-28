@@ -1,34 +1,28 @@
 // One of the two jobs of the machine as the shell sees it: the version of the system (update) or
-// the apps (store). The work is a service of the machine (packages/tools); this starts and stops
-// it, reads how it stands from /run/strix/<name>.json and says once when it is over, also when the
+// the apps (store). The work is a service of the machine (packages/tools); this starts it,
+// reads how it stands from /run/strix/<name>.json and says once when it is over, also when the
 // shell itself was started again in between.
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import "StrixAppUpdateWords.js" as Words
 
 Scope {
     id: root
 
     /// "update" or "store"
     required property string name
-    /// The units that do it, for stopping
-    required property var units
     /// Where the jobs tell: another folder in a test, never in a session
     readonly property string folder: Quickshell.env("STRIX_JOBS") || "/run/strix"
-    readonly property string events: root.folder + "/" + root.name + ".events"
 
     /// How the last job stands (job.rs, State), null when none ran since the start
     property var state: null
     readonly property bool running: root.state !== null && !root.state.end
-    /// The password is asked, and systemd waits for it
-    readonly property bool asking: starter.running
-    /// That, or the service has not said a word yet
+    /// The password is asked, or the service has not said a word yet
     readonly property bool starting: starter.running || patience.running
     readonly property bool busy: root.running || root.starting
-    /// Why it was not started, or ""
-    property string problem: ""
 
+    /// It was not started, and why
+    signal refused(string why)
     /// It ended just now
     signal over(var state)
     /// The notification about it was clicked
@@ -36,11 +30,9 @@ Scope {
 
     function start(command) {
         if (root.busy) return
-        root.problem = ""
         starter.command = command
         starter.running = true
     }
-    function stop() { Quickshell.execDetached(["systemctl", "stop", "--no-block"].concat(root.units)) }
     function say(title, text, urgent) {
         // The action waits until the notification is gone, so each has a process of its own
         teller.createObject(root, { command: ["notify-send", "--app-name=Strix", "--icon=strix" + (root.name === "update" ? "-update" : ""), "--urgency=" + (urgent ? "critical" : "normal"), "--action=default=Open", "--", title, text || ""] }).running = true
@@ -61,13 +53,13 @@ Scope {
         onExited: code => {
             if (code === 0) { patience.restart(); return }
             // Cancelled is an answer, not a problem
-            if (!/authenti|authori[sz]|denied|cancel/i.test(said.text)) root.problem = said.text.trim().split("\n")[0] || "It could not be started."
+            if (!/authenti|authori[sz]|denied|cancel/i.test(said.text)) root.refused(said.text.trim().split("\n")[0])
         }
     }
     Timer {
         id: patience
         interval: 20000
-        onTriggered: root.problem = "It did not start."
+        onTriggered: root.refused("Its service did not answer.")
     }
 
     /// The last run whose end was said, kept over a restart of the shell
