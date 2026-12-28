@@ -1,5 +1,5 @@
-// A card of smoked glass: what lies under it of the blurred picture, darker, with a fine field of dots, round corners
-// and a shadow around it. Compiled with: qsb --qt6 -o AppPane.frag.qsb AppPane.frag
+// A card of smoked glass (FilesCard): what lies under it of the blurred picture, darker, with a fine field of dots, round
+// corners and a shadow around it.
 #version 440
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;

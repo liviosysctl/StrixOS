@@ -53,7 +53,7 @@ Item {
         running: true
         stdinEnabled: true
         onStarted: { root.ready = true; for (const line of root.early) write(line); root.early = [] }
-        command: [Quickshell.env("FILES_HELPER") || Quickshell.shellDir + "/../helper.sh"]
+        command: [Quickshell.env("FILES_HELPER") ?? ""]
         stdout: SplitParser {
             onRead: line => {
                 const got = JSON.parse(line)

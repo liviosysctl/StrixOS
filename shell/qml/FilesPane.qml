@@ -28,6 +28,8 @@ FocusScope {
     readonly property bool folders: ["folder", "saves"].includes(request?.request.kind)
     /// Paths that are chosen as the window opens
     property var shown: []
+    /// The first of them is looked at, too
+    property bool looks: false
     signal said(string text, var undo)
     signal looked(var of)
     signal asked(string what, var chosen)
@@ -115,11 +117,21 @@ FocusScope {
             if (fresh) { const n = Math.max(0, rows.findIndex(e => e.path === wish)); point(rows.length > 0 && !folders ? n : -1); wish = "" }
             else if (wish !== "") { const n = rows.findIndex(e => e.path === wish); if (n >= 0) { point(n); wish = "" } }
             chosen = chosen.filter(p => entries.some(e => e.path === p))
-            if (fresh && shown.length > 0) { const all = shown; shown = []; point(rows.findIndex(e => e.path === all[0])); chosen = all.filter(p => rows.some(e => e.path === p)) }
+            if (fresh && shown.length > 0) present()
             if (bin) return
             store.ask({ do: "git", path: at }, git => { if (path === at) { marks = git?.marks ?? {}; branch = git?.branch ?? "" } })
             if (at !== "/" ) store.ask({ do: "sizes", path: at, pane: name })
         }, error => { if (path !== at) return; loading = false; entries = []; if (lenient && here.back.length === 0 && at !== store.home) go(store.home); else wrong = error })
+    }
+    /// Chooses what the window was opened for
+    function present() {
+        const all = shown.map(p => entries.find(e => e.path === p)).filter(e => e), first = shown[0]
+        shown = []
+        if (all.some(e => e.name.startsWith("."))) hidden = true
+        if (all.length === 0) return said(Words.nameOf(first) + " is not there any more", null)
+        point(rows.findIndex(e => e.path === all[0].path))
+        chosen = all.map(e => e.path)
+        if (looks && all[0].path === first) looked(all[0])
     }
     function search(words, inside) {
         if (words === "") { if (hits !== null) { hits = null; load("") } return }
@@ -472,7 +484,7 @@ FocusScope {
                 id: tile
                 width: grid.cellWidth - Theme.space3
                 height: grid.cellHeight - Theme.space3
-                background: AppCard {
+                background: FilesCard {
                     glass: root.glass
                     moved: grid.contentY
                     Rectangle { anchors.fill: parent; radius: Theme.radiusLg; color: tile.on ? Theme.chosen : tile.hovered ? Theme.rowOver : "transparent" }
@@ -481,7 +493,7 @@ FocusScope {
                 contentItem: Item {
                     Item {
                         x: 5; y: 5; width: parent.width - 10; height: parent.height - 63
-                        FilesFace { anchors.fill: parent; of: tile.modelData; store: root.store; layer.enabled: true; layer.effect: Rounded { } }
+                        FilesFace { anchors.fill: parent; of: tile.modelData; store: root.store; layer.enabled: true; layer.effect: FilesRound { } }
                     }
                     Rectangle {
                         id: end
