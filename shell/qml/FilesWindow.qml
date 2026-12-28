@@ -68,7 +68,12 @@ Stage {
     function refresh() { one.refresh(); two.item?.refresh(); files.look() }
     function act(what, things) { if (what === "with") opens.ask(things[0].path); else if (what === "enter") root.enter(things); else deeds.act(what, things) }
     /// While a program waits for a file, that is what opening one means
-    function enter(things) { if (answer.item) answer.item.take(); else for (const e of things) files.open(e.path) }
+    function enter(things) {
+        if (answer.item) return answer.item.take()
+        const open = () => { for (const e of things) files.open(e.path) }
+        if (things.length < 10) open()
+        else question.ask({ title: "Open " + things.length + " files?", text: "All of them open at once.", ways: [{ text: "Open", look: "primary", then: open }] })
+    }
 
     function across() {
         if (!split) { second = false; split = true; Qt.callLater(() => { root.second = true; root.pane.forceActiveFocus() }) }
