@@ -3,14 +3,17 @@
 
 use crate::{
     change::{free_name, name_of, rename, rename_raw, there},
-    entry, home, order, places, plain,
+    entry, home,
+    names::{as_text, from_text},
+    order, places, plain,
 };
 use serde_json::{Value, json};
 use std::{
+    ffi::OsString,
     fs,
     io::{self, Write},
     os::unix::{
-        ffi::OsStrExt,
+        ffi::{OsStrExt, OsStringExt},
         fs::{DirBuilderExt, MetadataExt},
     },
     path::{Path, PathBuf},
@@ -113,7 +116,7 @@ pub fn unescaped(text: &str) -> String {
         out.push(two.unwrap_or(bytes[i]));
         i += if two.is_some() { 3 } else { 1 };
     }
-    String::from_utf8_lossy(&out).into_owned()
+    as_text(OsString::from_vec(out))
 }
 
 /// The local time as the trash writes it
@@ -138,6 +141,12 @@ fn clock() -> String {
     )
 }
 
+/// The note that belongs to a name in the trash
+fn info(bin: &Path, name: &str) -> PathBuf {
+    bin.join("info")
+        .join(from_text(&format!("{name}.trashinfo")))
+}
+
 /// Takes a name in the trash and writes down where the thing came from. The note is made first: whoever makes it has
 /// the name, also when another program puts something of the same name there at the same moment
 fn note_down(bin: &Path, name: &str, from: &Path) -> io::Result<(PathBuf, PathBuf)> {
@@ -155,10 +164,7 @@ fn note_down(bin: &Path, name: &str, from: &Path) -> io::Result<(PathBuf, PathBu
             format!("{name} ({number})")
         };
         number += 1;
-        let (place, note) = (
-            bin.join("files").join(&kept),
-            bin.join("info").join(format!("{kept}.trashinfo")),
-        );
+        let (place, note) = (bin.join("files").join(from_text(&kept)), info(bin, &kept));
         if there(&place) {
             continue;
         }
@@ -234,7 +240,7 @@ pub fn trash(from: &[PathBuf]) -> Answer {
             let _ = fs::remove_file(&note);
             return Ok(json!({ "done": done, "error": plain(&error, path) }));
         }
-        done.push(json!({ "from": path, "bin": bin, "name": name_of(&place)? }));
+        done.push(json!({ "from": as_text(path), "bin": as_text(bin), "name": name_of(&place)? }));
     }
     Ok(json!({ "done": done }))
 }
@@ -250,15 +256,14 @@ pub fn trashed() -> Answer {
             let Some(mut found) = entry(&item.path()) else {
                 continue;
             };
-            let name = item.file_name().to_string_lossy().into_owned();
-            let note = fs::read_to_string(bin.join("info").join(format!("{name}.trashinfo")))
-                .unwrap_or_default();
+            let name = as_text(item.file_name());
+            let note = fs::read_to_string(info(&bin, &name)).unwrap_or_default();
             let of = |key: &str| {
                 note.lines()
                     .find_map(|l| l.strip_prefix(key))
                     .map(str::to_owned)
             };
-            let from = of("Path=").map(|p| PathBuf::from(unescaped(&p)));
+            let from = of("Path=").map(|p| from_text(&unescaped(&p)));
             // What lies on another drive is told from the top of that drive
             let from = from.map(|p| {
                 if p.is_absolute() {
@@ -271,8 +276,8 @@ pub fn trashed() -> Answer {
                 found["name"] = json!(real.to_string_lossy());
             }
             found["kept"] = json!(name);
-            found["bin"] = json!(bin);
-            found["from"] = json!(from);
+            found["bin"] = json!(as_text(&bin));
+            found["from"] = json!(from.map(as_text));
             found["gone"] = json!(of("DeletionDate="));
             out.push(found);
         }
@@ -283,7 +288,7 @@ pub fn trashed() -> Answer {
 
 /// The trash and the name in it that an item speaks of; nothing outside a trash can be meant
 fn item(value: &Value) -> Option<(PathBuf, &str)> {
-    let bin = PathBuf::from(value["bin"].as_str()?);
+    let bin = from_text(value["bin"].as_str()?);
     let name = value["name"]
         .as_str()
         .filter(|n| !n.is_empty() && !n.contains('/') && *n != "." && *n != "..")?;
@@ -296,19 +301,19 @@ pub fn restore(items: &[Value]) -> Answer {
         let (Some((bin, name)), Some(to)) = (item(value), value["from"].as_str()) else {
             continue;
         };
-        let to = Path::new(to);
+        let to = from_text(to);
         let Some(folder) = to.parent().filter(|_| to.is_absolute()) else {
             continue;
         };
         if let Err(e) = fs::create_dir_all(folder) {
             return Ok(json!({ "done": done, "error": plain(&e, folder) }));
         }
-        let place = free_name(folder, &name_of(to)?);
-        if let Err(error) = rename(&bin.join("files").join(name), &place) {
+        let place = free_name(folder, &name_of(&to)?);
+        if let Err(error) = rename(&bin.join("files").join(from_text(name)), &place) {
             return Ok(json!({ "done": done, "error": error }));
         }
-        let _ = fs::remove_file(bin.join("info").join(format!("{name}.trashinfo")));
-        done.push(json!(place));
+        let _ = fs::remove_file(info(&bin, name));
+        done.push(json!(as_text(place)));
     }
     Ok(json!({ "done": done }))
 }
@@ -338,11 +343,11 @@ pub fn erase(from: &[PathBuf], items: &[Value]) -> Answer {
         let Some((bin, name)) = item(value) else {
             continue;
         };
-        let path = bin.join("files").join(name);
+        let path = bin.join("files").join(from_text(name));
         if let Err(e) = gone(&path) {
             return Ok(json!({ "done": done, "error": plain(&e, &path) }));
         }
-        let _ = fs::remove_file(bin.join("info").join(format!("{name}.trashinfo")));
+        let _ = fs::remove_file(info(&bin, name));
         done += 1;
     }
     Ok(json!({ "done": done }))

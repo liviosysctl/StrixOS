@@ -1,7 +1,7 @@
 //! Small pictures of videos, documents and songs, the programs a file can be opened with, and what the snapshots of the
 //! home still have.
 
-use crate::{change::free_name, entry, home, order, plain, run, trash};
+use crate::{change::free_name, entry, home, names::as_text, order, plain, run, trash};
 use serde_json::{Value, json};
 use std::{
     collections::HashSet,
@@ -267,7 +267,7 @@ pub fn paste(folder: &Path, kind: &str) -> Answer {
         .open(&place)
         .map_err(|e| plain(&e, &place))?;
     file.write_all(&out.stdout).map_err(|e| plain(&e, &place))?;
-    Ok(json!(place))
+    Ok(json!(as_text(place)))
 }
 
 const KEPT: &str = "/home/.snapshots";
@@ -292,7 +292,7 @@ pub fn versions(path: &Path) -> Answer {
     found.dedup_by_key(|v| (v.0, v.1));
     Ok(found
         .into_iter()
-        .map(|(time, size, path)| json!({ "time": time, "size": size, "path": path }))
+        .map(|(time, size, path)| json!({ "time": time, "size": size, "path": as_text(path) }))
         .collect())
 }
 

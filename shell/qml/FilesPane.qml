@@ -292,7 +292,7 @@ FocusScope {
         visible: width > 70
         color: Theme.textMuted
         elide: Text.ElideRight
-        text: root.hits !== null ? Words.things(root.rows.length) + (root.whole ? "" : ", and more") : root.loading ? "" : Words.things(root.rows.length) + (root.branch !== "" ? ", on " + root.branch : "")
+        text: root.hits !== null ? Words.things(root.rows.length) + (root.whole ? "" : ", and more") : root.loading || root.wrong !== "" ? "" : Words.things(root.rows.length) + (root.branch !== "" ? ", on " + root.branch : "")
     }
     Row {
         id: tools
@@ -540,7 +540,7 @@ FocusScope {
                     Label { visible: root.hits !== null; x: word.x; y: 27; width: (root.roomy ? time.x : size.x) - x - Theme.space3; textStyle: "caption"; color: Theme.textMuted; elide: Text.ElideRight; text: root.past ? "Last seen " + Words.within(row.modelData.seen ?? 0) : row.modelData.line ? row.modelData.line.number + ": " + row.modelData.line.text : Words.short(Words.folderOf(row.modelData.path), root.store.home) }
                     Label { id: sign; visible: text !== ""; anchors { left: word.right; leftMargin: Theme.space2; baseline: word.baseline } text: root.marked(row.modelData); textStyle: "caption"; color: text === "new" ? Theme.success : Theme.accentText }
                     Label { id: time; visible: root.roomy; x: size.x - root.wideTime; anchors.verticalCenter: parent.verticalCenter; width: root.wideTime - Theme.space3; text: root.bin && row.modelData.gone ? Words.when(new Date(row.modelData.gone).getTime() / 1000) : Words.when(row.modelData.time); color: Theme.textMuted; elide: Text.ElideRight }
-                    Label { id: size; x: parent.width - Theme.space3 - root.wideSize; anchors.verticalCenter: parent.verticalCenter; width: root.wideSize; horizontalAlignment: Text.AlignRight; color: Theme.textMuted; text: row.weight !== null ? Words.size(row.weight) : row.modelData.holds !== null ? Words.things(row.modelData.holds) : "" }
+                    Label { id: size; x: parent.width - Theme.space3 - root.wideSize; anchors.verticalCenter: parent.verticalCenter; width: root.wideSize; horizontalAlignment: Text.AlignRight; color: Theme.textMuted; text: row.weight !== null ? Words.size(row.weight) : row.modelData.holds !== null ? Words.things(row.modelData.holds) : row.modelData.folder ? "No right to it" : "" }
                     // How heavy it is beside the heaviest
                     Rectangle { visible: root.by === "size" && row.weight !== null; anchors { right: size.right; bottom: parent.bottom; bottomMargin: Theme.space1 } height: Theme.lineBold; radius: 1; width: Math.max(2, root.wideSize * (row.weight ?? 0) / root.heaviest); color: Theme.accentText; opacity: 0.7 }
                 }
@@ -592,7 +592,7 @@ FocusScope {
                         anchors { left: end.visible ? end.right : parent.left; leftMargin: Theme.space3; right: parent.right; rightMargin: Theme.space3 }
                         y: parent.height - 58 + (58 - height) / 2
                         Label { width: parent.width; text: tile.modelData.name; textStyle: "label"; elide: Text.ElideMiddle }
-                        Label { width: parent.width; textStyle: "caption"; elide: Text.ElideRight; color: root.marked(tile.modelData) !== "" ? Theme.accentText : Theme.textMuted; text: root.marked(tile.modelData) || (tile.modelData.folder ? Words.things(tile.modelData.holds ?? 0) : Words.size(tile.modelData.size)) }
+                        Label { width: parent.width; textStyle: "caption"; elide: Text.ElideRight; color: root.marked(tile.modelData) !== "" ? Theme.accentText : Theme.textMuted; text: root.marked(tile.modelData) || (!tile.modelData.folder ? Words.size(tile.modelData.size) : tile.modelData.holds !== null ? Words.things(tile.modelData.holds) : "No right to it") }
                     }
                 }
             }

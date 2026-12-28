@@ -7,10 +7,12 @@
 mod archive;
 mod change;
 mod extras;
+mod names;
 mod order;
 mod places;
 mod trash;
 
+use names::{as_text, from_text};
 use serde_json::{Map, Value, json};
 use std::{
     collections::HashMap,
@@ -18,6 +20,7 @@ use std::{
     fs, io,
     io::{BufRead, Read, Write},
     os::unix::fs::MetadataExt,
+    panic::{AssertUnwindSafe, catch_unwind},
     path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::{
@@ -74,7 +77,9 @@ fn main() {
         let shared = shared.clone();
         thread::spawn(move || {
             let id = ask["id"].clone();
-            match answer(&ask, &shared) {
+            // Whoever asks waits: there is an answer also where something went wrong that nobody thought of
+            let said = catch_unwind(AssertUnwindSafe(|| answer(&ask, &shared)));
+            match said.unwrap_or_else(|_| Err("Something went wrong with that".to_owned())) {
                 Ok(value) => say(&json!({ "id": id, "ok": value })),
                 Err(error) => say(&json!({ "id": id, "error": error })),
             }
@@ -86,7 +91,7 @@ fn answer(ask: &Value, shared: &Shared) -> Answer {
     let path = || {
         ask["path"]
             .as_str()
-            .map(PathBuf::from)
+            .map(from_text)
             .ok_or_else(|| "No path was given".to_owned())
     };
     let many = |name: &str| -> Vec<PathBuf> {
@@ -95,7 +100,7 @@ fn answer(ask: &Value, shared: &Shared) -> Answer {
             .into_iter()
             .flatten()
             .filter_map(Value::as_str)
-            .map(PathBuf::from)
+            .map(from_text)
             .collect()
     };
     let word = |name: &str| ask[name].as_str().unwrap_or_default();
@@ -120,9 +125,9 @@ fn answer(ask: &Value, shared: &Shared) -> Answer {
         "rename" => {
             let to = ask["to"]
                 .as_str()
-                .map(PathBuf::from)
+                .map(from_text)
                 .ok_or("No new name was given")?;
-            change::rename(&path()?, &to).map(|()| json!(to))
+            change::rename(&path()?, &to).map(|()| json!(as_text(to)))
         }
         "taken" => change::taken(&many("from"), &path()?),
         "copy" => change::copy(&many("from"), &path()?, word("job"), word("how")),
@@ -269,16 +274,18 @@ fn seconds(meta: &fs::Metadata) -> i64 {
 
 fn entry(path: &Path) -> Option<Value> {
     let own = fs::symlink_metadata(path).ok()?;
-    let name = path.file_name()?.to_string_lossy().into_owned();
+    // As it is shown: in one line
+    let name = path.file_name()?.to_string_lossy();
+    let name = name.replace(char::is_control, "\u{fffd}");
     let link = own.is_symlink().then(|| fs::read_link(path).ok()).flatten();
     // A link counts as what it leads to; one that leads nowhere stays a link
     let meta = fs::metadata(path).unwrap_or(own);
     let folder = meta.is_dir();
     Some(json!({
-        "name": name, "path": path, "folder": folder,
+        "name": name, "path": as_text(path), "folder": folder,
         "kind": if folder { "folder" } else { kind(&name) },
         "size": if folder { Value::Null } else { json!(meta.len()) },
-        "time": seconds(&meta), "link": link,
+        "time": seconds(&meta), "link": link.map(as_text),
         "holds": folder.then(|| fs::read_dir(path).map(Iterator::count).ok()).flatten(),
     }))
 }
@@ -304,7 +311,9 @@ fn list(path: &Path, pane: Option<&str>, shared: &Shared) -> Answer {
             .unwrap()
             .insert(pane.to_owned(), (path.to_owned(), when));
     }
-    Ok(json!({ "path": path, "entries": entries, "free": places::room(path).map(|r| r.0) }))
+    Ok(
+        json!({ "path": as_text(path), "entries": entries, "free": places::room(path).map(|r| r.0) }),
+    )
 }
 
 /// Says when something is added to a folder in sight or goes from it
@@ -327,7 +336,7 @@ fn watch(shared: &Shared) {
             // The pane may show another folder by now
             if let Some(seen) = watched.get_mut(&pane).filter(|seen| seen.0 == path) {
                 seen.1 = now;
-                say(&json!({ "ev": "changed", "pane": pane, "path": path }));
+                say(&json!({ "ev": "changed", "pane": pane, "path": as_text(path) }));
             }
         }
     }
@@ -380,7 +389,7 @@ fn sizes(path: &Path, pane: &str, shared: &Shared) -> Answer {
     let current = || counter.load(Ordering::SeqCst) == mine && Instant::now() < until;
     let device = fs::metadata(path).map_err(|e| plain(&e, path))?.dev();
     for dir in fs::read_dir(path).map_err(|e| plain(&e, path))?.flatten() {
-        if !dir.file_type().is_ok_and(|t| t.is_dir()) {
+        if !dir.file_type().is_ok_and(|t| t.is_dir()) || fs::read_dir(dir.path()).is_err() {
             continue;
         }
         let (mut sum, mut open) = (0u64, vec![dir.path()]);
@@ -397,7 +406,7 @@ fn sizes(path: &Path, pane: &str, shared: &Shared) -> Answer {
                 }
             }
         }
-        say(&json!({ "ev": "size", "pane": pane, "path": dir.path(), "size": sum }));
+        say(&json!({ "ev": "size", "pane": pane, "path": as_text(dir.path()), "size": sum }));
     }
     Ok(json!(true))
 }
@@ -524,7 +533,7 @@ fn facts(path: &Path) -> Answer {
         .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
         .map(|d| d.as_secs());
     Ok(
-        json!({ "rights": rights, "owner": owner.unwrap_or_else(|| meta.uid().to_string()), "made": made, "link": fs::read_link(path).ok() }),
+        json!({ "rights": rights, "owner": owner.unwrap_or_else(|| meta.uid().to_string()), "made": made, "link": fs::read_link(path).ok().map(as_text) }),
     )
 }
 

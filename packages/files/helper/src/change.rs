@@ -1,7 +1,11 @@
 //! Making, naming, copying and moving. A name that is taken is never written over: what comes gets a number, is left
 //! out, or what was there goes to the trash first, as the person chose.
 
-use crate::{places::room, plain, say, trash};
+use crate::{
+    names::{as_text, from_text},
+    places::room,
+    plain, say, trash,
+};
 use serde_json::{Value, json};
 use std::{
     collections::HashSet,
@@ -41,13 +45,13 @@ pub fn there(path: &Path) -> bool {
 
 /// The name in this folder, or the next free one: notes.md, notes (2).md
 pub fn free_name(folder: &Path, name: &str) -> PathBuf {
-    let first = folder.join(name);
+    let first = folder.join(from_text(name));
     if !there(&first) {
         return first;
     }
     let (stem, end) = split(name, first.is_dir());
     (2..)
-        .map(|n| folder.join(format!("{stem} ({n}){end}")))
+        .map(|n| folder.join(from_text(&format!("{stem} ({n}){end}"))))
         .find(|p| !there(p))
         .unwrap_or(first)
 }
@@ -111,7 +115,7 @@ pub fn rename(from: &Path, to: &Path) -> Result<(), String> {
 pub fn mkdir(folder: &Path, name: &str) -> Answer {
     let path = free_name(folder, name);
     fs::create_dir(&path).map_err(|e| plain(&e, &path))?;
-    Ok(json!(path))
+    Ok(json!(as_text(path)))
 }
 
 pub fn touch(folder: &Path, name: &str) -> Answer {
@@ -121,12 +125,12 @@ pub fn touch(folder: &Path, name: &str) -> Answer {
         .create_new(true)
         .open(&path)
         .map_err(|e| plain(&e, &path))?;
-    Ok(json!(path))
+    Ok(json!(as_text(path)))
 }
 
 pub fn name_of(path: &Path) -> Result<String, String> {
     path.file_name()
-        .map(|n| n.to_string_lossy().into_owned())
+        .map(as_text)
         .ok_or_else(|| "That has no name".to_owned())
 }
 
@@ -151,7 +155,7 @@ fn seat(
     gone: &mut Vec<Value>,
 ) -> Result<Option<PathBuf>, String> {
     let name = name_of(path)?;
-    let wanted = to.join(&name);
+    let wanted = to.join(from_text(&name));
     if !there(&wanted) || wanted == path {
         return Ok(Some(free_name(to, &name)));
     }
@@ -330,7 +334,7 @@ pub fn copy(from: &[PathBuf], to: &Path, job: &str, how: &str) -> Answer {
             };
             return Ok(json!({ "made": made, "gone": gone, "error": text }));
         }
-        made.push(json!(place));
+        made.push(json!(as_text(place)));
     }
     state.tell("", true);
     Ok(json!({ "made": made, "gone": gone }))
@@ -392,7 +396,7 @@ pub fn shift(from: &[PathBuf], to: &Path, job: &str, how: &str) -> Answer {
         match seat(path, to, how, &mut gone).and_then(|place| {
             place.map_or(Ok(None), |p| carry(path, &p, &mut state).map(|()| Some(p)))
         }) {
-            Ok(Some(place)) => done.push(json!({ "from": path, "to": place })),
+            Ok(Some(place)) => done.push(json!({ "from": as_text(path), "to": as_text(place) })),
             Ok(None) => {}
             Err(error) => {
                 wrong = Some(error);
@@ -416,13 +420,13 @@ pub fn back(items: &[Value], job: &str) -> Answer {
     let mut done = 0;
     for item in items.iter().rev() {
         let (Some(was), Some(is)) = (
-            item["from"].as_str().map(Path::new),
-            item["to"].as_str().map(Path::new),
+            item["from"].as_str().map(from_text),
+            item["to"].as_str().map(from_text),
         ) else {
             continue;
         };
         let Some(folder) = was.parent() else { continue };
-        carry(is, &free_name(folder, &name_of(was)?), &mut state)?;
+        carry(&is, &free_name(folder, &name_of(&was)?), &mut state)?;
         done += 1;
     }
     Ok(json!(done))
