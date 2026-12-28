@@ -26,7 +26,7 @@ Item {
         back()
     }
     function count(list) { return list.length === 1 ? Words.nameOf(list[0]) : Words.things(list.length) }
-    function called(path) { return path === store.home ? "Home" : Words.nameOf(path) }
+    function called(path) { return path === store.home ? "Home" : path === "trash:" ? "The trash" : Words.nameOf(path) }
     /// What was just made goes to the trash, and what had to go for it comes back
     function unmake(made, gone) {
         store.ask({ do: "trash", from: made }, () => { if (gone?.length > 0) store.ask({ do: "restore", items: gone }, () => root.refreshed()); else root.refreshed() })

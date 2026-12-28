@@ -50,7 +50,11 @@ Stage {
         onLoaded: { root.known = text(); try { root.pins = JSON.parse(text()).pins ?? [] } catch (e) {} root.kept = true }
         onLoadFailed: root.kept = true
     }
-    function pin(path) { if (!pins.includes(path)) { pins = pins.concat(path); toast.show(Words.nameOf(path) + " is pinned", null) } }
+    function pin(path) {
+        if (path === "trash:" || pins.concat(files.folders.map(f => f.path)).includes(path)) return toast.show(deeds.called(path) + " is at the left already", null)
+        pins = pins.concat(path)
+        toast.show(Words.nameOf(path) + " is pinned", null)
+    }
 
     function refresh() { one.refresh(); two.item?.refresh(); files.look() }
     function act(what, things) { if (what === "with") opens.ask(things[0].path); else if (what === "enter") root.enter(things); else deeds.act(what, things) }
