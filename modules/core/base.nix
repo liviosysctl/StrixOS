@@ -51,7 +51,7 @@ in
     };
 
     system.extraDependencies = lib.optionals cfg.offlineSources (
-      [ distroFlake.outPath ] ++ map (input: input.outPath) (lib.attrValues distroFlake.inputs)
+      import ../../lib/sources.nix { inherit lib distroFlake; }
     );
 
     # A server takes systemd-networkd instead (modules/server)

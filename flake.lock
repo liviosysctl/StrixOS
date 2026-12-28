@@ -118,7 +118,7 @@
         "lanzaboote": "lanzaboote",
         "nix-index-database": "nix-index-database",
         "nixpkgs": "nixpkgs",
-        "strixapk": "strixapk",
+        "strix-app-pc": "strix-app-pc",
         "strixui": "strixui",
         "zen-browser": "zen-browser"
       }
@@ -144,14 +144,39 @@
         "type": "github"
       }
     },
+    "strix-app-pc": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "strixapk": "strixapk",
+        "strixui": [
+          "strixui"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798486216,
+        "narHash": "sha256-SCMFbvwhbaHR/2YnXIdroeX6tdcn9fhlgJxBn2lrTL8=",
+        "ref": "main",
+        "rev": "d89653933c3ee7440f9d2fcb657410f8b49f0f91",
+        "revCount": 47,
+        "type": "git",
+        "url": "ssh://forgejo@deg-git-01.strix-lab.ch/Livio/strix-app-pc.git"
+      },
+      "original": {
+        "ref": "main",
+        "type": "git",
+        "url": "ssh://forgejo@deg-git-01.strix-lab.ch/Livio/strix-app-pc.git"
+      }
+    },
     "strixapk": {
       "flake": false,
       "locked": {
-        "lastModified": 1798461959,
-        "narHash": "sha256-Llaw/8y4HMTOASBKy1Za1i659NJcAYBW/7efDqz3wGk=",
+        "lastModified": 1798474386,
+        "narHash": "sha256-eInzxzteItQPl5ckPnzaloYOWRxZ5QTmQcaf1Z75D+A=",
         "ref": "refs/heads/main",
-        "rev": "58fc9f04a412fd27cce81a00ea84ebafd3eecd25",
-        "revCount": 235,
+        "rev": "c0b8f4d1091fa9add7bad6979bf023d5d9b14533",
+        "revCount": 267,
         "type": "git",
         "url": "ssh://forgejo@deg-git-01.strix-lab.ch/apps/StrixAPK.git"
       },

@@ -4,7 +4,7 @@
 # commit pushed to Forgejo, and from there by the mirror to GitHub. A red run leaves main as it
 # was; the log shows what broke.
 #
-#   nix flake update             nixpkgs, disko, StrixUI and the other inputs, but for StrixAPK
+#   nix flake update             nixpkgs, disko, StrixUI and the other inputs, but for strix-app-pc
 #   cargo update, in each crate  every folder with a Cargo.lock
 #
 # Commits are made in Livio's name, like every other commit in this repository.
@@ -38,9 +38,9 @@ jobs:
         run: |
           git config user.name "Liviosysctl"
           git config user.email "livio.deganutti@pm.me"
-          # All but the private source of the chat, which this runner has no key for
+          # All but the private window of the chat, which this runner has no key for
           inputs=$(nix eval --raw --impure --expr '
-            toString (builtins.attrNames (removeAttrs (import ./flake.nix).inputs [ "strixapk" ]))')
+            toString (builtins.attrNames (removeAttrs (import ./flake.nix).inputs [ "strix-app-pc" ]))')
           nix flake update $inputs 2>&1 | tee update.log
           for lock in $(git ls-files '*Cargo.lock'); do
             (cd "$(dirname "$lock")" && nix shell nixpkgs#cargo -c cargo update 2>&1) | tee -a update.log

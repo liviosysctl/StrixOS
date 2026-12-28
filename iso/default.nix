@@ -54,9 +54,8 @@ in
     storeContents = [
       # sgdisk, cryptsetup, mkfs.btrfs and friends for formatting
       reference.config.system.build.diskoScript
-      distroFlake.outPath
     ]
-    ++ map (input: input.outPath) (lib.attrValues distroFlake.inputs);
+    ++ import ../lib/sources.nix { inherit lib distroFlake; };
   };
 
   # The live system keeps everything Nix downloads in a RAM disk. By default it
