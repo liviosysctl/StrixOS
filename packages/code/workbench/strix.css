@@ -43,6 +43,16 @@
     --s-lit-edge: inset 0 1px 0 color-mix(in srgb, var(--strix-light) 34%, transparent), inset -1px 0 0 color-mix(in srgb, var(--strix-light) 20%, transparent);
     --s-ground: var(--vscode-strix-background);
     --s-sheet-shadow: 0 1px 0 color-mix(in srgb, var(--strix-light) 22%, transparent) inset, 0 18px 50px rgb(0 0 0 / 0.45);
+    /* How much of the ground lies over the picture: over all of it, and at the head */
+    --s-cover: calc(58% + 8% * var(--strix-night)); --s-cover-head: calc(26% + 22% * var(--strix-night));
+}
+/* On a pale plate light does not show on its own: what is chosen takes the colour of the picture. The letters are dark,
+   so more of the ground lies over a picture that may be dark as well */
+.monaco-workbench.monaco-workbench.vs {
+    --s-lit: linear-gradient(100deg, color-mix(in srgb, var(--s-ink) 6%, transparent), color-mix(in srgb, var(--strix-lit) 26%, transparent));
+    --s-lit-edge: inset 0 1px 0 rgb(255 255 255 / 0.5), inset -1px 0 0 color-mix(in srgb, var(--strix-lit) 30%, transparent);
+    --s-sheet-shadow: 0 1px 0 rgb(255 255 255 / 0.5) inset, 0 14px 40px rgb(0 0 0 / 0.2);
+    --s-cover: 84%; --s-cover-head: 70%;
 }
 
 /* ---- The ground: the picture of the desktop behind smoked glass ------------------------------------------------ */
@@ -60,11 +70,11 @@
 }
 /* Blurred everywhere … */
 .monaco-workbench::before {
-    background-image: linear-gradient(color-mix(in srgb, var(--s-ground) calc(58% + 8% * var(--strix-night)), transparent)), var(--strix-soft, none);
+    background-image: linear-gradient(color-mix(in srgb, var(--s-ground) var(--s-cover), transparent)), var(--strix-soft, none);
 }
 /* … and sharp at the head, where the light stands */
 .monaco-workbench::after {
-    background-image: linear-gradient(color-mix(in srgb, var(--s-ground) calc(26% + 22% * var(--strix-night)), transparent), var(--s-ground) 260px), var(--strix-picture, none);
+    background-image: linear-gradient(color-mix(in srgb, var(--s-ground) var(--s-cover-head), transparent), var(--s-ground) 260px), var(--strix-picture, none);
     mask-image: linear-gradient(#000 20px, transparent 240px);
 }
 
@@ -198,6 +208,7 @@
 .monaco-workbench .part.editor .tab.active { color: var(--s-ink) !important; }
 .monaco-workbench .part.editor .tab.active .tab-fill { background: var(--s-lit) !important; box-shadow: var(--s-lit-edge); }
 .monaco-workbench .part.editor .title, .monaco-workbench .part.editor .tabs-and-actions-container { --tabs-border-bottom-color: transparent !important; --title-border-bottom-color: transparent !important; }
+.monaco-workbench .breadcrumbs-control { border-bottom: 0 !important; }
 .monaco-workbench .monaco-breadcrumbs .monaco-breadcrumb-item { font-size: 15px !important; color: var(--vscode-strix-faint) !important; }
 
 /* ---- Buttons, fields, switches --------------------------------------------------------------------------------- */
