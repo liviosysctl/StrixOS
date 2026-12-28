@@ -19,7 +19,7 @@ use std::time::{Duration, Instant};
 
 const TABLE: &str = "/proc/self/mountinfo";
 /// How long the disks have for an answer, together
-const WAIT: Duration = Duration::from_secs(1);
+const WAIT: Duration = Duration::from_secs(2);
 /// Images, never disks one saves to
 const IMAGES: [&str; 6] = ["squashfs", "erofs", "iso9660", "udf", "cramfs", "romfs"];
 /// Where the machine starts from
@@ -173,7 +173,7 @@ pub fn space(path: &str) -> Option<Space> {
     // SAFETY: statvfs is plain data, all zero is a valid value of it
     let mut stat: libc::statvfs = unsafe { std::mem::zeroed() };
     // SAFETY: c is a valid NUL-terminated path and stat a valid, writable statvfs
-    if unsafe { libc::statvfs(c.as_ptr(), &mut stat) } != 0 {
+    if unsafe { libc::statvfs(c.as_ptr(), &mut stat) } != 0 || stat.f_blocks == 0 {
         return None;
     }
     let block = stat.f_frsize as u64;
@@ -196,8 +196,12 @@ pub fn answer(path: &str) -> Result<(), String> {
 }
 
 /// The space of a disk, asked in a process of its own: one that hangs in a dead drive cannot be
-/// ended, and must not be this one
+/// ended, and must not be this one. Without the disk of the system nothing would run, so that one is
+/// asked directly and is there on the busiest machine too
 fn ask(path: &str) -> Option<Space> {
+    if path == "/" {
+        return space(path);
+    }
     let output = Command::new(std::env::current_exe().ok()?)
         .arg0(std::env::args_os().next()?)
         .args(["measure", path])
