@@ -1,0 +1,24 @@
+{
+  "name": "strix",
+  "displayName": "Strix",
+  "description": "The colours, the file signs and the defaults of the desktop.",
+  "version": "1.0.0",
+  "publisher": "strix",
+  "engines": { "vscode": "^1.100.0" },
+  "categories": ["Themes"],
+  "main": "./extension.js",
+  "activationEvents": ["*"],
+  "extensionKind": ["ui"],
+  "capabilities": { "untrustedWorkspaces": { "supported": true }, "virtualWorkspaces": true },
+  "contributes": {
+    "themes": [
+      { "id": "Strix", "label": "Strix", "uiTheme": "vs-dark", "path": "$STRIX_CODE_THEME/dark.json", "_watch": true },
+      { "id": "Strix Light", "label": "Strix Light", "uiTheme": "vs", "path": "$STRIX_CODE_THEME/light.json", "_watch": true }
+    ],
+    "iconThemes": [
+      { "id": "strix-signs", "label": "Strix", "path": "$STRIX_CODE_THEME/signs.json", "_watch": true }
+    ],
+    "colors": [],
+    "configurationDefaults": {}
+  }
+}

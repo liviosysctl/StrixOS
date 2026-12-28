@@ -1,4 +1,6 @@
-# Neovim, the editor of the terminal, in the colors of the plate (shell/nvim).
+# Neovim, the editor of a server, in the colors of the plate (shell/nvim). The desktop has an
+# editor of its own (modules/desktop/code.nix) and leaves this one off; <id>.neovim.enable brings it
+# in beside that one.
 #
 # The colorscheme <id> reads tokens.json of the theme engine, the session's
 # first, else the machine's, and every open Neovim takes the new colors when
@@ -34,8 +36,12 @@ in
   options.${id}.neovim = {
     enable = lib.mkOption {
       type = lib.types.bool;
-      default = true;
-      description = "Neovim as the default editor, in the colors of the theme.";
+      default = !(config.${id}.desktop.enable or false);
+      defaultText = lib.literalExpression "true where there is no desktop";
+      description = ''
+        Neovim, in the colors of the theme. It is the default editor where the desktop has none of its
+        own (${id}.code.enable).
+      '';
     };
 
     languageServers = lib.mkOption {
@@ -48,7 +54,7 @@ in
   config = lib.mkIf cfg.enable {
     programs.neovim = {
       enable = true;
-      defaultEditor = true;
+      defaultEditor = !(config.${id}.code.enable or false);
       viAlias = true;
       vimAlias = true;
       runtime = {

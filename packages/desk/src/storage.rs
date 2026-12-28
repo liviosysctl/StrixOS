@@ -1,37 +1,24 @@
-//! `<id>-storage`: what the disk holds, for Settings › Storage.
+//! `<id>-storage`: what the disks hold, for Settings › Storage.
 //!
-//!   show          JSON: the disk of the system (size, used, free), the trash (bytes and
-//!                 items), the snapshots of /home (how many, the newest) and the versions of
+//!   show          JSON: the disk of the system (size, used, free), every disk of the machine
+//!                 (the same with its path and name, that of the system first), the trash (bytes
+//!                 and items), the snapshots of /home (how many, the newest) and the versions of
 //!                 the system still installed
+//!   folders PATH  JSON: the largest folders of the disk at PATH and its own trash; reads all of it
+//!   watch         a line whenever a disk came or went
 //!   empty-trash   empty the trash of the person, for good
 
-use std::ffi::CString;
 use std::fs;
 use std::path::Path;
 use std::process::ExitCode;
 
 use serde_json::{Value, json};
 
-use crate::Call;
 use crate::run::{home, read};
-
-/// Size, used and free bytes of the filesystem of `path`
-fn disk(path: &str) -> Option<(u64, u64, u64)> {
-    let c = CString::new(path).ok()?;
-    // SAFETY: statvfs is plain data, all zero is a valid value of it
-    let mut stat: libc::statvfs = unsafe { std::mem::zeroed() };
-    // SAFETY: c is a valid NUL-terminated path and stat a valid, writable statvfs
-    if unsafe { libc::statvfs(c.as_ptr(), &mut stat) } != 0 {
-        return None;
-    }
-    let block = stat.f_frsize as u64;
-    let size = stat.f_blocks as u64 * block;
-    let free = stat.f_bavail as u64 * block;
-    Some((size, size.saturating_sub(stat.f_bfree as u64 * block), free))
-}
+use crate::{Call, disks, folders};
 
 /// Bytes and entries under `dir`, links not followed
-fn tree(dir: &Path) -> (u64, u64) {
+pub fn tree(dir: &Path) -> (u64, u64) {
     let mut bytes = 0;
     let mut stack = vec![dir.to_path_buf()];
     while let Some(folder) = stack.pop() {
@@ -98,18 +85,35 @@ fn trash_dir() -> std::path::PathBuf {
         .join("Trash")
 }
 
-fn show() -> Value {
-    let (size, used, free) = disk("/").unwrap_or((0, 0, 0));
+fn show() -> Result<Value, String> {
+    let disks = disks::now();
+    let (_, system) = disks
+        .iter()
+        .find(|(disk, _)| disk.path == "/")
+        .ok_or("the disk of the system cannot be measured")?;
+    let all: Vec<Value> = disks
+        .iter()
+        .map(|(disk, space)| {
+            json!({
+                "path": disk.path,
+                "name": disk.name,
+                "size": space.size,
+                "used": space.used,
+                "free": space.free,
+            })
+        })
+        .collect();
     let (trash, items) = tree(&trash_dir().join("files"));
     let (count, newest) = read("snapper", &["--jsonout", "-c", "home", "list"])
         .map(|text| snapshots(&text))
         .unwrap_or((0, None));
-    json!({
-        "disk": { "size": size, "used": used, "free": free },
+    Ok(json!({
+        "disk": { "size": system.size, "used": system.used, "free": system.free },
+        "disks": all,
         "trash": { "bytes": trash, "items": items },
         "snapshots": { "count": count, "newest": newest },
         "generations": generations(Path::new("/nix/var/nix/profiles")),
-    })
+    }))
 }
 
 /// Everything in the trash and what it knows about it, gone for good
@@ -142,14 +146,32 @@ pub fn run(call: &Call, args: &[String]) -> Result<ExitCode, String> {
         .as_slice()
     {
         [] | ["show"] => {
-            println!("{}", show());
+            println!("{}", show()?);
+            Ok(ExitCode::SUCCESS)
+        }
+        ["folders", path] => {
+            // SAFETY: getuid has no preconditions and cannot fail
+            let user = unsafe { libc::getuid() };
+            let told = folders::show(Path::new(path), disks::below(path), user)?;
+            println!("{told}");
+            Ok(ExitCode::SUCCESS)
+        }
+        ["watch"] => {
+            disks::watch()?;
+            Ok(ExitCode::SUCCESS)
+        }
+        ["measure", path] => {
+            disks::answer(path)?;
             Ok(ExitCode::SUCCESS)
         }
         ["empty-trash"] => {
             empty_trash()?;
             Ok(ExitCode::SUCCESS)
         }
-        _ => Ok(crate::usage(call, "show | empty-trash")),
+        _ => Ok(crate::usage(
+            call,
+            "show | folders PATH | watch | empty-trash",
+        )),
     }
 }
 
@@ -172,15 +194,13 @@ mod tests {
     }
 
     #[test]
-    fn a_tree_and_the_disk() {
+    fn a_tree() {
         let dir = std::env::temp_dir().join(format!("storage-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(dir.join("a/b")).unwrap();
         fs::write(dir.join("a/b/one"), [0u8; 10]).unwrap();
         fs::write(dir.join("two"), [0u8; 5]).unwrap();
         assert_eq!(tree(&dir), (15, 2));
-        let (size, used, free) = disk("/").unwrap();
-        assert!(size > 0 && used <= size && free <= size);
         let _ = fs::remove_dir_all(&dir);
     }
 

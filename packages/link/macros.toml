@@ -29,7 +29,7 @@ run = "{id}-defaults run browser"
 [[key]]
 title = "Files"
 symbol = "folder"
-run = "nautilus --new-window"
+run = "{id}-files"
 
 [[key]]
 title = "Screenshot"
@@ -173,19 +173,19 @@ keys = "Ctrl C"
 
 # Files
 [[key]]
-app = "nautilus"
+app = "-files"
 title = "Back"
 symbol = "chevron-left"
 keys = "Alt Left"
 
 [[key]]
-app = "nautilus"
+app = "-files"
 title = "Up"
 symbol = "arrow-up"
 keys = "Alt Up"
 
 [[key]]
-app = "nautilus"
+app = "-files"
 title = "New folder"
 symbol = "folder"
 keys = "Ctrl Shift N"

@@ -34,7 +34,7 @@ The command carries the distro's id (`strix-theme`). Tab completes the commands 
 
 The desktop session shows its own plate on top of the machine's choice: every 10 minutes another one of its album, unless it is kept in the theme picker (Super G, then K). The session takes up the plate it last showed at the next login, unless the machine's theme was chosen anew since. Super L, or the switch in the picker, changes between the dark and the light variant; the choice stays for every plate after it and for the next login. That change stays in the session (`$XDG_RUNTIME_DIR/strix/theme`) and never touches the stored choice, the EFI variable or the boot splash. An album chosen in the picker is the machine's choice, as `set`; polkit lets the active local session do that without a password. `strix-theme session call state` shows the session's side.
 
-A change of plate writes only the files that became different and tells only the programs that read them. The shell turns its colours over in about a second; open terminals, btop, GTK and Qt apps, Neovim and the browser follow without a restart. Hyprland is reloaded only when the album or the variant changes, because the plates of an album share its frame.
+A change of plate writes only the files that became different and tells only the programs that read them. The shell turns its colours over in about a second; open terminals, btop, GTK and Qt apps, the editor and the browser follow without a restart. Hyprland is reloaded only when the album or the variant changes, because the plates of an album share its frame.
 
 `set` works at once, without a rebuild:
 
@@ -123,7 +123,7 @@ The virtual consoles take the 16 colors, with two changes: color 0 becomes `back
 | Quickshell and other programs | `tokens.json`: every color, the terminal colors, `appearance`, the theme folder | at runtime |
 | Ghostty, open windows too, and everything in it: the prompt, the completion, `ls`, `cat`, `git`, `less`, `man`, `fzf` | the terminal colors by their number, the cursor, the selection, the tabs, the light | at runtime |
 | Virtual consoles | the 16 terminal colors | at runtime |
-| Folders in Files | the colour of Papirus nearest to the `accent` | at runtime, per plate |
+| Folders in other apps | the colour of Papirus nearest to the `accent` | at runtime, per plate |
 | Pointer, sounds of the desktop | the album: a pointer in its colours, a key for its sounds | built per album |
 | Boot menu, login | the first plate of the default theme | built |
 | Plymouth | `background`, `text`, `accent`; one Plymouth theme per variant | built per variant, picked at boot |

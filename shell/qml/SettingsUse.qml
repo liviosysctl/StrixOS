@@ -1,7 +1,8 @@
-// What fills the disk, for Settings › Storage: the disk itself, the trash, the snapshots and the
-// versions (strix-storage), and measured beside them the system in /nix/store and what the home
-// holds. Measuring reads the whole home, so it runs at the lowest priority, only while the page is
-// on screen, and not again within ten minutes.
+// What fills the disk of the system, for Settings › Storage: the disks themselves, the trash, the
+// snapshots and the versions (strix-storage), and measured beside them the system in /nix/store and
+// what the home holds. The disks are read again when one is plugged in or pulled out. Measuring reads
+// the whole home, so it runs at the lowest priority, only while the page is on screen, and not again
+// within ten minutes.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -76,7 +77,9 @@ Item {
 
     /// The disk could not be read: `info` stays null and nothing more comes
     property bool failed: false
-    function again() { show.running = true }
+    /// Asked for while it was still reading: once more after that
+    property bool late: false
+    function again() { if (show.running) root.late = true; else show.running = true }
 
     visible: false
     onActiveChanged: {
@@ -102,6 +105,13 @@ Item {
         id: show
         command: ["strix-storage", "show"]
         stdout: StdioCollector { onStreamFinished: { try { root.info = JSON.parse(text) } catch (e) { root.info = null } root.failed = root.info === null } }
+        onRunningChanged: if (!running && root.late) { root.late = false; running = true }
+    }
+    // One line for each disk that comes or goes
+    Process {
+        command: ["strix-storage", "watch"]
+        running: root.active
+        stdout: SplitParser { onRead: root.again() }
     }
     Process {
         id: folders

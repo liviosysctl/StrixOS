@@ -53,7 +53,7 @@ const PARTS: [(&str, &[&str]); 17] = [
     ("Browser", &["browser"]),
     (
         "Terminal and editor",
-        &["terminal", "neovim", "editor", "fastfetch"],
+        &["terminal", "neovim", "editor", "code", "fastfetch"],
     ),
     ("Files and backup", &["files", "storage", "backup"]),
     (

@@ -1,4 +1,5 @@
-// How much room is left on the disks: all of them, or the one that was chosen.
+// How much room is left on the disks: all of them, or the one that was chosen. A press on one opens
+// what takes the room on it.
 import QtQuick
 import Quickshell
 import Strix
@@ -13,7 +14,9 @@ DeskWidget {
     property string disk: ""
 
     opens: "Open what takes the room"
-    onOpened: Quickshell.execDetached(["strix-settings", "storage"])
+    onOpened: open(shown.length > 0 ? shown[0].path : "/")
+    /// Settings › Storage at that disk (SettingsStorage)
+    function open(path) { Quickshell.execDetached(["strix-settings", "storage", path === "/" ? "disk" : "disk:" + path]) }
 
     Use { of: Disks; when: widget.live }
     readonly property var list: disk !== "" ? Disks.list.filter(d => d.path === disk) : Disks.list
@@ -24,7 +27,18 @@ DeskWidget {
     Nothing { visible: widget.disk !== "" && Disks.list.length > 0 && widget.list.length === 0; iconName: "hard-drive"; title: "Not connected"; text: "The disk at " + widget.disk + " is not there."; action: widget.small ? "" : "Choose another"; onTriggered: widget.setup() }
 
     Grid {
+        id: places
         anchors.fill: parent
+        // The disk a press is nearest to, up to the edge of the plate
+        TapHandler {
+            enabled: widget.answers && widget.shown.length > 1
+            margin: widget.padding
+            gesturePolicy: TapHandler.ReleaseWithinBounds
+            onTapped: point => {
+                const one = places.children[0], at = widget.across > 1 ? point.position.x / (one.width + Theme.space5) : point.position.y / (one.height + Theme.space5)
+                widget.open(widget.shown[Math.max(0, Math.min(widget.shown.length - 1, Math.floor(at)))].path)
+            }
+        }
         columns: widget.across
         columnSpacing: Theme.space5
         rowSpacing: Theme.space5

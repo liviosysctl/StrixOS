@@ -1,5 +1,6 @@
-# Files (Nautilus, Super E) and what it needs: other drives, phones and network shares, thumbnails,
-# the folders of the home, and a terminal in the folder shown.
+# Files: the file window (<id>-files, Super E, packages/files), the dialogs of other programs to open
+# and to save, which are the same window, and what it needs: other drives, phones and network
+# shares, the folders of the home.
 {
   config,
   lib,
@@ -10,7 +11,8 @@
 let
   branding = import ../../branding.nix;
   inherit (branding) id;
-  cfg = config.${id}.desktop;
+  cfg = config.${id}.files;
+  inherit (config.${id}) desktop;
 
   # Drives that are plugged in are mounted by themselves (packages/desk); a locked one asks for
   # its passphrase in a terminal (udisksctl)
@@ -20,95 +22,116 @@ let
     pkgs.uwsm
   ];
 
-  # Files › Scripts › Open in Ghostty: a terminal in the folder shown, or in the folder of the
-  # first selected item. Nautilus gives the selection as paths, the folder only as a URI
-  openInGhostty = pkgs.writeShellApplication {
-    name = "open-in-ghostty";
-    runtimeInputs = [
-      pkgs.coreutils
-      pkgs.gnused
-    ];
-    text = ''
-      dir=$(printf '%s\n' "''${NAUTILUS_SCRIPT_SELECTED_FILE_PATHS:-}" | head -n 1)
-      if [ -n "$dir" ]; then
-        [ -d "$dir" ] || dir=$(dirname "$dir")
-      else
-        uri=''${NAUTILUS_SCRIPT_CURRENT_URI:-}
-        dir=$(printf '%b' "$(printf '%s' "''${uri#file://}" | sed 's/%\([0-9A-Fa-f][0-9A-Fa-f]\)/\\x\1/g')")
-      fi
-      # Not a local folder (a phone, a network share): the home folder
-      [ -d "$dir" ] || dir=$HOME
-      # With a folder named it is a terminal of its own, which ends with its window
-      exec ghostty --quit-after-last-window-closed=true --working-directory="$dir"
-    '';
-  };
+  # The terminal, the editor and whatever opens a file come from the system: the session's PATH,
+  # not the handful of tools NixOS gives a user service
+  sessionPath = lib.mkForce (
+    lib.concatStringsSep ":" [
+      "%h/.nix-profile/bin"
+      "/etc/profiles/per-user/%u/bin"
+      "/run/wrappers/bin"
+      "/run/current-system/sw/bin"
+    ]
+  );
 in
 {
-  config = lib.mkIf cfg.enable {
-    # Files (Nautilus, Super E): phones, network shares and the trash (gvfs), other drives
-    # (udisks2, mounted without a password by the admins, see the polkit rule below) and
-    # thumbnails of pictures and videos. Its colors come from the theme like every GTK app's
-    services.gvfs.enable = true;
-    # Said outright: Amberol opens folders too, and stands before it in the alphabet
-    xdg.mime.defaultApplications."inode/directory" = lib.mkIf (!cfg.live) "org.gnome.Nautilus.desktop";
-    services.udisks2.enable = true;
-    services.tumbler.enable = !cfg.live;
-    environment.pathsToLink = lib.mkIf (!cfg.live) [ "/share/thumbnailers" ];
-    environment.etc."xdg/${id}/nautilus/open-in-ghostty" = lib.mkIf (!cfg.live) {
-      source = lib.getExe openInGhostty;
+  options.${id}.files = {
+    enable = lib.mkOption {
+      type = lib.types.bool;
+      default = desktop.enable && !desktop.live;
+      description = "The file window of the desktop, also for the dialogs of other programs to open and to save.";
     };
 
-    environment.systemPackages = lib.optionals (!cfg.live) [ pkgs.nautilus ];
-
-    # Documents, Downloads, Pictures, Videos and the others exist from the first login on: Files
-    # pins them at its left, screenshots and recordings have their place
-    systemd.user.services."${id}-folders" = lib.mkIf (!cfg.live) {
-      description = "Make the folders of the home";
-      wantedBy = [ "default.target" ];
-      serviceConfig = {
-        Type = "oneshot";
-        ExecStart = "${lib.getExe' pkgs.xdg-user-dirs "xdg-user-dirs-update"}";
-      };
+    package = lib.mkOption {
+      type = lib.types.package;
+      readOnly = true;
+      default = pkgs.callPackage ../../packages/files { };
+      defaultText = lib.literalExpression "the file window with the shell of this system";
+      description = "The file window. Its `archives` are the kinds of files it opens beside folders.";
     };
-
-    # A stick or a card that is plugged in is mounted by itself; the notification opens it in
-    # the file manager that is chosen. A small program that waits on the system bus
-    systemd.user.services."${id}-automount" = lib.mkIf (!cfg.live) {
-      description = "Mount drives that are plugged in";
-      partOf = [ "graphical-session.target" ];
-      after = [ "graphical-session.target" ];
-      wantedBy = [ "graphical-session.target" ];
-      # <id>-defaults and the terminal come from the system
-      environment.PATH = lib.mkForce (
-        lib.concatStringsSep ":" [
-          "/etc/profiles/per-user/%u/bin"
-          "/run/wrappers/bin"
-          "/run/current-system/sw/bin"
-        ]
-      );
-      serviceConfig = {
-        ExecStart = lib.getExe automountCommand;
-        Restart = "on-failure";
-        RestartSec = 2;
-      };
-    };
-
-    # "Open in Ghostty" among the scripts of Files: a link, made at a login where the user has no
-    # script of that name of their own
-    systemd.user.tmpfiles.rules = lib.optionals (!cfg.live) [
-      "L \"%h/.local/share/nautilus/scripts/Open in Ghostty\" - - - - /etc/xdg/${id}/nautilus/open-in-ghostty"
-    ];
-
-    security.polkit.extraConfig = ''
-      // Files mounts other drives for the admins without a password, as on the desktop of most
-      // distributions; everyone else is asked
-      polkit.addRule(function (action, subject) {
-        if ((action.id == "org.freedesktop.udisks2.filesystem-mount" ||
-             action.id == "org.freedesktop.udisks2.filesystem-mount-system") &&
-            subject.isInGroup("wheel")) {
-          return polkit.Result.YES;
-        }
-      });
-    '';
   };
+
+  config = lib.mkMerge [
+    (lib.mkIf cfg.enable {
+      # Said outright: the editor and Amberol open folders too
+      xdg.mime.defaultApplications = lib.genAttrs ([ "inode/directory" ] ++ cfg.package.archives) (
+        _: "${id}-files.desktop"
+      );
+
+      # The dialogs of the portal, and "show in folder" of browsers and others
+      # (org.freedesktop.FileManager1, which only one program can have). This puts the package among
+      # the programs of the system and its services on the session bus. The first file that says which
+      # portal does what is the only one that is read, so this one repeats what Hyprland's says.
+      xdg.portal = {
+        extraPortals = [ cfg.package ];
+        config.hyprland = {
+          default = [
+            "hyprland"
+            "gtk"
+          ];
+          "org.freedesktop.impl.portal.FileChooser" = [ id ];
+        };
+      };
+
+      # Started by the session bus, for the first program that needs it
+      systemd.user.services."${id}-files-portal" = {
+        description = "Files for other programs: open, save and show in folder";
+        partOf = [ "graphical-session.target" ];
+        after = [ "graphical-session.target" ];
+        environment.PATH = sessionPath;
+        serviceConfig = {
+          Type = "dbus";
+          BusName = "org.freedesktop.impl.portal.desktop.${id}";
+          ExecStart = "${cfg.package}/libexec/${id}-files-portal";
+          # A window that shows a folder stays when the service is started anew. The ones that ask
+          # are closed by the service itself.
+          KillMode = "process";
+        };
+      };
+    })
+
+    (lib.mkIf desktop.enable {
+      # Phones, network shares and the trash of GTK apps (gvfs), other drives (udisks2, mounted
+      # without a password by the admins, see the polkit rule below)
+      services.gvfs.enable = true;
+      services.udisks2.enable = true;
+
+      # Documents, Downloads, Pictures, Videos and the others exist from the first login on: Files
+      # has them at its left, screenshots and recordings have their place
+      systemd.user.services."${id}-folders" = lib.mkIf (!desktop.live) {
+        description = "Make the folders of the home";
+        wantedBy = [ "default.target" ];
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStart = "${lib.getExe' pkgs.xdg-user-dirs "xdg-user-dirs-update"}";
+        };
+      };
+
+      # A stick or a card that is plugged in is mounted by itself; the notification opens it in
+      # the file manager that is chosen. A small program that waits on the system bus
+      systemd.user.services."${id}-automount" = lib.mkIf (!desktop.live) {
+        description = "Mount drives that are plugged in";
+        partOf = [ "graphical-session.target" ];
+        after = [ "graphical-session.target" ];
+        wantedBy = [ "graphical-session.target" ];
+        environment.PATH = sessionPath;
+        serviceConfig = {
+          ExecStart = lib.getExe automountCommand;
+          Restart = "on-failure";
+          RestartSec = 2;
+        };
+      };
+
+      security.polkit.extraConfig = ''
+        // Files mounts other drives for the admins without a password, as on the desktop of most
+        // distributions; everyone else is asked
+        polkit.addRule(function (action, subject) {
+          if ((action.id == "org.freedesktop.udisks2.filesystem-mount" ||
+               action.id == "org.freedesktop.udisks2.filesystem-mount-system") &&
+              subject.isInGroup("wheel")) {
+            return polkit.Result.YES;
+          }
+        });
+      '';
+    })
+  ];
 }
