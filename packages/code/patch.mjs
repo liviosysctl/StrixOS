@@ -51,5 +51,13 @@ for (const file of changed) {
     product.checksums[file] = sum(file);
 }
 for (const [file, value] of Object.entries(product.checksums)) if (sum(file) !== value) throw new Error(`patch.mjs: the sum of ${file} is made in another way now`);
-Object.assign(product, { nameShort: name, nameLong: name, linuxDesktopName: command, linuxIconName: command });
+// argv.json and what it keeps for all its windows lie with the data of the person, not in a folder of the home
+// The first start shows the start page like every other one, not the guide through VSCodium
+product.openToWelcomeMainPage = true;
+Object.assign(product, { dataFolderName: `.local/share/${command}`, nameShort: name, nameLong: name, linuxDesktopName: command, linuxIconName: command });
 fs.writeFileSync(productFile, JSON.stringify(product, null, 2));
+
+// The name of its windows for the compositor, which finds sign and name by the entry
+const packageFile = path.join(app, "package.json"), manifest = JSON.parse(fs.readFileSync(packageFile, "utf8"));
+if (manifest.desktopName !== "codium.desktop") throw new Error("patch.mjs: package.json names the entry in another way now");
+fs.writeFileSync(packageFile, JSON.stringify({ ...manifest, desktopName: `${command}.desktop` }, null, 2));

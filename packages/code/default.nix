@@ -12,7 +12,9 @@
   nodejs,
   symlinkJoin,
   writeShellApplication,
+  writeShellScript,
   writeText,
+  runCommand,
   makeDesktopItem,
   vscode-extensions,
   vscode-utils,
@@ -28,6 +30,8 @@
   # The design system (packages/ui) and the albums it lists, with the place of the light in every picture
   ui,
   albums ? [ ],
+  # More defaults, from the machine it is installed on: where its configuration lies, the functions of its compositor
+  settings ? { },
 }:
 
 let
@@ -60,18 +64,27 @@ let
 
   extensions = import ./extensions.nix { inherit vscode-extensions openVsx; };
 
+  # It looks for its settings beside the file, then in the folders of the system
+  qmlls = writeShellScript "qmlls" ''
+    export XDG_CONFIG_DIRS=${
+      runCommand "qmllint-settings" { } "install -Dm444 ${./qmllint.ini} $out/qmllint.ini"
+    }''${XDG_CONFIG_DIRS:+:$XDG_CONFIG_DIRS}
+    exec ${lib.getExe' qt6.qtdeclarative "qmlls"} "$@"
+  '';
+
   # What the person has not set. The paths of the store are filled in here
   defaults = writeText "defaults.json" (
     builtins.toJSON (
       lib.importJSON ./defaults.json
       // {
-        "qt-qml.qmlls.customExePath" = lib.getExe' qt6.qtdeclarative "qmlls";
+        "qt-qml.qmlls.customExePath" = qmlls;
         "qt-qml.qmlls.additionalImportPaths" = [
           "${qt6.qtdeclarative}/lib/qt-6/qml"
           "${quickshell}/lib/qt-6/qml"
           "${share}/qml"
         ];
       }
+      // settings
     )
   );
 
@@ -96,8 +109,9 @@ let
     text = ''
       data=''${XDG_CONFIG_HOME:-$HOME/.config}/${command}
       # What else would go to ~/.vscode-oss: extensions added by hand, argv.json
-      export VSCODE_PORTABLE=''${XDG_DATA_HOME:-$HOME/.local/share}/${command}
-      mkdir -p "$data" "$VSCODE_PORTABLE/extensions"
+      shared=''${XDG_DATA_HOME:-$HOME/.local/share}/${command}
+      mkdir -p "$data" "$shared/extensions"
+      export VSCODE_CLI_DATA_DIR=$shared/cli
 
       # Where the theme session and the theme of the machine lie, below the runtime folder and /run
       export STRIX_CODE_SESSION=${id}/theme
@@ -106,7 +120,7 @@ let
       export STRIX_CODE_PICTURES=${share}/assets/Wallpapers
       export STRIX_CODE_SIGNS=${nerd-fonts.jetbrains-mono}/share/fonts/truetype/NerdFonts/JetBrainsMono/JetBrainsMonoNerdFont-Regular.ttf
       # Without its colours it opens all the same
-      ELECTRON_RUN_AS_NODE=1 ${editor}/lib/vscode/codium ${editor}/lib/vscode/resources/app/extensions/strix/start.js "$data" ${./settings.json} || true
+      ELECTRON_RUN_AS_NODE=1 ${editor}/lib/vscode/codium ${editor}/lib/vscode/resources/app/extensions/strix/start.js "$data" ${./settings.json} "$shared" ${./argv.json} || true
 
       # Last in the line, so the tools of a project come before these
       export PATH="$PATH:${
@@ -121,7 +135,7 @@ let
         ]
       }"
       export NIXOS_OZONE_WL=1
-      exec ${editor}/bin/codium --user-data-dir "$data" "$@"
+      exec ${editor}/bin/codium --user-data-dir "$data" --extensions-dir "$shared/extensions" --shared-data-dir "$shared/shared" "$@"
     '';
   };
 

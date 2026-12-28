@@ -98,7 +98,7 @@
 /* The start page, a window without a folder: the owl, what one can begin with, and what was open last. The guides and
    the news of VSCodium are left out */
 .monaco-workbench .part.editor:has(.gettingStartedContainer .showCategories) { background-color: color-mix(in srgb, var(--s-ground) 24%, transparent) !important; }
-.monaco-workbench .part.editor:has(.gettingStartedContainer .showCategories) :is(.content, .editor-container, .gettingStartedContainer, .title, .tabs-and-actions-container, .sticky-tabs-background) { background-color: transparent !important; }
+.monaco-workbench .part.editor:has(.gettingStartedContainer .showCategories) :is(.content, .editor-container, .gettingStartedContainer, .title, .tabs-and-actions-container, .sticky-tabs-background) { background: transparent !important; }
 .monaco-workbench .gettingStartedContainer .categories-column-right, .monaco-workbench .gettingStartedContainer .footer, .monaco-workbench .gettingStartedContainer .header .subtitle { display: none !important; }
 .monaco-workbench .part.editor > .content .gettingStartedContainer .gettingStartedSlideCategories > .gettingStartedCategoriesContainer { display: block !important; width: 620px; max-width: 100%; height: auto; padding: 13vh 0 var(--s-5); }
 .monaco-workbench .part.editor > .content .gettingStartedContainer .gettingStartedSlideCategories > .gettingStartedCategoriesContainer > .header { padding: 0 var(--s-3) var(--s-4); }
@@ -111,6 +111,9 @@
 .monaco-workbench .part.editor > .content .gettingStartedContainer .index-list li .button-link { font: 400 17px/34px var(--s-text) !important; color: var(--s-ink) !important; padding: 0 !important; display: flex; align-items: center; gap: 10px; text-decoration: none !important; }
 .monaco-workbench .part.editor > .content .gettingStartedContainer .index-list li .button-link .icon-widget { color: var(--vscode-strix-muted) !important; padding: 0; top: 0; font-size: 18px; }
 .monaco-workbench .part.editor > .content .gettingStartedContainer .index-list li .path { color: var(--vscode-strix-faint) !important; font-size: 15px; padding-left: var(--s-3); }
+
+.monaco-workbench .part.editor > .content .gettingStartedContainer .index-list .empty-recent { padding: 0 var(--s-3); font: 400 17px/34px var(--s-text); color: var(--vscode-strix-muted); }
+.monaco-workbench .part.editor > .content .gettingStartedContainer .index-list .empty-recent .button-link { font: inherit !important; color: var(--strix-lit) !important; }
 
 .monaco-workbench .vscode_getting_started_page-name-file-icon.file-icon::before { background-image: var(--strix-mark, none) !important; }
 
@@ -230,7 +233,10 @@
 .monaco-workbench .monaco-inputbox > .ibwrapper > input.input { padding-top: 0 !important; padding-bottom: 0 !important; }
 
 /* The field that finds something in a file */
-.monaco-workbench .part .monaco-editor .find-widget { height: auto; padding: 5px 6px 5px 10px; }
+.monaco-workbench .part .monaco-editor .find-widget { padding: 0 6px 0 10px; }
+/* Put away it waits above the edge, and its shadow must not */
+.monaco-workbench .monaco-editor .find-widget:not(.visible) { box-shadow: none !important; }
+.monaco-workbench .part .monaco-editor .find-widget > .button.toggle { position: absolute; top: 4px; bottom: 4px; left: 5px; height: auto !important; margin: 0 !important; align-items: center; }
 .monaco-workbench .monaco-editor .find-widget .monaco-sash { background-color: transparent !important; }
 .monaco-workbench .part .monaco-editor .find-widget .matchesCount { font: 400 15px/26px var(--s-text); height: 26px; padding: 0 4px; margin: 0 4px; color: var(--vscode-strix-muted); display: flex; align-items: center; }
 .monaco-workbench .part .monaco-editor .find-widget .button { border-radius: 7px !important; }
