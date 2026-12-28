@@ -33,11 +33,13 @@ SettingsPage {
         if (page.info && !page.disk) use.again()
     }
     Component.onCompleted: arrive()
-    // Pulled out while it was looked at
     onInfoChanged: {
         if (!page.info) return
-        folders.keep(page.disks.map(d => d.path))
-        if (!page.disk) page.at = "/"
+        // Asked of the answer itself: what is bound to it may not have followed yet
+        const there = page.info.disks.map(d => d.path)
+        folders.keep(there)
+        // Pulled out while it was looked at
+        if (there.indexOf(page.at) < 0) page.at = "/"
     }
 
     SettingsUse { id: use; active: page.active }
