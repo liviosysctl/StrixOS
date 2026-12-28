@@ -1,11 +1,11 @@
 // Puts the Strix look into an unpacked VSCodium. Every change states what it expects to find: when a new version of
 // VSCodium has moved it, the build stops here with the name of the place, instead of an editor that looks wrong.
-//   node patch.mjs RESOURCES_APP WORKBENCH_FOLDER
+//   node patch.mjs RESOURCES_APP WORKBENCH_FOLDER NAME COMMAND
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 
-const [app, own] = process.argv.slice(2);
+const [app, own, name, command] = process.argv.slice(2);
 const out = path.join(app, "out");
 const changed = new Set();
 
@@ -51,5 +51,5 @@ for (const file of changed) {
     product.checksums[file] = sum(file);
 }
 for (const [file, value] of Object.entries(product.checksums)) if (sum(file) !== value) throw new Error(`patch.mjs: the sum of ${file} is made in another way now`);
-Object.assign(product, { nameShort: "Strix Code", nameLong: "Strix Code", linuxDesktopName: "strix-code", linuxIconName: "strix-code" });
+Object.assign(product, { nameShort: name, nameLong: name, linuxDesktopName: command, linuxIconName: command });
 fs.writeFileSync(productFile, JSON.stringify(product, null, 2));

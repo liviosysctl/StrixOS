@@ -54,7 +54,7 @@ async function look() {
     try { plate = await (await fetch(file(env.STRIX_CODE_THEME + "/plate.json"), { cache: "no-store" })).json(); } catch { return; }
     light();
     // The owl in the colours of the theme, written by the shell beside its tokens
-    root.style.setProperty("--strix-mark", `url("${file(env.XDG_RUNTIME_DIR + "/strix/theme/mark.svg")}?${Date.now()}")`);
+    root.style.setProperty("--strix-mark", `url("${file(`${env.XDG_RUNTIME_DIR}/${env.STRIX_CODE_SESSION}/mark.svg`)}?${Date.now()}")`);
     if (plate.picture === shown) return;
     shown = plate.picture;
     if (!shown) { root.style.removeProperty("--strix-picture"); root.style.removeProperty("--strix-soft"); return; }

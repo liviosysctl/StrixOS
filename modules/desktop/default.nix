@@ -28,6 +28,7 @@ in
     ./update-check.nix
     ./ghostty.nix
     ./claude-code.nix
+    ./code.nix
     ./browser.nix
     ./default-apps.nix
     ./deploy.nix

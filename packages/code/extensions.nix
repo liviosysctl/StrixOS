@@ -19,8 +19,23 @@
 ])
 ++ map openVsx [
   # QML, by the makers of Qt
-  { publisher = "theqtcompany"; name = "qt-core"; version = "1.17.1"; hash = "13rcr99vymqcbxh0ddypsn59s6n6sy1v4wfc0p4c504jiqf8ra36"; }
-  { publisher = "theqtcompany"; name = "qt-qml"; version = "1.17.1"; hash = "11hlwg5x17lffcakc4gf2wx87q8la946kcr2g20w2sfli0rfq06i"; }
+  {
+    publisher = "theqtcompany";
+    name = "qt-core";
+    version = "1.17.1";
+    hash = "13rcr99vymqcbxh0ddypsn59s6n6sy1v4wfc0p4c504jiqf8ra36";
+  }
+  {
+    publisher = "theqtcompany";
+    name = "qt-qml";
+    version = "1.17.1";
+    hash = "11hlwg5x17lffcakc4gf2wx87q8la946kcr2g20w2sfli0rfq06i";
+  }
   # The shaders of StrixUI
-  { publisher = "slevesque"; name = "shader"; version = "1.1.5"; hash = "0a1pk51v9m0696cfklhya1p2li89knjn85vc5i7p5wplj7zr0fj3"; }
+  {
+    publisher = "slevesque";
+    name = "shader";
+    version = "1.1.5";
+    hash = "0a1pk51v9m0696cfklhya1p2li89knjn85vc5i7p5wplj7zr0fj3";
+  }
 ]

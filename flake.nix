@@ -262,6 +262,9 @@
         # The keys of a person and of the machine, behind Settings › Keys
         keys = pkgs.callPackage ./packages/keys { };
 
+        # The editor, as the reference machine has it: one of its extensions is unfree, and that is allowed there
+        code = self.nixosConfigurations."${branding.id}-reference".config.${branding.id}.code.package;
+
         # The SSH client Termphin (not in nixpkgs), built from source: modules/apps/termphin.nix
         termphin = pkgs.callPackage ./packages/termphin { };
 
