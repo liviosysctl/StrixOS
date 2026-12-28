@@ -1,0 +1,6 @@
+// What the editor is started with, read before anything else of it. A change counts from the next start on.
+{
+	// Secrets of the extensions go to the keyring of the desktop, which the editor does not know by itself
+	"password-store": "gnome-libsecret",
+	"enable-crash-reporter": false
+}

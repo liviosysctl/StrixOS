@@ -2,10 +2,11 @@
 # profile of the person, and their version is that of the lock file.
 { vscode-extensions, openVsx }:
 (with vscode-extensions; [
-  # Nix, Rust, TOML, Kotlin
+  # Nix, Rust, TOML, Lua, Kotlin
   jnoortheen.nix-ide
   rust-lang.rust-analyzer
   tamasfe.even-better-toml
+  sumneko.lua
   mathiasfrohlich.kotlin
   # Shell scripts: checked and laid out
   timonwong.shellcheck

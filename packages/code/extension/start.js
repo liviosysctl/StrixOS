@@ -1,10 +1,11 @@
 // Runs before every start of the editor (default.nix), with the Node of the editor itself:
-//   node start.js USER_DATA SEED
+//   node start.js USER_DATA SETTINGS SHARED ARGV
+// SETTINGS and ARGV: what settings.json and argv.json begin with.
 // Makes the theme, and hands over what the editor would only know from its second start on.
 "use strict";
 const fs = require("fs"), path = require("path"), os = require("os");
 const theme = require("./theme.js");
-const [data, seed] = process.argv.slice(2);
+const [data, settings, shared, argv] = process.argv.slice(2);
 const user = path.join(data, "User"), state = path.join(user, "globalStorage");
 fs.mkdirSync(state, { recursive: true });
 
@@ -23,8 +24,7 @@ part("defaults", () => {
 });
 
 part("settings", () => {
-    const settings = path.join(user, "settings.json");
-    if (!fs.existsSync(settings)) fs.writeFileSync(settings, fs.readFileSync(seed));
+    for (const [file, seed] of [[path.join(user, "settings.json"), settings], [path.join(shared, "argv.json"), argv]]) if (!fs.existsSync(file)) fs.writeFileSync(file, fs.readFileSync(seed));
 });
 
 /** The folders whose code may run its tools: those the person made in the home, and the machine. What came from
