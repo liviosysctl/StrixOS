@@ -40,9 +40,9 @@ function farewell(job, name) {
     const restart = (job.restart || []).length > 0 ? "Restart the computer when it suits you." : ""
     if (job.kind === "install") return well ? { title: name + " is installed", text: "It is ready to use." } : { title: name + " was not installed", text: why }
     if (job.kind === "remove") return well ? { title: name + " was removed", text: "" } : { title: name + " was not removed", text: why }
-    if (job.kind === "back") return well ? { title: "Version " + job.subject + " runs", text: restart || "The one from before stays on this computer." } : { title: "Going back did not work", text: why, urgent: true }
+    if (job.kind === "back") return well ? { title: "Version " + job.subject + " runs", text: restart || "The one from before stays on this computer." } : { title: "Going back failed", text: why, urgent: true }
     if (job.end.code === 7) return { title: "The update was undone", text: "The desktop did not start with the new version. The one before it runs again.", urgent: true }
-    if (!well) return { title: "The update did not work", text: why }
+    if (!well) return { title: "The update failed", text: why }
     return job.from !== "" && job.from === job.to ? { title: "Strix is up to date", text: restart } : { title: "Strix is updated", text: restart || "See what is new." }
 }
 
