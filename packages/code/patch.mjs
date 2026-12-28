@@ -40,6 +40,10 @@ change("vs/workbench/workbench.desktop.main.js", "width of the palette", /static
 // only knows sixteen, its terminal (xterm.js) all of them
 change("vs/workbench/workbench.desktop.main.js", "colours of the terminal", /(brightWhite:(\w+)\.getColor\(\w+\[15\]\)\?\.toString\(\))\}/, '$1,extendedAnsi:Array.from({length:240},(_,i)=>$2.getColor("strix.terminal"+(i+16))?.toString())}');
 
+// Pages of extensions (the panel of Claude, previews) are told the font and the size of the rest: the "sans-serif" of
+// Electron is Arial, whatever the system says
+change("vs/workbench/workbench.desktop.main.js", "font of the pages", /\{"vscode-font-family":\w+,"vscode-font-weight":"normal","vscode-font-size":"13px",/, `{"vscode-font-family":'"Barlow", sans-serif',"vscode-chat-font-family":'"Barlow", sans-serif',"vscode-chat-font-size":"16px","vscode-font-weight":"normal","vscode-font-size":"15px",`);
+
 // The first page of the settings begins with what one looks for, and the chat of the editor is off
 change("vs/workbench/workbench.desktop.main.js", "settings used most", /("editor\.fontFamily","editor\.wordWrap",)"chat\.agent\.maxRequests",/g, "$1", 2);
 
@@ -51,9 +55,9 @@ for (const file of changed) {
     product.checksums[file] = sum(file);
 }
 for (const [file, value] of Object.entries(product.checksums)) if (sum(file) !== value) throw new Error(`patch.mjs: the sum of ${file} is made in another way now`);
-// argv.json and what it keeps for all its windows lie with the data of the person, not in a folder of the home
 // The first start shows the start page like every other one, not the guide through VSCodium
 product.openToWelcomeMainPage = true;
+// argv.json and what it keeps for all its windows lie with the data of the person, not in a folder of the home
 Object.assign(product, { dataFolderName: `.local/share/${command}`, nameShort: name, nameLong: name, linuxDesktopName: command, linuxIconName: command });
 fs.writeFileSync(productFile, JSON.stringify(product, null, 2));
 

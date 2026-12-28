@@ -36,7 +36,6 @@ in
           "nix.serverSettings".nixd = {
             nixpkgs.expr = "import ${machine}.inputs.${id}.inputs.nixpkgs { }";
             options.nixos.expr = "${machine}.nixosConfigurations.${id}.options";
-            formatting.command = [ "nixfmt" ];
           };
           # Lua: the functions of Hyprland with their arguments, for the own keys in ~/.config/<id>
           "Lua.workspace.library" = [ "${config.programs.hyprland.package}/share/hypr/stubs" ];

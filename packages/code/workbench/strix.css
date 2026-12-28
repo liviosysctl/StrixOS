@@ -353,3 +353,10 @@
 }
 .monaco-workbench .settings-editor > .settings-body .settings-tree-container .setting-item-bool .setting-value-checkbox.checked { background: var(--strix-lit) !important; box-shadow: 0 0 18px color-mix(in srgb, var(--strix-lit) 26%, transparent); }
 .monaco-workbench .settings-editor > .settings-body .settings-tree-container .setting-item-bool .setting-value-checkbox.checked::before { transform: translateX(20px); background: var(--vscode-strix-onLight); }
+
+/* The shortcuts: the text of the other lists, code in the font of code */
+.monaco-workbench .keybindings-editor .monaco-table-tr, .monaco-workbench .keybindings-editor .monaco-table-tr :is(.command, .source, .keybinding) { font-size: 15px; }
+.monaco-workbench .keybindings-editor .monaco-table-tr .code { font: 400 13.5px/22px var(--s-code) !important; }
+.monaco-workbench .keybindings-editor .monaco-table-th { font: 600 15px/24px var(--s-text); }
+.monaco-workbench .keybindings-editor .search-container .ibwrapper, .monaco-workbench .keybindings-editor .search-container .ibwrapper > .input { height: 100% !important; }
+.monaco-workbench .keybindings-editor .keybindings-search-actions-container { margin-top: -1px !important; align-items: center; }

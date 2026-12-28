@@ -72,19 +72,29 @@ let
     exec ${lib.getExe' qt6.qtdeclarative "qmlls"} "$@"
   '';
 
+  # Nix files are saved while they are written. One that cannot be read yet comes back as it is: the error stands beside
+  # its line already, and a message at every save helps nobody
+  formatNix = writeShellScript "format-nix" ''
+    text=$(cat; printf x)
+    if done=$(printf %s "''${text%x}" | nixfmt 2>/dev/null && printf x); then text=$done; fi
+    printf %s "''${text%x}"
+  '';
+
   # What the person has not set. The paths of the store are filled in here
   defaults = writeText "defaults.json" (
     builtins.toJSON (
-      lib.importJSON ./defaults.json
-      // {
-        "qt-qml.qmlls.customExePath" = qmlls;
-        "qt-qml.qmlls.additionalImportPaths" = [
-          "${qt6.qtdeclarative}/lib/qt-6/qml"
-          "${quickshell}/lib/qt-6/qml"
-          "${share}/qml"
-        ];
-      }
-      // settings
+      lib.recursiveUpdate (
+        lib.importJSON ./defaults.json
+        // {
+          "nix.serverSettings".nixd.formatting.command = [ formatNix ];
+          "qt-qml.qmlls.customExePath" = qmlls;
+          "qt-qml.qmlls.additionalImportPaths" = [
+            "${qt6.qtdeclarative}/lib/qt-6/qml"
+            "${quickshell}/lib/qt-6/qml"
+            "${share}/qml"
+          ];
+        }
+      ) settings
     )
   );
 

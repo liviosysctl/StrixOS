@@ -112,7 +112,6 @@
 
   "nix.enableLanguageServer": true,
   "nix.serverPath": "nixd",
-  "nix.serverSettings": { "nixd": { "formatting": { "command": ["nixfmt"] } } },
   "Lua.runtime.version": "Lua 5.4",
   "Lua.diagnostics.globals": ["hl", "vim"],
   "Lua.workspace.checkThirdParty": false,
