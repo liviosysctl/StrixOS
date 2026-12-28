@@ -10,6 +10,8 @@ mod capture;
 mod clipboard;
 mod colour;
 mod defaults;
+mod disks;
+mod folders;
 mod history;
 mod idle;
 mod instances;
