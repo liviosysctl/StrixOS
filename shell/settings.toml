@@ -525,6 +525,14 @@ symbol = "hard-drive"
 words = ["disk", "space", "full", "trash", "snapshots", "free space", "clean"]
 
 [[row]]
+id = "disks"
+page = "storage"
+title = "Disks"
+description = "Each one, and what fills it"
+type = "choice"
+words = ["second disk", "drive", "data", "usb stick", "external", "partition", "ssd"]
+
+[[row]]
 id = "disk"
 page = "storage"
 title = "What fills the disk"
