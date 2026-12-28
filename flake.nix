@@ -361,9 +361,12 @@
           pkgs.rustc
           pkgs.clippy
           pkgs.rustfmt
+          pkgs.pkg-config
           # The commands of packages/dev, among them the commit-message hook
           self.packages.${system}.dev
         ];
+        # What the crates that speak on the bus link against
+        buildInputs = [ pkgs.dbus ];
         shellHook = ''
           git config core.hooksPath ${self.packages.${system}.dev}/share/git-hooks
           git config blame.ignoreRevsFile .git-blame-ignore-revs
