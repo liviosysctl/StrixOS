@@ -80,6 +80,8 @@ FocusScope {
 
     property var entries: []
     property var hits: null
+    /// All that was found and what became of it, also what is not there at the moment: it can come back
+    property var sought: []
     /// The hits are what a snapshot still has of this folder, and not a search
     property bool past: false
     onHitsChanged: if (hits === null) past = false
@@ -133,11 +135,13 @@ FocusScope {
     function refresh() {
         if (hits === null) return read(path, false)
         if (past) return recall()
-        // Of what was found, what is still there, and what one of them is called now
-        const had = hits, more = wish !== "" && !had.some(e => e.path === wish) ? [wish] : []
-        store.ask({ do: "entries", paths: had.map(e => e.path).concat(more) }, got => {
+        // Of what was found, what is still there or there again, and what one of them is called now
+        if (wish !== "" && !sought.some(e => e.path === wish)) sought.splice(sought.findIndex(e => e.path === current?.path) + 1, 0, { path: wish })
+        const had = hits
+        store.ask({ do: "entries", paths: sought.map(e => e.path) }, got => {
             if (hits !== had) return
-            const lines = Object.fromEntries(had.map(e => [e.path, e.line]))
+            const lines = {}
+            for (const e of sought) lines[e.path] = e.line
             hits = got.map(e => Object.assign(e, { line: lines[e.path] }))
             settle()
         })
@@ -182,7 +186,7 @@ FocusScope {
         if (words === "") { if (hits !== null) { hits = null; load("") } return }
         const at = bin ? store.home : path
         loading = true; past = false
-        store.ask({ do: "find", path: at, words: words, inside: inside }, got => { if (!got) return; loading = false; filter = ""; chosen = []; hits = got.hits; whole = got.whole; point(rows.length > 0 ? 0 : -1) })
+        store.ask({ do: "find", path: at, words: words, inside: inside }, got => { if (!got) return; loading = false; filter = ""; chosen = []; hits = got.hits; sought = got.hits; whole = got.whole; point(rows.length > 0 ? 0 : -1) })
     }
     /// What was in here and is gone, as the snapshots of this PC still have it
     function recall() {
