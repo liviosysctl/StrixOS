@@ -277,7 +277,7 @@ fn without_the_program_the_question_ends_at_once() {
 }
 
 #[test]
-fn files_are_shown_together_and_folders_each_alone() {
+fn one_command_shows_all_files_or_all_folders() {
     let rig = Rig::new("shown", "");
     let mut caller = rig.caller();
     let files = vec!["file:///a%20b", "https://example.org/", "file:///c%FF"];
@@ -289,13 +289,13 @@ fn files_are_shown_together_and_folders_each_alone() {
 
     let folders = vec!["file:///home", "file://localhost/tmp"];
     caller.show("ShowFolders", folders, "").unwrap();
-    let folder = |path: &[u8]| vec![b"token=".to_vec(), path.to_vec()];
-    assert_eq!(rig.shown(3), [folder(b"/home"), folder(b"/tmp"), items]);
+    let folders = [&b"token="[..], b"/home", b"/tmp"].map(<[u8]>::to_vec);
+    assert_eq!(rig.shown(2), [folders.to_vec(), items]);
 
     caller
         .show("ShowItemProperties", vec!["file:///d"], "")
         .unwrap();
-    assert_eq!(rig.shown(4)[0][1..], [b"--show".to_vec(), b"/d".to_vec()]);
+    assert_eq!(rig.shown(3)[0][1..], [b"--show".to_vec(), b"/d".to_vec()]);
 
     for none in [vec![], vec!["https://example.org/"], vec!["file://other/a"]] {
         let refused = caller.show("ShowItems", none, "").unwrap_err();

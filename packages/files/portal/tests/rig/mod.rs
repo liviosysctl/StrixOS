@@ -1,15 +1,21 @@
 //! A session bus of its own for each test, on which the service is started by the bus itself, from
 //! the files in data/. Nothing of the desktop's session is in its environment.
 
-use std::fs;
+// Each file of tests uses its own part of this
+#![allow(dead_code)]
+
+use std::collections::BTreeMap;
+use std::ffi::OsString;
+use std::fs::{self, File};
 use std::io::{BufRead, BufReader};
+use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use dbus::Message;
-use dbus::arg::{AppendAll, Dict, Get, Iter, PropMap, RefArg, Variant};
+use dbus::arg::{AppendAll, Dict, Get, Iter, PropMap, RefArg, Variant, cast};
 use dbus::channel::Channel;
 use dbus::message::MessageType;
 use serde_json::Value;
@@ -17,12 +23,16 @@ use serde_json::Value;
 pub const BACKEND: &str = "org.freedesktop.impl.portal.desktop.strix";
 pub const DESKTOP: &str = "/org/freedesktop/portal/desktop";
 pub const MANAGER: &str = "org.freedesktop.FileManager1";
+pub const GTK: &str = "org.freedesktop.impl.portal.desktop.gtk";
+pub const NOTIFICATIONS: &str = "org.freedesktop.Notifications";
+const CHOOSER: &str = "org.freedesktop.impl.portal.FileChooser";
 const FOLDERS: &str = "/org/freedesktop/FileManager1";
 const BUS: &str = "org.freedesktop.DBus";
 
 const PROGRAM: &str = env!("CARGO_BIN_EXE_strix-files-portal");
 const WINDOW: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/window.sh");
-const LONG: Duration = Duration::from_secs(10);
+/// Longer than a window may take to come up
+const LONG: Duration = Duration::from_secs(20);
 
 /// The bus of one test and its folder
 pub struct Rig {
@@ -37,9 +47,20 @@ impl Rig {
         Rig::with(name, act, WINDOW)
     }
 
+    /// The window is the real command `strix-files`, and this script the `qs` it starts
+    pub fn real(name: &str, qs: &str) -> Rig {
+        let command = place(name).join("strix-files");
+        let rig = Rig::with(name, "", command.to_str().unwrap());
+        symlink(PROGRAM, command).unwrap();
+        let file = rig.dir.join("bin/qs");
+        fs::write(&file, format!("#!/bin/sh\n{qs}\n")).unwrap();
+        fs::set_permissions(file, fs::Permissions::from_mode(0o755)).unwrap();
+        rig
+    }
+
     pub fn with(name: &str, act: &str, window: &str) -> Rig {
-        let dir = std::env::temp_dir().join(format!("files-portal-{name}-{}", std::process::id()));
-        for folder in ["run", "services"] {
+        let dir = place(name);
+        for folder in ["run", "services", "bin"] {
             fs::create_dir_all(dir.join(folder)).unwrap();
         }
         fs::write(dir.join("act"), act).unwrap();
@@ -74,12 +95,11 @@ impl Rig {
             .arg(format!("--config-file={place}/bus.conf"))
             .args(["--", "sh", "-c", "echo $DBUS_SESSION_BUS_ADDRESS; exec cat"])
             .env_clear()
-            .env("PATH", std::env::var_os("PATH").unwrap())
-            .env("XDG_RUNTIME_DIR", dir.join("run"))
+            .envs(environment(&dir))
             .env("FILES_COMMAND", window)
-            .env("RIG", &dir)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
+            .stderr(File::create(dir.join("log")).unwrap())
             .spawn()
             .expect("dbus-run-session");
         let mut address = String::new();
@@ -101,6 +121,33 @@ impl Rig {
             bus,
             early: Vec::new(),
         }
+    }
+
+    /// A program the service calls by this name, in place of the real one
+    pub fn stand_in(&self, name: &str) -> Caller {
+        let mut caller = self.caller();
+        let call = caller.send(BUS, "/", BUS, "RequestName", (name, 4u32));
+        assert_eq!(caller.reply(call).unwrap().get1(), Some(1u32));
+        caller
+    }
+
+    /// `strix-files` as a person starts it, on this bus
+    pub fn command(&self) -> Command {
+        let mut command = Command::new(self.dir.join("strix-files"));
+        command
+            .env_clear()
+            .envs(environment(&self.dir))
+            .env("DBUS_SESSION_BUS_ADDRESS", &self.address)
+            .stderr(Stdio::piped());
+        command
+    }
+
+    /// What the service and its windows have said, line by line
+    pub fn log(&self) -> Vec<String> {
+        let log = fs::read_to_string(self.dir.join("log")).unwrap();
+        // The bus of the test speaks there too
+        let ours = log.lines().filter(|line| !line.starts_with("dbus-daemon["));
+        ours.map(str::to_owned).collect()
     }
 
     /// The question the window got under this title
@@ -139,7 +186,9 @@ impl Rig {
 
     /// Folders of questions that are still there
     pub fn left(&self) -> usize {
-        fs::read_dir(self.dir.join("run")).unwrap().count()
+        let all = fs::read_dir(self.dir.join("run")).unwrap();
+        all.filter(|e| e.as_ref().unwrap().file_name() != "hypr")
+            .count()
     }
 }
 
@@ -147,8 +196,29 @@ impl Drop for Rig {
     fn drop(&mut self) {
         drop(self.session.stdin.take());
         let _ = self.session.wait();
+        if thread::panicking() {
+            eprintln!("{}", self.log().join("\n"));
+        }
         let _ = fs::remove_dir_all(&self.dir);
     }
+}
+
+fn place(name: &str) -> PathBuf {
+    std::env::temp_dir().join(format!("files-portal-{name}-{}", std::process::id()))
+}
+
+/// What a program of the rig has around it, with bin/ of the rig before everything else
+fn environment(dir: &Path) -> [(&'static str, OsString); 5] {
+    let mut path = dir.join("bin").into_os_string();
+    path.push(":");
+    path.push(std::env::var_os("PATH").unwrap());
+    [
+        ("PATH", path),
+        ("XDG_RUNTIME_DIR", dir.join("run").into()),
+        ("HYPRLAND_INSTANCE_SIGNATURE", "rig".into()),
+        ("FILES_WINDOW", "/nowhere/Files.qml".into()),
+        ("RIG", dir.into()),
+    ]
 }
 
 /// A program on the bus
@@ -159,7 +229,7 @@ pub struct Caller {
 }
 
 /// What the portal gets: a number and the results
-pub struct Outcome(Message);
+pub struct Outcome(pub Message);
 
 impl Outcome {
     pub fn response(&self) -> u32 {
@@ -182,14 +252,30 @@ impl Caller {
     /// Asks a question and gives its number, without waiting. The title is also part of the
     /// object the request is closed by.
     pub fn ask(&self, method: &str, title: &str, options: Vec<(&str, Box<dyn RefArg>)>) -> u32 {
-        let options: PropMap = options
-            .into_iter()
-            .map(|(key, value)| (key.to_owned(), Variant(value)))
-            .collect();
-        let interface = "org.freedesktop.impl.portal.FileChooser";
-        let handle = dbus::Path::from(handle(title));
-        let arguments = (handle, "org.example.App", "", title, options);
-        self.send(BACKEND, DESKTOP, interface, method, arguments)
+        self.bus.send(question(method, title, options)).unwrap()
+    }
+
+    /// Waits for the next call of this method, as the program that stands in for another one
+    pub fn called(&mut self, method: &str) -> Message {
+        let this = |m: &Message| m.member().is_some_and(|name| &*name == method);
+        self.wait_for(|m| m.msg_type() == MessageType::MethodCall && this(m))
+    }
+
+    /// True when nobody calls for a while
+    pub fn quiet(&mut self) -> bool {
+        let end = Instant::now() + Duration::from_millis(400);
+        while Instant::now() < end {
+            let step = Duration::from_millis(50);
+            self.early
+                .extend(self.bus.blocking_pop_message(step).unwrap());
+        }
+        let call = |m: &Message| m.msg_type() == MessageType::MethodCall;
+        !self.early.iter().any(call)
+    }
+
+    /// Sends a message that is made already
+    pub fn say(&self, message: Message) -> u32 {
+        self.bus.send(message).unwrap()
     }
 
     pub fn close(&mut self, title: &str) -> Result<(), String> {
@@ -227,18 +313,21 @@ impl Caller {
 
     /// Waits for the answer to a call; an error is its name
     pub fn reply(&mut self, call: u32) -> Result<Message, String> {
+        let mut reply = self.wait_for(|m| m.get_reply_serial() == Some(call));
+        match reply.as_result().map(|_| ()) {
+            Ok(()) => Ok(reply),
+            Err(error) => Err(error.name().unwrap().to_owned()),
+        }
+    }
+
+    /// The first message of this kind that is not taken yet
+    fn wait_for(&mut self, kind: impl Fn(&Message) -> bool) -> Message {
         let end = Instant::now() + LONG;
         loop {
-            let mine = |m: &Message| m.get_reply_serial() == Some(call);
-            if let Some(at) = self.early.iter().position(mine) {
-                let mut reply = self.early.swap_remove(at);
-                if reply.msg_type() == MessageType::Error {
-                    let error = reply.as_result().unwrap_err();
-                    return Err(error.name().unwrap().to_owned());
-                }
-                return Ok(reply);
+            if let Some(at) = self.early.iter().position(&kind) {
+                return self.early.remove(at);
             }
-            assert!(Instant::now() < end, "no answer");
+            assert!(Instant::now() < end, "nothing came");
             let step = Duration::from_millis(100);
             self.early
                 .extend(self.bus.blocking_pop_message(step).unwrap());
@@ -246,7 +335,27 @@ impl Caller {
     }
 }
 
-fn handle(title: &str) -> String {
+/// A question as the portal asks it
+pub fn question(method: &str, title: &str, options: Vec<(&str, Box<dyn RefArg>)>) -> Message {
+    let options: PropMap = options
+        .into_iter()
+        .map(|(key, value)| (key.to_owned(), Variant(value)))
+        .collect();
+    let handle = dbus::Path::from(handle(title));
+    let arguments = (handle, "org.example.App", "wayland:x", title, options);
+    Message::call_with_args(BACKEND, DESKTOP, CHOOSER, method, arguments)
+}
+
+/// All that is in a message, to be compared: the options have no order
+pub fn content(message: &Message) -> Vec<String> {
+    let text = |part: Box<dyn RefArg>| match cast::<PropMap>(&part) {
+        Some(options) => format!("{:?}", options.iter().collect::<BTreeMap<_, _>>()),
+        None => format!("{part:?}"),
+    };
+    message.iter_init().map(text).collect()
+}
+
+pub fn handle(title: &str) -> String {
     format!("{DESKTOP}/request/1_5/{title}")
 }
 
