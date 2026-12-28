@@ -425,17 +425,27 @@ fn open(path: &Path) -> io::Result<fs::File> {
 
 /// The drive that is written to, and what of it is not on it for sure yet
 struct Disk {
-    /// A folder on it, where it can be told to write out everything at once
-    whole: Option<fs::File>,
-    files: u32,
+    folder: Option<fs::File>,
+    /// It can be told to write out everything at once
+    whole: bool,
+    things: u32,
     owed: bool,
+}
+
+/// Waits until this is on the drive. Not every file system knows the question
+fn sync(file: &fs::File) -> io::Result<()> {
+    file.sync_all().or_else(|e| match e.raw_os_error() {
+        Some(libc::EINVAL | libc::ENOSYS | libc::EOPNOTSUPP) => Ok(()),
+        _ => Err(e),
+    })
 }
 
 impl Disk {
     fn of(folder: &Path) -> Self {
         // Those behind a cable or a program tell of a failure only file by file
         const SINGLE: [i64; 4] = [0x6573_5546, 0x6969, 0xff53_4d42, 0xfe53_4d42];
-        let whole = fs::File::open(folder).ok().filter(|file| {
+        let folder = fs::File::open(folder).ok();
+        let whole = folder.as_ref().is_some_and(|file| {
             // SAFETY: a struct of numbers of the right size, and the number of a file that is open here
             unsafe {
                 let mut found = std::mem::zeroed::<libc::statfs>();
@@ -444,37 +454,43 @@ impl Disk {
             }
         });
         Self {
+            folder,
             whole,
-            files: 0,
+            things: 0,
             owed: false,
         }
     }
 
-    /// A file is written. The first few are waited for one by one, which is quick; of many that would take minutes
+    /// Something is written. The first few are waited for one by one, which is quick also while other programs write a lot;
+    /// for many of them that would take minutes
     fn wrote(&mut self, file: &fs::File) -> io::Result<()> {
-        self.files += 1;
-        if self.whole.is_some() && self.files > 16 {
+        self.things += 1;
+        if self.whole && self.things > 16 {
             self.owed = true;
             return Ok(());
         }
-        file.sync_all().or_else(|e| match e.raw_os_error() {
-            Some(libc::EINVAL | libc::ENOSYS | libc::EOPNOTSUPP) => Ok(()),
-            _ => Err(e),
-        })
+        sync(file)
     }
 
-    /// Waits until everything is on the drive, the folders too where `all` is said
-    fn settle(&mut self, all: bool) -> io::Result<()> {
-        let owed = std::mem::take(&mut self.owed) || all;
-        match &self.whole {
-            // SAFETY: the number belongs to a folder that is open here
-            Some(folder) if owed && unsafe { libc::syncfs(folder.as_raw_fd()) } < 0 => {
-                Err(io::Error::last_os_error())
-            }
-            _ => Ok(()),
+    /// Waits until everything is on the drive, and the names in the folder too
+    fn settle(&mut self) -> io::Result<()> {
+        let owed = std::mem::take(&mut self.owed);
+        let Some(folder) = &self.folder else {
+            return Ok(());
+        };
+        // SAFETY: the number belongs to a folder that is open here
+        if owed && unsafe { libc::syncfs(folder.as_raw_fd()) } < 0 {
+            return Err(io::Error::last_os_error());
         }
+        if owed || !self.whole {
+            return Ok(());
+        }
+        sync(folder)
     }
 }
+
+/// What takes so long that nothing whole should wait for it
+const LONG: u64 = 256 << 20;
 
 /// How much is copied at once: so often one sees how far it is, and can stop it
 const PIECE: u64 = 16 << 20;
@@ -562,8 +578,11 @@ impl<'a> Copying<'a> {
                 }
             }
             // A phone or a stick may not know rights and times: the content counts
+            if let Ok(folder) = fs::File::open(to) {
+                let _ = folder.set_modified(meta.modified().map_err(read)?);
+                self.disk.wrote(&folder).map_err(write)?;
+            }
             let _ = fs::set_permissions(to, meta.permissions());
-            let _ = fs::File::open(to).and_then(|f| f.set_modified(meta.modified()?));
             self.note(from, to, None);
             return Ok(());
         }
@@ -647,9 +666,7 @@ impl<'a> Copying<'a> {
             return Err(STOP.to_owned());
         }
         let to = self.to.to_owned();
-        self.disk
-            .settle(self.moves)
-            .map_err(|e| Trouble::At(to, e).into())
+        self.disk.settle().map_err(|e| Trouble::At(to, e).into())
     }
 }
 
@@ -702,6 +719,9 @@ pub fn copy(from: &[PathBuf], to: &Path, job: &str, how: &str) -> Answer {
         } else {
             seat(path, to, how).and_then(|seat| {
                 if let Some(seat) = seat {
+                    if !whole.is_empty() && weight(path) > LONG {
+                        name(&mut whole, &mut state)?;
+                    }
                     whole.push((state.fetch(path)?, seat));
                 }
                 if since.elapsed() > Duration::from_secs(1) {
@@ -856,6 +876,9 @@ impl Moved {
             Ok(place) => self.went.push((path.to_owned(), place, Rest::default())),
             Err(Refusal::Said(text)) => return Err(text),
             Err(Refusal::Far) => {
+                if !self.over.is_empty() && weight(path) > LONG {
+                    self.land(state)?;
+                }
                 let Some(seat) = seat()? else {
                     return Ok(());
                 };

@@ -139,7 +139,28 @@ fn answer(ask: &Value, shared: &Shared) -> Answer {
         "taken" => change::taken(&many("from"), &path()?),
         "copy" => change::copy(&many("from"), &path()?, word("job"), word("how")),
         "move" => change::shift(&many("from"), &path()?, word("job"), word("how")),
-        "back" => change::back(items(), word("job")),
+        "back" => {
+            let count = change::back(items(), word("job"));
+            // What had been replaced comes back in the same go, or the window could be closed in between. Where something
+            // could not leave, the old one waits in the trash
+            let gone: Vec<Value> = ask["gone"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|item| {
+                    count.is_ok()
+                        || item["from"]
+                            .as_str()
+                            .is_some_and(|was| std::fs::symlink_metadata(from_text(was)).is_err())
+                })
+                .cloned()
+                .collect();
+            let old = trash::restore(&gone)?;
+            match old["error"].as_str() {
+                Some(error) => count.and_then(|_| Err(error.to_owned())),
+                None => count,
+            }
+        }
         "clip" => extras::clip(),
         "paste" => extras::paste(&path()?, word("kind")),
         "globs" => extras::globs(&many("mimes")),

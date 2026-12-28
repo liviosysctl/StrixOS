@@ -44,6 +44,7 @@ ShellRoot {
         implicitHeight: 860
         minimumSize: Qt.size(760, 520)
         color: Theme.background
+        // What is being copied goes on without the window: the helper brings it to its end and says so on the desktop
         onVisibleChanged: if (!visible) Qt.quit()
         // Not before it is known what it is for
         Loader {
