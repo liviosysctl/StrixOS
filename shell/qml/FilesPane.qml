@@ -466,7 +466,8 @@ FocusScope {
         DragHandler {
             id: pull
             target: null
-            enabled: thing.carries || active
+            property bool ended: false
+            enabled: !ended && (thing.carries || active)
             // What goes along is written down only now: of many things that takes a moment
             onActiveChanged: {
                 if (active) {
@@ -477,6 +478,8 @@ FocusScope {
             }
         }
         Drag.dragType: Drag.Automatic
+        // The button was let go elsewhere, which the handler does not hear of
+        Drag.onDragFinished: { pull.ended = true; pull.ended = false }
         // Moved within the window, copied with Ctrl
         Drag.proposedAction: Qt.MoveAction
         Drag.supportedActions: Qt.MoveAction | Qt.CopyAction
