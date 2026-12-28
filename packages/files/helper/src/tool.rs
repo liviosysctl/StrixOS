@@ -121,7 +121,8 @@ pub fn run(
     let (held, reader) = listen(&mut child);
     let asked = || {
         let held = held.lock().unwrap();
-        String::from_utf8_lossy(&held).matches(QUESTION).count()
+        let times = String::from_utf8_lossy(&held).matches(QUESTION).count();
+        times > usize::from(!password.is_empty())
     };
     let free = || room(folder).filter(|r| r.1 > 0).map(|r| r.0);
     // Something is left for everything else that writes there
@@ -135,7 +136,10 @@ pub fn run(
                 if status.success() {
                     return Ok(());
                 }
-                // It may have been faster than the looks at the drive
+                // It may have been faster than the looks at it
+                if asked() {
+                    return Err(Trouble::Asked);
+                }
                 if full() {
                     return Err(Trouble::Full);
                 }
@@ -158,7 +162,7 @@ pub fn run(
         if stopped(job) {
             break Trouble::Stopped;
         }
-        if asked() > usize::from(!password.is_empty()) {
+        if asked() {
             break Trouble::Asked;
         }
         if looked.elapsed() > Duration::from_millis(100) {

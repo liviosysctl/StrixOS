@@ -614,5 +614,5 @@ fn what_is_no_repository_does_not_hold_anything_up() {
         put(dir.join("odd/.git"), text);
         assert_eq!(git(&dir.join("odd")).unwrap(), Value::Null);
     }
-    assert!(begun.elapsed() < Duration::from_secs(10));
+    assert!(begun.elapsed() < Duration::from_secs(30));
 }

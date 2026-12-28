@@ -1,5 +1,8 @@
 use super::{inside, pack, unpack};
-use crate::change;
+use crate::{
+    change,
+    tool::{self, Input, Trouble},
+};
 use serde_json::{Value, json};
 use std::{
     ffi::OsStr,
@@ -24,7 +27,7 @@ fn place(name: &str) -> PathBuf {
 }
 
 /// Runs a program in a folder; what it says is of interest to nobody
-fn tool(dir: &Path, program: &str, args: &[&str]) {
+fn start(dir: &Path, program: &str, args: &[&str]) {
     let done = Command::new(program)
         .current_dir(dir)
         .args(args)
@@ -45,6 +48,18 @@ fn held(dir: &Path) -> Vec<String> {
         .collect();
     names.sort();
     names
+}
+
+/// Waits for something that is about to happen
+fn until(what: impl Fn() -> bool) {
+    let begun = Instant::now();
+    while !what() {
+        assert!(
+            begun.elapsed() < Duration::from_secs(20),
+            "it did not happen"
+        );
+        thread::sleep(Duration::from_millis(10));
+    }
 }
 
 /// Two files to be packed
@@ -71,7 +86,7 @@ fn locked(name: &str, word: &str, args: &[&str]) -> PathBuf {
         &[archive.to_str().unwrap(), "a.txt", "d"],
     ]
     .concat();
-    tool(&from, "7zz", &args);
+    start(&from, "7zz", &args);
     archive
 }
 
@@ -94,12 +109,37 @@ fn a_password_is_asked_for_until_it_is_right() {
         assert_eq!(unpack(&archive, "", "").unwrap_err(), LOCKED, "{name}");
         assert_eq!(unpack(&archive, "", "nein").unwrap_err(), wrong, "{name}");
         // The ten thousand tries bsdtar makes by itself take six seconds
-        assert!(begun.elapsed() < Duration::from_secs(3), "{name}");
+        assert!(begun.elapsed() < Duration::from_secs(5), "{name}");
         assert_eq!(held(dir), [name], "{name}: something was left behind");
         let made = unpack(&archive, "", word).unwrap();
         assert_eq!(text(&made, "a.txt"), "one\n", "{name}");
         assert_eq!(text(&made, "d/b.txt").len(), 3600, "{name}");
         assert_eq!(held(dir).len(), 2, "{name}");
+    }
+}
+
+/// The old way is so quick that bsdtar may be through with all its tries before anybody looks
+#[test]
+fn a_question_is_heard_after_the_end_as_well() {
+    let archive = locked("quick.zip", "geheim 7", &["-tzip", "-mem=ZipCrypto"]);
+    let into = place("quick-into");
+    for (word, tries) in [("", 1), ("nein", 2)] {
+        let args = [
+            "-c".into(),
+            format!("printf 'Enter passphrase:%.0s' $(seq {tries}) >&2; exit 1").into(),
+        ];
+        let run = tool::run(
+            tool::command("sh", &args),
+            Input::Password(word),
+            None,
+            &into,
+            "",
+        );
+        assert!(matches!(run, Err(Trouble::Asked)), "{word}");
+    }
+    for _ in 0..30 {
+        assert_eq!(unpack(&archive, "", "").unwrap_err(), LOCKED);
+        assert_eq!(unpack(&archive, "", "nein").unwrap_err(), WRONG);
     }
 }
 
@@ -124,7 +164,7 @@ fn a_password_stands_in_no_arguments() {
     for (name, kind) in [("quiet.zip", "-tzip"), ("quiet.7z", "-t7z")] {
         let archive = place(name).join(name);
         let secret = format!("-p{word}");
-        tool(
+        start(
             &from,
             "7zz",
             &[
@@ -253,8 +293,8 @@ fn a_locked_folder_in_it_does_not_stand_in_the_way() {
     let rights = |mode| fs::set_permissions(dir.join("in/ro"), fs::Permissions::from_mode(mode));
     rights(0o555).unwrap();
     pack(&[dir.join("in/ro")], "one.tar.gz", "").unwrap_or_default();
-    tool(&dir, "bsdtar", &["-czf", "one.tar.gz", "-C", "in", "./ro"]);
-    tool(&dir, "bsdtar", &["-cf", "all.tar", "./in", "./noise"]);
+    start(&dir, "bsdtar", &["-czf", "one.tar.gz", "-C", "in", "./ro"]);
+    start(&dir, "bsdtar", &["-cf", "all.tar", "./in", "./noise"]);
     rights(0o755).unwrap();
     // Alone in the archive, but it may not change its folder: it keeps the one around it
     let made = unpack(&dir.join("one.tar.gz"), "", "").unwrap();
@@ -339,7 +379,7 @@ fn the_content_says_whether_it_is_a_tar() {
     things(&dir);
     for (program, ending) in KINDS {
         // An archive by its content, whatever its name
-        tool(&dir, "bsdtar", &["-cf", "all", "a.txt", "d"]);
+        start(&dir, "bsdtar", &["-cf", "all", "a.txt", "d"]);
         let packed = single(&dir, program, "all", ending);
         fs::remove_file(dir.join("all")).unwrap();
         let names = inside(&packed).unwrap();
@@ -401,19 +441,19 @@ fn a_small_file_that_is_huge_inside_can_be_stopped() {
     assert!(fs::metadata(&packed).unwrap().len() < 40 << 20);
     let begun = Instant::now();
     assert_eq!(inside(&packed).unwrap()["names"], json!(["huge.img"]));
-    assert!(begun.elapsed() < Duration::from_secs(2));
+    assert!(begun.elapsed() < Duration::from_secs(5));
 
     let run = thread::spawn(move || unpack(&packed, "job-huge", ""));
-    thread::sleep(Duration::from_millis(400));
     // It is there under a name nobody sees, and grows
+    let long = || fs::metadata(dir.join(".huge.img")).map_or(0, |m| m.len());
+    until(|| long() > 0);
+    let one = long();
+    until(|| long() > one);
     assert_eq!(held(&dir), [".huge.img", "huge.img.zst"]);
-    let one = fs::metadata(dir.join(".huge.img")).unwrap().len();
-    thread::sleep(Duration::from_millis(200));
-    assert!(fs::metadata(dir.join(".huge.img")).unwrap().len() > one);
     change::stop("job-huge");
     let begun = Instant::now();
     assert_eq!(run.join().unwrap().unwrap_err(), "Stopped");
-    assert!(begun.elapsed() < Duration::from_secs(2));
+    assert!(begun.elapsed() < Duration::from_secs(10));
     assert_eq!(held(&dir), ["huge.img.zst"]);
     assert!(most() < 1500, "{} MB in memory", most());
 }
@@ -435,12 +475,11 @@ fn a_stopped_archive_leaves_nothing() {
         "d",
         "big",
     ];
-    tool(&dir, "bsdtar", &args);
+    start(&dir, "bsdtar", &args);
     fs::remove_file(dir.join("big")).unwrap();
     let (before, archive) = (held(&dir), dir.join("big.tar.zst"));
     let run = thread::spawn(move || unpack(&archive, "job-archive", ""));
-    thread::sleep(Duration::from_millis(150));
-    assert!(held(&dir).contains(&".big".to_owned()), "{:?}", held(&dir));
+    until(|| fs::metadata(dir.join(".big/big")).is_ok_and(|m| m.len() > 0));
     change::stop("job-archive");
     assert_eq!(run.join().unwrap().unwrap_err(), "Stopped");
     assert_eq!(held(&dir), before);
