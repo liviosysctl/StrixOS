@@ -70,7 +70,7 @@ FocusScope {
             Keys.onEscapePressed: event => { if (text === "") event.accepted = false; else text = "" }
             Timer { id: wait; interval: 220; onTriggered: root.searched(find.text.trim()) }
         }
-        CheckBox { visible: find.text !== ""; x: Theme.space3; height: Theme.control + Theme.space2; text: "In the texts as well"; checked: root.inside; onToggled: { root.inside = checked; wait.restart() } }
+        CheckBox { visible: find.text !== ""; x: Theme.space3; height: Theme.control + Theme.space2; text: "In the texts as well"; checked: root.inside; onToggled: { root.inside = checked; wait.restart(); find.field.forceActiveFocus(Qt.OtherFocusReason) } }
     }
     // Between the search and the trash, to be scrolled where the window is low
     Flickable {
