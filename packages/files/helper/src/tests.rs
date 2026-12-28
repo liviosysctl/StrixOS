@@ -1,5 +1,5 @@
 use super::{
-    change::{copy, free_name, rename, shift, split, taken},
+    change::{copy, free_name, rename, shift, split, taken, trip},
     *,
 };
 
@@ -42,7 +42,7 @@ fn nothing_is_written_over() {
     fs::write(dir.join("in/a"), "third").unwrap();
     assert_eq!(
         taken(&[dir.join("a"), dir.join("b")], &dir.join("in")).unwrap(),
-        json!(["a"])
+        json!({ "names": ["a"], "folders": 0 })
     );
     copy(&[dir.join("a")], &dir.join("in"), "", "both").unwrap();
     shift(&[dir.join("a")], &dir.join("in"), "", "").unwrap();
@@ -67,6 +67,332 @@ fn what_is_replaced_goes_to_the_trash() {
     assert_eq!(text(dir.join("in/a")), "new");
     trash::restore(got["gone"].as_array().unwrap()).unwrap();
     assert_eq!(text(dir.join("in/a (2)")), "old");
+}
+
+/// A folder on another file system: /dev/shm is one of its own on every Linux
+fn far(name: &str) -> PathBuf {
+    let far = PathBuf::from(format!(
+        "/dev/shm/strix-files-{}-{name}",
+        std::process::id()
+    ));
+    fs::create_dir(&far).unwrap();
+    assert_ne!(
+        fs::metadata(&far).unwrap().dev(),
+        fs::metadata(std::env::temp_dir()).unwrap().dev()
+    );
+    far
+}
+
+fn names(dir: &Path) -> Vec<String> {
+    let mut all: Vec<_> = fs::read_dir(dir)
+        .unwrap()
+        .flatten()
+        .map(|e| as_text(e.file_name()))
+        .collect();
+    all.sort();
+    all
+}
+
+#[test]
+fn a_replacement_that_fails_leaves_the_old_one() {
+    own_trash();
+    let dir = place("fails");
+    fs::create_dir(dir.join("in")).unwrap();
+    fs::write(dir.join("in/a"), "old").unwrap();
+    // A folder with a pipe in it cannot be copied whole to be moved, nor one nobody may read
+    fs::write(dir.join("a"), "new").unwrap();
+    fs::set_permissions(
+        dir.join("a"),
+        std::os::unix::fs::PermissionsExt::from_mode(0o0),
+    )
+    .unwrap();
+    let got = copy(&[dir.join("a")], &dir.join("in"), "", "replace").unwrap();
+    assert!(got["error"].is_string());
+    assert_eq!(got["gone"], json!([]));
+    assert_eq!(
+        (names(&dir.join("in")), text(dir.join("in/a"))),
+        (vec!["a".to_owned()], "old".to_owned())
+    );
+}
+
+/// Where the drive cannot let two names change places it goes in steps, and each of them can be refused
+#[test]
+fn a_replacement_goes_in_steps_where_it_has_to() {
+    own_trash();
+    let dir = place("steps");
+    let (new, to) = (dir.join("a"), dir.join("in"));
+    fs::create_dir(&to).unwrap();
+    let begin = || {
+        fs::write(&new, "new").unwrap();
+        fs::write(to.join("a"), "old").unwrap();
+    };
+    let no = Some(libc::EINVAL);
+    begin();
+    // Into the trash, exchange: refused, out of the trash, the old one into it, the new one to its place
+    trip::set(&[None, no]);
+    let got = shift(std::slice::from_ref(&new), &to, "", "replace").unwrap();
+    assert_eq!(
+        (got["error"].clone(), text(to.join("a"))),
+        (Value::Null, "new".to_owned())
+    );
+    change::back(got["done"].as_array().unwrap(), "").unwrap();
+    trash::restore(got["gone"].as_array().unwrap()).unwrap();
+    assert_eq!(
+        (text(&new), text(to.join("a"))),
+        ("new".to_owned(), "old".to_owned())
+    );
+    // The last step is refused: the old one goes back, and the new one is where it was
+    for wires in [
+        vec![Some(libc::EACCES)],
+        vec![None, Some(libc::EBUSY)],
+        vec![None, no, None, Some(libc::EACCES)],
+        vec![None, no, None, None, Some(libc::EIO)],
+    ] {
+        begin();
+        let before = trash::trashed().unwrap()["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|e| e["from"] == json!(to.join("a")))
+            .count();
+        trip::set(&wires);
+        let got = shift(std::slice::from_ref(&new), &to, "", "replace").unwrap();
+        trip::set(&[]);
+        assert!(got["error"].is_string(), "{wires:?}");
+        assert_eq!(
+            (got["gone"].clone(), got["done"].clone()),
+            (json!([]), json!([]))
+        );
+        assert_eq!(
+            (text(&new), text(to.join("a"))),
+            ("new".to_owned(), "old".to_owned()),
+            "{wires:?}"
+        );
+        let after = trash::trashed().unwrap()["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|e| e["from"] == json!(to.join("a")))
+            .count();
+        assert_eq!(before, after, "{wires:?}");
+    }
+}
+
+#[test]
+fn two_of_one_name_do_not_replace_each_other() {
+    own_trash();
+    let dir = place("twice");
+    for (path, word) in [("one/a", "one"), ("two/a", "two"), ("in/a", "old")] {
+        fs::create_dir_all(dir.join(path).parent().unwrap()).unwrap();
+        fs::write(dir.join(path), word).unwrap();
+    }
+    let got = copy(
+        &[dir.join("one/a"), dir.join("two/a")],
+        &dir.join("in"),
+        "",
+        "replace",
+    )
+    .unwrap();
+    assert_eq!(
+        (text(dir.join("in/a")), text(dir.join("in/a (2)"))),
+        ("one".to_owned(), "two".to_owned())
+    );
+    assert_eq!(got["gone"].as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn the_same_place_over_a_link_is_the_same_place() {
+    own_trash();
+    let dir = place("links");
+    fs::create_dir(dir.join("a")).unwrap();
+    fs::write(dir.join("a/f"), "only one").unwrap();
+    std::os::unix::fs::symlink(dir.join("a"), dir.join("l")).unwrap();
+    let (a, over) = (dir.join("a"), [dir.join("l/f")]);
+    assert_eq!(taken(&over, &a).unwrap()["names"], json!([]));
+    let got = shift(&over, &a, "", "replace").unwrap();
+    assert_eq!(
+        (got["gone"].clone(), names(&a)),
+        (json!([]), vec!["f".to_owned()])
+    );
+    copy(&over, &a, "", "replace").unwrap();
+    assert_eq!(names(&a), ["f", "f (2)"]);
+    assert!(copy(std::slice::from_ref(&a), &dir.join("l"), "", "").unwrap()["error"].is_string());
+    assert!(shift(&[a], &dir.join("l"), "", "").unwrap()["error"].is_string());
+}
+
+#[test]
+fn only_what_is_as_it_was_goes_after_a_move() {
+    let (dir, far) = (place("since"), far("since"));
+    let from = dir.join("a");
+    fs::create_dir_all(from.join("in")).unwrap();
+    for name in ["written", "open", "in/quiet"] {
+        fs::write(from.join(name), "one").unwrap();
+    }
+    // Two names of one file: that the first has gone is no change of the second
+    fs::hard_link(from.join("in/quiet"), from.join("in/twin")).unwrap();
+    let mut moved = change::Moved::default();
+    let mut state = change::Copying::new("", &far, 0, true);
+    let seat = || Ok(Some(change::Seat::Free(far.join("a"))));
+    moved.carry(&from, seat, &mut state).unwrap();
+    assert_eq!(names(&far).len(), 1);
+    assert!(names(&far)[0].starts_with('.'), "it has no name yet");
+    fs::write(from.join("written"), "two").unwrap();
+    fs::write(from.join("in/new"), "came in").unwrap();
+    let open = fs::File::options()
+        .append(true)
+        .open(from.join("open"))
+        .unwrap();
+    let mut one = moved.over.pop().unwrap();
+    one.sift().unwrap();
+    // It is let go of without a change; its copy is gone by now, so the original must not go either
+    drop(open);
+    moved.over.push(one);
+    moved.land(&mut state).unwrap();
+    assert_eq!(names(&far.join("a")), ["in"]);
+    assert_eq!(names(&far.join("a/in")), ["quiet", "twin"]);
+    assert_eq!(
+        (names(&from), names(&from.join("in"))),
+        (
+            vec!["in".to_owned(), "open".to_owned(), "written".to_owned()],
+            vec!["new".to_owned()]
+        )
+    );
+    let (_, _, rest) = &moved.went[0];
+    assert_eq!(
+        rest.text(&from).unwrap(),
+        "3 things in a changed or came in meanwhile and stay where they were"
+    );
+    // Undo joins them again, and what has the name now keeps it
+    fs::write(from.join("in/quiet"), "another").unwrap();
+    change::back(
+        &[json!({ "from": from, "to": far.join("a"), "left": true })],
+        "",
+    )
+    .unwrap();
+    assert_eq!(
+        names(&from.join("in")),
+        ["new", "quiet", "quiet (2)", "twin"]
+    );
+    assert_eq!(text(from.join("in/quiet")), "another");
+    assert_eq!(names(&far), Vec::<String>::new());
+    // One file alone that is written in does not go at all
+    let open = fs::File::options()
+        .append(true)
+        .open(from.join("open"))
+        .unwrap();
+    let got = shift(&[from.join("open")], &far, "", "").unwrap();
+    assert_eq!(
+        got["error"],
+        "open changed meanwhile and stays where it was"
+    );
+    assert_eq!((names(&far), got["done"].clone()), (vec![], json!([])));
+    drop(open);
+    fs::remove_dir(&far).unwrap();
+}
+
+#[test]
+fn a_copy_that_breaks_off_leaves_nothing_half() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = place("breaks");
+    let mode = |path: &str, mode| {
+        fs::set_permissions(dir.join(path), fs::Permissions::from_mode(mode)).unwrap()
+    };
+    // A folder nobody may write in is copied before the one that cannot be read
+    fs::create_dir_all(dir.join("a/1/2")).unwrap();
+    fs::create_dir(dir.join("in")).unwrap();
+    fs::write(dir.join("a/1/2/f"), "f").unwrap();
+    fs::write(dir.join("b"), "b").unwrap();
+    mode("a/1/2", 0o555);
+    mode("b", 0);
+    let half = half::Half::within(&dir.join("in"));
+    let mut state = change::Copying::new("", dir.as_path(), 0, false);
+    state
+        .one(&dir.join("a"), half.path())
+        .unwrap_or_else(|_| panic!());
+    assert_eq!(names(&dir.join("in")).len(), 1);
+    drop(half);
+    assert_eq!(names(&dir.join("in")), Vec::<String>::new());
+    let got = copy(&[dir.join("a"), dir.join("b")], &dir.join("in"), "", "").unwrap();
+    assert_eq!(got["error"], "You have no right to b");
+    assert_eq!(
+        (
+            names(&dir.join("in")),
+            got["made"].as_array().unwrap().len()
+        ),
+        (vec!["a".to_owned()], 1)
+    );
+}
+
+#[test]
+fn the_desktop_is_told_in_words() {
+    let news = |ask: Value, got: Result<Value, String>| life::news(&ask, &got);
+    let told = |a: &str, b: &str| Some((a.to_owned(), b.to_owned()));
+    let copy = json!({ "do": "copy", "path": "/data/Backup" });
+    assert_eq!(
+        news(
+            copy.clone(),
+            Ok(json!({ "made": ["/data/Backup/film.mkv"], "error": null }))
+        ),
+        told("Copied to Backup", "film.mkv")
+    );
+    assert_eq!(
+        news(
+            copy.clone(),
+            Ok(json!({ "made": ["/a", "/b"], "error": "Stopped" }))
+        ),
+        told("Not everything was copied", "Stopped.")
+    );
+    assert_eq!(
+        news(copy, Err("There is not enough room for that".to_owned())),
+        told("Nothing was copied", "There is not enough room for that.")
+    );
+    let shift = json!({ "do": "move", "path": "/data/Backup" });
+    assert_eq!(
+        news(
+            shift,
+            Ok(json!({ "done": [{ "to": "/data/Backup/a" }], "note": "b changed", "error": null }))
+        ),
+        told("Moved to Backup", "a. b changed.")
+    );
+    // What is quick is only worth a word when it failed
+    assert_eq!(
+        news(json!({ "do": "trash" }), Ok(json!({ "done": [1] }))),
+        None
+    );
+    assert!(
+        news(
+            json!({ "do": "trash" }),
+            Ok(json!({ "done": [], "error": "No" }))
+        )
+        .is_some()
+    );
+}
+
+#[test]
+fn there_is_no_trash_where_nobody_would_find_it() {
+    own_trash();
+    let (dir, far) = (place("nowhere"), far("nowhere"));
+    fs::create_dir(far.join("sub")).unwrap();
+    fs::write(far.join("sub/f"), "f").unwrap();
+    std::os::unix::fs::symlink(far.join("sub"), dir.join("over")).unwrap();
+    let got = trash::trash(&[dir.join("over/f")]).unwrap();
+    assert_eq!(
+        (got["none"].clone(), names(&far.join("sub"))),
+        (json!(true), vec!["f".to_owned()])
+    );
+    // The other way round it is the trash of this drive, and it comes back to where it really lay
+    fs::write(dir.join("g"), "g").unwrap();
+    std::os::unix::fs::symlink(&dir, far.join("back")).unwrap();
+    let got = trash::trash(&[far.join("back/g")]).unwrap();
+    assert_eq!(
+        got["done"][0]["from"],
+        json!(dir.canonicalize().unwrap().join("g"))
+    );
+    trash::restore(got["done"].as_array().unwrap()).unwrap();
+    assert_eq!(text(dir.join("g")), "g");
+    let lost = json!({ "bin": far.join(".Trash-1"), "name": "f", "from": far.join("f") });
+    assert!(trash::restore(&[lost]).unwrap()["error"].is_string());
+    fs::remove_dir_all(&far).unwrap();
 }
 
 #[test]
@@ -96,19 +422,10 @@ fn a_move_can_be_taken_back() {
     );
 }
 
-/// /dev/shm is a file system of its own on every Linux
 #[test]
 fn a_move_to_another_drive_keeps_everything() {
     use std::os::unix::fs::{PermissionsExt, symlink};
-    let (dir, far) = (
-        place("near"),
-        PathBuf::from(format!("/dev/shm/strix-files-{}", std::process::id())),
-    );
-    fs::create_dir(&far).unwrap();
-    assert_ne!(
-        fs::metadata(&far).unwrap().dev(),
-        fs::metadata(&dir).unwrap().dev()
-    );
+    let (dir, far) = (place("near"), far("near"));
     fs::create_dir_all(dir.join("a/deep")).unwrap();
     fs::write(dir.join("a/deep/run.sh"), "echo").unwrap();
     fs::set_permissions(dir.join("a/deep/run.sh"), fs::Permissions::from_mode(0o750)).unwrap();
