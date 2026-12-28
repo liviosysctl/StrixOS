@@ -65,6 +65,9 @@ fn say(value: &Value) {
 }
 
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("offer") {
+        return extras::offer();
+    }
     let shared = Arc::new(Shared::default());
     let watcher = shared.clone();
     thread::spawn(extras::tidy);
@@ -134,6 +137,8 @@ fn answer(ask: &Value, shared: &Shared) -> Answer {
         "move" => change::shift(&many("from"), &path()?, word("job"), word("how")),
         "back" => change::back(items(), word("job")),
         "clip" => extras::clip(),
+        "hold" => extras::hold(&ask["urls"], ask["cut"] == true),
+        "let" => extras::let_go(&ask["paths"]),
         "paste" => extras::paste(&path()?, word("kind")),
         "globs" => extras::globs(&many("mimes")),
         "unpack" => archive::unpack(&path()?, word("job"), word("password")),

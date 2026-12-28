@@ -11,7 +11,7 @@ Item {
     property var folders: []
     property var drives: []
     property int trash: 0
-    /// What lies ready to be pasted: { paths, cut }
+    /// The files that lie ready to be pasted, of whatever program: { paths, cut }
     property var clip: null
     /// What takes a while, by its number: { verb, title, done, total }
     property var jobs: ({})
@@ -36,11 +36,10 @@ Item {
     function look() { ask({ do: "places" }, got => { home = got.home; folders = got.folders; drives = got.drives; trash = got.trash }) }
     function hold(paths, cut) {
         clip = { paths: paths, cut: cut }
-        // Other programs get them too
-        start(["wl-copy", "--type", "text/uri-list", paths.map(Words.url).join("\r\n")])
+        ask({ do: "hold", urls: paths.map(Words.url), cut: cut })
     }
-    /// What was cut lies somewhere else now
-    function letGo() { clip = null; start(["wl-copy", "--clear"]) }
+    /// Looks into the clipboard: another window or another program may have put something there, or taken it
+    function peek(then) { ask({ do: "clip" }, got => { clip = got.paths ? got : null; then?.(got) }) }
     /// Starts a program that lives on by itself. What this window was opened for does not concern it: it may be another
     /// window like this one
     function start(command) {
@@ -62,7 +61,14 @@ Item {
         const job = Date.now() + "-" + (++last)
         const put = now => { const all = Object.assign({}, jobs); if (now) all[job] = now; else delete all[job]; jobs = all }
         put({ verb: verb, title: paths.length === 1 ? called(paths[0]) : Words.things(paths.length), done: 0, total: 0 })
-        ask(Object.assign({ job: job }, what), got => { put(null); then(got); look() }, error => { put(null); if (otherwise) otherwise(error); else failed(error) })
+        // What was cut leaves the clipboard before it goes, so that nobody pastes it twice. Where nothing went it comes
+        // back, unless something else was copied meanwhile
+        const cut = what.do === "move" && clip?.cut && Words.among(clip.paths)[what.from[0]] ? clip.paths : null
+        const stays = () => { if (cut) peek(got => { if (got.empty) hold(cut, true) }) }
+        const begin = () => ask(Object.assign({ job: job }, what), got => { put(null); if (got?.done?.length === 0) stays(); then(got); look() }, error => { put(null); stays(); if (otherwise) otherwise(error); else failed(error) })
+        if (!cut) return begin()
+        clip = null
+        ask({ do: "let", paths: cut }, begin, begin)
     }
     function stop(job) { ask({ do: "stop", job: job }) }
 
@@ -104,7 +110,7 @@ Item {
 
     // Sticks, phones and the trash, for as long as somebody looks
     readonly property bool seen: Window.active
-    onSeenChanged: if (seen) look()
+    onSeenChanged: if (seen) { look(); peek() }
     Component.onCompleted: look()
     Timer { interval: 5000; running: root.seen; repeat: true; onTriggered: root.look() }
 }
