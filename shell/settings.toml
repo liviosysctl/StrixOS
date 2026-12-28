@@ -340,7 +340,7 @@ page = "apps"
 title = "Text editor"
 description = "Which app opens text"
 type = "choice"
-words = ["default editor", "text", "neovim"]
+words = ["default editor", "text", "code"]
 
 [[row]]
 id = "files"
@@ -348,7 +348,7 @@ page = "apps"
 title = "File manager"
 description = "Which app opens folders"
 type = "choice"
-words = ["folders", "nautilus", "default"]
+words = ["folders", "files", "explorer", "default"]
 
 [[row]]
 id = "images"

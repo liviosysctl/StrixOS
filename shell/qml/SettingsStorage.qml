@@ -11,7 +11,7 @@ SettingsPage {
     readonly property var info: use.info
     readonly property int items: page.info ? page.info.trash.items : 0
 
-    function files(place) { Quickshell.execDetached(["nautilus", "--new-window", place]) }
+    function files(place) { Quickshell.execDetached(["strix-files", place]) }
 
     SettingsUse { id: use; active: page.active }
     Connections {

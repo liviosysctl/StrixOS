@@ -107,6 +107,7 @@ in
       NIXOS_OZONE_WL = "1";
     };
 
+    # What Hyprland's portal does not do; the dialogs for files are the window of files.nix
     xdg.portal.extraPortals = [ pkgs.xdg-desktop-portal-gtk ];
   };
 }

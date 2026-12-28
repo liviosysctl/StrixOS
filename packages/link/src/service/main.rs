@@ -41,10 +41,6 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 fn main() -> ExitCode {
-    if let Ok(selected) = std::env::var("NAUTILUS_SCRIPT_SELECTED_FILE_PATHS") {
-        let paths: Vec<&str> = selected.lines().filter(|l| !l.is_empty()).collect();
-        return report(call("send.files", json!({ "paths": paths })));
-    }
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("serve") => {

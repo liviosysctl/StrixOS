@@ -198,9 +198,9 @@ hl.window_rule({
 })
 
 hl.window_rule({
-    -- Choosing a file (the portal of GTK), also for apps in a sandbox
+    -- Files as the dialog of another app that opens or saves something (packages/files)
     name = "file-chooser",
-    match = { class = "^xdg-desktop-portal-gtk$" },
+    match = { class = "^strix-files-ask$" },
     float = true,
     center = true,
     size = "monitor_w*0.6 monitor_h*0.7",

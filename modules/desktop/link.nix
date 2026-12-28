@@ -1,7 +1,7 @@
 # The link to the phone (the Strix app on Android): <id>-link on PATH and a user service that
 # listens on UDP 47474 (QUIC) and announces the desktop on the home network (mDNS). The phone
 # pairs once with the QR code of Settings › Phone; from then on the two know each other's key.
-# Files gets "Send to phone" among its scripts.
+# Files sends to it from the menu of a file.
 #
 # The phone also hears of the desktop: a command in a terminal that ran for a minute or longer
 # and ended while nobody looked (zsh tells the link), a notification that came while the screen
@@ -143,10 +143,5 @@ in
 
     # The macro keys the distro ships; a file of the same name in ~/.config/<id>/ replaces them
     environment.etc."xdg/${id}/macros.toml".source = ../../packages/link/macros.toml;
-
-    # "Send to phone" among the scripts of Files, as "Open in Ghostty" (files.nix)
-    systemd.user.tmpfiles.rules = [
-      "L \"%h/.local/share/nautilus/scripts/Send to phone\" - - - - ${lib.getExe cfg.package}"
-    ];
   };
 }
