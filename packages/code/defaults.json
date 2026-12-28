@@ -83,7 +83,8 @@
   "editor.unicodeHighlight.ambiguousCharacters": false,
   "diffEditor.ignoreTrimWhitespace": true,
   "diffEditor.hideUnchangedRegions.enabled": true,
-  "[markdown]": { "editor.wordWrap": "on", "editor.formatOnSave": false },
+  "[markdown]": { "editor.wordWrap": "on", "editor.formatOnSave": false, "files.trimTrailingWhitespace": false },
+  "[diff]": { "editor.formatOnSave": false, "files.trimTrailingWhitespace": false, "files.insertFinalNewline": false },
 
   "git.blame.editorDecoration.enabled": true,
   "git.blame.editorDecoration.template": "${authorName}, ${authorDateAgo}: ${subject}",
