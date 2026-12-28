@@ -44,8 +44,9 @@ change("vs/workbench/workbench.desktop.main.js", "colours of the terminal", /(br
 // Electron is Arial, whatever the system says
 change("vs/workbench/workbench.desktop.main.js", "font of the pages", /\{"vscode-font-family":\w+,"vscode-font-weight":"normal","vscode-font-size":"13px",/, `{"vscode-font-family":'"Barlow", sans-serif',"vscode-chat-font-family":'"Barlow", sans-serif',"vscode-chat-font-size":"16px","vscode-font-weight":"normal","vscode-font-size":"15px",`);
 
-// At the first start Electron fetched a dictionary from Google, for a spelling check that no window of the editor uses
-change("mainImpl.js", "dictionary from the net", /let (\w+)=(\w+)\.defaultSession;(?=typeof \1\.setCodeCachePath)/, "let $1=$2.defaultSession;$1.setSpellCheckerEnabled(!1);");
+// At the first start Electron fetched a dictionary from Google, for a spelling check that no window of the editor uses.
+// Switching the check off does not stop that, only a session without languages does
+change("main.js", "dictionary from the net", /^/, 'import{app as strixApp}from"electron";strixApp.on("session-created",s=>s.setSpellCheckerLanguages([]));\n');
 
 // The first page of the settings begins with what one looks for, and the chat of the editor is off
 change("vs/workbench/workbench.desktop.main.js", "settings used most", /("editor\.fontFamily","editor\.wordWrap",)"chat\.agent\.maxRequests",/g, "$1", 2);
