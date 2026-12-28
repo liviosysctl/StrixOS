@@ -27,8 +27,8 @@ let
     "noatime"
   ];
 
-  # x-gvfs-show: Files lists the subvolume at its left, under its name. The options that start
-  # with x- are notes for programs; mount and the kernel pass over them.
+  # x-gvfs-show: the dialogs of GTK apps list the subvolume at their left, under its name. The
+  # options that start with x- are notes for programs; mount and the kernel pass over them.
   mkSubvolume = name: mountpoint: {
     inherit mountpoint;
     mountOptions = defaultMountOptions ++ [

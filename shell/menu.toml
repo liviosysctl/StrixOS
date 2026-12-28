@@ -474,17 +474,17 @@ run = ["{id}-defaults", "run", "browser"]
 id = "files"
 title = "Files"
 group = "Apps"
-target = "Nautilus"
+target = "Folders, drives and the trash"
 keys = "Super E"
-run = ["nautilus", "--new-window"]
+run = ["{id}-files"]
 
 [[binding]]
 id = "text-editor"
 title = "Editor"
 group = "Apps"
-target = "Neovim"
+target = "Text and code"
 keys = "Super Shift E"
-run = ["ghostty", "-e", "nvim"]
+run = ["{id}-code"]
 
 # modules/desktop/claude-code.nix
 [[binding]]

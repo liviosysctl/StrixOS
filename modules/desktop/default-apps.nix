@@ -1,5 +1,6 @@
-# What opens a file: text in Neovim, pictures in Loupe, videos in mpv, archives in File Roller, and
-# Amberol for music. The live session of the ISO has none of them.
+# What opens a file: text and code in the editor (code.nix), pictures in Loupe, videos in mpv,
+# Amberol for music; folders and archives are in files.nix. And what a program in the terminal gets
+# when it asks for an editor (EDITOR). The live session of the ISO has none of them.
 {
   config,
   lib,
@@ -11,8 +12,45 @@ let
   branding = import ../../branding.nix;
   inherit (branding) id;
   cfg = config.${id}.desktop;
+  inherit (config.${id}) code neovim;
 
-  # Neovim is the editor: text opened from Files or elsewhere goes to it in a Ghostty window
+  # git commit, crontab -e, sudoedit: the editor of the desktop, which comes back when the file is
+  # closed there, and micro where there is no desktop to open a window on (over SSH, on a tty) or
+  # where a window has no business (as root, behind sudo)
+  editCommand = pkgs.writeShellApplication {
+    name = "${id}-edit";
+    runtimeInputs = [ pkgs.coreutils ];
+    text = ''
+      window() {
+        ${lib.boolToString code.enable} && [ "$(id -u)" -ne 0 ] &&
+          [ -z "''${SSH_CONNECTION:-}" ] && [ -n "''${WAYLAND_DISPLAY:-}" ] || return 1
+        case $WAYLAND_DISPLAY in
+          /*) [ -S "$WAYLAND_DISPLAY" ] ;;
+          *) [ -S "''${XDG_RUNTIME_DIR:-}/$WAYLAND_DISPLAY" ] ;;
+        esac
+      }
+
+      if window; then
+        # +LINE before a file, as less and others say where to begin
+        goto=() places=() line=
+        for word in "$@"; do
+          case $word in
+            +[0-9]*) goto=(--goto) line=''${word#+} ;;
+            *) places+=("$word''${line:+:$line}") line= ;;
+          esac
+        done
+        exec ${id}-code --wait "''${goto[@]}" "''${places[@]}"
+      fi
+
+      # The sixteen colours of the terminal, which are those of the plate, unless micro is set up
+      settings=''${MICRO_CONFIG_HOME:-''${XDG_CONFIG_HOME:-$HOME/.config}/micro}/settings.json
+      [ -e "$settings" ] || set -- -colorscheme simple "$@"
+      exec ${lib.getExe pkgs.micro} "$@"
+    '';
+  };
+
+  # Neovim beside the editor or in place of it (<id>.neovim.enable): text from Files goes to it in a
+  # Ghostty window
   neovimWindow = pkgs.makeDesktopItem {
     name = "${id}-neovim";
     desktopName = "Neovim";
@@ -23,17 +61,18 @@ let
       "Utility"
       "TextEditor"
     ];
-    mimeTypes = [
-      "text/plain"
-      "text/markdown"
-      "text/x-nix"
-      "application/json"
-      "application/toml"
-      "application/x-shellscript"
-    ];
+    mimeTypes = text;
     # Only for opening files; app lists and Search show Neovim's own entry
     noDisplay = true;
   };
+  text = [
+    "text/plain"
+    "text/markdown"
+    "text/x-nix"
+    "application/json"
+    "application/toml"
+    "application/x-shellscript"
+  ];
 
   # mpv with the colors of the session's theme (mpv.conf of the theme engine), for the app and
   # the command alike
@@ -54,15 +93,16 @@ in
       binfmt = true;
     };
 
+    # Ahead of the nano of NixOS, behind a choice in machine.nix, as programs.neovim.defaultEditor
+    environment.sessionVariables.EDITOR = lib.mkIf (!cfg.live && (code.enable || !neovim.enable)) (
+      lib.mkOverride 900 "${id}-edit"
+    );
+
     xdg.mime.defaultApplications = lib.mkIf (!cfg.live) (
-      lib.genAttrs [
-        "text/plain"
-        "text/markdown"
-        "text/x-nix"
-        "application/json"
-        "application/toml"
-        "application/x-shellscript"
-      ] (_: "${id}-neovim.desktop")
+      lib.optionalAttrs neovim.enable (lib.genAttrs text (_: "${id}-neovim.desktop"))
+      // lib.optionalAttrs code.enable (
+        lib.genAttrs (lib.unique (text ++ code.package.mimeTypes)) (_: "${id}-code.desktop")
+      )
       // lib.genAttrs [
         "image/png"
         "image/jpeg"
@@ -81,29 +121,19 @@ in
         "video/x-msvideo"
         "audio/x-wav"
       ] (_: "mpv.desktop")
-      // lib.genAttrs [
-        "application/zip"
-        "application/x-tar"
-        "application/x-compressed-tar"
-        "application/x-xz-compressed-tar"
-        "application/x-bzip2-compressed-tar"
-        "application/zstd"
-        "application/x-zstd-compressed-tar"
-        "application/x-7z-compressed"
-        "application/vnd.rar"
-      ] (_: "org.gnome.FileRoller.desktop")
     );
 
     environment.systemPackages = lib.optionals (!cfg.live) (
       with pkgs;
       [
-        neovimWindow
+        editCommand
+        micro
         amberol
         loupe
         mpv
         (lib.hiPrio mpvThemed)
-        file-roller
       ]
+      ++ lib.optional neovim.enable neovimWindow
     );
   };
 }

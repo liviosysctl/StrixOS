@@ -134,10 +134,7 @@ fn localised_names() {
     let mut c = config();
     c.locale = crate::desktop::Locale::parse("de_CH.UTF-8");
     let i = Index::build(&c);
-    assert_eq!(
-        i.get("app:org.gnome.Nautilus.desktop").unwrap().title,
-        "Dateien"
-    );
+    assert_eq!(i.get("app:strix-files.desktop").unwrap().title, "Dateien");
     // still found by its keywords
     assert_eq!(first(&i, "filesystem", Some(Kind::App)).title, "Dateien");
 }
@@ -606,7 +603,7 @@ fn hotkeys_of_ones_own() {
 
     let files = call(
         "add_key",
-        json!({"title": "Files", "entry": "app:org.gnome.Nautilus.desktop"}),
+        json!({"title": "Files", "entry": "app:strix-files.desktop"}),
     )
     .unwrap();
     assert_eq!(files["id"], "added-1");
@@ -660,5 +657,5 @@ fn hotkeys_of_ones_own() {
     let left = call("remove_key", json!({"id": "added-1"})).unwrap();
     assert_eq!(left.as_array().unwrap().len(), 1);
     let lua = std::fs::read_to_string(dir.join("added-keys.lua")).unwrap();
-    assert!(!lua.contains("Nautilus"), "{lua}");
+    assert!(!lua.contains("strix-files"), "{lua}");
 }

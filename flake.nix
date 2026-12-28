@@ -272,6 +272,12 @@
         # The keys of a person and of the machine, behind Settings › Keys
         keys = pkgs.callPackage ./packages/keys { };
 
+        # The file window with its helper and the dialogs of other apps
+        files = pkgs.callPackage ./packages/files { };
+
+        # The editor, as the reference machine has it: one of its extensions is unfree, and that is allowed there
+        code = self.nixosConfigurations."${branding.id}-reference".config.${branding.id}.code.package;
+
         # The SSH client Termphin (not in nixpkgs), built from source: modules/apps/termphin.nix
         termphin = pkgs.callPackage ./packages/termphin { };
 
@@ -370,9 +376,15 @@
           pkgs.rustc
           pkgs.clippy
           pkgs.rustfmt
+          pkgs.pkg-config
+          # What the tests of packages/files/helper pack and unpack with
+          pkgs.libarchive
+          pkgs._7zz
           # The commands of packages/dev, among them the commit-message hook
           self.packages.${system}.dev
         ];
+        # What the crates that speak on the bus link against
+        buildInputs = [ pkgs.dbus ];
         shellHook = ''
           git config core.hooksPath ${self.packages.${system}.dev}/share/git-hooks
           git config blame.ignoreRevsFile .git-blame-ignore-revs

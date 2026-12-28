@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Files
+Name[de]=Dateien
+Comment=Folders, drives, phones and the trash
+Keywords=folder;manager;explore;disk;filesystem;
+Categories=Utility;FileManager;
+Exec=strix-files %U
+Icon=strix-files

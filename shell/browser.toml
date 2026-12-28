@@ -24,3 +24,5 @@ glass = 66
 # profile and count at every start of Zen, over what was set by hand. For example the address
 # bar over the page instead of in the strip.
 [prefs]
+# To open and to save, Zen asks the portal, and Files answers as for every other app
+"widget.use-xdg-desktop-portal.file-picker" = 1

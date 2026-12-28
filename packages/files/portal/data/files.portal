@@ -1,0 +1,7 @@
+# share/xdg-desktop-portal/portals/@id@.portal
+#
+# UseIn is only read where no portals.conf says which backend is wanted.
+[portal]
+DBusName=org.freedesktop.impl.portal.desktop.@id@
+Interfaces=org.freedesktop.impl.portal.FileChooser;
+UseIn=@id@

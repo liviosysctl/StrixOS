@@ -1,0 +1,5 @@
+# share/dbus-1/services/org.freedesktop.impl.portal.desktop.@id@.service
+[D-BUS Service]
+Name=org.freedesktop.impl.portal.desktop.@id@
+Exec=@program@
+SystemdService=@id@-files-portal.service
