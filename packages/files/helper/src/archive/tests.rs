@@ -126,6 +126,42 @@ fn a_password_is_asked_for_until_it_is_right() {
     }
 }
 
+/// What bsdtar does not know goes to 7-Zip, and a right password is not called a wrong one
+#[test]
+fn a_zip_in_a_way_only_7_zip_knows() {
+    let dir = place("strange");
+    things(&dir);
+    start(&dir, "7zz", &["a", "-tzip", "-mm=Deflate64", "x.zip", "d"]);
+    let made = unpack(&dir.join("x.zip"), "", "").unwrap();
+    assert_eq!(text(&made, "b.txt").len(), 3600);
+
+    let archive = locked("strange.zip", "geheim 7", &["-tzip", "-mm=Deflate64"]);
+    assert_eq!(unpack(&archive, "", "").unwrap_err(), LOCKED);
+    // Mostly bsdtar knows a wrong one before it comes to the way of packing
+    let wrong = unpack(&archive, "", "nein").unwrap_err();
+    assert!([WRONG, DOUBT].contains(&wrong.as_str()), "{wrong}");
+    let made = unpack(&archive, "", "geheim 7").unwrap();
+    assert_eq!(text(&made, "d/b.txt").len(), 3600);
+
+    let dir = place("strange-link");
+    things(&dir);
+    std::os::unix::fs::symlink("b.txt", dir.join("d/link")).unwrap();
+    let args = [
+        "a",
+        "-tzip",
+        "-snl",
+        "-mem=AES256",
+        "-pgeheim 7",
+        "l.zip",
+        "d",
+    ];
+    start(&dir, "7zz", &args);
+    assert_eq!(unpack(&dir.join("l.zip"), "", "").unwrap_err(), LOCKED);
+    assert_eq!(held(&dir).len(), 3);
+    let made = unpack(&dir.join("l.zip"), "", "geheim 7").unwrap();
+    assert_eq!(text(&made, "link").len(), 3600);
+}
+
 /// The old way is so quick that bsdtar may be through with all its tries before anybody looks
 #[test]
 fn a_question_is_heard_after_the_end_as_well() {

@@ -270,13 +270,16 @@ fn fill(path: &Path, kind: &Kind, into: &Path, job: &str, password: &str) -> Res
         Trouble::Failed { words, given, .. } => (words, given),
     };
     let why = reason(&words, "bsdtar");
-    let locked = words.to_lowercase().contains("encrypt");
+    let said = words.to_lowercase();
+    let locked = said.contains("encrypt");
+    // A way of packing only 7-Zip knows, as Windows takes it for large files. bsdtar says this of a locked link as well
+    let strange = said.contains("unsupported zip compression method");
     match kind {
         Kind::Rar if locked || locked_rar(path).unwrap_or(false) => {
             Err("It has a password, and Files cannot open a rar with one".to_owned())
         }
         // What bsdtar has unpacked before it came to an end is made anew
-        Kind::Archive if locked => again(path, into, job, password),
+        Kind::Archive if locked || strange => again(path, into, job, password),
         Kind::Seven => again(path, into, job, password),
         // The old way of a zip takes one wrong password of 256 for the right one
         _ if given && !refused(&why) => Err(DOUBT.to_owned()),
