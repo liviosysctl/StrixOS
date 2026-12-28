@@ -43,7 +43,6 @@
 
   "files.autoSave": "afterDelay",
   "files.autoSaveDelay": 1000,
-  "files.trimTrailingWhitespace": true,
   "files.insertFinalNewline": true,
   "files.associations": { "*.frag": "glsl", "*.vert": "glsl", ".envrc": "shellscript", "*.tf": "properties", "flake.lock": "json" },
   "files.watcherExclude": { "**/target/**": true, "**/result/**": true, "**/.direnv/**": true },
@@ -83,8 +82,10 @@
   "editor.unicodeHighlight.ambiguousCharacters": false,
   "diffEditor.ignoreTrimWhitespace": true,
   "diffEditor.hideUnchangedRegions.enabled": true,
-  "[markdown]": { "editor.wordWrap": "on", "editor.formatOnSave": false, "files.trimTrailingWhitespace": false },
-  "[diff]": { "editor.formatOnSave": false, "files.trimTrailingWhitespace": false, "files.insertFinalNewline": false },
+  "[markdown]": { "editor.wordWrap": "on", "editor.formatOnSave": false },
+  "[diff]": { "editor.formatOnSave": false, "files.insertFinalNewline": false },
+  "[git-commit]": { "files.autoSave": "off" },
+  "[git-rebase]": { "files.autoSave": "off" },
 
   "git.blame.editorDecoration.enabled": true,
   "git.blame.editorDecoration.template": "${authorName}, ${authorDateAgo}: ${subject}",
