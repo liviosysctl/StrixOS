@@ -8,19 +8,22 @@ mod archive;
 mod change;
 mod extras;
 mod git;
+mod half;
+mod life;
 mod names;
 mod order;
 mod places;
 mod tool;
 mod trash;
 
+use life::say;
 use names::{as_text, from_text};
 use serde_json::{Value, json};
 use std::{
     collections::HashMap,
     ffi::OsStr,
     fs, io,
-    io::{BufRead, Read, Write},
+    io::{BufRead, Read},
     os::unix::fs::MetadataExt,
     panic::{AssertUnwindSafe, catch_unwind},
     path::{Path, PathBuf},
@@ -58,15 +61,9 @@ impl Shared {
     }
 }
 
-fn say(value: &Value) {
-    let mut out = io::stdout().lock();
-    // The window is gone: so is the reason to be here
-    if writeln!(out, "{value}").and_then(|()| out.flush()).is_err() {
-        std::process::exit(0);
-    }
-}
-
 fn main() {
+    life::split();
+    life::guard().expect("no pipe is left for the word to stop");
     let shared = Arc::new(Shared::default());
     let watcher = shared.clone();
     thread::spawn(extras::tidy);
@@ -77,16 +74,26 @@ fn main() {
             continue;
         };
         let shared = shared.clone();
+        // Counted before the next line is read: the window may be gone by then
+        let work = life::Work::of(&ask);
         thread::spawn(move || {
             let id = ask["id"].clone();
             // Whoever asks waits: there is an answer also where something went wrong that nobody thought of
             let said = catch_unwind(AssertUnwindSafe(|| answer(&ask, &shared)));
-            match said.unwrap_or_else(|_| Err("Something went wrong with that".to_owned())) {
+            let said = said.unwrap_or_else(|_| Err("Something went wrong with that".to_owned()));
+            let heard = match &said {
                 Ok(value) => say(&json!({ "id": id, "ok": value })),
                 Err(error) => say(&json!({ "id": id, "error": error })),
+            };
+            if !heard && !life::ending() && work.is_some() {
+                if let Some((title, line)) = life::news(&ask, &said) {
+                    life::tell(&title, &line);
+                }
             }
+            drop(work);
         });
     }
+    life::finish();
 }
 
 fn answer(ask: &Value, shared: &Shared) -> Answer {
@@ -133,11 +140,36 @@ fn answer(ask: &Value, shared: &Shared) -> Answer {
         }
         "taken" => change::taken(&many("from"), &path()?),
         "copy" => change::copy(&many("from"), &path()?, word("job"), word("how")),
-        "move" => change::shift(&many("from"), &path()?, word("job"), word("how")),
-        "back" => change::back(items(), word("job")),
+        "move" => {
+            let to = path()?;
+            extras::cut(&ask["cut"], || {
+                change::shift(&many("from"), &to, word("job"), word("how"))
+            })
+        }
+        "back" => {
+            let count = change::back(items(), word("job"));
+            // What had been replaced comes back in the same go, or the window could be closed in between. Where something
+            // could not leave, the old one waits in the trash
+            let gone: Vec<Value> = ask["gone"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|item| {
+                    count.is_ok()
+                        || item["from"]
+                            .as_str()
+                            .is_some_and(|was| std::fs::symlink_metadata(from_text(was)).is_err())
+                })
+                .cloned()
+                .collect();
+            let old = trash::restore(&gone)?;
+            match old["error"].as_str() {
+                Some(error) => count.and_then(|_| Err(error.to_owned())),
+                None => count,
+            }
+        }
         "clip" => extras::clip(),
         "hold" => extras::hold(&ask["urls"], ask["cut"] == true),
-        "let" => extras::let_go(&ask["paths"]),
         "paste" => extras::paste(&path()?, word("kind")),
         "globs" => extras::globs(&many("mimes")),
         "unpack" => archive::unpack(&path()?, word("job"), word("password")),

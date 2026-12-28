@@ -2,7 +2,7 @@
 //! same things in it: one in the home, and one on every other drive, so that nothing has to be copied to get there.
 
 use crate::{
-    change::{free_name, name_of, rename, rename_raw, there},
+    change::{Refusal, exchange, free_name, name_of, rename, rename_raw, there},
     entry, home,
     names::{as_text, from_text},
     order, places, plain,
@@ -56,15 +56,21 @@ fn make(bin: &Path) -> io::Result<()> {
     Ok(())
 }
 
-/// The trash of the drive this lies on, made where there is none yet
-fn bin_of(path: &Path) -> io::Result<PathBuf> {
+/// The trash of the drive this lies on, made where there is none yet. `real` is a path without links on the way: over a
+/// link it would be another drive than the one its folders lie on
+fn bin_of(real: &Path) -> io::Result<PathBuf> {
     let bin = own();
     make(&bin)?;
-    let device = fs::symlink_metadata(path)?.dev();
+    let device = fs::symlink_metadata(real)?.dev();
     if fs::metadata(&bin)?.dev() == device {
         return Ok(bin);
     }
-    let other = top(path)?.join(format!(".Trash-{}", uid()));
+    let top = top(real)?;
+    // Only where `bins` looks for one: in any other nobody would find the thing again
+    if !places::mounts().iter().any(|m| m.at == top) {
+        return Err(io::ErrorKind::Unsupported.into());
+    }
+    let other = top.join(format!(".Trash-{}", uid()));
     // Somebody else could have put a link there that leads out of the drive
     if fs::symlink_metadata(&other).is_ok_and(|m| !m.is_dir() || m.uid() != uid()) {
         return Err(io::ErrorKind::PermissionDenied.into());
@@ -220,29 +226,85 @@ fn may_go(path: &Path) -> Result<PathBuf, String> {
     }
 }
 
+const NONE: &str = "There is no trash on that drive";
+
+/// What brings a thing back from the trash
+fn kept(from: &Path, bin: &Path, place: &Path) -> Result<Value, String> {
+    Ok(json!({ "from": as_text(from), "bin": as_text(bin), "name": name_of(place)? }))
+}
+
 /// `none` in the answer says that there is no trash where these things lie: they can only be deleted for good
 pub fn trash(from: &[PathBuf]) -> Answer {
     let mut done = Vec::new();
     for path in from {
-        if let Err(error) = may_go(path) {
-            return Ok(json!({ "done": done, "error": error }));
-        }
-        let Ok(bin) = bin_of(path) else {
-            return Ok(
-                json!({ "done": done, "none": true, "error": "There is no trash on that drive" }),
-            );
+        let real = match may_go(path) {
+            Ok(real) => real,
+            Err(error) => return Ok(json!({ "done": done, "error": error })),
         };
-        let (place, note) = match note_down(&bin, &name_of(path)?, path) {
+        let Ok(bin) = bin_of(&real) else {
+            return Ok(json!({ "done": done, "none": true, "error": NONE }));
+        };
+        let (place, note) = match note_down(&bin, &name_of(&real)?, &real) {
             Ok(both) => both,
             Err(e) => return Ok(json!({ "done": done, "error": plain(&e, &bin) })),
         };
-        if let Err(error) = rename_raw(path, &place) {
+        if let Err(error) = rename_raw(&real, &place) {
             let _ = fs::remove_file(&note);
             return Ok(json!({ "done": done, "error": plain(&error, path) }));
         }
-        done.push(json!({ "from": as_text(path), "bin": as_text(bin), "name": name_of(&place)? }));
+        done.push(kept(&real, &bin, &place)?);
     }
     Ok(json!({ "done": done }))
+}
+
+/// Whether this could go to a trash, asked before anything is done for it
+pub fn takes(path: &Path) -> Result<(), String> {
+    bin_of(&may_go(path)?)
+        .map(|_| ())
+        .map_err(|_| NONE.to_owned())
+}
+
+/// Puts `new` in the place of `old`, which goes to the trash. Nothing where there was no old one any more. Whatever goes
+/// wrong, both are where they were
+pub fn swap(new: &Path, old: &Path) -> Result<Option<Value>, Refusal> {
+    let real = may_go(old)?;
+    let bin = bin_of(&real).map_err(|_| NONE.to_owned())?;
+    let (place, note) = note_down(&bin, &name_of(&real)?, &real).map_err(|e| plain(&e, &bin))?;
+    let done = change_places(new, &real, &place);
+    // The note is for what lies there; it stays where the old one could not go back either
+    if !there(&place) {
+        let _ = fs::remove_file(&note);
+    }
+    Ok(done?.then_some(kept(&real, &bin, &place)?))
+}
+
+/// True where the old one is in the trash now, false where there was none any more
+fn change_places(new: &Path, old: &Path, place: &Path) -> Result<bool, Refusal> {
+    // The new one lies in the trash for a moment, so that the two can change places in one step: the name is never without
+    // a file, and at no point is the old one anywhere but in its place or in the trash
+    match rename_raw(new, place) {
+        Err(e) if e.raw_os_error() == Some(libc::EXDEV) => return Err(Refusal::Far),
+        other => other.map_err(|e| plain(&e, new))?,
+    }
+    let Err(why) = exchange(place, old) else {
+        return Ok(true);
+    };
+    rename_raw(place, new).map_err(|e| plain(&e, new))?;
+    if !there(old) {
+        rename_raw(new, old).map_err(|e| plain(&e, old))?;
+        return Ok(false);
+    }
+    // Not every drive can do that
+    let unknown = [libc::EINVAL, libc::ENOSYS, libc::EOPNOTSUPP];
+    if !why.raw_os_error().is_some_and(|n| unknown.contains(&n)) {
+        return Err(plain(&why, old).into());
+    }
+    rename_raw(old, place).map_err(|e| plain(&e, old))?;
+    if let Err(error) = rename_raw(new, old) {
+        let _ = rename_raw(place, old);
+        return Err(plain(&error, old).into());
+    }
+    Ok(true)
 }
 
 pub fn trashed() -> Answer {
@@ -299,7 +361,9 @@ pub fn restore(items: &[Value]) -> Answer {
     let mut done = Vec::new();
     for value in items {
         let (Some((bin, name)), Some(to)) = (item(value), value["from"].as_str()) else {
-            continue;
+            return Ok(
+                json!({ "done": done, "error": "The trash it lay in is not there any more" }),
+            );
         };
         let to = from_text(to);
         let Some(folder) = to.parent().filter(|_| to.is_absolute()) else {

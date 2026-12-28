@@ -30,11 +30,12 @@ ShellRoot {
         onLoaded: { try { root.calm = JSON.parse(text()).motion === false } catch (e) {} }
     }
 
-    // Another program waits for a file: what it wants stands in a file, and what is chosen goes into another one beside it
+    // Another program waits for a file: what it wants stands in a file, and what is chosen goes into another one beside it.
+    // Who closes the window has cancelled, which ends with 0; where the window itself cannot do it, 1 lets another dialog ask
     readonly property string ask: Quickshell.env("FILES_ASK") ?? ""
     property var request: null
-    FileView { path: root.ask; blockLoading: true; onLoaded: root.request = JSON.parse(text()); onLoadFailed: if (root.ask !== "") Qt.quit() }
-    FileView { id: answer; path: root.request?.answer ?? ""; preload: false; printErrors: false; onSaved: Qt.quit(); onSaveFailed: Qt.quit() }
+    FileView { path: root.ask; blockLoading: true; onLoaded: { try { root.request = JSON.parse(text()) } catch (e) { Qt.exit(1) } } onLoadFailed: if (root.ask !== "") Qt.exit(1) }
+    FileView { id: answer; path: root.request?.answer ?? ""; preload: false; printErrors: false; onSaved: Qt.quit(); onSaveFailed: Qt.exit(1) }
 
     readonly property var shown: (Quickshell.env("FILES_SHOW") ?? "").split("\n").filter(p => p !== "")
 
@@ -44,6 +45,7 @@ ShellRoot {
         implicitHeight: 860
         minimumSize: Qt.size(760, 520)
         color: Theme.background
+        // What is being copied goes on without the window: the helper brings it to its end and says so on the desktop
         onVisibleChanged: if (!visible) Qt.quit()
         // Not before it is known what it is for
         Loader {

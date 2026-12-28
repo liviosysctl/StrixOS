@@ -27,15 +27,32 @@ Item {
     }
     function count(list) { return list.length === 1 ? Words.brief(Words.nameOf(list[0])) : Words.things(list.length) }
     function called(path) { return path === "trash:" ? "The trash" : Words.brief(store.called(path)) }
-    /// What was just made goes to the trash, and what had to go for it comes back
-    function unmake(made, gone) {
-        store.ask({ do: "trash", from: made }, () => { if (gone?.length > 0) store.ask({ do: "restore", items: gone }, () => root.refreshed()); else root.refreshed() })
+    /// The end of work with several things. What is done can be taken back, also where the rest went wrong
+    function ended(text, back, got) {
+        if (text !== "") did(got.error ? got.error + ". " + (got.note || text) : got.note || text, back)
+        else if (got.error || got.note) said(got.error || got.note, null)
+        root.refreshed()
+    }
+    function fetch(items) {
+        if (!(items?.length > 0)) return root.refreshed()
+        store.ask({ do: "restore", items: items }, got => { if (got.error) said(got.error, null); root.refreshed() })
+    }
+    /// What was just made goes to the trash, what was moved goes back, and what had to go for them comes back. In this order,
+    /// or the old ones would find their names taken
+    function unmake(made, gone, moved) {
+        const rest = () => { if (moved?.length > 0) store.work("Moving", moved.map(d => d.to), { do: "back", items: moved, gone: gone }, () => root.refreshed()); else fetch(gone) }
+        if (made.length === 0) return rest()
+        store.ask({ do: "trash", from: made }, got => {
+            if (got.none) erase(made.slice(got.done.length), "There is no trash where this lies.")
+            else if (got.error) said(got.error, null)
+            rest()
+        })
     }
 
     function trash(paths) {
         if (paths.length === 0) return
         store.ask({ do: "trash", from: paths }, got => {
-            if (got.done.length > 0) did(count(got.done.map(d => d.from)) + (got.done.length === 1 ? " is in the trash" : " are in the trash"), () => store.ask({ do: "restore", items: got.done }, () => root.refreshed()))
+            if (got.done.length > 0) did(count(got.done.map(d => d.from)) + (got.done.length === 1 ? " is in the trash" : " are in the trash"), () => fetch(got.done))
             if (got.none) erase(paths.slice(got.done.length), "There is no trash where this lies.")
             else if (got.error) said(got.error, null)
             root.refreshed()
@@ -50,11 +67,13 @@ Item {
 
     /// Asks what to do with names that are there already, and goes on with "both", "replace" or "skip"
     function seat(paths, to, then) {
-        store.ask({ do: "taken", from: paths, path: to }, names => {
+        store.ask({ do: "taken", from: paths, path: to }, got => {
+            const names = got.names
             if (names.length === 0) return then("both")
             asked({
                 title: names.length === 1 ? called(to) + " has a " + Words.brief(names[0]) + " already" : called(to) + " has " + names.length + " of these names already",
-                text: "What is replaced goes to the trash.",
+                // Others put the two folders together instead, so it has to be said
+                text: got.folders === 0 ? "What is replaced goes to the trash." : names.length === 1 ? "The whole folder is replaced, the old one goes to the trash." : "What is replaced goes to the trash, a folder with everything in it.",
                 ways: (paths.length > names.length ? [{ text: "Leave out", then: () => then("skip") }] : []).concat([{ text: "Replace", then: () => then("replace") }, { text: "Keep both", look: "primary", then: () => then("both") }])
             })
         })
@@ -63,28 +82,24 @@ Item {
         paths = paths.filter(p => p !== to && Words.folderOf(p) !== to)
         if (paths.length === 0) return
         seat(paths, to, how => store.work("Moving", paths, { do: "move", from: paths, path: to, how: how }, got => {
-            if (got.done.length > 0) {
-                did(count(got.done.map(d => d.to)) + " moved to " + called(to), () => store.work("Moving", got.done.map(d => d.to), { do: "back", items: got.done }, () => { if (got.gone.length > 0) store.ask({ do: "restore", items: got.gone }, () => root.refreshed()); else root.refreshed() }))
-                if (pane.path === to) pane.wish = got.done[0].to
-            }
-            if (got.error) said(got.error, null)
-            root.refreshed()
+            // What could not leave its place is only copied
+            const all = got.done.map(d => d.to).concat(got.made)
+            if (all.length > 0 && pane.path === to) pane.wish = all[0]
+            ended(all.length > 0 ? count(all) + " moved to " + called(to) : "", () => unmake(got.made, got.gone, got.done), got)
         }))
     }
     function copy(paths, to) {
         if (paths.length === 0) return
         seat(paths, to, how => store.work("Copying", paths, { do: "copy", from: paths, path: to, how: how }, got => {
-            if (got.made.length > 0) { did(count(got.made) + " copied", () => unmake(got.made, got.gone)); if (pane.path === to) pane.wish = got.made[0] }
-            if (got.error) said(got.error, null)
-            root.refreshed()
+            if (got.made.length > 0 && pane.path === to) pane.wish = got.made[0]
+            ended(got.made.length > 0 ? count(got.made) + " copied" : "", () => unmake(got.made, got.gone), got)
         }))
     }
     /// An earlier version, or something only a snapshot still has
     function bring(paths, to, text) {
         store.work("Copying", paths, { do: "copy", from: paths, path: to, how: "both" }, got => {
-            if (got.made.length > 0) { pane.wish = got.made[0]; did(text, () => unmake(got.made)) }
-            if (got.error) said(got.error, null)
-            root.refreshed()
+            if (got.made.length > 0) pane.wish = got.made[0]
+            ended(got.made.length > 0 ? text : "", () => unmake(got.made), got)
         })
     }
     function drop(paths, to, copies) {

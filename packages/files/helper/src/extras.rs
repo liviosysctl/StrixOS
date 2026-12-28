@@ -277,12 +277,31 @@ pub fn hold(urls: &Value, cut: bool) -> Answer {
     }
 }
 
-/// Empties the clipboard, if these files are still what lies in it
-pub fn let_go(paths: &Value) -> Answer {
-    if clip()?["paths"] == *paths {
-        run("wl-copy", &["--clear"], 3)?;
+/// Moves what was cut. It leaves the clipboard before it goes, so that nobody pastes it twice. Where nothing went it comes
+/// back, unless something else was copied meanwhile. This is not left to the window, which may be closed by then
+pub fn cut(urls: &Value, work: impl FnOnce() -> Answer) -> Answer {
+    let lines: Vec<&str> = urls
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    if lines.is_empty() {
+        return work();
     }
-    Ok(Value::Null)
+    // Only if these files are still what lies in it. Without a clipboard they move all the same
+    if clip()?["paths"] == json!(read_uris(&lines.join("\n"))) {
+        let _ = run("wl-copy", &["--clear"], 3);
+    }
+    let got = work();
+    let some = |name: &str| {
+        got.as_ref()
+            .is_ok_and(|g| g[name].as_array().is_some_and(|all| !all.is_empty()))
+    };
+    if !some("done") && !some("made") && !crate::life::ending() && clip()?["empty"] == true {
+        let _ = hold(urls, true);
+    }
+    got
 }
 
 fn read_uris(text: &str) -> Vec<String> {

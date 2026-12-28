@@ -6,6 +6,7 @@
 
 use crate::{
     change::{free_name, name_of, rename_raw, split},
+    half::{Half, wipe},
     names::as_text,
     plain,
     tool::{self, Input, Trouble},
@@ -158,14 +159,7 @@ fn locked_rar(path: &Path) -> io::Result<bool> {
     }
 }
 
-// Under another name until it is whole
-
-/// The name something has while it is made: nobody sees it, and nobody takes it for the whole
-fn aside(folder: &Path, name: &str) -> PathBuf {
-    free_name(folder, &format!(".{name}"))
-}
-
-/// Gives it the name it is to have, or the next free one
+/// Gives something whole the name it is to have, or the next free one
 fn settle(part: &Path, folder: &Path, name: &str) -> io::Result<PathBuf> {
     loop {
         let place = free_name(folder, name);
@@ -176,23 +170,10 @@ fn settle(part: &Path, folder: &Path, name: &str) -> io::Result<PathBuf> {
     }
 }
 
-/// Takes away what was made here and is not whole
-fn clear(part: &Path) {
-    fn open(folder: &Path) {
-        let _ = fs::set_permissions(folder, fs::Permissions::from_mode(0o700));
-        for child in fs::read_dir(folder).into_iter().flatten().flatten() {
-            if child.file_type().is_ok_and(|t| t.is_dir()) {
-                open(&child.path());
-            }
-        }
-    }
-    if !fs::symlink_metadata(part).is_ok_and(|m| m.is_dir()) {
-        let _ = fs::remove_file(part);
-    } else if fs::remove_dir_all(part).is_err() {
-        // A folder out of an archive may be one nobody may change
-        open(part);
-        let _ = fs::remove_dir_all(part);
-    }
+fn named(half: Half, folder: &Path, name: &str) -> Answer {
+    let place = settle(half.path(), folder, name).map_err(|e| plain(&e, folder))?;
+    half.keep();
+    Ok(json!(as_text(place)))
 }
 
 // Why it did not work
@@ -252,27 +233,22 @@ pub fn unpack(path: &Path, job: &str, password: &str) -> Answer {
     if let Kind::Single(program, args) = kind {
         return single(path, folder, &bare(&name), (program, args), job);
     }
-    let part = aside(folder, split(&name, false).0);
-    fs::create_dir(&part).map_err(|e| plain(&e, folder))?;
-    let place = fill(path, &kind, &part, job, password).and_then(|()| {
-        let mut held = fs::read_dir(&part).map_err(|e| plain(&e, &part))?.flatten();
-        let one = match (held.next(), held.next()) {
-            (None, _) => return Err("There is nothing in it".to_owned()),
-            (Some(one), None) => Some(one),
-            _ => None,
-        };
-        // One that may not be changed cannot leave the folder it is in
-        let alone = one
-            .and_then(|one| settle(&one.path(), folder, &as_text(one.file_name())).ok())
-            .inspect(|_| clear(&part));
-        alone.map_or_else(
-            || settle(&part, folder, split(&name, false).0).map_err(|e| plain(&e, folder)),
-            Ok,
-        )
-    });
-    place
-        .map(|place| json!(as_text(place)))
-        .inspect_err(|_| clear(&part))
+    let half = Half::within(folder, "");
+    let part = half.path();
+    fs::create_dir(part).map_err(|e| plain(&e, folder))?;
+    fill(path, &kind, part, job, password)?;
+    let mut held = fs::read_dir(part).map_err(|e| plain(&e, part))?.flatten();
+    let one = match (held.next(), held.next()) {
+        (None, _) => return Err("There is nothing in it".to_owned()),
+        (Some(one), None) => Some(one),
+        _ => None,
+    };
+    // One that may not be changed cannot leave the folder it is in
+    let alone = one.and_then(|one| settle(&one.path(), folder, &as_text(one.file_name())).ok());
+    if let Some(place) = alone {
+        return Ok(json!(as_text(place)));
+    }
+    named(half, folder, split(&name, false).0)
 }
 
 /// Everything in an archive into a folder of ours
@@ -310,7 +286,7 @@ fn fill(path: &Path, kind: &Kind, into: &Path, job: &str, password: &str) -> Res
 
 /// The same with 7-Zip. Not from the beginning: it leaves out links that lead out of their folder and back
 fn again(path: &Path, into: &Path, job: &str, password: &str) -> Result<(), String> {
-    clear(into);
+    wipe(into);
     fs::create_dir(into).map_err(|e| plain(&e, into))?;
     let mut to = OsString::from("-o");
     to.push(into);
@@ -354,35 +330,28 @@ fn single(
     let sorry = |e: io::Error| plain(&e, path);
     let source = fs::File::open(path).map_err(sorry)?;
     let meta = source.metadata().map_err(sorry)?;
-    let part = aside(folder, name);
+    let half = Half::within(folder, "");
     let target = fs::File::options()
         .write(true)
         .create_new(true)
         .mode(0o600)
-        .open(&part)
+        .open(half.path())
         .map_err(|e| plain(&e, folder))?;
     let args: Vec<OsString> = args.iter().map(Into::into).collect();
-    let done = target.try_clone().map_err(sorry).and_then(|out| {
-        let input = Input::File(source);
-        match tool::run(tool::command(program, &args), input, Some(out), folder, job) {
-            Ok(()) => Ok(()),
-            // Something behind the end that does not belong to it
-            Err(Trouble::Failed { code: Some(2), .. }) if program == "gzip" => Ok(()),
-            Err(Trouble::Failed { words, .. }) => Err(reason(&words, program)),
-            Err(Trouble::Full) => Err(FULL.to_owned()),
-            Err(Trouble::Stopped | Trouble::Asked) => Err("Stopped".to_owned()),
-        }
-    });
-    let place = done.and_then(|()| {
-        // A phone or a stick may not know rights and times: the content counts
-        let rights = fs::Permissions::from_mode(meta.permissions().mode() & 0o777);
-        let _ = target.set_permissions(rights);
-        let _ = meta.modified().and_then(|t| target.set_modified(t));
-        settle(&part, folder, name).map_err(|e| plain(&e, folder))
-    });
-    place
-        .map(|place| json!(as_text(place)))
-        .inspect_err(|_| clear(&part))
+    let (input, out) = (Input::File(source), target.try_clone().map_err(sorry)?);
+    match tool::run(tool::command(program, &args), input, Some(out), folder, job) {
+        Ok(()) => {}
+        // Something behind the end that does not belong to it
+        Err(Trouble::Failed { code: Some(2), .. }) if program == "gzip" => {}
+        Err(Trouble::Failed { words, .. }) => return Err(reason(&words, program)),
+        Err(Trouble::Full) => return Err(FULL.to_owned()),
+        Err(Trouble::Stopped | Trouble::Asked) => return Err("Stopped".to_owned()),
+    }
+    // A phone or a stick may not know rights and times: the content counts
+    let rights = fs::Permissions::from_mode(meta.permissions().mode() & 0o777);
+    let _ = target.set_permissions(rights);
+    let _ = meta.modified().and_then(|t| target.set_modified(t));
+    named(half, folder, name)
 }
 
 // Packing
@@ -401,9 +370,9 @@ pub fn pack(from: &[PathBuf], name: &str, job: &str) -> Answer {
         return Err("The name has to end in .zip, .7z or .tar.zst".to_owned());
     }
     // The ending of the hidden name says how as well
-    let part = aside(folder, name);
+    let half = Half::within(folder, split(name, false).1);
     let mut args: Vec<OsString> = ["-a", "-c", "-f"].map(Into::into).to_vec();
-    args.extend([(&part).into(), "-C".into(), folder.into()]);
+    args.extend([half.path().into(), "-C".into(), folder.into()]);
     // "./" before each: a name that begins with - or @ would mean something else to bsdtar
     args.extend(
         from.iter()
@@ -422,15 +391,12 @@ pub fn pack(from: &[PathBuf], name: &str, job: &str) -> Answer {
         folder,
         job,
     );
-    let place = match run {
-        Ok(()) => settle(&part, folder, name).map_err(|e| plain(&e, folder)),
+    match run {
+        Ok(()) => named(half, folder, name),
         Err(Trouble::Failed { words, .. }) => Err(reason(&words, "bsdtar")),
         Err(Trouble::Full) => Err(FULL.to_owned()),
         Err(Trouble::Stopped | Trouble::Asked) => Err("Stopped".to_owned()),
-    };
-    place
-        .map(|place| json!(as_text(place)))
-        .inspect_err(|_| clear(&part))
+    }
 }
 
 // Looking

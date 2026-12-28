@@ -50,6 +50,14 @@ fn held(dir: &Path) -> Vec<String> {
     names
 }
 
+/// What is being made in there, under its hidden name
+fn half(dir: &Path) -> Option<PathBuf> {
+    let name = held(dir)
+        .into_iter()
+        .find(|n| n.starts_with(".strix-files-"))?;
+    Some(dir.join(name))
+}
+
 /// Waits for something that is about to happen
 fn until(what: impl Fn() -> bool) {
     let begun = Instant::now();
@@ -447,11 +455,11 @@ fn a_small_file_that_is_huge_inside_can_be_stopped() {
 
     let run = thread::spawn(move || unpack(&packed, "job-huge", ""));
     // It is there under a name nobody sees, and grows
-    let long = || fs::metadata(dir.join(".huge.img")).map_or(0, |m| m.len());
+    let long = || half(&dir).map_or(0, |p| fs::metadata(p).map_or(0, |m| m.len()));
     until(|| long() > 0);
     let one = long();
     until(|| long() > one);
-    assert_eq!(held(&dir), [".huge.img", "huge.img.zst"]);
+    assert_eq!(held(&dir)[1..], ["huge.img.zst"]);
     change::stop("job-huge");
     let begun = Instant::now();
     assert_eq!(run.join().unwrap().unwrap_err(), "Stopped");
@@ -481,7 +489,7 @@ fn a_stopped_archive_leaves_nothing() {
     fs::remove_file(dir.join("big")).unwrap();
     let (before, archive) = (held(&dir), dir.join("big.tar.zst"));
     let run = thread::spawn(move || unpack(&archive, "job-archive", ""));
-    until(|| fs::metadata(dir.join(".big/big")).is_ok_and(|m| m.len() > 0));
+    until(|| half(&dir).is_some_and(|p| fs::metadata(p.join("big")).is_ok_and(|m| m.len() > 0)));
     change::stop("job-archive");
     assert_eq!(run.join().unwrap().unwrap_err(), "Stopped");
     assert_eq!(held(&dir), before);
