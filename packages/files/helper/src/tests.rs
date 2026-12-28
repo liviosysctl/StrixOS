@@ -187,6 +187,15 @@ fn a_search_reads_names_and_lines() {
     assert_eq!(hits("moon", false).len(), 0);
     assert_eq!(hits("moon rises", true)[0]["line"]["number"], 2);
     assert_eq!(hits("PLAN", false).len(), 1);
+    assert_eq!(hits("  ", true).len(), 0);
+    for name in ["tide 10", "deep/tide 1", "tide 9"] {
+        fs::write(dir.join(name), "").unwrap();
+    }
+    let tides: Vec<Value> = hits("tide", false)
+        .iter()
+        .map(|h| h["name"].clone())
+        .collect();
+    assert_eq!(tides, ["tide 9", "tide 10", "tide 1"]);
 }
 
 #[test]

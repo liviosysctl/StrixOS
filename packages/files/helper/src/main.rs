@@ -429,7 +429,7 @@ fn find(path: &Path, words: &str, inside: bool, shared: &Shared) -> Answer {
         .map(str::to_owned)
         .collect();
     if words.is_empty() {
-        return Ok(json!([]));
+        return Ok(json!({ "hits": [], "whole": true }));
     }
     let until = Instant::now() + Duration::from_secs(20);
     let mut hits = Vec::new();
@@ -443,6 +443,7 @@ fn find(path: &Path, words: &str, inside: bool, shared: &Shared) -> Answer {
             whole = false;
             break;
         }
+        let mut here = Vec::new();
         for child in fs::read_dir(&next).into_iter().flatten().flatten() {
             let name = child.file_name().to_string_lossy().into_owned();
             let Ok(sort) = child.file_type() else {
@@ -463,13 +464,16 @@ fn find(path: &Path, words: &str, inside: bool, shared: &Shared) -> Answer {
                         Value::Null,
                         |(number, text)| json!({ "number": number, "text": text }),
                     );
-                    hits.push(hit);
+                    here.push(hit);
                 }
             }
             if sort.is_dir() {
                 open.push_back(child.path());
             }
         }
+        // The nearest folder first, and what lies in one in the order of the names
+        order::by_name(&mut here);
+        hits.append(&mut here);
     }
     Ok(json!({ "hits": hits, "whole": whole }))
 }
