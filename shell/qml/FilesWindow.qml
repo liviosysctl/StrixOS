@@ -197,7 +197,7 @@ Stage {
         onAsked: what => { close(); root.act(what, [of]) }
     }
     FilesRename { id: names; onRenamed: plan => deeds.rename(plan); onClosed: root.pane.forceActiveFocus() }
-    FilesQuestion { id: question; onClosed: if (opened) return; else if (answer.item?.saves) answer.item.write(); else root.pane.forceActiveFocus() }
+    FilesQuestion { id: question; onClosed: if (visible || later.length > 0) return; else if (answer.item?.saves) answer.item.write(); else root.pane.forceActiveFocus() }
     FilesWith { id: opens; store: files; onClosed: root.pane.forceActiveFocus() }
     Loader {
         id: answer

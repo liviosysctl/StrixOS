@@ -13,8 +13,13 @@ Dialog {
     property var of: ({ title: "", text: "", ways: [] })
     property var values: []
     property int kind: 0
+    /// What is asked once this one has gone. Opened again before it is quite closed, it would not hear the keyboard
+    property var later: []
 
+    onClosed: Qt.callLater(next)
+    function next() { if (visible || later.length === 0) return; const what = later[0]; later = later.slice(1); ask(what) }
     function ask(what) {
+        if (visible) { later = later.concat([what]); return }
         of = what
         kind = 0
         values = (what.fields ?? []).map(f => f.value ?? "")
