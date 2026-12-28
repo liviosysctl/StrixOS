@@ -41,7 +41,9 @@ Item {
             if (!root.active || walk.path !== root.path) { root.cut = true; walk.running = false }
             return
         }
-        if (!root.active || root.path === "" || root.info && Date.now() - root.info.at < 600000) return
+        // Not `info`: as the path changes it may still be that of the disk before
+        const had = root.known[root.path]
+        if (!root.active || root.path === "" || had && Date.now() - had.at < 600000) return
         walk.path = root.path
         walk.running = true
     }
