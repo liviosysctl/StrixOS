@@ -1,7 +1,8 @@
 // What fills the disk of the system, for Settings › Storage: the disks themselves, the trash, the
 // snapshots and the versions (strix-storage), and measured beside them the system in /nix/store and
-// what the home holds. The disks are read again when one is plugged in or pulled out. Measuring reads the whole home, so it runs at the lowest priority, only while the page is
-// on screen, and not again within ten minutes.
+// what the home holds. The disks are read again when one is plugged in or pulled out. Measuring reads
+// the whole home, so it runs at the lowest priority, only while the page is on screen, and not again
+// within ten minutes.
 import QtQuick
 import Quickshell
 import Quickshell.Io

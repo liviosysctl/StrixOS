@@ -1,9 +1,9 @@
 // Settings › Storage: how full the disk is and with what, the largest folders of the home, the
 // trash, the snapshots of the home and the way to the old versions of the system (SettingsUse reads
 // all of it). The trash empties here for good, so its button is held.
-// With more than one disk one of them is chosen beside the title. What is not on that of the system
-// (SettingsFolders) has its largest folders and its own trash here, if there is one. The address of a
-// disk is the row "disk:" and where it is mounted; every other row is about the system.
+// With more than one disk, one of them is chosen beside the title. Any other than that of the system
+// shows its largest folders and its own trash, if it has one (SettingsFolders). The address of a disk
+// is the row "disk:" and where it is mounted; every other row is about the system.
 import QtQuick
 import Quickshell
 import Strix
