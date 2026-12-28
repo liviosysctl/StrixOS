@@ -44,13 +44,18 @@ change("vs/workbench/workbench.desktop.main.js", "colours of the terminal", /(br
 // Electron is Arial, whatever the system says
 change("vs/workbench/workbench.desktop.main.js", "font of the pages", /\{"vscode-font-family":\w+,"vscode-font-weight":"normal","vscode-font-size":"13px",/, `{"vscode-font-family":'"Barlow", sans-serif',"vscode-chat-font-family":'"Barlow", sans-serif',"vscode-chat-font-size":"16px","vscode-font-weight":"normal","vscode-font-size":"15px",`);
 
+// At the first start Electron fetched a dictionary from Google, for a spelling check that no window of the editor uses
+change("mainImpl.js", "dictionary from the net", /let (\w+)=(\w+)\.defaultSession;(?=typeof \1\.setCodeCachePath)/, "let $1=$2.defaultSession;$1.setSpellCheckerEnabled(!1);");
+
 // The first page of the settings begins with what one looks for, and the chat of the editor is off
 change("vs/workbench/workbench.desktop.main.js", "settings used most", /("editor\.fontFamily","editor\.wordWrap",)"chat\.agent\.maxRequests",/g, "$1", 2);
+change("vs/workbench/workbench.desktop.main.js", "settings of the chat", /\{id:"chat",label:\w+\(\d+,null\),children:\[(?:\{id:"chat\/\w+",label:\w+\(\d+,null\),settings:\[[^\]]*\]\},?)+\]\},/, "");
 
 // Its own checks (the notice "Your installation appears to be corrupt") get the sums of the changed files
 const productFile = path.join(app, "product.json"), product = JSON.parse(fs.readFileSync(productFile, "utf8"));
 const sum = file => crypto.createHash("sha256").update(fs.readFileSync(path.join(out, file))).digest("base64").replace(/=+$/, "");
 for (const file of changed) {
+    if (!file.startsWith("vs/")) continue; // the main process is not on its list
     if (!(file in product.checksums)) throw new Error(`patch.mjs: product.json no longer lists ${file}`);
     product.checksums[file] = sum(file);
 }
