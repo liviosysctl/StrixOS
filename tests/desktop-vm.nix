@@ -47,7 +47,7 @@ let
       'org.freedesktop.portal.FileChooser', 'SaveFile', new GLib.Variant('(ssa{sv})', ["", 'Save the draft', {
         handle_token: new GLib.Variant('s', 'asks'),
         current_name: new GLib.Variant('s', 'draft.txt'),
-        current_folder: new GLib.Variant('ay', new TextEncoder().encode('/home/alice\0')),
+        current_folder: new GLib.Variant('ay', new TextEncoder().encode('/home/alice/Letters\0')),
       }]), null, 0, -1, null);
     loop.run();
   '';
@@ -383,13 +383,16 @@ pkgs.testers.runNixOSTest {
         machine.screenshot("files-shown")
         press("close-window")
         windows("${id}-files", 0)
-        # The dialog of a program that saves something, through the portal
+        # The dialog of a program that saves something, through the portal. The file that is there already must not lend
+        # its name to the new one
+        as_alice("mkdir -p /home/alice/Letters")
+        as_alice("touch /home/alice/Letters/a.txt")
         machine.execute(f"runuser -u alice -- env {env} ${pkgs.gjs}/bin/gjs ${asks} >/tmp/answer 2>&1 &")
         windows("${id}-files-ask", 1)
         machine.sleep(10)
         machine.screenshot("files-ask")
         machine.send_key("ret")
-        machine.wait_until_succeeds("grep -q file:///home/alice/draft.txt /tmp/answer", timeout=60)
+        machine.wait_until_succeeds("grep -q file:///home/alice/Letters/draft.txt /tmp/answer", timeout=60)
         windows("${id}-files-ask", 0)
         memory("with Files")
 

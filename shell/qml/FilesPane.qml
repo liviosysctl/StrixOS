@@ -227,8 +227,10 @@ FocusScope {
     readonly property var things: chosen.length === 0 ? [] : rows.filter(e => picked[e.path])
     readonly property var current: at >= 0 && at < rows.length ? rows[at] : null
     readonly property Item sheet: view === "list" ? list : grid
+    /// The person chose something, with the pointer or the keys. What is chosen as a folder opens does not say so
+    signal chose()
     /// The pointer chose it: the keys go on from there
-    function press(i, how) { forceActiveFocus(); point(i, how) }
+    function press(i, how) { forceActiveFocus(); point(i, how); chose() }
     function point(i, how) {
         if (i < 0 || rows.length === 0) { at = -1; chosen = []; return }
         i = Math.max(0, Math.min(rows.length - 1, i))
@@ -276,7 +278,7 @@ FocusScope {
         const across = view === "list" ? 1 : grid.columns, page = view === "list" ? Math.floor(list.height / list.each) - 1 : across * Math.max(1, Math.floor(grid.height / grid.cellHeight))
         const step = ({ [Qt.Key_Down]: across, [Qt.Key_Up]: -across, [Qt.Key_PageDown]: page, [Qt.Key_PageUp]: -page, [Qt.Key_Home]: -1e6, [Qt.Key_End]: 1e6 })[event.key] ?? (view === "tiles" ? ({ [Qt.Key_Left]: -1, [Qt.Key_Right]: 1 })[event.key] : undefined)
         event.accepted = true
-        if (step !== undefined && !ctrl && !alt) return point(at < 0 ? 0 : Math.max(0, at + step), shift ? "until" : "")
+        if (step !== undefined && !ctrl && !alt) { point(at < 0 ? 0 : Math.max(0, at + step), shift ? "until" : ""); return chose() }
         switch (event.key) {
         case Qt.Key_Return: case Qt.Key_Enter: if (ctrl && current?.folder) addTab(current.path); else enter(current); return
         case Qt.Key_Menu: menu(); return

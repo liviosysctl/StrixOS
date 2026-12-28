@@ -43,7 +43,7 @@ Item {
         else end(request.kind === "folder" && picked.length > 0 ? picked.map(e => e.path) : [pane.path])
     }
     // A file that is pressed lends its name
-    Connections { target: root.pane; function onChosenChanged() { if (root.saves && root.picked.length === 1) name.text = root.picked[0].name } }
+    Connections { target: root.pane; function onChose() { if (root.saves && root.picked.length === 1) name.text = root.picked[0].name } }
     function write() { name.field.forceActiveFocus(Qt.OtherFocusReason); name.field.select(0, Words.ending(name.text) === "" ? name.text.length : name.text.length - Words.ending(name.text).length - 1) }
 
     // As in the folder above it: from the name, the lists and the buttons too. What is open in front takes the key first
