@@ -64,3 +64,12 @@ pub fn pass() -> io::Result<()> {
     }
     Ok(())
 }
+
+/// Lets a new program end when the one that started it does; for the moment between fork and exec
+pub fn end_with_parent() -> io::Result<()> {
+    // SAFETY: a call that is allowed after a fork
+    match unsafe { libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM) } {
+        0 => Ok(()),
+        _ => Err(io::Error::last_os_error()),
+    }
+}

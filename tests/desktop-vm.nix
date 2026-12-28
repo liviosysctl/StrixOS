@@ -1,5 +1,6 @@
 # The desktop in a VM: log in through the login of Strix (Quickshell in cage), Hyprland starts as a UWSM session with the
-# configuration of Strix and the shell on it, Super Return opens Ghostty, the window border has
+# configuration of Strix and the shell on it, Super Return opens Ghostty, Super E opens Files, which
+# also shows a file for another program and asks where to save for one, the window border has
 # the color of the theme, `strix-theme set nocturne:light` changes it while Hyprland runs, the lock screen
 # locks and takes the password, Search and the cheat sheet open, the session's theme moves on by
 # itself and stays when kept, the theme picker opens and sets the machine's theme through polkit,
@@ -32,6 +33,24 @@ let
         $process/smaps_rollup
     done 2>/dev/null | sort -rn | head -n 5 | awk '{ printf "%s %s %d", (NR > 1 ? "," : ""), $2, $1 }'
   '';
+
+  # Asks the portal where to save draft.txt, as a program does, and prints what it gets. It has to stay:
+  # the portal drops the question of a program that is gone
+  asks = pkgs.writeText "asks.js" ''
+    const { Gio, GLib } = imports.gi;
+    const bus = Gio.DBus.session, loop = new GLib.MainLoop(null, false);
+    const me = bus.get_unique_name().slice(1).replaceAll('.', '_');
+    bus.signal_subscribe(null, 'org.freedesktop.portal.Request', 'Response',
+      '/org/freedesktop/portal/desktop/request/' + me + '/asks', null, 0,
+      (...a) => { print(JSON.stringify(a[5].recursiveUnpack())); loop.quit(); });
+    bus.call_sync('org.freedesktop.portal.Desktop', '/org/freedesktop/portal/desktop',
+      'org.freedesktop.portal.FileChooser', 'SaveFile', new GLib.Variant('(ssa{sv})', ["", 'Save the draft', {
+        handle_token: new GLib.Variant('s', 'asks'),
+        current_name: new GLib.Variant('s', 'draft.txt'),
+        current_folder: new GLib.Variant('ay', new TextEncoder().encode('/home/alice\0')),
+      }]), null, 0, -1, null);
+    loop.run();
+  '';
 in
 pkgs.testers.runNixOSTest {
   name = "${id}-desktop";
@@ -52,6 +71,7 @@ pkgs.testers.runNixOSTest {
         ../modules/desktop/ui.nix
         ../modules/desktop/search.nix
         ../modules/desktop
+        ../modules/apps/neovim.nix
         ../modules/apps/prompt.nix
         # Compressed swap and what the shell gives back, as on a real machine
         ../modules/hardware/memory.nix
@@ -344,6 +364,35 @@ pkgs.testers.runNixOSTest {
             alice_until("hyprctl clients | grep -c 'class: com.mitchellh.ghostty' | grep -qx 1", timeout=30)
         memory("with a terminal")
 
+    with subtest("Super E opens Files, and other programs reach it over the session bus"):
+        def windows(name, count):
+            # Not with a second grep: none found is a failure of the first, and so of the whole pipe
+            clients = f"runuser -u alice -- env {env} hyprctl clients"
+            machine.wait_until_succeeds(f"test \"$({clients} | grep -c 'class: {name}$')\" = {count}", timeout=180)
+
+        press("files")
+        windows("${id}-files", 1)
+        machine.sleep(10)
+        machine.screenshot("files")
+        press("close-window")
+        windows("${id}-files", 0)
+        # "Show in folder" of a browser: the bus starts the service, the service the window
+        as_alice("${pkgs.glib}/bin/gdbus call --session --dest org.freedesktop.FileManager1 --object-path /org/freedesktop/FileManager1 --method org.freedesktop.FileManager1.ShowItems \"['file:///home/alice/typed']\" \"\"")
+        windows("${id}-files", 1)
+        machine.sleep(5)
+        machine.screenshot("files-shown")
+        press("close-window")
+        windows("${id}-files", 0)
+        # The dialog of a program that saves something, through the portal
+        machine.execute(f"runuser -u alice -- env {env} ${pkgs.gjs}/bin/gjs ${asks} >/tmp/answer 2>&1 &")
+        windows("${id}-files-ask", 1)
+        machine.sleep(10)
+        machine.screenshot("files-ask")
+        machine.send_key("ret")
+        machine.wait_until_succeeds("grep -q file:///home/alice/draft.txt /tmp/answer", timeout=60)
+        windows("${id}-files-ask", 0)
+        memory("with Files")
+
     with subtest("Escape leaves everything that opens"):
         import shlex
 
@@ -597,7 +646,7 @@ pkgs.testers.runNixOSTest {
         memory("after the lock screen")
 
     with subtest("nothing fell over on the way"):
-        for unit in ["shell", "search", "theme-session"]:
+        for unit in ["shell", "search", "theme-session", "files-portal"]:
             restarts = as_alice(f"systemctl --user show ${id}-{unit}.service -p NRestarts --value").strip()
             assert restarts == "0", f"${id}-{unit} was started again {restarts} times"
         machine.fail("coredumpctl --no-pager list")

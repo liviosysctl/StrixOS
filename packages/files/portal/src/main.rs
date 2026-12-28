@@ -11,12 +11,18 @@
 //!
 //! Neither draws anything. Both start the program in `FILES_COMMAND`, `<id>-files` where it is
 //! not set: `--ask FILE` with a question, whose answer is waited for (window.rs), `--show PATH...`
-//! to show things in their folder, or `PATH` for a folder.
+//! to show things in their folder, or `PATH...` for folders.
+//!
+//! Where that window cannot start or fails, the dialog of GTK asks instead (gtk.rs), and somebody who
+//! wanted to see a folder gets a message (notice.rs).
 
 mod ask;
 mod bus;
+mod gtk;
 mod names;
+mod notice;
 mod open;
+mod screen;
 mod service;
 mod signals;
 mod uri;
@@ -55,7 +61,7 @@ fn main() -> ExitCode {
     let args: Vec<OsString> = args.collect();
     match name_of(&program) {
         Some(Name::Files(id)) => match open::run(id, &host(), &args) {
-            Ok(()) => ExitCode::SUCCESS,
+            Ok(code) => code,
             Err(message) => {
                 eprintln!("{message}");
                 ExitCode::from(64)

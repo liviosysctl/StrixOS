@@ -50,9 +50,10 @@ impl Bus {
         self.channel.pop_message()
     }
 
-    pub fn send(&self, message: Message) {
+    /// Sends a message and gives its number, which an answer names
+    pub fn send(&self, message: Message) -> u32 {
         // It fails only without memory; that the bus is gone shows when waiting for it
-        let _ = self.channel.send(message);
+        self.channel.send(message).unwrap_or_default()
     }
 
     /// Sends what is still waiting to go out
