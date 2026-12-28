@@ -155,11 +155,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798486924,
-        "narHash": "sha256-2CX853QeTbl+OHLVlubmhJzabP8pIHrtKzloYt/Mv4I=",
+        "lastModified": 1798493081,
+        "narHash": "sha256-399jEE4YSuZBwC6GrEZjaBnEJhOxLXE8kzWhA+baSSg=",
         "ref": "main",
-        "rev": "0fd00138a9f1a6fe6fa9c7eb5ecac88474645774",
-        "revCount": 49,
+        "rev": "26eed122cd92fb8ff17a500155776f1b67627745",
+        "revCount": 75,
         "type": "git",
         "url": "ssh://forgejo@deg-git-01.strix-lab.ch/Livio/strix-app-pc.git"
       },
@@ -172,16 +172,16 @@
     "strixapk": {
       "flake": false,
       "locked": {
-        "lastModified": 1798474386,
-        "narHash": "sha256-eInzxzteItQPl5ckPnzaloYOWRxZ5QTmQcaf1Z75D+A=",
-        "ref": "refs/heads/main",
-        "rev": "c0b8f4d1091fa9add7bad6979bf023d5d9b14533",
-        "revCount": 267,
+        "lastModified": 1798491967,
+        "narHash": "sha256-VQgLIzgjwzXS6l2iNawVumAAXYHbqw6CugBkXSkQZpQ=",
+        "ref": "feat/homelab",
+        "rev": "de0bfb9f4d9e41874caff6005649c7d660523f96",
+        "revCount": 271,
         "type": "git",
         "url": "ssh://forgejo@deg-git-01.strix-lab.ch/apps/StrixAPK.git"
       },
       "original": {
-        "ref": "main",
+        "ref": "feat/homelab",
         "type": "git",
         "url": "ssh://forgejo@deg-git-01.strix-lab.ch/apps/StrixAPK.git"
       }
