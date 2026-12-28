@@ -135,12 +135,15 @@ FocusScope {
             settle()
         })
     }
-    /// After something has changed: the keys stand on what was wished for, and only what is there is chosen
+    /// After something has changed: the keys stand on what was wished for, and only what is there stays chosen
     function settle() {
         const n = wish === "" ? -1 : rows.findIndex(e => e.path === wish)
         if (n >= 0) { point(n); wish = "" }
-        const there = chosen.length > 0 ? Words.among(rows.map(e => e.path)) : {}
-        if (!chosen.every(p => there[p])) chosen = chosen.filter(p => there[p])
+        if (chosen.length === 0) return
+        const there = Words.among(rows.map(e => e.path)), left = chosen.filter(p => there[p])
+        // The next one takes the place of what is gone
+        if (left.length === 0) point(at)
+        else if (left.length < chosen.length) chosen = left
     }
     function read(at, fresh) {
         store.ask(bin ? { do: "trashed" } : { do: "list", path: at, pane: name }, got => {
@@ -224,7 +227,13 @@ FocusScope {
         at = i; stands = p
         sight()
     }
-    function sight() { if (at >= 0) sheet.positionViewAtIndex(at, ListView.Contain) }
+    function sight() {
+        if (at < 0) return
+        sheet.positionViewAtIndex(at, ListView.Contain)
+        // Of several, the bar of the window lies over the last lines
+        const line = chosen.length > 1 ? sheet.itemAtIndex(Math.max(at, from)) ?? sheet.itemAtIndex(at) : null
+        if (line) sheet.contentY = Math.min(sheet.itemAtIndex(at).y, Math.max(sheet.contentY, line.y + line.height + sheet.bottomMargin - sheet.height))
+    }
     /// By another column, or the other way round. What was chosen one by one stays so
     function sort(key) {
         if (by === key) down = !down; else { by = key; down = false }
@@ -253,7 +262,7 @@ FocusScope {
         const across = view === "list" ? 1 : grid.columns, page = view === "list" ? Math.floor(list.height / list.each) - 1 : across * Math.max(1, Math.floor(grid.height / grid.cellHeight))
         const step = ({ [Qt.Key_Down]: across, [Qt.Key_Up]: -across, [Qt.Key_PageDown]: page, [Qt.Key_PageUp]: -page, [Qt.Key_Home]: -1e6, [Qt.Key_End]: 1e6 })[event.key] ?? (view === "tiles" ? ({ [Qt.Key_Left]: -1, [Qt.Key_Right]: 1 })[event.key] : undefined)
         event.accepted = true
-        if (step !== undefined && !ctrl && !alt) return point(at < 0 ? 0 : at + step, shift ? "until" : "")
+        if (step !== undefined && !ctrl && !alt) return point(at < 0 ? 0 : Math.max(0, at + step), shift ? "until" : "")
         switch (event.key) {
         case Qt.Key_Return: case Qt.Key_Enter: if (ctrl && current?.folder) addTab(current.path); else enter(current); return
         case Qt.Key_Menu: menu(); return
