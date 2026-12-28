@@ -296,7 +296,7 @@ FocusScope {
         IconButton { id: prev; iconName: "chevron-left"; raised: true; focusPolicy: Qt.NoFocus; enabled: root.here.back.length > 0 || root.hits !== null; Accessible.name: "Back"; onClicked: root.back(); ToolTip { text: "Back, Alt Left"; visible: prev.hovered } }
         IconButton { id: next; visible: root.here.forward.length > 0; iconName: "chevron-right"; raised: true; focusPolicy: Qt.NoFocus; Accessible.name: "Forward"; onClicked: root.onward(); ToolTip { text: "Forward, Alt Right"; visible: next.hovered } }
     }
-    Label { id: title; anchors { left: arrows.right; leftMargin: Theme.space4 } y: Theme.space4; width: Math.min(implicitWidth, tools.x - x - Theme.space3); textStyle: "title-lg"; elide: Text.ElideRight; opacity: root.active ? 1 : 0.55; text: root.past ? "Gone from " + root.store.called(root.path) : root.hits !== null ? "Found" : root.store.called(root.path) }
+    Label { id: title; visible: width >= Math.min(implicitWidth, 90); anchors { left: arrows.right; leftMargin: Theme.space4 } y: Theme.space4; width: Math.min(implicitWidth, tools.x - x - Theme.space3); textStyle: "title-lg"; elide: Text.ElideRight; opacity: root.active ? 1 : 0.55; text: root.past ? "Gone from " + root.store.called(root.path) : root.hits !== null ? "Found" : root.store.called(root.path) }
     Label {
         anchors { left: title.right; leftMargin: Theme.space4; right: tools.left; rightMargin: Theme.space3; baseline: title.baseline }
         visible: width > 70
@@ -405,8 +405,10 @@ FocusScope {
     // What the list says over its columns; a press sorts by it
 
     readonly property real wideTime: 150
-    readonly property real wideSize: 96
+    readonly property real wideSize: slim ? 0 : 96
     readonly property bool roomy: width > 560
+    /// Half of a small window: the names need all of it
+    readonly property bool slim: width < 320
     Item {
         id: legend
         x: root.air
@@ -430,7 +432,7 @@ FocusScope {
         }
         Sorter { x: Theme.space3; text: "Name"; key: "name"; width: 120 }
         Sorter { visible: root.roomy && root.hits === null && parent.height > 20; x: parent.width - Theme.space3 - root.wideSize - root.wideTime; width: root.wideTime; text: "Changed"; key: "time" }
-        Sorter { x: parent.width - Theme.space3 - root.wideSize; width: root.wideSize; text: "Size"; key: "size"; ends: true }
+        Sorter { visible: !root.slim && root.hits === null && parent.height > 20; x: parent.width - Theme.space3 - root.wideSize; width: root.wideSize; text: "Size"; key: "size"; ends: true }
     }
 
     // What lies in it
@@ -556,9 +558,9 @@ FocusScope {
                     Label { visible: root.hits !== null; x: word.x; y: 27; width: (root.roomy ? time.x : size.x) - x - Theme.space3; textStyle: "caption"; color: Theme.textMuted; elide: Text.ElideRight; text: root.past ? "Last seen " + Words.within(row.modelData.seen ?? 0) : row.modelData.line ? row.modelData.line.number + ": " + row.modelData.line.text : Words.short(Words.folderOf(row.modelData.path), root.store.home) }
                     Label { id: sign; visible: text !== ""; anchors { left: word.right; leftMargin: Theme.space2; baseline: word.baseline } text: root.marked(row.modelData); textStyle: "caption"; color: text === "new" ? Theme.success : Theme.accentText }
                     Label { id: time; visible: root.roomy; x: size.x - root.wideTime; anchors.verticalCenter: parent.verticalCenter; width: root.wideTime - Theme.space3; text: root.bin && row.modelData.gone ? Words.when(new Date(row.modelData.gone).getTime() / 1000) : Words.when(row.modelData.time); color: Theme.textMuted; elide: Text.ElideRight }
-                    Label { id: size; x: parent.width - Theme.space3 - root.wideSize; anchors.verticalCenter: parent.verticalCenter; width: root.wideSize; horizontalAlignment: Text.AlignRight; color: Theme.textMuted; text: row.weight !== null ? Words.size(row.weight) : row.modelData.holds !== null ? Words.things(row.modelData.holds) : row.modelData.folder ? "No right to it" : "" }
+                    Label { id: size; visible: !root.slim; x: parent.width - Theme.space3 - root.wideSize; anchors.verticalCenter: parent.verticalCenter; width: root.wideSize; horizontalAlignment: Text.AlignRight; color: Theme.textMuted; text: row.weight !== null ? Words.size(row.weight) : row.modelData.holds !== null ? Words.things(row.modelData.holds) : row.modelData.folder ? "No right to it" : "" }
                     // How heavy it is beside the heaviest
-                    Rectangle { visible: root.by === "size" && row.weight !== null; anchors { right: size.right; bottom: parent.bottom; bottomMargin: Theme.space1 } height: Theme.lineBold; radius: 1; width: Math.max(2, root.wideSize * (row.weight ?? 0) / root.heaviest); color: Theme.accentText; opacity: 0.7 }
+                    Rectangle { visible: size.visible && root.by === "size" && row.weight !== null; anchors { right: size.right; bottom: parent.bottom; bottomMargin: Theme.space1 } height: Theme.lineBold; radius: 1; width: Math.max(2, root.wideSize * (row.weight ?? 0) / root.heaviest); color: Theme.accentText; opacity: 0.7 }
                 }
             }
         }

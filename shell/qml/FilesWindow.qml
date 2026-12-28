@@ -179,12 +179,14 @@ Stage {
 
         PickBar {
             readonly property var things: root.pane?.things ?? []
+            /// Not all of it has room; the menu has the rest
+            readonly property bool brief: root.split && parent.width < 700
             anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Theme.space4 }
             width: Math.min(implicitWidth + 90, parent.width - 2 * Theme.space4)
             count: things.length > 1 && !root.request ? things.length : 0
             actions: root.pane?.bin ? [{ text: "Bring back", icon: "undo-2", does: "restore" }, { text: "Delete for good", icon: "x", does: "erase" }]
                 : root.pane?.past ? [{ text: "Bring back", icon: "undo-2", does: "here" }]
-                : [{ text: "Copy", icon: "copy", does: "copy" }, { text: "Rename", icon: "pencil", does: "rename" }, { text: "Pack", icon: "archive", does: "pack" }].concat(root.split ? [{ text: "To the other side", icon: "arrow-right", does: "over" }] : []).concat({ text: "Trash", icon: "trash-2", does: "trash" })
+                : [{ text: "Copy", icon: "copy", does: "copy" }].concat(brief ? [] : [{ text: "Rename", icon: "pencil", does: "rename" }, { text: "Pack", icon: "archive", does: "pack" }]).concat(root.split ? [{ text: "To the other side", icon: "arrow-right", does: "over" }] : []).concat({ text: "Trash", icon: "trash-2", does: "trash" })
             onActed: i => { const does = actions[i].does; if (does === "over") root.over(things, false); else root.act(does, things) }
             onCleared: root.pane.chosen = []
         }
