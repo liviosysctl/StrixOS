@@ -643,7 +643,7 @@ impl<'a> Copying<'a> {
         let half = if phone {
             Half::of(free_name(self.to, &name_of(path)?))
         } else {
-            Half::within(self.to)
+            Half::within(self.to, "")
         };
         self.begun = false;
         if let Err(error) = self.one(path, half.path()) {

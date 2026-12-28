@@ -304,7 +304,7 @@ fn a_copy_that_breaks_off_leaves_nothing_half() {
     fs::write(dir.join("b"), "b").unwrap();
     mode("a/1/2", 0o555);
     mode("b", 0);
-    let half = half::Half::within(&dir.join("in"));
+    let half = half::Half::within(&dir.join("in"), "");
     let mut state = change::Copying::new("", dir.as_path(), 0, false);
     state
         .one(&dir.join("a"), half.path())

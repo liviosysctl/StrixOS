@@ -25,14 +25,14 @@ pub struct Half {
 }
 
 impl Half {
-    /// A hidden name nobody else has, also not on another machine that sees the same folder
-    pub fn within(folder: &Path) -> Self {
+    /// A hidden name nobody else has, also not on another machine that sees the same folder. Some programs go by its end
+    pub fn within(folder: &Path, end: &str) -> Self {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |d| d.subsec_nanos());
         loop {
             let number = NUMBER.fetch_add(1, Ordering::Relaxed);
-            let own = format!(".strix-files-{}-{now:x}-{number}", std::process::id());
+            let own = format!(".strix-files-{}-{now:x}-{number}{end}", std::process::id());
             let path = folder.join(own);
             if !there(&path) {
                 return Self::made(path, false);
