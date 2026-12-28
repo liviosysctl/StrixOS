@@ -65,7 +65,7 @@ Item {
         // back, unless something else was copied meanwhile
         const cut = what.do === "move" && clip?.cut && Words.among(clip.paths)[what.from[0]] ? clip.paths : null
         const stays = () => { if (cut) peek(got => { if (got.empty) hold(cut, true) }) }
-        const begin = () => ask(Object.assign({ job: job }, what), got => { put(null); if (got?.done?.length === 0) stays(); then(got); look() }, error => { put(null); stays(); if (otherwise) otherwise(error); else failed(error) })
+        const begin = () => ask(Object.assign({ job: job }, what), got => { put(null); if (![got?.done, got?.made].some(all => all?.length > 0)) stays(); then(got); look() }, error => { put(null); stays(); if (otherwise) otherwise(error); else failed(error) })
         if (!cut) return begin()
         clip = null
         ask({ do: "let", paths: cut }, begin, begin)

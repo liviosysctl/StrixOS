@@ -65,9 +65,6 @@ fn say(value: &Value) {
 }
 
 fn main() {
-    if std::env::args().nth(1).as_deref() == Some("offer") {
-        return extras::offer();
-    }
     let shared = Arc::new(Shared::default());
     let watcher = shared.clone();
     thread::spawn(extras::tidy);
