@@ -16,6 +16,8 @@ Stage {
     property bool second: false
     readonly property FilesPane pane: second && split ? two.item : one
     readonly property FilesPane other: second && split ? one : two.item
+    // The keys go along where they were on the other side
+    onSecondChanged: { const was = second ? one : two.item, now = second ? two.item : one; if (was?.activeFocus) now?.forceActiveFocus() }
     readonly property real air: split ? Theme.space4 : Theme.space5
 
     /// What another program asks for (FilesAnswer), and what is chosen from the beginning

@@ -208,7 +208,8 @@ FocusScope {
         function onChanged(pane, path) { if (pane === root.name && path === root.path) root.refresh() }
         function onMeasured(pane, path, size) { if (pane === root.name) { root.counted[path] = size; if (!counting.running) counting.start() } }
     }
-    Component.onCompleted: load("")
+    // From here on it goes its own way, wherever `start` came from: that may be the other side
+    Component.onCompleted: { tabs = tabs.slice(); load("") }
 
     // What is chosen: paths, the last one is where the keys stand
 
@@ -222,6 +223,8 @@ FocusScope {
     readonly property var things: chosen.length === 0 ? [] : rows.filter(e => picked[e.path])
     readonly property var current: at >= 0 && at < rows.length ? rows[at] : null
     readonly property Item sheet: view === "list" ? list : grid
+    /// The pointer chose it: the keys go on from there
+    function press(i, how) { forceActiveFocus(); point(i, how) }
     function point(i, how) {
         if (i < 0 || rows.length === 0) { at = -1; chosen = []; return }
         i = Math.max(0, Math.min(rows.length - 1, i))
@@ -450,14 +453,14 @@ FocusScope {
         opacity: cut || pull.active ? 0.45 : modelData.name.startsWith(".") ? 0.7 : 1
         Accessible.name: modelData.name
         // A press chooses, two open: the first press must not carry one away
-        onPressed: { root.used(); root.forceActiveFocus() }
+        onPressed: root.forceActiveFocus()
         TapHandler {
             acceptedModifiers: Qt.NoModifier
-            onTapped: (point, button) => { root.point(thing.index); if (tapCount === 2) root.enter(thing.modelData) }
+            onTapped: (point, button) => { root.press(thing.index); if (tapCount === 2) root.enter(thing.modelData) }
         }
-        TapHandler { acceptedModifiers: Qt.ControlModifier; onTapped: root.point(thing.index, "more") }
-        TapHandler { acceptedModifiers: Qt.ShiftModifier; onTapped: root.point(thing.index, "until") }
-        TapHandler { acceptedButtons: Qt.RightButton; onTapped: { root.used(); root.forceActiveFocus(); if (!thing.on) root.point(thing.index); does.popup() } }
+        TapHandler { acceptedModifiers: Qt.ControlModifier; onTapped: root.press(thing.index, "more") }
+        TapHandler { acceptedModifiers: Qt.ShiftModifier; onTapped: root.press(thing.index, "until") }
+        TapHandler { acceptedButtons: Qt.RightButton; onTapped: { root.forceActiveFocus(); if (!thing.on) root.point(thing.index); does.popup() } }
         TapHandler { acceptedButtons: Qt.MiddleButton; onTapped: if (thing.modelData.folder) root.addTab(thing.modelData.path) }
         /// Whether something is carried away from this place; beside it the frame begins
         property real grip: width
@@ -486,6 +489,8 @@ FocusScope {
         Drag.supportedActions: Qt.MoveAction | Qt.CopyAction
         DropArea { id: into; enabled: thing.modelData.folder && !thing.on && !root.bin; anchors.fill: parent; keys: ["text/uri-list"]; onDropped: drop => { root.took(drop, thing.modelData.path) } }
     }
+    // Whatever is pressed in it makes it the side the keys and the list at the left are for
+    Item { anchors.fill: parent; z: 2; PointHandler { acceptedButtons: Qt.AllButtons; onActiveChanged: if (active) root.used() } }
     signal dropped(var paths, string to, bool copies)
     function took(drop, to) { dropped(drop.urls.map(Words.local), to, drop.proposedAction === Qt.CopyAction); drop.accept() }
 
@@ -496,8 +501,8 @@ FocusScope {
         // Also told of what a row or a tile has taken already
         function bare(p) { const at = stage.mapToItem(root.sheet.contentItem, p.x, p.y); return !root.sheet.itemAt(at.x, at.y) }
         // look: pointer because it is the bare ground, and Escape does the same
-        TapHandler { onTapped: point => { if (!stage.bare(point.position)) return; root.used(); root.forceActiveFocus(); root.chosen = [] } }
-        TapHandler { acceptedButtons: Qt.RightButton; onTapped: point => { if (!stage.bare(point.position)) return; root.used(); root.forceActiveFocus(); root.chosen = []; floor.popup() } }
+        TapHandler { onTapped: point => { if (!stage.bare(point.position)) return; root.forceActiveFocus(); root.chosen = [] } }
+        TapHandler { acceptedButtons: Qt.RightButton; onTapped: point => { if (!stage.bare(point.position)) return; root.forceActiveFocus(); root.chosen = []; floor.popup() } }
 
         FilesBand {
             id: band
@@ -510,7 +515,7 @@ FocusScope {
             tall: root.view === "list" ? list.each : grid.cellHeight
             gap: root.view === "list" ? 0 : Theme.space3
             property var before: []
-            onBegun: more => { root.used(); root.forceActiveFocus(); before = more ? root.chosen : [] }
+            onBegun: more => { root.forceActiveFocus(); before = more ? root.chosen : [] }
             onSwept: picked => {
                 if (root.request && !root.request.request.many) return
                 const now = picked.map(i => root.rows[i].path)
