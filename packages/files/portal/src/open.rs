@@ -1,6 +1,7 @@
 //! `<id>-files`, the command that opens the window: a folder, things shown in their folder, or a
 //! question of the portal service. The window itself is QML; what it is for stands in its
-//! environment, and this fills that in and becomes the window.
+//! environment, which this fills in. For a question it becomes the window, which the service watches;
+//! else it stays until the window ends, and says so when that could not start.
 //!
 //! | Variable | What |
 //! |---|---|
@@ -10,6 +11,7 @@
 //! | `FILES_ASK` | the question of another program (window.rs) |
 //! | `FILES_EDITOR`, `FILES_PHONE` | `<id>-code` and `<id>-link`, where they are installed |
 //! | `QS_APP_ID` | the class of the window, `<id>-files` or `<id>-files-ask` |
+//! | `QS_DISABLE_CRASH_HANDLER` | `1` for a question: Quickshell's own window about a crash would stand beside the dialog of GTK that asks then |
 //!
 //! A window hands its environment to every terminal it opens, so what is not meant is taken out.
 
@@ -17,11 +19,12 @@ use std::env;
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
-use std::os::unix::process::CommandExt;
+use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::path::{Path, PathBuf, absolute};
-use std::process::Command;
+use std::process::{Command, ExitCode, ExitStatus};
+use std::time::Instant;
 
-use crate::uri;
+use crate::{notice, signals, uri, window};
 
 const TRASH: &str = "trash:";
 
@@ -150,6 +153,10 @@ fn command(id: &str, window: &OsStr, start: &Start) -> Command {
         ("FILES_EDITOR", installed(&format!("{id}-code"))),
         ("FILES_PHONE", installed(&format!("{id}-link"))),
         ("QS_APP_ID", Some(format!("{id}-files{part}").into())),
+        (
+            "QS_DISABLE_CRASH_HANDLER",
+            start.ask.is_some().then(|| "1".into()),
+        ),
     ] {
         match value {
             Some(value) => command.env(name, value),
@@ -162,21 +169,54 @@ fn command(id: &str, window: &OsStr, start: &Start) -> Command {
     command
 }
 
-/// Becomes the window; comes back only with what went wrong
-pub fn run(id: &str, host: &str, args: &[OsString]) -> Result<(), String> {
+/// Opens the windows and stays as long as the last one. `Err` is a word for the person who typed
+/// something wrong.
+pub fn run(id: &str, host: &str, args: &[OsString]) -> Result<ExitCode, String> {
+    let starts = read(id, host, args)?;
+    let asks = starts.iter().any(|start| start.ask.is_some());
+    Ok(open(id, &starts).unwrap_or_else(|why| {
+        eprintln!("{id}-files: {why}");
+        if asks {
+            return ExitCode::FAILURE;
+        }
+        notice::show(id);
+        ExitCode::from(notice::TOLD)
+    }))
+}
+
+/// `Err` says why there is no window
+fn open(id: &str, starts: &[Start]) -> Result<ExitCode, String> {
     let window = env::var_os(WINDOW).ok_or_else(|| format!("{WINDOW} is not set"))?;
-    let mut starts = read(id, host, args)?;
-    let last = starts.pop();
     let failed = |e: io::Error| format!("qs: {e}");
-    for start in &starts {
+    let Some((last, others)) = starts.split_last() else {
+        return Ok(ExitCode::SUCCESS);
+    };
+    for start in others {
         command(id, &window, start)
             .process_group(0)
             .spawn()
             .map_err(failed)?;
     }
-    last.map_or(Ok(()), |start| {
-        Err(failed(command(id, &window, &start).exec()))
-    })
+    let mut command = command(id, &window, last);
+    if last.ask.is_some() {
+        return Err(failed(command.exec()));
+    }
+    // Who ends this program means the window.
+    // SAFETY: only makes a call that is allowed after a fork
+    unsafe { command.pre_exec(signals::end_with_parent) };
+    let began = Instant::now();
+    let status = command.status().map_err(failed)?;
+    window::started(window::end(status), began)?;
+    Ok(code(status))
+}
+
+/// The same end for this program, with a signal as shells count it
+fn code(status: ExitStatus) -> ExitCode {
+    let code = status
+        .code()
+        .or(status.signal().map(|signal| 128 + signal))
+        .and_then(|code| u8::try_from(code).ok());
+    code.map_or(ExitCode::FAILURE, ExitCode::from)
 }
 
 #[cfg(test)]

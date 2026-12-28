@@ -1,5 +1,6 @@
 //! The window that asks, a program of its own (`FILES_COMMAND`). It gets its question as a file
-//! and leaves the answer in another one before it ends; no answer means nothing was chosen.
+//! and leaves the answer in another one before it ends. Without an answer the way it ended says
+//! what that means: with 0 nothing was chosen, with anything else the window has failed.
 //!
 //! Both files are in a folder that only the owner can open and that goes with the window.
 
@@ -7,12 +8,20 @@ use std::ffi::{CString, OsStr, OsString};
 use std::fs;
 use std::io;
 use std::os::unix::ffi::OsStringExt;
-use std::os::unix::process::CommandExt;
+use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
+use std::time::{Duration, Instant};
 
 use crate::ask::Ask;
-use crate::signals;
+use crate::{notice, signals};
+
+/// How long a window may take to be on the screen. One that ends with an error before that was never
+/// there for anybody.
+pub const START: Duration = Duration::from_secs(10);
+
+/// How a window has ended: `Err` says what went wrong
+pub type End = Result<(), String>;
 
 /// A window with a question
 pub struct Window {
@@ -72,19 +81,21 @@ impl Window {
             command.pre_exec(|| {
                 signals::pass()?;
                 // Nobody would read the answer: the window goes when the service does
-                if libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM) != 0 {
-                    return Err(io::Error::last_os_error());
-                }
-                Ok(())
+                signals::end_with_parent()
             });
         }
         let child = command.spawn()?;
         Ok(Window { child, place })
     }
 
-    /// True once it has ended
-    pub fn ended(&mut self) -> bool {
+    /// How it has ended; None as long as it is there
+    pub fn ended(&mut self) -> Option<End> {
         ended(&mut self.child)
+    }
+
+    /// The number of its group, which is that of the program
+    pub fn group(&self) -> libc::pid_t {
+        self.child.id().cast_signed()
     }
 
     /// What it has written; None when there is nothing
@@ -99,15 +110,46 @@ impl Window {
     /// Asks it to end, or makes it end
     pub fn close(&self, force: bool) {
         let signal = if force { libc::SIGKILL } else { libc::SIGTERM };
-        // SAFETY: the number is that of its group: the child is not waited for yet, so nobody
-        // else can have it
-        unsafe { libc::kill(-self.child.id().cast_signed(), signal) };
+        // SAFETY: the child is not waited for yet, so nobody else can have the number of its group
+        unsafe { libc::kill(-self.group(), signal) };
     }
+}
+
+/// A window nobody waits for
+pub struct Shown {
+    child: Child,
+    began: Instant,
+}
+
+impl Shown {
+    /// How it has ended; None as long as it is there. `Err` only when it could not start and the
+    /// person does not know.
+    pub fn ended(&mut self) -> Option<End> {
+        let end = ended(&mut self.child)?;
+        let known =
+            matches!(self.child.try_wait(), Ok(Some(s)) if s.code() == Some(notice::TOLD.into()));
+        Some(if known {
+            Ok(())
+        } else {
+            started(end, self.began)
+        })
+    }
+}
+
+/// The same end, where an error only counts for a window that could not start
+pub fn started(end: End, began: Instant) -> End {
+    end.or_else(|why| {
+        if began.elapsed() < START {
+            Err(why)
+        } else {
+            Ok(())
+        }
+    })
 }
 
 /// Starts the program for something nobody waits for: a session of its own, so that it stays when
 /// the service ends. `token` lets it come to the front.
-pub fn show<A: AsRef<OsStr>>(program: &OsStr, arguments: &[A], token: &str) -> io::Result<Child> {
+pub fn show<A: AsRef<OsStr>>(program: &OsStr, arguments: &[A], token: &str) -> io::Result<Shown> {
     let mut command = Command::new(program);
     command.args(arguments).stdin(Stdio::null());
     if !token.is_empty() {
@@ -124,20 +166,57 @@ pub fn show<A: AsRef<OsStr>>(program: &OsStr, arguments: &[A], token: &str) -> i
             Ok(())
         });
     }
-    command.spawn()
+    Ok(Shown {
+        child: command.spawn()?,
+        began: Instant::now(),
+    })
 }
 
-/// True once a program has ended. A status that cannot be read counts as ended: it would never
-/// come.
-pub fn ended(child: &mut Child) -> bool {
-    !matches!(child.try_wait(), Ok(None))
+/// How a program has ended; None as long as it runs. A status that cannot be read counts as an end:
+/// it would never come.
+fn ended(child: &mut Child) -> Option<End> {
+    match child.try_wait() {
+        Ok(status) => status.map(end),
+        Err(e) => Some(Err(e.to_string())),
+    }
+}
+
+/// What a status means. Somebody who tells a window to end has closed it, as with its own button.
+pub fn end(status: ExitStatus) -> End {
+    let told = [libc::SIGTERM, libc::SIGINT, libc::SIGHUP];
+    if status.success() || status.signal().is_some_and(|s| told.contains(&s)) {
+        return Ok(());
+    }
+    Err(format!("the window ended with {status}"))
 }
 
 /// `$XDG_RUNTIME_DIR`, else /run/user/<uid>
-fn runtime_dir() -> PathBuf {
+pub fn runtime_dir() -> PathBuf {
     std::env::var_os("XDG_RUNTIME_DIR")
         .filter(|dir| !dir.is_empty())
         .map(PathBuf::from)
         // SAFETY: getuid has no preconditions and cannot fail
         .unwrap_or_else(|| PathBuf::from(format!("/run/user/{}", unsafe { libc::getuid() })))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_an_error_is_one() {
+        // As wait gives it: the code in the second byte, the signal in the first
+        let after = |code: i32, signal: i32| end(ExitStatus::from_raw(code << 8 | signal));
+        assert_eq!(after(0, 0), Ok(()));
+        for told in [libc::SIGTERM, libc::SIGINT, libc::SIGHUP] {
+            assert_eq!(after(0, told), Ok(()), "{told}");
+        }
+        assert_eq!(
+            after(255, 0).unwrap_err(),
+            "the window ended with exit status: 255"
+        );
+        for fault in [libc::SIGSEGV, libc::SIGABRT, libc::SIGKILL] {
+            assert!(after(0, fault).is_err(), "{fault}");
+        }
+    }
 }
