@@ -31,6 +31,7 @@ in
     ./claude-code.nix
     ./browser.nix
     ./default-apps.nix
+    ./office.nix
     ./deploy.nix
     ./session.nix
     ./history.nix

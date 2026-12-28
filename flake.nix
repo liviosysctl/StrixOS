@@ -315,6 +315,7 @@
         import ./tests/eval.nix { inherit self pkgs; }
         // import ./tests/server-eval.nix { inherit self pkgs; }
         // import ./tests/impermanence-eval.nix { inherit self pkgs; }
+        // import ./tests/office-eval.nix { inherit self pkgs; }
         // import ./tests/style.nix { inherit self pkgs formatter; };
 
       # Tests that boot VMs, too slow for every push: nix build .#tests.theme -L
