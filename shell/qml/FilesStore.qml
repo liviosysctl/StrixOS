@@ -48,6 +48,8 @@ Item {
         for (const name of ["FILES_AT", "FILES_SHOW", "FILES_LOOK", "FILES_ASK", "FILES_HELPER", "FILES_EDITOR", "FILES_PHONE", "QS_APP_ID"]) without[name] = null
         Quickshell.execDetached({ command: command, environment: without })
     }
+    /// The terminal, in a window that lives on its own
+    readonly property var terminal: ["ghostty", "--quit-after-last-window-closed=true"]
     function open(path) { start(["xdg-open", path]) }
 
     /// Something that takes a while: it stands at the left with how far it is, and can be stopped there

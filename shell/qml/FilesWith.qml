@@ -16,7 +16,7 @@ Dialog {
     function ask(path) { root.path = path; store.ask({ do: "apps", path: path }, got => { kind = got.kind; apps = got.apps; always.checked = false; open() }) }
     function take(app) {
         if (always.checked) store.start(["gio", "mime", kind, Words.nameOf(app.file)])
-        store.start(["gio", "launch", app.file, path])
+        store.start(app.words ? store.terminal.concat("-e", app.words) : ["gio", "launch", app.file, path])
         accept()
     }
 

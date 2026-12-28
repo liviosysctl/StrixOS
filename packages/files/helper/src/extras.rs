@@ -140,14 +140,46 @@ pub fn apps(path: &Path) -> Answer {
             .find(|f| f.is_file())?;
         let text = fs::read_to_string(&file).ok()?;
         // Its own section only: the actions below have names too
-        let name = text
-            .split("\n[")
-            .next()?
-            .lines()
-            .find_map(|l| l.strip_prefix("Name="))?;
-        Some(json!({ "name": name, "file": file }))
+        let own = text.split("\n[").next()?;
+        let says = |key: &str| own.lines().find_map(|l| l.strip_prefix(key));
+        let name = says("Name=")?;
+        // `gio launch` knows only the terminals of others
+        let words = (says("Terminal=") == Some("true"))
+            .then(|| words(says("Exec=").unwrap_or_default(), name, path));
+        Some(json!({ "name": name, "file": file, "words": words }))
     });
     Ok(json!({ "kind": kind, "apps": found.collect::<Vec<_>>() }))
+}
+
+/// The `Exec` line of a desktop entry as the words of a command, with the file in it
+pub fn words(exec: &str, name: &str, path: &Path) -> Vec<String> {
+    let mut all: Vec<String> = Vec::new();
+    let (mut open, mut quoted) = (false, false);
+    let mut signs = exec.chars();
+    while let Some(sign) = signs.next() {
+        if sign == ' ' && !quoted {
+            open = false;
+            continue;
+        }
+        if !open {
+            all.push(String::new());
+            open = true;
+        }
+        let Some(word) = all.last_mut() else { break };
+        match sign {
+            '"' => quoted = !quoted,
+            '\\' if quoted => word.extend(signs.next()),
+            '%' => match signs.next() {
+                Some('f' | 'F' | 'u' | 'U') => word.push_str(&path.to_string_lossy()),
+                Some('c') => word.push_str(name),
+                Some('%') => word.push('%'),
+                _ => {}
+            },
+            _ => word.push(sign),
+        }
+    }
+    all.retain(|w| !w.is_empty());
+    all
 }
 
 /// The endings of kinds of files (`image/png`, `image/*`), for programs that ask for files by their kind. None where one

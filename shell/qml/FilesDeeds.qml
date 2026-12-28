@@ -153,7 +153,7 @@ Item {
         if (what === "folder") make("mkdir", "New folder")
         else if (what === "file") make("touch", "New file.txt")
         else if (what === "paste") paste()
-        else if (what === "terminal") store.start(["ghostty", "--quit-after-last-window-closed=true", "--working-directory=" + (pane.bin ? store.home : things.length === 1 && things[0].folder ? paths[0] : pane.path)])
+        else if (what === "terminal") store.start(store.terminal.concat("--working-directory=" + (pane.bin ? store.home : things.length === 1 && things[0].folder ? paths[0] : pane.path)))
         else if (what === "edit") store.start([Quickshell.env("FILES_EDITOR"), paths[0] ?? pane.path])
         else if (paths.length === 0) return
         else if (what === "restore") store.ask({ do: "restore", items: outOfTrash(things) }, got => { said(got.error ?? count(got.done) + (got.done.length === 1 ? " is back" : " are back"), null); root.refreshed() })

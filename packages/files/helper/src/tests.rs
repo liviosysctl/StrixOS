@@ -223,3 +223,25 @@ fn an_archive_goes_there_and_back() {
     assert!(archive::unpack(&dir.join("bad.zip"), "", "").is_err());
     assert!(!dir.join("bad").exists());
 }
+
+#[test]
+fn a_program_of_the_terminal_gets_the_file() {
+    let file = Path::new("/tmp/a \"b\" $c.md");
+    assert_eq!(
+        extras::words("nvim %F", "Neovim", file),
+        ["nvim", "/tmp/a \"b\" $c.md"]
+    );
+    assert_eq!(
+        extras::words(
+            r#""/opt/my \"own\" one" --title=%c %i 100%% %u"#,
+            "It",
+            file
+        ),
+        [
+            r#"/opt/my "own" one"#,
+            "--title=It",
+            "100%",
+            "/tmp/a \"b\" $c.md"
+        ]
+    );
+}

@@ -112,6 +112,11 @@ FocusScope {
         const more = rows.length - lines.count
         if (more > 0) lines.append(Array.from({ length: more }, () => ({ any: 0 })))
         else if (more < 0) lines.remove(rows.length, -more)
+        // The keys stay on the thing they stood on, wherever it is now
+        if (at < 0 || rows[at]?.path === stands) return
+        const n = rows.findIndex(e => e.path === stands)
+        if (n >= 0) from = at = n
+        else { at = Math.min(at, rows.length - 1); stands = rows[at]?.path ?? "" }
     }
     function load(keep) {
         const at = path
@@ -136,7 +141,6 @@ FocusScope {
         if (n >= 0) { point(n); wish = "" }
         const there = chosen.length > 0 ? Words.among(rows.map(e => e.path)) : {}
         if (!chosen.every(p => there[p])) chosen = chosen.filter(p => there[p])
-        if (at >= rows.length) at = rows.length - 1
     }
     function read(at, fresh) {
         store.ask(bin ? { do: "trashed" } : { do: "list", path: at, pane: name }, got => {
@@ -200,6 +204,7 @@ FocusScope {
 
     property var chosen: []
     property int at: -1
+    property string stands: ""
     /// Where Shift began
     property int from: -1
     /// The same, to be asked by every line
@@ -216,8 +221,15 @@ FocusScope {
         else if (how === "until") { const a = Math.max(0, from); chosen = rows.slice(Math.min(a, i), Math.max(a, i) + 1).map(e => e.path) }
         else chosen = [p]
         if (how !== "until") from = i
-        at = i
-        sheet.positionViewAtIndex(i, view === "list" ? ListView.Contain : GridView.Contain)
+        at = i; stands = p
+        sight()
+    }
+    function sight() { if (at >= 0) sheet.positionViewAtIndex(at, ListView.Contain) }
+    /// By another column, or the other way round. What was chosen one by one stays so
+    function sort(key) {
+        if (by === key) down = !down; else { by = key; down = false }
+        sheet.positionViewAtBeginning()
+        if (at >= 0 && chosen.length < 2) point(0)
     }
     /// The menu by the keyboard: beside what the keys stand on
     function menu() { const on = sheet.itemAtIndex(at); if (on && things.length > 0) does.popup(on, 60, Math.min(on.height, 34)); else floor.popup(stage, air, Theme.space4) }
@@ -233,7 +245,7 @@ FocusScope {
     }
     function reveal(path) { wish = path; if (Words.folderOf(path) === root.path) refresh(); else { go(Words.folderOf(path)); wish = path } }
 
-    onFilterChanged: Qt.callLater(() => { if (filter !== "") point(rows.length > 0 ? 0 : -1) })
+    onFilterChanged: Qt.callLater(() => { if (filter !== "") point(rows.length > 0 ? 0 : -1); else sight() })
 
     focus: true
     Keys.onPressed: event => {
@@ -282,7 +294,7 @@ FocusScope {
         IconButton { id: make; visible: !root.bin && root.hits === null; iconName: "plus"; raised: true; focusPolicy: Qt.NoFocus; Accessible.name: "New, paste and more"; onClicked: floor.opened ? floor.close() : floor.popup(make, make.width - floor.width, make.height + Theme.space1); ToolTip { text: "New, paste and more"; visible: make.hovered && !floor.opened } }
         IconButton { id: kind; iconName: root.view === "list" ? "layout-grid" : "list-checks"; raised: true; focusPolicy: Qt.NoFocus; Accessible.name: root.view === "list" ? "As tiles" : "As a list"; onClicked: root.show(root.view === "list" ? "tiles" : "list"); ToolTip { text: (root.view === "list" ? "As tiles, Ctrl 2" : "As a list, Ctrl 1"); visible: kind.hovered } }
     }
-    function show(view) { set({ view: view }); Qt.callLater(() => { if (at >= 0) sheet.positionViewAtIndex(at, GridView.Contain) }) }
+    function show(view) { set({ view: view }); Qt.callLater(sight) }
 
     // The tabs, where there is more than one
 
@@ -390,7 +402,7 @@ FocusScope {
             focusPolicy: Qt.NoFocus
             hoverEnabled: true
             HoverHandler { cursorShape: Qt.PointingHandCursor }
-            onClicked: { if (root.by === key) root.down = !root.down; else { root.by = key; root.down = false } root.point(root.at) }
+            onClicked: root.sort(key)
             contentItem: Item {
                 Label { id: word; anchors { right: sorter.ends ? parent.right : undefined; left: sorter.ends ? undefined : parent.left; verticalCenter: parent.verticalCenter } text: sorter.text; textStyle: "caption"; color: sorter.hovered || root.by === sorter.key ? Theme.text : Theme.textMuted }
                 Icon { visible: root.by === sorter.key; size: 13; name: "chevron-down"; rotation: root.down ? 180 : 0; color: Theme.textMuted; anchors { verticalCenter: parent.verticalCenter; right: sorter.ends ? word.left : undefined; left: sorter.ends ? undefined : word.right; margins: Theme.space1 } }
@@ -591,27 +603,28 @@ FocusScope {
         width: 264
         readonly property var of: root.things
         readonly property bool one: of.length === 1
-        MenuItem { visible: does.plain; height: visible ? implicitHeight : 0; enabled: does.one; text: "Open"; iconName: "arrow-up-right"; shortcut: "Return"; onTriggered: root.enter(root.current) }
-        MenuItem { visible: does.plain && does.one && does.of[0].folder; height: visible ? implicitHeight : 0; text: "Open in a new tab"; iconName: "plus"; shortcut: "Ctrl Return"; onTriggered: root.addTab(root.current.path) }
-        MenuItem { visible: does.one && !does.of[0].folder; height: visible ? implicitHeight : 0; text: "Look at it"; iconName: "eye"; shortcut: "Space"; onTriggered: root.peek(root.current) }
-        component Entry: MenuItem { property bool there: true; visible: there; height: visible ? implicitHeight : 0 }
         readonly property bool plain: !root.bin && !root.past
+        // What is not there is not enabled either, or the arrow keys would stop at it unseen
+        component Entry: MenuItem { property bool there: true; visible: there; enabled: there; height: visible ? implicitHeight : 0 }
+        Entry { there: does.plain; enabled: there && does.one; text: "Open"; iconName: "arrow-up-right"; shortcut: "Return"; onTriggered: root.enter(root.current) }
+        Entry { there: does.plain && does.one && does.of[0].folder; text: "Open in a new tab"; iconName: "plus"; shortcut: "Ctrl Return"; onTriggered: root.addTab(root.current.path) }
+        Entry { there: does.one && !does.of[0].folder; text: "Look at it"; iconName: "eye"; shortcut: "Space"; onTriggered: root.peek(root.current) }
         Entry { there: does.plain && does.one && !does.of[0].folder && !root.request; text: "Open with"; iconName: "app-window"; onTriggered: root.asked("with", root.things) }
         Entry { there: does.plain && does.one && !root.request && !!Quickshell.env("FILES_EDITOR") && (does.of[0].folder || ["text", "code"].includes(does.of[0].kind)); text: "Open in Code"; iconName: "square-terminal"; onTriggered: root.asked("edit", root.things) }
         Entry { there: root.past; text: "Bring back"; iconName: "undo-2"; onTriggered: root.asked("here", root.things) }
-        MenuItem { visible: root.bin; height: visible ? implicitHeight : 0; text: "Bring back"; iconName: "undo-2"; onTriggered: root.asked("restore", root.things) }
+        Entry { there: root.bin; text: "Bring back"; iconName: "undo-2"; onTriggered: root.asked("restore", root.things) }
         MenuSeparator { visible: does.plain; height: visible ? implicitHeight : 0 }
-        MenuItem { visible: does.plain; height: visible ? implicitHeight : 0; text: "Cut"; iconName: "crop"; shortcut: "Ctrl X"; onTriggered: root.asked("cut", root.things) }
-        MenuItem { visible: does.plain; height: visible ? implicitHeight : 0; text: "Copy"; iconName: "copy"; shortcut: "Ctrl C"; onTriggered: root.asked("copy", root.things) }
-        MenuItem { visible: does.plain; height: visible ? implicitHeight : 0; text: does.one ? "Rename" : "Rename them all"; iconName: "pencil"; shortcut: "F2"; onTriggered: Qt.callLater(() => root.asked("rename", root.things)) }
+        Entry { there: does.plain; text: "Cut"; iconName: "crop"; shortcut: "Ctrl X"; onTriggered: root.asked("cut", root.things) }
+        Entry { there: does.plain; text: "Copy"; iconName: "copy"; shortcut: "Ctrl C"; onTriggered: root.asked("copy", root.things) }
+        Entry { there: does.plain; text: does.one ? "Rename" : "Rename them all"; iconName: "pencil"; shortcut: "F2"; onTriggered: Qt.callLater(() => root.asked("rename", root.things)) }
         Entry { there: does.plain && does.of.some(e => e.kind === "archive"); text: "Unpack here"; iconName: "package"; onTriggered: root.asked("unpack", root.things.filter(e => e.kind === "archive")) }
         Entry { there: does.plain; text: "Pack"; iconName: "archive"; onTriggered: Qt.callLater(() => root.asked("pack", root.things)) }
         Entry { there: does.plain && !!Quickshell.env("FILES_PHONE") && does.of.every(e => !e.folder); text: "Send to the phone"; iconName: "smartphone"; onTriggered: root.asked("phone", root.things) }
-        MenuItem { visible: does.plain && does.one; height: visible ? implicitHeight : 0; text: "Copy its path"; iconName: "clipboard"; shortcut: "Ctrl Shift C"; onTriggered: root.asked("path", root.things) }
-        MenuItem { visible: does.plain && does.one && does.of[0].folder; height: visible ? implicitHeight : 0; text: "Pin at the left"; iconName: "pin"; shortcut: "Ctrl D"; onTriggered: root.pinned(root.current.path) }
-        MenuItem { visible: root.hits !== null && does.one; height: visible ? implicitHeight : 0; text: "Show in its folder"; iconName: "folder"; onTriggered: { const p = root.current.path; root.ended(); root.hits = null; root.reveal(p) } }
+        Entry { there: does.plain && does.one; text: "Copy its path"; iconName: "clipboard"; shortcut: "Ctrl Shift C"; onTriggered: root.asked("path", root.things) }
+        Entry { there: does.plain && does.one && does.of[0].folder; text: "Pin at the left"; iconName: "pin"; shortcut: "Ctrl D"; onTriggered: root.pinned(root.current.path) }
+        Entry { there: root.hits !== null && does.one; text: "Show in its folder"; iconName: "folder"; onTriggered: { const p = root.current.path; root.ended(); root.hits = null; root.reveal(p) } }
         MenuSeparator { visible: does.plain; height: visible ? implicitHeight : 0 }
-        MenuItem { visible: does.plain; height: visible ? implicitHeight : 0; text: "To the trash"; iconName: "trash-2"; danger: true; shortcut: "Delete"; onTriggered: root.asked("trash", root.things) }
+        Entry { there: does.plain; text: "To the trash"; iconName: "trash-2"; danger: true; shortcut: "Delete"; onTriggered: root.asked("trash", root.things) }
         Entry { there: root.bin; text: "Delete for good"; iconName: "x"; danger: true; onTriggered: Qt.callLater(() => root.asked("erase", root.things)) }
     }
     Menu {
