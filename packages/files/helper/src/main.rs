@@ -61,7 +61,7 @@ impl Shared {
 
 fn main() {
     life::split();
-    life::guard();
+    life::guard().expect("no pipe is left for the word to stop");
     let shared = Arc::new(Shared::default());
     let watcher = shared.clone();
     thread::spawn(extras::tidy);

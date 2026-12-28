@@ -6,7 +6,8 @@
 use crate::{half, names::from_text};
 use serde_json::{Value, json};
 use std::{
-    io::{self, Write},
+    io::{self, Read, Write},
+    os::fd::IntoRawFd,
     path::Path,
     process::{Command, Stdio},
     sync::{
@@ -22,6 +23,8 @@ static OPEN: (Mutex<usize>, Condvar) = (Mutex::new(0), Condvar::new());
 static ALONE: AtomicBool = AtomicBool::new(false);
 static ENDING: AtomicBool = AtomicBool::new(false);
 static BEHIND: AtomicI32 = AtomicI32::new(0);
+/// The end of a pipe the word to stop is written into
+static WORD: AtomicI32 = AtomicI32::new(-1);
 
 /// It was told to stop
 pub fn ending() -> bool {
@@ -96,7 +99,7 @@ pub fn split() {
     let set = stops();
     // SAFETY: there is only one thread yet, so the child is a whole program. In front nothing is called but the system
     unsafe {
-        // Held back until somebody waits for them (`guard`), or passes them on
+        // Held back until somebody hears them (`guard`), or passes them on
         libc::pthread_sigmask(libc::SIG_BLOCK, &raw const set, std::ptr::null_mut());
         let child = libc::fork();
         if child == 0 {
@@ -129,13 +132,34 @@ pub fn split() {
     }
 }
 
-/// Waits for the word to stop, then lets whoever writes clean up after itself
-pub fn guard() {
+extern "C" fn heard(_: libc::c_int) {
+    // SAFETY: `write` may be called where a signal is answered; what it says of an error is not for the one it interrupts
+    unsafe {
+        let error = libc::__errno_location();
+        let before = *error;
+        libc::write(WORD.load(Ordering::SeqCst), [0_u8].as_ptr().cast(), 1);
+        *error = before;
+    }
+}
+
+/// Waits for the word to stop, then lets whoever writes clean up after itself. The signals are answered and not held back:
+/// that would go over to every program that is started here, and `timeout` could end none of them any more
+pub fn guard() -> io::Result<()> {
     let set = stops();
+    let (mut word, end) = io::pipe()?;
+    WORD.store(end.into_raw_fd(), Ordering::SeqCst);
+    // SAFETY: the answer only writes into the pipe, which stays open for as long as this program lives
+    unsafe {
+        let answer = heard as extern "C" fn(libc::c_int) as libc::sighandler_t;
+        for signal in [libc::SIGTERM, libc::SIGINT, libc::SIGHUP] {
+            libc::signal(signal, answer);
+        }
+        libc::pthread_sigmask(libc::SIG_UNBLOCK, &raw const set, std::ptr::null_mut());
+    }
     thread::spawn(move || {
-        let mut which = 0;
-        // SAFETY: both live here; the signals are held back in every thread since `split`
-        unsafe { libc::sigwait(&raw const set, &raw mut which) };
+        if word.read_exact(&mut [0]).is_err() {
+            return;
+        }
         ENDING.store(true, Ordering::SeqCst);
         let open = OPEN.0.lock().unwrap();
         let open = OPEN
@@ -145,6 +169,7 @@ pub fn guard() {
         half::sweep();
         std::process::exit(0);
     });
+    Ok(())
 }
 
 fn last(path: &Value) -> String {
