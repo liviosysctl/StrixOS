@@ -18,13 +18,21 @@ use crate::machine::{require_root, setting};
 use crate::{Call, Failure, Outcome, backup_setup, help, run, wrong_call};
 use serde_json::{Value, json};
 use std::fs::{self, File};
+use std::io::{self, BufRead, BufReader, Read};
 use std::os::fd::AsRawFd;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::process::{Child, Command, Output, Stdio};
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const ARGUMENTS: &str = "[status [--json] | setup | run [--auto] | restore | off]";
+
+/// An upload to Proton Drive can stop for good without a word: rclone lives on and sends nothing, and restic waits
+/// for it. When nothing has moved for this long, the try ends and the next one goes on where it stood.
+const STANDSTILL: Duration = Duration::from_secs(600);
+const TRIES: usize = 20;
 
 /// What the module set (modules/storage/backup.nix)
 pub struct Config {
@@ -321,6 +329,120 @@ fn summary(stdout: &str) -> Option<Value> {
         .find(|line| line["message_type"] == "summary")
 }
 
+/// What a process has started, and what those have
+fn below(process: u32) -> Vec<u32> {
+    let mut found = Vec::new();
+    for task in fs::read_dir(format!("/proc/{process}/task"))
+        .into_iter()
+        .flatten()
+        .flatten()
+    {
+        let children = fs::read_to_string(task.path().join("children")).unwrap_or_default();
+        for child in children.split_whitespace().filter_map(|c| c.parse().ok()) {
+            found.push(child);
+            found.extend(below(child));
+        }
+    }
+    found
+}
+
+/// Ends restic, and the rclone it has started in a process group of its own
+fn end(child: &mut Child) -> io::Result<()> {
+    let all = below(child.id());
+    let tell = |process: u32, signal| {
+        // SAFETY: a call without memory of ours; one that is gone already is no harm
+        unsafe { libc::kill(process as libc::pid_t, signal) };
+    };
+    tell(child.id(), libc::SIGTERM);
+    for _ in 0..40 {
+        if child.try_wait()?.is_some() {
+            break;
+        }
+        thread::sleep(Duration::from_millis(250));
+    }
+    child.kill()?;
+    child.wait()?;
+    let alive = |process: &u32| Path::new(&format!("/proc/{process}")).exists();
+    all.into_iter()
+        .filter(alive)
+        .for_each(|process| tell(process, libc::SIGKILL));
+    Ok(())
+}
+
+/// How far `restic backup --json` says it is, or nothing for a line that says something else
+fn progress(line: &str) -> Option<[u64; 4]> {
+    let said: Value = serde_json::from_str(line).ok()?;
+    let of = |name: &str| said[name].as_u64().unwrap_or_default();
+    (said["message_type"] == "status").then(|| {
+        [
+            of("bytes_done"),
+            of("files_done"),
+            of("total_bytes"),
+            of("total_files"),
+        ]
+    })
+}
+
+/// Runs restic to its end and gives what it said, without its lines about how far it is. Nothing when it stood still
+/// for too long and was ended.
+fn watched(command: &mut Command, standstill: Duration) -> io::Result<Option<Output>> {
+    let mut child = command
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let (out, mut err) = (child.stdout.take(), child.stderr.take());
+    let moved = Arc::new(Mutex::new(Instant::now()));
+    let seen = Arc::clone(&moved);
+    let reads = thread::spawn(move || {
+        let (mut kept, mut last) = (Vec::new(), None);
+        for line in out
+            .into_iter()
+            .flat_map(|out| BufReader::new(out).lines())
+            .map_while(Result::ok)
+        {
+            let at = progress(&line);
+            if at.is_none() {
+                kept.extend_from_slice(line.as_bytes());
+                kept.push(b'\n');
+            }
+            if at.is_none() || at != last {
+                last = at;
+                if let Ok(mut moved) = seen.lock() {
+                    *moved = Instant::now();
+                }
+            }
+        }
+        kept
+    });
+    let complains = thread::spawn(move || {
+        let mut text = Vec::new();
+        if let Some(err) = &mut err {
+            let _ = err.read_to_end(&mut text);
+        }
+        text
+    });
+    loop {
+        if let Some(status) = child.try_wait()? {
+            let stdout = reads.join().unwrap_or_default();
+            let stderr = complains.join().unwrap_or_default();
+            return Ok(Some(Output {
+                status,
+                stdout,
+                stderr,
+            }));
+        }
+        if moved
+            .lock()
+            .is_ok_and(|moved| moved.elapsed() >= standstill)
+        {
+            end(&mut child)?;
+            return Ok(None);
+        }
+        thread::sleep(Duration::from_millis(500));
+    }
+}
+
 fn back_up(config: &Config, auto: bool) -> Outcome {
     require_root()?;
     let mut status = Status::read(config);
@@ -352,19 +474,30 @@ fn back_up(config: &Config, auto: bool) -> Outcome {
     status.set(config, "running", "")?;
 
     let mut backup = config.restic(&repository);
-    backup.args([
-        "backup",
-        "--json",
-        "--quiet",
-        "--exclude-caches",
-        "--one-file-system",
-    ]);
+    // A line about how far it is every ten seconds, for `watched`
+    backup.env("RESTIC_PROGRESS_FPS", "0.1");
+    backup.args(["backup", "--json", "--exclude-caches", "--one-file-system"]);
     backup.args(["--host", &config.host, "--tag", "auto"]);
     if let Some(excludes) = &config.excludes {
         backup.arg("--exclude-file").arg(excludes);
     }
     backup.args(&config.paths);
-    let output = backup.output()?;
+    let mut output = None;
+    for _ in 0..TRIES {
+        output = watched(&mut backup, STANDSTILL)?;
+        if output.is_some() {
+            break;
+        }
+        eprintln!("Nothing has moved for ten minutes, the next try goes on from there.");
+    }
+    let Some(output) = output else {
+        let message = format!(
+            "{} stood still again and again. The next try comes by itself and goes on from there.",
+            config.place()
+        );
+        status.set(config, "failed", &message)?;
+        return Err(Failure::new(1, message));
+    };
     // 3: a few files could not be read, the backup is there without them
     if !matches!(output.status.code(), Some(0 | 3)) {
         let message = complaint(&output);
@@ -450,6 +583,49 @@ mod tests {
         assert_eq!(size(512), "512 bytes");
         assert_eq!(size(1_234_567), "1.2 MB");
         assert_eq!(size(5_000_000_000), "5.0 GB");
+    }
+
+    fn shell(script: &str) -> Command {
+        let mut command = Command::new("sh");
+        command.args(["-c", script]);
+        command
+    }
+
+    #[test]
+    fn a_backup_that_stands_still_is_ended_with_all_it_started() {
+        let note = std::env::temp_dir().join(format!("tools-still-{}", std::process::id()));
+        // The same place again and again is no movement; the one below does not listen to a kind word
+        let script = format!(
+            "sh -c 'trap \"\" TERM; echo $$ > {}; while :; do sleep 0.1; done' & \
+             while :; do echo '{{\"message_type\":\"status\",\"bytes_done\":7}}'; sleep 0.1; done",
+            note.display()
+        );
+        let from = Instant::now();
+        assert!(
+            watched(&mut shell(&script), Duration::from_secs(2))
+                .unwrap()
+                .is_none()
+        );
+        assert!(from.elapsed() >= Duration::from_secs(2));
+        let below = fs::read_to_string(&note).unwrap();
+        thread::sleep(Duration::from_millis(200));
+        let state = fs::read_to_string(format!("/proc/{}/stat", below.trim())).unwrap_or_default();
+        assert!(state.is_empty() || state.contains(") Z "), "{state}");
+        fs::remove_file(note).unwrap();
+    }
+
+    #[test]
+    fn a_backup_that_moves_may_take_its_time() {
+        let script = "for i in 1 2 3 4 5 6 7 8; do echo '{\"message_type\":\"status\",\"bytes_done\":'$i'}'; sleep 0.4; done; \
+                      echo '{\"message_type\":\"summary\",\"data_added\":42}'; echo unread >&2; exit 3";
+        let output = watched(&mut shell(script), Duration::from_secs(2))
+            .unwrap()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(3));
+        let said = String::from_utf8_lossy(&output.stdout).into_owned();
+        assert_eq!(said.lines().count(), 1);
+        assert_eq!(summary(&said).unwrap()["data_added"], 42);
+        assert_eq!(complaint(&output), "unread");
     }
 
     #[test]
