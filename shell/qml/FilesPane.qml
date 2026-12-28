@@ -32,6 +32,7 @@ FocusScope {
     property bool looks: false
     signal said(string text, var undo)
     signal looked(var of)
+    function peek(e) { looked(Object.assign({}, e, { size: heavy(e) })) }
     signal asked(string what, var chosen)
     signal pinned(string path)
     signal used()
@@ -97,26 +98,55 @@ FocusScope {
 
     readonly property var rows: {
         const asked = filter.toLowerCase(), all = hits ?? entries
-        const some = all.filter(e => (!request || request.fits(e)) && (hidden || hits || !e.name.startsWith(".")) && e.name.toLowerCase().includes(asked)).map(e => e.folder && weights[e.path] !== undefined ? Object.assign({}, e, { size: weights[e.path] }) : e)
-        return hits ? some : Words.order(some, by, down)
+        const some = all.filter(e => (!request || request.fits(e)) && (hidden || hits || !e.name.startsWith(".")) && (asked === "" || e.name.toLowerCase().includes(asked)))
+        return hits ? some : Words.order(some, by, down, by === "size" ? heavy : null)
     }
-    readonly property real heaviest: rows.reduce((m, e) => Math.max(m, e.size ?? 0), 1)
+    /// What a thing weighs. That of a folder comes after it, as it is counted
+    function heavy(e) { return e.folder ? weights[e.path] ?? null : e.size }
+    readonly property real heaviest: by === "size" ? rows.reduce((m, e) => Math.max(m, heavy(e) ?? 0), 1) : 1
+    // The list and the tiles have a line for each row and look up by its number what stands there. So no line is made
+    // anew when the order or the folder changes, and ten thousand of them are there as fast as ten
+    ListModel { id: lines }
+    readonly property var none: ({ name: "", path: "", folder: false, kind: "other", size: null, holds: null, time: 0, link: null })
+    onRowsChanged: {
+        const more = rows.length - lines.count
+        if (more > 0) lines.append(Array.from({ length: more }, () => ({ any: 0 })))
+        else if (more < 0) lines.remove(rows.length, -more)
+    }
     function load(keep) {
         const at = path
-        filter = ""; chosen = []; wish = keep ?? ""; marks = {}; branch = ""; weights = {}; loading = true; wrong = ""
+        filter = ""; chosen = []; wish = keep ?? ""; marks = {}; branch = ""; weights = {}; counted = {}; loading = true; wrong = ""
         read(at, true)
     }
-    function refresh() { if (hits === null) read(path, false) }
+    function refresh() {
+        if (hits === null) return read(path, false)
+        if (past) return recall()
+        // Of what was found, what is still there, and what one of them is called now
+        const had = hits, more = wish !== "" && !had.some(e => e.path === wish) ? [wish] : []
+        store.ask({ do: "entries", paths: had.map(e => e.path).concat(more) }, got => {
+            if (hits !== had) return
+            const lines = Object.fromEntries(had.map(e => [e.path, e.line]))
+            hits = got.map(e => Object.assign(e, { line: lines[e.path] }))
+            settle()
+        })
+    }
+    /// After something has changed: the keys stand on what was wished for, and only what is there is chosen
+    function settle() {
+        const n = wish === "" ? -1 : rows.findIndex(e => e.path === wish)
+        if (n >= 0) { point(n); wish = "" }
+        const there = chosen.length > 0 ? Words.among(rows.map(e => e.path)) : {}
+        if (!chosen.every(p => there[p])) chosen = chosen.filter(p => there[p])
+        if (at >= rows.length) at = rows.length - 1
+    }
     function read(at, fresh) {
         store.ask(bin ? { do: "trashed" } : { do: "list", path: at, pane: name }, got => {
             if (path !== at) return
             loading = false
-            entries = got.entries
+            entries = Words.ranked(got.entries)
             // What it was narrowed to is gone: the rest is of more use than an empty folder
             if (!fresh && filter !== "" && rows.length === 0) filter = ""
-            if (fresh) { const n = Math.max(0, rows.findIndex(e => e.path === wish)); point(rows.length > 0 && !folders ? n : -1); wish = "" }
-            else if (wish !== "") { const n = rows.findIndex(e => e.path === wish); if (n >= 0) { point(n); wish = "" } }
-            chosen = chosen.filter(p => entries.some(e => e.path === p))
+            if (fresh) { const n = Math.max(0, rows.findIndex(e => e.path === wish)); sheet.positionViewAtBeginning(); point(rows.length > 0 && !folders ? n : -1); wish = "" }
+            else settle()
             if (fresh && shown.length > 0) present()
             if (bin) return
             store.ask({ do: "git", path: at }, git => { if (path === at) { marks = git?.marks ?? {}; branch = git?.branch ?? "" } })
@@ -131,7 +161,7 @@ FocusScope {
         if (all.length === 0) return said(Words.nameOf(first) + " is not there any more", null)
         point(rows.findIndex(e => e.path === all[0].path))
         chosen = all.map(e => e.path)
-        if (looks && all[0].path === first) looked(all[0])
+        if (looks && all[0].path === first) peek(all[0])
     }
     function search(words, inside) {
         if (words === "") { if (hits !== null) { hits = null; load("") } return }
@@ -140,11 +170,28 @@ FocusScope {
         store.ask({ do: "find", path: at, words: words, inside: inside }, got => { if (!got) return; loading = false; filter = ""; chosen = []; hits = got.hits; whole = got.whole; point(rows.length > 0 ? 0 : -1) })
     }
     /// What was in here and is gone, as the snapshots of this PC still have it
-    function recall() { store.ask({ do: "lost", path: path }, got => { if (got.length === 0) return said("The snapshots have nothing more of this folder", null); filter = ""; chosen = []; whole = true; hits = Words.order(got, "time", false); past = true; point(0) }) }
+    function recall() {
+        const again = past, from = path
+        store.ask({ do: "lost", path: from }, got => {
+            if (path !== from || again !== past) return
+            if (got.length === 0) {
+                if (!again) return said("The snapshots have nothing more of this folder", null)
+                hits = null
+                return load(wish)
+            }
+            if (!again) { filter = ""; chosen = []; whole = true }
+            hits = Words.order(Words.ranked(got), "time", false)
+            past = true
+            if (again) settle(); else point(0)
+        })
+    }
+    /// The sizes of folders come one after the other, and are shown a few times in a second
+    property var counted: ({})
+    Timer { id: counting; interval: 250; onTriggered: { root.weights = Object.assign({}, root.weights, root.counted); root.counted = {} } }
     Connections {
         target: root.store
         function onChanged(pane, path) { if (pane === root.name && path === root.path) root.refresh() }
-        function onMeasured(pane, path, size) { if (pane === root.name && root.view === "list") root.weights = Object.assign({}, root.weights, { [path]: size }) }
+        function onMeasured(pane, path, size) { if (pane === root.name) { root.counted[path] = size; if (!counting.running) counting.start() } }
     }
     Component.onCompleted: load("")
 
@@ -154,7 +201,9 @@ FocusScope {
     property int at: -1
     /// Where Shift began
     property int from: -1
-    readonly property var things: rows.filter(e => chosen.includes(e.path))
+    /// The same, to be asked by every line
+    readonly property var picked: Words.among(chosen)
+    readonly property var things: chosen.length === 0 ? [] : rows.filter(e => picked[e.path])
     readonly property var current: at >= 0 && at < rows.length ? rows[at] : null
     readonly property Item sheet: view === "list" ? list : grid
     function point(i, how) {
@@ -178,7 +227,7 @@ FocusScope {
         if (bin) return said("Bring it back first to open it", null)
         if (e.folder) go(e.path)
         else if (past) said("Bring it back first to open it", null)
-        else if (e.kind === "archive" && !request) looked(e)
+        else if (e.kind === "archive" && !request) peek(e)
         else asked("enter", [e])
     }
     function reveal(path) { wish = path; if (Words.folderOf(path) === root.path) refresh(); else { go(Words.folderOf(path)); wish = path } }
@@ -199,7 +248,7 @@ FocusScope {
         case Qt.Key_Backspace: if (filter !== "") filter = filter.slice(0, -1); else up(); return
         case Qt.Key_Escape: if (filter !== "") filter = ""; else if (chosen.length > 1) point(at); else if (hits !== null) back(); else if (request) request.cancelled(); else event.accepted = false; return
         // After letters it is a letter too, where a name goes on like that; else it looks
-        case Qt.Key_Space: if (filter === "" || !rows.some(e => e.name.toLowerCase().includes(filter.toLowerCase() + " "))) { if (current) looked(current); return }
+        case Qt.Key_Space: if (filter === "" || !rows.some(e => e.name.toLowerCase().includes(filter.toLowerCase() + " "))) { if (current) peek(current); return }
         }
         if (!ctrl && !alt && event.text.length === 1 && event.text >= " ") filter += event.text
         else event.accepted = false
@@ -227,8 +276,8 @@ FocusScope {
         id: tools
         anchors { right: parent.right; rightMargin: root.air; verticalCenter: title.verticalCenter }
         spacing: Theme.space2
-        Button { visible: (root.bin || root.past) && root.things.length > 0; text: "Bring back"; iconName: "undo-2"; onClicked: root.asked(root.bin ? "restore" : "here", root.things) }
-        HoldButton { visible: root.bin && root.rows.length > 0 && root.filter === ""; text: "Hold to empty"; done: "Empty"; onHeld: root.emptied(root.entries) }
+        Button { anchors.verticalCenter: parent.verticalCenter; visible: (root.bin || root.past) && root.things.length > 0; text: "Bring back"; iconName: "undo-2"; onClicked: root.asked(root.bin ? "restore" : "here", root.things) }
+        HoldButton { anchors.verticalCenter: parent.verticalCenter; visible: root.bin && root.rows.length > 0 && root.filter === ""; text: "Hold to empty"; done: "Empty"; onHeld: root.emptied(root.entries) }
         IconButton { id: make; visible: !root.bin && root.hits === null; iconName: "plus"; raised: true; focusPolicy: Qt.NoFocus; Accessible.name: "New, paste and more"; onClicked: floor.opened ? floor.close() : floor.popup(make, make.width - floor.width, make.height + Theme.space1); ToolTip { text: "New, paste and more"; visible: make.hovered && !floor.opened } }
         IconButton { id: kind; iconName: root.view === "list" ? "layout-grid" : "list-checks"; raised: true; focusPolicy: Qt.NoFocus; Accessible.name: root.view === "list" ? "As tiles" : "As a list"; onClicked: root.show(root.view === "list" ? "tiles" : "list"); ToolTip { text: (root.view === "list" ? "As tiles, Ctrl 2" : "As a list, Ctrl 1"); visible: kind.hovered } }
     }
@@ -274,6 +323,7 @@ FocusScope {
         height: Theme.control
         readonly property bool below: root.path === root.store.home || root.path.startsWith(root.store.home + "/")
         readonly property var parts: root.bin ? ["Trash"] : (below ? ["Home"].concat(root.path.slice(root.store.home.length).split("/")) : ["This PC"].concat(root.path.split("/"))).filter(p => p !== "")
+        // look: pointer because Ctrl L does the same
         MouseArea { anchors.fill: parent; cursorShape: Qt.IBeamCursor; onClicked: root.write() }
         Crumbs {
             visible: !root.writes
@@ -360,9 +410,9 @@ FocusScope {
 
     component Thing: T.AbstractButton {
         id: thing
-        required property var modelData
         required property int index
-        readonly property bool on: root.chosen.includes(modelData.path)
+        readonly property var modelData: root.rows[index] ?? root.none
+        readonly property bool on: !!root.picked[modelData.path]
         readonly property bool cut: !!root.store.clip?.cut && root.store.clip.paths.includes(modelData.path)
         readonly property alias aimed: into.containsDrag
         hoverEnabled: true
@@ -384,19 +434,27 @@ FocusScope {
         HoverHandler { id: under }
         readonly property bool carries: !root.bin && !root.past && under.hovered && (on || under.point.position.x <= grip)
         onCarriesChanged: if (carries) root.carrier = thing; else if (root.carrier === thing) root.carrier = null
-        DragHandler { id: pull; target: null; enabled: thing.carries || active; onActiveChanged: if (active && !thing.on) root.point(thing.index) }
-        Drag.active: pull.active
+        DragHandler {
+            id: pull
+            target: null
+            enabled: thing.carries || active
+            // What goes along is written down only now: of many things that takes a moment
+            onActiveChanged: {
+                if (active) {
+                    if (!thing.on) root.point(thing.index)
+                    thing.Drag.mimeData = { "text/uri-list": root.chosen.map(Words.url).join("\r\n") }
+                }
+                thing.Drag.active = active
+            }
+        }
         Drag.dragType: Drag.Automatic
         // Moved within the window, copied with Ctrl
         Drag.proposedAction: Qt.MoveAction
         Drag.supportedActions: Qt.MoveAction | Qt.CopyAction
-        Drag.mimeData: ({ "text/uri-list": (thing.on ? root.chosen : [modelData.path]).map(Words.url).join("\r\n") })
         DropArea { id: into; enabled: thing.modelData.folder && !thing.on && !root.bin; anchors.fill: parent; keys: ["text/uri-list"]; onDropped: drop => { root.took(drop, thing.modelData.path) } }
     }
     signal dropped(var paths, string to, bool copies)
     function took(drop, to) { dropped(drop.urls.map(Words.local), to, drop.proposedAction === Qt.CopyAction); drop.accept() }
-
-    ScriptModel { id: held; objectProp: "path"; values: root.rows }
 
     Item {
         id: stage
@@ -404,6 +462,7 @@ FocusScope {
         DropArea { id: ground; enabled: !root.bin && root.hits === null; anchors.fill: parent; keys: ["text/uri-list"]; onDropped: drop => root.took(drop, root.path) }
         // Also told of what a row or a tile has taken already
         function bare(p) { const at = stage.mapToItem(root.sheet.contentItem, p.x, p.y); return !root.sheet.itemAt(at.x, at.y) }
+        // look: pointer because it is the bare ground, and Escape does the same
         TapHandler { onTapped: point => { if (!stage.bare(point.position)) return; root.used(); root.forceActiveFocus(); root.chosen = [] } }
         TapHandler { acceptedButtons: Qt.RightButton; onTapped: point => { if (!stage.bare(point.position)) return; root.used(); root.forceActiveFocus(); root.chosen = []; floor.popup() } }
 
@@ -434,7 +493,8 @@ FocusScope {
             anchors { fill: parent; leftMargin: root.air; rightMargin: root.air }
             bottomMargin: Theme.space7 + Theme.space5
             clip: true
-            model: root.view === "list" ? held : null
+            model: root.view === "list" ? lines : null
+            reuseItems: true
             boundsBehavior: Flickable.StopAtBounds
             // The mouse carries files and pulls the frame; the wheel and a finger scroll
             acceptedButtons: Qt.NoButton
@@ -445,6 +505,7 @@ FocusScope {
                 width: list.width
                 height: list.each
                 grip: word.x + word.width + Theme.space3
+                readonly property var weight: root.heavy(modelData)
                 background: Rectangle {
                     radius: Theme.radiusMd
                     color: row.on ? Theme.chosen : row.hovered ? Theme.rowOver : "transparent"
@@ -454,12 +515,12 @@ FocusScope {
                 contentItem: Item {
                     FilesFace { id: face; x: Theme.space3 - 3; width: 26; height: 26; anchors.verticalCenter: parent.verticalCenter; mini: true; of: row.modelData; store: root.store }
                     Label { id: word; x: face.x + face.width + Theme.space3; y: root.hits !== null ? 6 : (parent.height - height) / 2; width: Math.min(implicitWidth, (root.roomy ? time.x : size.x) - x - Theme.space3 - (sign.visible ? sign.width + Theme.space2 : 0)); text: row.modelData.name; elide: Text.ElideMiddle }
-                    Label { visible: root.hits !== null; x: word.x; y: 27; width: (root.roomy ? time.x : size.x) - x - Theme.space3; textStyle: "caption"; color: Theme.textMuted; elide: Text.ElideRight; text: row.modelData.line ? row.modelData.line.number + ": " + row.modelData.line.text : Words.short(Words.folderOf(row.modelData.path), root.store.home) }
+                    Label { visible: root.hits !== null; x: word.x; y: 27; width: (root.roomy ? time.x : size.x) - x - Theme.space3; textStyle: "caption"; color: Theme.textMuted; elide: Text.ElideRight; text: root.past ? "Last seen " + Words.within(row.modelData.seen ?? 0) : row.modelData.line ? row.modelData.line.number + ": " + row.modelData.line.text : Words.short(Words.folderOf(row.modelData.path), root.store.home) }
                     Label { id: sign; visible: text !== ""; anchors { left: word.right; leftMargin: Theme.space2; baseline: word.baseline } text: root.marked(row.modelData); textStyle: "caption"; color: text === "new" ? Theme.success : Theme.accentText }
                     Label { id: time; visible: root.roomy; x: size.x - root.wideTime; anchors.verticalCenter: parent.verticalCenter; width: root.wideTime - Theme.space3; text: root.bin && row.modelData.gone ? Words.when(new Date(row.modelData.gone).getTime() / 1000) : Words.when(row.modelData.time); color: Theme.textMuted; elide: Text.ElideRight }
-                    Label { id: size; x: parent.width - Theme.space3 - root.wideSize; anchors.verticalCenter: parent.verticalCenter; width: root.wideSize; horizontalAlignment: Text.AlignRight; color: Theme.textMuted; text: row.modelData.size !== null ? Words.size(row.modelData.size) : row.modelData.holds !== null ? Words.things(row.modelData.holds) : "" }
+                    Label { id: size; x: parent.width - Theme.space3 - root.wideSize; anchors.verticalCenter: parent.verticalCenter; width: root.wideSize; horizontalAlignment: Text.AlignRight; color: Theme.textMuted; text: row.weight !== null ? Words.size(row.weight) : row.modelData.holds !== null ? Words.things(row.modelData.holds) : "" }
                     // How heavy it is beside the heaviest
-                    Rectangle { visible: root.by === "size" && row.modelData.size !== null; anchors { right: size.right; bottom: parent.bottom; bottomMargin: 4 } height: Theme.lineBold; radius: 1; width: Math.max(2, root.wideSize * (row.modelData.size ?? 0) / root.heaviest); color: Theme.accentText; opacity: 0.7 }
+                    Rectangle { visible: root.by === "size" && row.weight !== null; anchors { right: size.right; bottom: parent.bottom; bottomMargin: Theme.space1 } height: Theme.lineBold; radius: 1; width: Math.max(2, root.wideSize * (row.weight ?? 0) / root.heaviest); color: Theme.accentText; opacity: 0.7 }
                 }
             }
         }
@@ -475,7 +536,8 @@ FocusScope {
             clip: true
             cellWidth: Math.floor(room / columns)
             cellHeight: Math.round((cellWidth - Theme.space3) * 0.64) + 58 + Theme.space3
-            model: root.view === "tiles" ? held : null
+            model: root.view === "tiles" ? lines : null
+            reuseItems: true
             boundsBehavior: Flickable.StopAtBounds
             acceptedButtons: Qt.NoButton
             cacheBuffer: 400
@@ -501,7 +563,8 @@ FocusScope {
                         x: Theme.space3; y: parent.height - 58 + (58 - height) / 2
                         width: Math.max(36, ending.implicitWidth + 12); height: 23; radius: Theme.radiusSm
                         color: Words.colours[tile.modelData.kind] ?? Words.colours.other
-                        Text { id: ending; anchors.centerIn: parent; text: Words.ending(tile.modelData.name).toUpperCase(); color: "#ffffff"; font { family: "Barlow"; pixelSize: 11; weight: Font.DemiBold } }
+                        // look: colour, capitals, size because it is a sign one knows a kind by, on a colour of its own
+                        Label { id: ending; anchors.centerIn: parent; text: Words.ending(tile.modelData.name).toUpperCase(); color: "#ffffff"; font.pixelSize: 11; font.weight: Font.DemiBold }
                     }
                     Column {
                         anchors { left: end.visible ? end.right : parent.left; leftMargin: Theme.space3; right: parent.right; rightMargin: Theme.space3 }
@@ -529,7 +592,7 @@ FocusScope {
         readonly property bool one: of.length === 1
         MenuItem { visible: does.plain; height: visible ? implicitHeight : 0; enabled: does.one; text: "Open"; iconName: "arrow-up-right"; shortcut: "Return"; onTriggered: root.enter(root.current) }
         MenuItem { visible: does.plain && does.one && does.of[0].folder; height: visible ? implicitHeight : 0; text: "Open in a new tab"; iconName: "plus"; shortcut: "Ctrl Return"; onTriggered: root.addTab(root.current.path) }
-        MenuItem { visible: does.one && !does.of[0].folder; height: visible ? implicitHeight : 0; text: "Look at it"; iconName: "eye"; shortcut: "Space"; onTriggered: root.looked(root.current) }
+        MenuItem { visible: does.one && !does.of[0].folder; height: visible ? implicitHeight : 0; text: "Look at it"; iconName: "eye"; shortcut: "Space"; onTriggered: root.peek(root.current) }
         component Entry: MenuItem { property bool there: true; visible: there; height: visible ? implicitHeight : 0 }
         readonly property bool plain: !root.bin && !root.past
         Entry { there: does.plain && does.one && !does.of[0].folder && !root.request; text: "Open with"; iconName: "app-window"; onTriggered: root.asked("with", root.things) }

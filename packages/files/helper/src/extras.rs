@@ -1,8 +1,8 @@
 //! Small pictures of videos, documents and songs, the programs a file can be opened with, and what the snapshots of the
 //! home still have.
 
-use crate::{change::free_name, entry, home, plain, run, trash};
-use serde_json::{json, Value};
+use crate::{change::free_name, entry, home, order, plain, run, trash};
+use serde_json::{Value, json};
 use std::{
     collections::HashSet,
     ffi::OsString,
@@ -24,7 +24,10 @@ struct Turn;
 
 impl Turn {
     fn take() -> Self {
-        let mut now = DRAWN.1.wait_while(DRAWN.0.lock().unwrap(), |n| *n >= 3).unwrap();
+        let mut now = DRAWN
+            .1
+            .wait_while(DRAWN.0.lock().unwrap(), |n| *n >= 3)
+            .unwrap();
         *now += 1;
         Self
     }
@@ -38,7 +41,9 @@ impl Drop for Turn {
 }
 
 fn cache() -> PathBuf {
-    std::env::var_os("XDG_CACHE_HOME").map_or_else(|| home().join(".cache"), PathBuf::from).join("strix-files")
+    std::env::var_os("XDG_CACHE_HOME")
+        .map_or_else(|| home().join(".cache"), PathBuf::from)
+        .join("strix-files")
 }
 
 /// Takes the small pictures nobody looked at for three months out of the cache of this program
@@ -46,7 +51,12 @@ pub fn tidy() {
     let old = SystemTime::now() - Duration::from_secs(90 * 86_400);
     for item in fs::read_dir(cache()).into_iter().flatten().flatten() {
         let ours = item.path().extension().is_some_and(|e| e == "png");
-        if ours && item.metadata().and_then(|m| m.modified()).is_ok_and(|t| t < old) {
+        if ours
+            && item
+                .metadata()
+                .and_then(|m| m.modified())
+                .is_ok_and(|t| t < old)
+        {
             let _ = fs::remove_file(item.path());
         }
     }
@@ -60,7 +70,11 @@ pub fn thumb(path: &Path, kind: &str) -> Answer {
     if let Ok(held) = fs::metadata(&there) {
         let _ = fs::File::open(&there).and_then(|f| f.set_modified(SystemTime::now()));
         // An empty one says that none could be drawn the last time
-        return Ok(if held.len() > 0 { json!(there) } else { Value::Null });
+        return Ok(if held.len() > 0 {
+            json!(there)
+        } else {
+            Value::Null
+        });
     }
     fs::create_dir_all(cache()).map_err(|e| plain(&e, &cache()))?;
     let _turn = Turn::take();
@@ -68,7 +82,16 @@ pub fn thumb(path: &Path, kind: &str) -> Answer {
     // Drawn under another name first, so that nobody sees half a picture
     let part = there.with_extension("part.png");
     let drawn = if kind == "pdf" {
-        let mut args = words(&["-png", "-singlefile", "-f", "1", "-l", "1", "-scale-to", "1400"]);
+        let mut args = words(&[
+            "-png",
+            "-singlefile",
+            "-f",
+            "1",
+            "-l",
+            "1",
+            "-scale-to",
+            "1400",
+        ]);
         // It puts the .png behind the name itself
         args.extend([path.into(), there.with_extension("part").into()]);
         run("pdftoppm", &args, 20)
@@ -87,20 +110,41 @@ pub fn thumb(path: &Path, kind: &str) -> Answer {
 
 /// The programs that open such a file, the usual one first
 pub fn apps(path: &Path) -> Answer {
-    let info = run("gio", &["info".into(), "-a".into(), "standard::content-type".into(), OsString::from(path)], 5)?;
-    let kind = info.lines().find_map(|l| l.trim().strip_prefix("standard::content-type: "));
+    let info = run(
+        "gio",
+        &[
+            "info".into(),
+            "-a".into(),
+            "standard::content-type".into(),
+            OsString::from(path),
+        ],
+        5,
+    )?;
+    let kind = info
+        .lines()
+        .find_map(|l| l.trim().strip_prefix("standard::content-type: "));
     let kind = kind.unwrap_or("application/octet-stream").to_owned();
     let told = run("gio", &["mime".into(), OsString::from(&kind)], 5).unwrap_or_default();
     let mut seen = HashSet::new();
-    let ids = told.split_whitespace().filter(|w| w.ends_with(".desktop") && seen.insert(*w));
+    let ids = told
+        .split_whitespace()
+        .filter(|w| w.ends_with(".desktop") && seen.insert(*w));
     let dirs = std::env::var("XDG_DATA_DIRS").unwrap_or_default();
-    let roots: Vec<PathBuf> =
-        std::iter::once(home().join(".local/share")).chain(dirs.split(':').map(PathBuf::from)).collect();
+    let roots: Vec<PathBuf> = std::iter::once(home().join(".local/share"))
+        .chain(dirs.split(':').map(PathBuf::from))
+        .collect();
     let found = ids.filter_map(|id| {
-        let file = roots.iter().map(|r| r.join("applications").join(id)).find(|f| f.is_file())?;
+        let file = roots
+            .iter()
+            .map(|r| r.join("applications").join(id))
+            .find(|f| f.is_file())?;
         let text = fs::read_to_string(&file).ok()?;
         // Its own section only: the actions below have names too
-        let name = text.split("\n[").next()?.lines().find_map(|l| l.strip_prefix("Name="))?;
+        let name = text
+            .split("\n[")
+            .next()?
+            .lines()
+            .find_map(|l| l.strip_prefix("Name="))?;
         Some(json!({ "name": name, "file": file }))
     });
     Ok(json!({ "kind": kind, "apps": found.collect::<Vec<_>>() }))
@@ -110,8 +154,11 @@ pub fn apps(path: &Path) -> Answer {
 /// of the kinds has no ending: then every file has to be shown
 pub fn globs(mimes: &[PathBuf]) -> Answer {
     let dirs = std::env::var("XDG_DATA_DIRS").unwrap_or_default();
-    let roots = std::iter::once(home().join(".local/share")).chain(dirs.split(':').map(PathBuf::from));
-    let text: String = roots.filter_map(|r| fs::read_to_string(r.join("mime/globs2")).ok()).collect();
+    let roots =
+        std::iter::once(home().join(".local/share")).chain(dirs.split(':').map(PathBuf::from));
+    let text: String = roots
+        .filter_map(|r| fs::read_to_string(r.join("mime/globs2")).ok())
+        .collect();
     let known: Vec<(&str, &str)> = text
         .lines()
         .filter(|l| !l.starts_with('#'))
@@ -122,7 +169,12 @@ pub fn globs(mimes: &[PathBuf]) -> Answer {
     for mime in mimes.iter().filter_map(|m| m.to_str()) {
         let family = mime.strip_suffix('*');
         let before = found.len();
-        found.extend(known.iter().filter(|(k, _)| family.map_or(*k == mime, |f| k.starts_with(f))).map(|(_, g)| *g));
+        found.extend(
+            known
+                .iter()
+                .filter(|(k, _)| family.map_or(*k == mime, |f| k.starts_with(f)))
+                .map(|(_, g)| *g),
+        );
         if found.len() == before {
             return Ok(Value::Null);
         }
@@ -138,30 +190,50 @@ pub fn clip() -> Answer {
     let has = |kind: &str| kinds.lines().any(|l| l == kind);
     let gnome = "x-special/gnome-copied-files";
     let from = [gnome, "text/uri-list"].into_iter().find(|k| has(k));
-    let text = from.and_then(|kind| run("wl-paste", &["--no-newline", "--type", kind], 3).ok()).unwrap_or_default();
+    let text = from
+        .and_then(|kind| run("wl-paste", &["--no-newline", "--type", kind], 3).ok())
+        .unwrap_or_default();
     let paths = read_uris(&text);
     if !paths.is_empty() {
-        return Ok(json!({ "paths": paths, "cut": from == Some(gnome) && text.starts_with("cut") }));
+        return Ok(
+            json!({ "paths": paths, "cut": from == Some(gnome) && text.starts_with("cut") }),
+        );
     }
-    let image = ["image/png", "image/jpeg", "image/webp"].into_iter().find(|k| has(k));
+    let image = ["image/png", "image/jpeg", "image/webp"]
+        .into_iter()
+        .find(|k| has(k));
     Ok(json!({ "image": image }))
 }
 
 fn read_uris(text: &str) -> Vec<String> {
-    let paths = text.lines().filter_map(|l| l.trim().strip_prefix("file://"));
-    paths.map(trash::unescaped).filter(|p| p.starts_with('/')).collect()
+    let paths = text
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix("file://"));
+    paths
+        .map(trash::unescaped)
+        .filter(|p| p.starts_with('/'))
+        .collect()
 }
 
 /// Puts the picture of the clipboard into a file of its own
 pub fn paste(folder: &Path, kind: &str) -> Answer {
-    let end = kind.strip_prefix("image/").filter(|e| ["png", "jpeg", "webp"].contains(e)).ok_or("That is no picture")?;
-    let out = std::process::Command::new("wl-paste").args(["--type", kind]).output();
+    let end = kind
+        .strip_prefix("image/")
+        .filter(|e| ["png", "jpeg", "webp"].contains(e))
+        .ok_or("That is no picture")?;
+    let out = std::process::Command::new("wl-paste")
+        .args(["--type", kind])
+        .output();
     let out = out.map_err(|e| format!("wl-paste could not be started: {e}"))?;
     if !out.status.success() || out.stdout.is_empty() {
         return Err("The picture is not there any more".to_owned());
     }
     let place = free_name(folder, &format!("Picture.{end}"));
-    let mut file = fs::File::options().write(true).create_new(true).open(&place).map_err(|e| plain(&e, &place))?;
+    let mut file = fs::File::options()
+        .write(true)
+        .create_new(true)
+        .open(&place)
+        .map_err(|e| plain(&e, &place))?;
     file.write_all(&out.stdout).map_err(|e| plain(&e, &place))?;
     Ok(json!(place))
 }
@@ -170,24 +242,33 @@ const KEPT: &str = "/home/.snapshots";
 
 /// What the snapshots have of a file: every version that differs from the one after it, newest first
 pub fn versions(path: &Path) -> Answer {
-    let Ok(rest) = path.strip_prefix("/home") else { return Ok(json!([])) };
+    let Ok(rest) = path.strip_prefix("/home") else {
+        return Ok(json!([]));
+    };
     let now = fs::metadata(path).ok().map(|m| (m.mtime(), m.len()));
     let mut found: Vec<(i64, u64, PathBuf)> = Vec::new();
     for dir in fs::read_dir(KEPT).into_iter().flatten().flatten() {
         let there = dir.path().join("snapshot").join(rest);
-        let Ok(meta) = fs::metadata(&there) else { continue };
+        let Ok(meta) = fs::metadata(&there) else {
+            continue;
+        };
         if meta.is_file() && Some((meta.mtime(), meta.len())) != now {
             found.push((meta.mtime(), meta.len(), there));
         }
     }
     found.sort_unstable_by_key(|v| std::cmp::Reverse((v.0, v.1)));
     found.dedup_by_key(|v| (v.0, v.1));
-    Ok(found.into_iter().map(|(time, size, path)| json!({ "time": time, "size": size, "path": path })).collect())
+    Ok(found
+        .into_iter()
+        .map(|(time, size, path)| json!({ "time": time, "size": size, "path": path }))
+        .collect())
 }
 
 /// What was in this folder and is not any more, each thing as it was seen last
 pub fn lost(path: &Path) -> Answer {
-    let Ok(rest) = path.strip_prefix("/home") else { return Ok(json!([])) };
+    let Ok(rest) = path.strip_prefix("/home") else {
+        return Ok(json!([]));
+    };
     let mut dirs: Vec<(u32, PathBuf)> = fs::read_dir(KEPT)
         .into_iter()
         .flatten()
@@ -199,12 +280,22 @@ pub fn lost(path: &Path) -> Answer {
     let mut seen: HashSet<OsString> = now.flatten().map(|e| e.file_name()).collect();
     let mut out = Vec::new();
     for (_, dir) in dirs {
-        for item in fs::read_dir(dir.join("snapshot").join(rest)).into_iter().flatten().flatten() {
+        // When it was still there: the moment of the snapshot
+        let when = fs::metadata(&dir).map_or(0, |m| m.mtime());
+        for item in fs::read_dir(dir.join("snapshot").join(rest))
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
             if seen.insert(item.file_name()) {
-                out.extend(entry(&item.path()));
+                out.extend(entry(&item.path()).map(|mut found| {
+                    found["seen"] = json!(when);
+                    found
+                }));
             }
         }
     }
+    order::by_name(&mut out);
     Ok(Value::Array(out))
 }
 
@@ -214,6 +305,9 @@ mod tests {
 
     #[test]
     fn files_of_other_programs_are_read() {
-        assert_eq!(read_uris("cut\nfile:///home/me/%C3%BCber%20uns.md\nhttps://example.org/a\r\n"), ["/home/me/über uns.md"]);
+        assert_eq!(
+            read_uris("cut\nfile:///home/me/%C3%BCber%20uns.md\nhttps://example.org/a\r\n"),
+            ["/home/me/über uns.md"]
+        );
     }
 }

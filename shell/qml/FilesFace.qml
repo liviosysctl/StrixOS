@@ -22,10 +22,16 @@ Item {
     property string words: ""
 
     clip: true
-    // Only for as long as one stays: who scrolls past asks for nothing
-    Timer { interval: 120; running: !root.mini && ["text", "code"].includes(root.kind) && (root.of.size ?? 0) > 0; onTriggered: root.store.ask({ do: "read", path: root.of.path }, got => { if (got) root.words = got.text.slice(0, 1400) }) }
-
-    Timer { interval: 120; running: !root.mini && root.drawn && root.small === "" && !Words.far(root.of.path) && !root.of.kept; onTriggered: root.store.ask({ do: "thumb", path: root.of.path, kind: root.kind }, got => { if (got) root.small = Words.url(got) }, () => {}) }
+    // A line of the list shows one file after the other: what belongs to the one before goes. It is asked for only when
+    // one stays, so who scrolls past asks for nothing
+    readonly property string mark: [of.path, of.time, of.size].join("\n")
+    onMarkChanged: { words = ""; small = ""; if (!mini) stays.restart() }
+    Timer { id: stays; interval: 120; running: !root.mini; onTriggered: root.look() }
+    function look() {
+        const at = mark, path = of.path
+        if (["text", "code"].includes(kind) && (of.size ?? 0) > 0) store.ask({ do: "read", path: path }, got => { if (got && root?.mark === at) root.words = got.text.slice(0, 1400) }, () => {})
+        else if (drawn && !Words.far(path) && !of.kept) store.ask({ do: "thumb", path: path, kind: kind }, got => { if (got && root?.mark === at) root.small = Words.url(got) }, () => {})
+    }
 
     Image {
         id: picture
@@ -37,7 +43,7 @@ Item {
         // A page begins at its top
         verticalAlignment: root.kind === "pdf" ? Image.AlignTop : Image.AlignVCenter
         sourceSize: root.mini ? Qt.size(64, 64) : Qt.size(560, 0)
-        source: root.kind === "image" ? (root.mini && Words.far(root.of.path) ? "" : Words.url(root.of.path)) : root.small
+        source: root.kind === "image" ? (root.mini && Words.far(root.of.path) ? "" : Words.url(root.of.path) + "?" + root.of.time) : root.small
         opacity: root.shown ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
         layer.enabled: root.mini
@@ -60,9 +66,27 @@ Item {
             id: sheet
             anchors.fill: parent
             radius: 4
+            // look: colour because it is a sheet of paper, the same one in every theme
             color: root.kind === "code" ? Theme.termBackground : "#f4f1ea"
             clip: true
-            Text { visible: root.written; x: 12; y: 10; width: parent.width - 20; height: parent.height; text: root.words; textFormat: Text.PlainText; color: root.kind === "code" ? Theme.termForeground : "#33312d"; font { family: root.kind === "code" ? "JetBrains Mono" : "Barlow"; pixelSize: root.kind === "code" ? 7 : 8 } wrapMode: root.kind === "code" ? Text.NoWrap : Text.Wrap; lineHeight: 1.25; clip: true }
+            Text {
+                readonly property bool code: root.kind === "code"
+                visible: root.written
+                x: 12; y: 10
+                width: parent.width - 20
+                height: parent.height
+                clip: true
+                text: root.words
+                textFormat: Text.PlainText
+                wrapMode: code ? Text.NoWrap : Text.Wrap
+                lineHeight: 1.25
+                // look: colour because it is the ink on that paper
+                color: code ? Theme.termForeground : "#33312d"
+                // look: font because code is seen in the letters of the terminal
+                font.family: code ? "JetBrainsMono Nerd Font" : Theme.sans
+                // As small as a page seen from afar: it is to be known again, not read
+                font.pixelSize: code ? 7 : 8
+            }
             Icon { visible: !root.written; anchors.horizontalCenter: parent.horizontalCenter; y: Math.max(8, (root.height - Theme.space4) / 2 - 18); size: 32; name: Words.icons[root.kind]; tinted: false; color: root.kind === "code" ? Theme.termForeground : Words.colours[root.kind] ?? Words.colours.other }
         }
     }

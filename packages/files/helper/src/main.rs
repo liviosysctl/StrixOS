@@ -7,10 +7,11 @@
 mod archive;
 mod change;
 mod extras;
+mod order;
 mod places;
 mod trash;
 
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 use std::{
     collections::HashMap,
     ffi::OsStr,
@@ -20,8 +21,8 @@ use std::{
     path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::{
-        atomic::{AtomicU64, Ordering},
         Arc, Mutex,
+        atomic::{AtomicU64, Ordering},
     },
     thread,
     time::{Duration, Instant, UNIX_EPOCH},
@@ -40,7 +41,13 @@ struct Shared {
 
 impl Shared {
     fn turn(&self, name: &str) -> (Arc<AtomicU64>, u64) {
-        let counter = self.turns.lock().unwrap().entry(name.to_owned()).or_default().clone();
+        let counter = self
+            .turns
+            .lock()
+            .unwrap()
+            .entry(name.to_owned())
+            .or_default()
+            .clone();
         let mine = counter.fetch_add(1, Ordering::SeqCst) + 1;
         (counter, mine)
     }
@@ -61,7 +68,9 @@ fn main() {
     thread::spawn(move || watch(&watcher));
     for line in io::stdin().lock().lines() {
         let Ok(line) = line else { break };
-        let Ok(ask) = serde_json::from_str::<Value>(&line) else { continue };
+        let Ok(ask) = serde_json::from_str::<Value>(&line) else {
+            continue;
+        };
         let shared = shared.clone();
         thread::spawn(move || {
             let id = ask["id"].clone();
@@ -74,9 +83,20 @@ fn main() {
 }
 
 fn answer(ask: &Value, shared: &Shared) -> Answer {
-    let path = || ask["path"].as_str().map(PathBuf::from).ok_or_else(|| "No path was given".to_owned());
+    let path = || {
+        ask["path"]
+            .as_str()
+            .map(PathBuf::from)
+            .ok_or_else(|| "No path was given".to_owned())
+    };
     let many = |name: &str| -> Vec<PathBuf> {
-        ask[name].as_array().into_iter().flatten().filter_map(Value::as_str).map(PathBuf::from).collect()
+        ask[name]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .map(PathBuf::from)
+            .collect()
     };
     let word = |name: &str| ask[name].as_str().unwrap_or_default();
     let items = || ask["items"].as_array().map_or(&[][..], Vec::as_slice);
@@ -98,7 +118,10 @@ fn answer(ask: &Value, shared: &Shared) -> Answer {
         "mkdir" => change::mkdir(&path()?, word("name")),
         "touch" => change::touch(&path()?, word("name")),
         "rename" => {
-            let to = ask["to"].as_str().map(PathBuf::from).ok_or("No new name was given")?;
+            let to = ask["to"]
+                .as_str()
+                .map(PathBuf::from)
+                .ok_or("No new name was given")?;
             change::rename(&path()?, &to).map(|()| json!(to))
         }
         "taken" => change::taken(&many("from"), &path()?),
@@ -144,8 +167,14 @@ fn run<S: AsRef<OsStr>>(program: &str, args: &[S], seconds: u32) -> Result<Strin
 }
 
 fn last_words(text: &str, program: &str) -> String {
-    let line = text.lines().map(str::trim).rfind(|l| !l.is_empty() && !l.ends_with("Error exit delayed from previous errors."));
-    line.map_or_else(|| format!("{program} did not get it done"), |l| l.trim_start_matches(&format!("{program}: ")).to_owned())
+    let line = text
+        .lines()
+        .map(str::trim)
+        .rfind(|l| !l.is_empty() && !l.ends_with("Error exit delayed from previous errors."));
+    line.map_or_else(
+        || format!("{program} did not get it done"),
+        |l| l.trim_start_matches(&format!("{program}: ")).to_owned(),
+    )
 }
 
 /// A program that may take long and can be stopped
@@ -161,7 +190,13 @@ fn run_job<S: AsRef<OsStr>>(program: &str, args: &[S], job: &str) -> Result<(), 
     let errors = child.stderr.take();
     let reader = thread::spawn(move || {
         let mut text = String::new();
-        for line in errors.map(io::BufReader::new).map(BufRead::lines).into_iter().flatten().map_while(Result::ok) {
+        for line in errors
+            .map(io::BufReader::new)
+            .map(BufRead::lines)
+            .into_iter()
+            .flatten()
+            .map_while(Result::ok)
+        {
             // The last words count; a flood of them is let go
             if text.len() > 20_000 {
                 text.clear();
@@ -175,7 +210,11 @@ fn run_job<S: AsRef<OsStr>>(program: &str, args: &[S], job: &str) -> Result<(), 
         match child.try_wait() {
             Ok(Some(status)) => {
                 let text = reader.join().unwrap_or_default();
-                return if status.success() { Ok(()) } else { Err(last_words(&text, program)) };
+                return if status.success() {
+                    Ok(())
+                } else {
+                    Err(last_words(&text, program))
+                };
             }
             Ok(None) if change::stopped(job) => {
                 let _ = child.kill();
@@ -191,7 +230,9 @@ fn run_job<S: AsRef<OsStr>>(program: &str, args: &[S], job: &str) -> Result<(), 
 // Reading
 
 fn plain(error: &io::Error, path: &Path) -> String {
-    let name = path.file_name().map_or_else(|| path.to_string_lossy(), |n| n.to_string_lossy());
+    let name = path
+        .file_name()
+        .map_or_else(|| path.to_string_lossy(), |n| n.to_string_lossy());
     match error.kind() {
         io::ErrorKind::NotFound => format!("{name} is not there any more"),
         io::ErrorKind::PermissionDenied => format!("You have no right to {name}"),
@@ -215,9 +256,9 @@ fn kind(name: &str) -> &'static str {
         "md" | "txt" | "log" => "text",
         "iso" | "img" | "qcow2" => "disk",
         "glb" | "gltf" | "blend" | "obj" | "stl" | "fbx" | "smd" => "model",
-        "rs" | "nix" | "qml" | "js" | "mjs" | "ts" | "tsx" | "py" | "sh" | "lua" | "css" | "html" | "json" | "toml"
-        | "yaml" | "yml" | "kt" | "java" | "c" | "h" | "cpp" | "frag" | "vert" | "glsl" | "tf" | "sql" | "xml"
-        | "lock" | "conf" | "sieve" => "code",
+        "rs" | "nix" | "qml" | "js" | "mjs" | "ts" | "tsx" | "py" | "sh" | "lua" | "css"
+        | "html" | "json" | "toml" | "yaml" | "yml" | "kt" | "java" | "c" | "h" | "cpp"
+        | "frag" | "vert" | "glsl" | "tf" | "sql" | "xml" | "lock" | "conf" | "sieve" => "code",
         _ => "other",
     }
 }
@@ -243,15 +284,25 @@ fn entry(path: &Path) -> Option<Value> {
 }
 
 fn stamp(path: &Path) -> i128 {
-    fs::metadata(path).map_or(0, |m| i128::from(m.mtime()) * 1_000_000_000 + i128::from(m.mtime_nsec()))
+    fs::metadata(path).map_or(0, |m| {
+        i128::from(m.mtime()) * 1_000_000_000 + i128::from(m.mtime_nsec())
+    })
 }
 
 fn list(path: &Path, pane: Option<&str>, shared: &Shared) -> Answer {
     let when = stamp(path);
-    let entries: Vec<Value> =
-        fs::read_dir(path).map_err(|e| plain(&e, path))?.flatten().filter_map(|e| entry(&e.path())).collect();
+    let mut entries: Vec<Value> = fs::read_dir(path)
+        .map_err(|e| plain(&e, path))?
+        .flatten()
+        .filter_map(|e| entry(&e.path()))
+        .collect();
+    order::by_name(&mut entries);
     if let Some(pane) = pane {
-        shared.watched.lock().unwrap().insert(pane.to_owned(), (path.to_owned(), when));
+        shared
+            .watched
+            .lock()
+            .unwrap()
+            .insert(pane.to_owned(), (path.to_owned(), when));
     }
     Ok(json!({ "path": path, "entries": entries, "free": places::room(path).map(|r| r.0) }))
 }
@@ -260,7 +311,13 @@ fn list(path: &Path, pane: Option<&str>, shared: &Shared) -> Answer {
 fn watch(shared: &Shared) {
     loop {
         thread::sleep(Duration::from_millis(700));
-        let looked: Vec<_> = shared.watched.lock().unwrap().iter().map(|(p, (at, was))| (p.clone(), at.clone(), *was)).collect();
+        let looked: Vec<_> = shared
+            .watched
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|(p, (at, was))| (p.clone(), at.clone(), *was))
+            .collect();
         for (pane, path, was) in looked {
             let now = stamp(&path);
             if now == was {
@@ -278,18 +335,35 @@ fn watch(shared: &Shared) {
 
 fn git(path: &Path) -> Answer {
     let run = |args: &[&str]| {
-        Command::new("git").arg("-C").arg(path).args(["--no-optional-locks"]).args(args).output().ok().filter(|o| o.status.success())
+        Command::new("git")
+            .arg("-C")
+            .arg(path)
+            .args(["--no-optional-locks"])
+            .args(args)
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
     };
-    let Some(top) = run(&["rev-parse", "--show-prefix"]) else { return Ok(Value::Null) };
+    let Some(top) = run(&["rev-parse", "--show-prefix"]) else {
+        return Ok(Value::Null);
+    };
     let prefix = String::from_utf8_lossy(&top.stdout).trim().to_owned();
-    let branch = run(&["branch", "--show-current"]).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned());
+    let branch = run(&["branch", "--show-current"])
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned());
     let mut marks = Map::new();
     if let Some(out) = run(&["status", "--porcelain=v1", "-z", "--no-renames", "--", "."]) {
-        for line in String::from_utf8_lossy(&out.stdout).split('\0').filter(|l| l.len() > 3) {
+        for line in String::from_utf8_lossy(&out.stdout)
+            .split('\0')
+            .filter(|l| l.len() > 3)
+        {
             let (state, file) = line.split_at(3);
             let rest = file.strip_prefix(&prefix).unwrap_or(file);
             let name = rest.split('/').next().unwrap_or(rest);
-            let word = if state.starts_with("??") { "new" } else { "changed" };
+            let word = if state.starts_with("??") {
+                "new"
+            } else {
+                "changed"
+            };
             // A folder with both is a changed one
             if word == "changed" || !marks.contains_key(name) {
                 marks.insert(name.to_owned(), json!(word));
@@ -329,11 +403,22 @@ fn sizes(path: &Path, pane: &str, shared: &Shared) -> Answer {
 }
 
 /// Folders nobody looks for something in: what programs made for themselves
-const PASSED: [&str; 6] = ["node_modules", "target", "__pycache__", "result", "dist", "build"];
+const PASSED: [&str; 6] = [
+    "node_modules",
+    "target",
+    "__pycache__",
+    "result",
+    "dist",
+    "build",
+];
 
 fn find(path: &Path, words: &str, inside: bool, shared: &Shared) -> Answer {
     let (counter, mine) = shared.turn("find");
-    let words: Vec<String> = words.to_lowercase().split_whitespace().map(str::to_owned).collect();
+    let words: Vec<String> = words
+        .to_lowercase()
+        .split_whitespace()
+        .map(str::to_owned)
+        .collect();
     if words.is_empty() {
         return Ok(json!([]));
     }
@@ -351,7 +436,9 @@ fn find(path: &Path, words: &str, inside: bool, shared: &Shared) -> Answer {
         }
         for child in fs::read_dir(&next).into_iter().flatten().flatten() {
             let name = child.file_name().to_string_lossy().into_owned();
-            let Ok(sort) = child.file_type() else { continue };
+            let Ok(sort) = child.file_type() else {
+                continue;
+            };
             if name.starts_with('.') || sort.is_dir() && PASSED.contains(&name.as_str()) {
                 continue;
             }
@@ -363,7 +450,10 @@ fn find(path: &Path, words: &str, inside: bool, shared: &Shared) -> Answer {
             }
             if named || line.is_some() {
                 if let Some(mut hit) = entry(&child.path()) {
-                    hit["line"] = line.map_or(Value::Null, |(number, text)| json!({ "number": number, "text": text }));
+                    hit["line"] = line.map_or(
+                        Value::Null,
+                        |(number, text)| json!({ "number": number, "text": text }),
+                    );
                     hits.push(hit);
                 }
             }
@@ -393,14 +483,18 @@ fn said(path: &Path, words: &[String]) -> Option<(usize, String)> {
 /// The beginning of a file as text, null where it is none
 fn read(path: &Path) -> Answer {
     let mut held = Vec::new();
-    fs::File::open(path).and_then(|f| f.take(65_536).read_to_end(&mut held)).map_err(|e| plain(&e, path))?;
+    fs::File::open(path)
+        .and_then(|f| f.take(65_536).read_to_end(&mut held))
+        .map_err(|e| plain(&e, path))?;
     if held.contains(&0) {
         return Ok(Value::Null);
     }
     let text = match std::str::from_utf8(&held) {
         Ok(text) => text,
         // Cut in the middle of a letter at the end is still text
-        Err(e) if held.len() - e.valid_up_to() < 4 => std::str::from_utf8(&held[..e.valid_up_to()]).unwrap_or_default(),
+        Err(e) if held.len() - e.valid_up_to() < 4 => {
+            std::str::from_utf8(&held[..e.valid_up_to()]).unwrap_or_default()
+        }
         Err(_) => return Ok(Value::Null),
     };
     Ok(json!({ "text": text, "whole": held.len() < 65_536 }))
@@ -410,14 +504,28 @@ fn read(path: &Path) -> Answer {
 fn facts(path: &Path) -> Answer {
     let meta = fs::symlink_metadata(path).map_err(|e| plain(&e, path))?;
     let mode = meta.mode();
-    let rights: String = (0..9).map(|i| if mode & (0o400 >> i) == 0 { '-' } else { ['r', 'w', 'x'][i % 3] }).collect();
+    let rights: String = (0..9)
+        .map(|i| {
+            if mode & (0o400 >> i) == 0 {
+                '-'
+            } else {
+                ['r', 'w', 'x'][i % 3]
+            }
+        })
+        .collect();
     let users = fs::read_to_string("/etc/passwd").unwrap_or_default();
     let owner = users.lines().find_map(|l| {
         let parts: Vec<&str> = l.split(':').collect();
         (parts.get(2)?.parse() == Ok(meta.uid())).then(|| parts[0].to_owned())
     });
-    let made = meta.created().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs());
-    Ok(json!({ "rights": rights, "owner": owner.unwrap_or_else(|| meta.uid().to_string()), "made": made, "link": fs::read_link(path).ok() }))
+    let made = meta
+        .created()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_secs());
+    Ok(
+        json!({ "rights": rights, "owner": owner.unwrap_or_else(|| meta.uid().to_string()), "made": made, "link": fs::read_link(path).ok() }),
+    )
 }
 
 #[cfg(test)]

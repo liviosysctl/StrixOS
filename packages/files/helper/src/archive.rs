@@ -5,7 +5,7 @@ use crate::{
     change::{free_name, name_of, rename_raw, split, stopped},
     plain, run_job,
 };
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::{
     ffi::OsString,
     fs,
@@ -32,7 +32,9 @@ pub fn unpack(path: &Path, job: &str, password: &str) -> Answer {
     let name = name_of(path)?;
     let into = free_name(folder, split(&name, false).0);
     fs::create_dir(&into).map_err(|e| plain(&e, &into))?;
-    let mut args: Vec<OsString> = ["-x", "-k", "--no-same-owner", "--no-same-permissions", "-f"].map(Into::into).to_vec();
+    let mut args: Vec<OsString> = ["-x", "-k", "--no-same-owner", "--no-same-permissions", "-f"]
+        .map(Into::into)
+        .to_vec();
     args.extend([path.into(), "-C".into(), (&into).into()]);
     if !password.is_empty() {
         args.extend(["--passphrase".into(), password.into()]);
@@ -40,7 +42,11 @@ pub fn unpack(path: &Path, job: &str, password: &str) -> Answer {
     if let Err(error) = run_job("bsdtar", &args, job) {
         // The folder was made above, so everything in it came out of the archive
         let _ = fs::remove_dir_all(&into);
-        return Err(if stopped(job) { "Stopped".to_owned() } else { told(error) });
+        return Err(if stopped(job) {
+            "Stopped".to_owned()
+        } else {
+            told(error)
+        });
     }
     let mut held = fs::read_dir(&into).map_err(|e| plain(&e, &into))?.flatten();
     if let (Some(one), None) = (held.next(), held.next()) {
@@ -61,8 +67,15 @@ pub fn unpack(path: &Path, job: &str, password: &str) -> Answer {
 
 /// Packs things of one folder. The ending of the name says how: .zip, .tar.zst, .tar.gz, .7z
 pub fn pack(from: &[PathBuf], name: &str, job: &str) -> Answer {
-    let folder = from.first().and_then(|p| p.parent()).ok_or("Nothing was chosen")?;
-    if name.contains('/') || !["zip", "zst", "gz", "xz", "7z"].iter().any(|e| name.ends_with(&format!(".{e}"))) {
+    let folder = from
+        .first()
+        .and_then(|p| p.parent())
+        .ok_or("Nothing was chosen")?;
+    if name.contains('/')
+        || !["zip", "zst", "gz", "xz", "7z"]
+            .iter()
+            .any(|e| name.ends_with(&format!(".{e}")))
+    {
         return Err("The name has to end in .zip, .7z or .tar.zst".to_owned());
     }
     let to = free_name(folder, name);
@@ -71,15 +84,25 @@ pub fn pack(from: &[PathBuf], name: &str, job: &str) -> Answer {
     let mut args: Vec<OsString> = ["-a", "-c", "-f"].map(Into::into).to_vec();
     args.extend([(&part).into(), "-C".into(), folder.into()]);
     // "./" before each: a name that begins with - or @ would mean something else to bsdtar
-    args.extend(from.iter().filter(|p| p.parent() == Some(folder)).filter_map(|p| p.file_name()).map(|n| {
-        let mut own = OsString::from("./");
-        own.push(n);
-        own
-    }));
-    let done = run_job("bsdtar", &args, job).and_then(|()| rename_raw(&part, &to).map_err(|e| plain(&e, &to)));
+    args.extend(
+        from.iter()
+            .filter(|p| p.parent() == Some(folder))
+            .filter_map(|p| p.file_name())
+            .map(|n| {
+                let mut own = OsString::from("./");
+                own.push(n);
+                own
+            }),
+    );
+    let done = run_job("bsdtar", &args, job)
+        .and_then(|()| rename_raw(&part, &to).map_err(|e| plain(&e, &to)));
     if let Err(error) = done {
         let _ = fs::remove_file(&part);
-        return Err(if stopped(job) { "Stopped".to_owned() } else { error });
+        return Err(if stopped(job) {
+            "Stopped".to_owned()
+        } else {
+            error
+        });
     }
     Ok(json!(to))
 }
@@ -97,7 +120,12 @@ pub fn inside(path: &Path) -> Answer {
     let mut names = Vec::new();
     if let Some(out) = child.stdout.take() {
         let lines = io::BufReader::new(out).lines().map_while(Result::ok);
-        names.extend(lines.map(|l| l.trim_start_matches("./").to_owned()).filter(|l| !l.is_empty()).take(301));
+        names.extend(
+            lines
+                .map(|l| l.trim_start_matches("./").to_owned())
+                .filter(|l| !l.is_empty())
+                .take(301),
+        );
     }
     let _ = child.kill();
     let _ = child.wait();

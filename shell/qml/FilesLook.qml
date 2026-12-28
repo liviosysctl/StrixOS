@@ -108,7 +108,8 @@ SideSheet {
         height: visible ? text.height + 2 * Theme.space4 : 0
         radius: Theme.radiusMd
         color: Theme.surfaceSunken
-        Label { id: text; x: Theme.space4; y: Theme.space4; width: parent.width - 2 * x; text: root.words.replace(/\t/g, "    ") + (root.whole ? "" : "\n…"); textStyle: "code"; font.family: "JetBrains Mono"; wrapMode: Text.Wrap }
+        // look: font because code is seen in the letters of the terminal
+        Label { id: text; x: Theme.space4; y: Theme.space4; width: parent.width - 2 * x; text: root.words.replace(/\t/g, "    ") + (root.whole ? "" : "\n…"); textStyle: "code"; font.family: "JetBrainsMono Nerd Font"; wrapMode: Text.Wrap }
     }
     Column {
         visible: root.held?.names.length > 0

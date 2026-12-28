@@ -74,8 +74,8 @@ Stage {
     Key { sequences: ["F5"]; onActivated: if (root.split && !root.pane.bin) deeds.copy(root.pane.things.map(e => e.path), root.other.path); else root.refresh() }
     Key { sequences: ["Ctrl+L", "F7"]; onActivated: root.pane.write() }
     Key { sequences: [StandardKey.Find]; onActivated: side.search() }
-    Key { sequences: ["Alt+Left", StandardKey.Back]; onActivated: root.pane.back() }
-    Key { sequences: ["Alt+Right", StandardKey.Forward]; onActivated: root.pane.onward() }
+    Key { sequences: [StandardKey.Back]; onActivated: root.pane.back() }
+    Key { sequences: [StandardKey.Forward]; onActivated: root.pane.onward() }
     Key { sequences: ["Alt+Up"]; onActivated: root.pane.up() }
     Key { sequences: ["Ctrl+H"]; onActivated: root.pane.hidden = !root.pane.hidden }
     Key { sequences: ["Ctrl+1"]; onActivated: root.pane.show("list") }
@@ -163,7 +163,6 @@ Stage {
 
         PickBar {
             readonly property var things: root.pane?.things ?? []
-            readonly property real heavy: things.reduce((n, e) => n + (e.size ?? 0), 0)
             anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Theme.space4 }
             width: Math.min(implicitWidth + 90, parent.width - 2 * Theme.space4)
             count: things.length > 1 && !root.request ? things.length : 0
