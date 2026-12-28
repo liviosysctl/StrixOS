@@ -20,11 +20,14 @@
   makeWrapper,
   makeDesktopItem,
   pkg-config,
+  _7zz,
+  bzip2,
   coreutils,
   dbus,
   ffmpegthumbnailer,
   git,
   glib,
+  gzip,
   libarchive,
   poppler-utils,
   qt6,
@@ -32,6 +35,8 @@
   udisks,
   wl-clipboard,
   xdg-utils,
+  xz,
+  zstd,
   # The folder with Files.qml
   shell ? callPackage ../shell { },
 }:
@@ -71,16 +76,24 @@ let
       // attrs
     );
 
-  # What the helper starts: thumbnails, archives, phones and shares, sticks, the clipboard
+  # What the helper starts: thumbnails, archives, phones and shares, sticks, the clipboard.
+  # bsdtar (libarchive) reads nearly every archive, 7-Zip the 7z with a password. A file that is
+  # packed alone (.gz, .xz, .zst, .bz2) gets the program of its kind and not bsdcat, which also
+  # undoes what it recognises further in: of a letter with a file in it, it leaves only that file
   helperTools = [
+    _7zz
+    bzip2
     coreutils
     ffmpegthumbnailer
     git
     glib
+    gzip
     libarchive
     poppler-utils
     udisks
     wl-clipboard
+    xz
+    zstd
   ];
 
   helper = crate ./helper [ ] {

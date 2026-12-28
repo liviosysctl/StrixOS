@@ -11,6 +11,7 @@ mod git;
 mod names;
 mod order;
 mod places;
+mod tool;
 mod trash;
 
 use names::{as_text, from_text};
@@ -173,64 +174,11 @@ fn run<S: AsRef<OsStr>>(program: &str, args: &[S], seconds: u32) -> Result<Strin
 }
 
 fn last_words(text: &str, program: &str) -> String {
-    let line = text
-        .lines()
-        .map(str::trim)
-        .rfind(|l| !l.is_empty() && !l.ends_with("Error exit delayed from previous errors."));
+    let line = text.lines().map(str::trim).rfind(|l| !l.is_empty());
     line.map_or_else(
         || format!("{program} did not get it done"),
         |l| l.trim_start_matches(&format!("{program}: ")).to_owned(),
     )
-}
-
-/// A program that may take long and can be stopped
-fn run_job<S: AsRef<OsStr>>(program: &str, args: &[S], job: &str) -> Result<(), String> {
-    let mut child = Command::new(program)
-        .args(args)
-        .env("LC_ALL", "C.UTF-8")
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|e| format!("{program} could not be started: {e}"))?;
-    let errors = child.stderr.take();
-    let reader = thread::spawn(move || {
-        let mut text = String::new();
-        for line in errors
-            .map(io::BufReader::new)
-            .map(BufRead::lines)
-            .into_iter()
-            .flatten()
-            .map_while(Result::ok)
-        {
-            // The last words count; a flood of them is let go
-            if text.len() > 20_000 {
-                text.clear();
-            }
-            text.push_str(&line);
-            text.push('\n');
-        }
-        text
-    });
-    loop {
-        match child.try_wait() {
-            Ok(Some(status)) => {
-                let text = reader.join().unwrap_or_default();
-                return if status.success() {
-                    Ok(())
-                } else {
-                    Err(last_words(&text, program))
-                };
-            }
-            Ok(None) if change::stopped(job) => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err("Stopped".to_owned());
-            }
-            Ok(None) => thread::sleep(Duration::from_millis(60)),
-            Err(e) => return Err(format!("{program}: {e}")),
-        }
-    }
 }
 
 // Reading
