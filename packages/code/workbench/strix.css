@@ -227,8 +227,8 @@
 .monaco-workbench .monaco-button-dropdown > .monaco-button:last-child { border-radius: 0 12px 12px 0 !important; }
 .monaco-workbench .monaco-button-dropdown > .monaco-button-dropdown-separator { background: var(--strix-lit) !important; padding: 0 !important; }
 .monaco-workbench .monaco-button-dropdown > .monaco-button-dropdown-separator > div { background: color-mix(in srgb, var(--vscode-strix-onLight) 24%, transparent) !important; }
-.monaco-workbench .search-view .search-widget .toggle-replace-button { background: transparent !important; color: var(--vscode-strix-muted) !important; box-shadow: none !important; border-radius: 9px !important; }
-.monaco-workbench .search-view .search-widget .toggle-replace-button:hover { background: var(--s-hover) !important; color: var(--s-ink) !important; }
+.monaco-workbench .search-view .search-widget .monaco-button.toggle-replace-button.codicon { background: transparent !important; color: var(--vscode-strix-muted) !important; box-shadow: none !important; border-radius: 9px !important; }
+.monaco-workbench .search-view .search-widget .monaco-button.toggle-replace-button.codicon:hover { background: var(--s-hover) !important; color: var(--s-ink) !important; }
 
 /* A field is a pill that opens into a card while one writes, with a line of light at its foot (Field.qml, soft) */
 .monaco-workbench .monaco-inputbox, .monaco-workbench .suggest-input-container, .monaco-workbench .monaco-select-box {
@@ -278,6 +278,10 @@
 .monaco-workbench .quick-input-list .label-description { font-size: 15px !important; color: var(--vscode-strix-muted); }
 .monaco-workbench .quick-input-list .quick-input-list-label-meta { font-size: 15px; line-height: 20px; }
 .monaco-workbench .quick-input-list .quick-input-list-rows > .quick-input-list-row { align-items: center; }
+/* A row with a second line below its name is 58 high (patch.mjs) and holds both */
+.monaco-workbench .quick-input-list .quick-input-list-rows:has(.quick-input-list-label-meta .label-name) { padding-top: 5px; }
+.monaco-workbench .quick-input-list .quick-input-list-rows:has(.quick-input-list-label-meta .label-name) :is(.monaco-icon-label, .label-name) { line-height: 26px; }
+.monaco-workbench .quick-input-list .quick-input-list-label-meta :is(.monaco-icon-label, .label-name) { font-size: 15px; line-height: 21px !important; color: var(--vscode-strix-muted); }
 .monaco-workbench .quick-input-list .quick-input-list-icon, .monaco-workbench .quick-input-list .quick-input-list-entry-action-bar .action-item { height: 34px; }
 .monaco-workbench .quick-input-list .quick-input-list-entry-action-bar .action-label { margin-top: 6px; }
 .monaco-workbench .quick-input-list .quick-input-list-separator { font-size: 15px !important; color: var(--vscode-strix-faint) !important; }
@@ -371,3 +375,13 @@
 .monaco-workbench .keybindings-editor .monaco-table-th { font: 600 15px/24px var(--s-text); }
 .monaco-workbench .keybindings-editor .search-container .ibwrapper, .monaco-workbench .keybindings-editor .search-container .ibwrapper > .input { height: 100% !important; }
 .monaco-workbench .keybindings-editor .keybindings-search-actions-container { margin-top: -1px !important; align-items: center; }
+
+/* A guide of an extension: the head and the texts of the start page, its open step is lit */
+.monaco-workbench .gettingStartedContainer .gettingStartedSlideDetails .category-title { font: 700 40px/46px var(--s-title) !important; color: var(--s-ink) !important; }
+.monaco-workbench .gettingStartedContainer .gettingStartedSlideDetails .category-description { font: 400 17px/25px var(--s-text) !important; color: var(--vscode-strix-muted); }
+.monaco-workbench .gettingStartedContainer .gettingStartedSlideDetails .category-description p { margin: 6px 0 0; }
+.monaco-workbench .gettingStartedContainer .gettingStartedSlideDetails .getting-started-step { border-radius: 12px !important; font: 400 16px/23px var(--s-text); }
+.monaco-workbench .gettingStartedContainer .gettingStartedSlideDetails .getting-started-step.expanded { border-color: transparent !important; background: var(--s-lit) !important; box-shadow: var(--s-lit-edge); }
+.monaco-workbench .gettingStartedContainer .gettingStartedSlideDetails .getting-started-step .step-title { font: 600 17px/24px var(--s-text) !important; }
+.monaco-workbench .gettingStartedContainer .gettingStartedSlideDetails .getting-started-step .step-description-container { font: 400 16px/23px var(--s-text); color: var(--vscode-strix-muted); }
+.monaco-workbench .gettingStartedContainer .gettingStartedSlideDetails .done-next-container .button-link { font: 500 15px/21px var(--s-text) !important; }

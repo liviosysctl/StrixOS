@@ -1,0 +1,21 @@
+{
+  // rust-analyzer looks for crates only in the first folders below this one: a new crate is added here
+  "rust-analyzer.linkedProjects": [
+    "installer/Cargo.toml",
+    "packages/boot-menu/Cargo.toml",
+    "packages/deploy/Cargo.toml",
+    "packages/desk/Cargo.toml",
+    "packages/dev/Cargo.toml",
+    "packages/files/helper/Cargo.toml",
+    "packages/files/portal/Cargo.toml",
+    "packages/keys/Cargo.toml",
+    "packages/link/Cargo.toml",
+    "packages/persist/Cargo.toml",
+    "packages/search/Cargo.toml",
+    "packages/sounds/Cargo.toml",
+    "packages/theme-engine/Cargo.toml",
+    "packages/tools/Cargo.toml"
+  ],
+  // It would read all of them ahead of time, which takes 2.2 GB instead of 1.0
+  "rust-analyzer.cachePriming.enable": false
+}
