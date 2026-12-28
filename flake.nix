@@ -35,6 +35,13 @@
       url = "github:nix-community/impermanence";
       flake = false;
     };
+    # Strix on the PC (modules/desktop/chat.nix): the window and its core, from the repository of the
+    # phone app. Private, unlike everything else here: Nix fetches it only for a machine that turns
+    # the chat on, so nothing that builds without a key for it may do so, and update.yml leaves it out.
+    strixapk = {
+      url = "git+ssh://forgejo@deg-git-01.strix-lab.ch/apps/StrixAPK.git?ref=main";
+      flake = false;
+    };
     # Zen, the browser of Strix (not in nixpkgs). Its Home Manager module is not used, so that
     # input points nowhere.
     zen-browser = {

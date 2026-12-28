@@ -32,6 +32,7 @@ in
     ./browser.nix
     ./default-apps.nix
     ./office.nix
+    ./chat.nix
     ./deploy.nix
     ./session.nix
     ./history.nix

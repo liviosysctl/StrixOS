@@ -1,4 +1,4 @@
-# ONLYOFFICE: what only has to be evaluated, and the typefaces.
+# ONLYOFFICE and the window of Strix with the chat: what only has to be evaluated, and the typefaces.
 # Run with: nix flake check
 { self, pkgs }:
 
@@ -49,4 +49,11 @@ in
       grep -q "^Name=ONLYOFFICE$" ${office}/share/applications/onlyoffice-desktopeditors.desktop
       touch $out
     '';
+
+  # The window comes from a private repository: a machine that did not ask for it is built without a
+  # look into it. Everything here is one of those.
+  chat =
+    assert !reference.${id}.desktop.chat.enable && !(has reference "strix-desktop");
+    assert !iso.${id}.desktop.chat.enable && !(has iso "strix-desktop");
+    pkgs.runCommand "check-chat" { } "touch $out";
 }

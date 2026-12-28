@@ -118,6 +118,7 @@
         "lanzaboote": "lanzaboote",
         "nix-index-database": "nix-index-database",
         "nixpkgs": "nixpkgs",
+        "strixapk": "strixapk",
         "strixui": "strixui",
         "zen-browser": "zen-browser"
       }
@@ -141,6 +142,23 @@
         "owner": "oxalica",
         "repo": "rust-overlay",
         "type": "github"
+      }
+    },
+    "strixapk": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798461185,
+        "narHash": "sha256-yMoqkOXArFP4ZQuhGKXG7cizgroUiu0Rldyx8i3K05Q=",
+        "ref": "refs/heads/main",
+        "rev": "4c2a0f36c89be3bf0b0fe1d21a1f2908a5474896",
+        "revCount": 234,
+        "type": "git",
+        "url": "ssh://forgejo@deg-git-01.strix-lab.ch/apps/StrixAPK.git"
+      },
+      "original": {
+        "ref": "main",
+        "type": "git",
+        "url": "ssh://forgejo@deg-git-01.strix-lab.ch/apps/StrixAPK.git"
       }
     },
     "strixui": {
