@@ -15,6 +15,8 @@ Item {
     property real memoryShare: -1
     property string disk: ""
     property real diskShare: -1
+    /// Every disk, that of the system first: { path, name, size, used }
+    property var disks: []
     property string running: ""
     property var update: null
     property var backup: null
@@ -29,8 +31,11 @@ Item {
             out.push({ icon: "circle-alert", title: "The last backup failed", text: root.backup.message || "", page: "backup", row: "" })
         if (root.backup && (root.backup.state || "off") === "off")
             out.push({ icon: "cloud", title: "No backup yet", text: "If this disk breaks, your files are gone with it", page: "backup", row: "" })
-        if (root.diskShare > 0.9)
-            out.push({ icon: "hard-drive", title: "The disk is nearly full", text: root.disk, page: "storage", row: "" })
+        for (const d of root.disks) {
+            const own = d.path === "/"
+            if (d.used / d.size > 0.9)
+                out.push({ icon: "hard-drive", title: (!own ? d.name : root.disks.length > 1 ? "The system disk" : "The disk") + " is nearly full", text: root.filled(d), page: "storage", row: own ? "disk" : "disk:" + d.path })
+        }
         return out
     }
 
@@ -38,6 +43,7 @@ Item {
         const gb = bytes / 1e9
         return gb >= 1000 ? (gb / 1000).toFixed(1) + " TB" : gb >= 10 ? Math.round(gb) + " GB" : gb.toFixed(1) + " GB"
     }
+    function filled(disk) { return root.size(disk.used) + " of " + root.size(disk.size) + " used" }
     function field(text, name) { return Number((new RegExp("^" + name + ":\\s+(\\d+)", "m").exec(text) || [0, 0])[1]) * 1024 }
 
     visible: false
@@ -90,8 +96,9 @@ Item {
             onStreamFinished: {
                 let info = null
                 try { info = JSON.parse(text) } catch (e) { return }
-                root.disk = root.size(info.disk.used) + " of " + root.size(info.disk.size) + " used"
+                root.disk = root.filled(info.disk)
                 root.diskShare = info.disk.used / info.disk.size
+                root.disks = info.disks
             }
         }
     }
