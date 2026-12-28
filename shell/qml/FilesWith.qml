@@ -2,7 +2,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import Quickshell
 import Strix
 import "FilesWords.js" as Words
 
@@ -16,8 +15,8 @@ Dialog {
 
     function ask(path) { root.path = path; store.ask({ do: "apps", path: path }, got => { kind = got.kind; apps = got.apps; always.checked = false; open() }) }
     function take(app) {
-        if (always.checked) Quickshell.execDetached(["gio", "mime", kind, Words.nameOf(app.file)])
-        Quickshell.execDetached(["gio", "launch", app.file, path])
+        if (always.checked) store.start(["gio", "mime", kind, Words.nameOf(app.file)])
+        store.start(["gio", "launch", app.file, path])
         accept()
     }
 

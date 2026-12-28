@@ -94,7 +94,7 @@ SideSheet {
         asynchronous: true
         autoTransform: true
         sourceSize.width: 1500
-        source: root.of?.kind === "image" ? Words.url(root.of.path) : root.small
+        source: root.of?.kind === "image" ? Words.url(root.of.path) + "?" + root.of.time : root.small
     }
     Item {
         visible: !picture.visible && root.words === "" && !!root.of && !(root.held?.names.length > 0)

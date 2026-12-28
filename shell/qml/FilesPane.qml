@@ -142,6 +142,7 @@ FocusScope {
         store.ask(bin ? { do: "trashed" } : { do: "list", path: at, pane: name }, got => {
             if (path !== at) return
             loading = false
+            wrong = ""
             entries = Words.ranked(got.entries)
             // What it was narrowed to is gone: the rest is of more use than an empty folder
             if (!fresh && filter !== "" && rows.length === 0) filter = ""

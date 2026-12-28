@@ -18,6 +18,8 @@ Item {
     signal changed(string pane, string path)
     signal measured(string pane, string path, real size)
     signal failed(string text)
+    /// The helper runs anew: what is in sight has to be read again
+    signal returned()
 
     property int last: 0
     property var waiting: ({})
@@ -35,9 +37,18 @@ Item {
     function hold(paths, cut) {
         clip = { paths: paths, cut: cut }
         // Other programs get them too
-        Quickshell.execDetached(["wl-copy", "--type", "text/uri-list", paths.map(Words.url).join("\r\n")])
+        start(["wl-copy", "--type", "text/uri-list", paths.map(Words.url).join("\r\n")])
     }
-    function open(path) { Quickshell.execDetached(["xdg-open", path]) }
+    /// What was cut lies somewhere else now
+    function letGo() { clip = null; start(["wl-copy", "--clear"]) }
+    /// Starts a program that lives on by itself. What this window was opened for does not concern it: it may be another
+    /// window like this one
+    function start(command) {
+        const without = {}
+        for (const name of ["FILES_AT", "FILES_SHOW", "FILES_LOOK", "FILES_ASK", "FILES_HELPER", "FILES_EDITOR", "FILES_PHONE", "QS_APP_ID"]) without[name] = null
+        Quickshell.execDetached({ command: command, environment: without })
+    }
+    function open(path) { start(["xdg-open", path]) }
 
     /// Something that takes a while: it stands at the left with how far it is, and can be stopped there
     function work(verb, paths, what, then, otherwise) {
@@ -52,11 +63,13 @@ Item {
         id: helper
         running: true
         stdinEnabled: true
-        onStarted: { root.ready = true; for (const line of root.early) write(line); root.early = [] }
+        onStarted: { root.ready = true; for (const line of root.early) write(line); root.early = []; if (root.ends > 0) root.returned() }
+        onRunningChanged: if (!running) root.ended()
         command: [Quickshell.env("FILES_HELPER") ?? ""]
         stdout: SplitParser {
             onRead: line => {
                 const got = JSON.parse(line)
+                root.ends = 0
                 if (got.ev === "changed") root.changed(got.pane, got.path)
                 else if (got.ev === "size") root.measured(got.pane, got.path, got.size)
                 else if (got.ev === "job") { if (root.jobs[got.job]) root.jobs = Object.assign({}, root.jobs, { [got.job]: Object.assign({}, root.jobs[got.job], { done: got.done, total: got.total }) }) }
@@ -69,6 +82,22 @@ Item {
             }
         }
     }
+    /// How often the helper has ended without a word in between. Nobody waits for an answer any more; it is started again,
+    /// but not for ever
+    property int ends: 0
+    function ended() {
+        ready = false
+        const left = waiting
+        waiting = {}; early = []; jobs = {}
+        ends++
+        for (const id in left) left[id].otherwise?.("Files cannot read folders at the moment")
+        if (ends < 4) again.start(); else failed("What reads the folders does not start. Closing this window and opening it again may help")
+    }
+    Timer { id: again; interval: 400; onTriggered: helper.running = true }
+
+    // Sticks, phones and the trash, for as long as somebody looks
+    readonly property bool seen: Window.active
+    onSeenChanged: if (seen) look()
     Component.onCompleted: look()
-    Timer { interval: 5000; running: true; repeat: true; onTriggered: root.look() }
+    Timer { interval: 5000; running: root.seen; repeat: true; onTriggered: root.look() }
 }
