@@ -362,6 +362,9 @@
           pkgs.clippy
           pkgs.rustfmt
           pkgs.pkg-config
+          # What the tests of packages/files/helper pack and unpack with
+          pkgs.libarchive
+          pkgs._7zz
           # The commands of packages/dev, among them the commit-message hook
           self.packages.${system}.dev
         ];
