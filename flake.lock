@@ -147,11 +147,11 @@
     "strixapk": {
       "flake": false,
       "locked": {
-        "lastModified": 1798461185,
-        "narHash": "sha256-yMoqkOXArFP4ZQuhGKXG7cizgroUiu0Rldyx8i3K05Q=",
+        "lastModified": 1798461959,
+        "narHash": "sha256-Llaw/8y4HMTOASBKy1Za1i659NJcAYBW/7efDqz3wGk=",
         "ref": "refs/heads/main",
-        "rev": "4c2a0f36c89be3bf0b0fe1d21a1f2908a5474896",
-        "revCount": 234,
+        "rev": "58fc9f04a412fd27cce81a00ea84ebafd3eecd25",
+        "revCount": 235,
         "type": "git",
         "url": "ssh://forgejo@deg-git-01.strix-lab.ch/apps/StrixAPK.git"
       },
