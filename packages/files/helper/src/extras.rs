@@ -8,10 +8,12 @@ use std::{
     ffi::OsString,
     fs,
     hash::{DefaultHasher, Hash, Hasher},
-    io::Write,
-    os::unix::fs::MetadataExt,
+    io::{self, BufRead, BufReader, Write},
+    os::unix::{fs::MetadataExt, process::CommandExt},
     path::{Path, PathBuf},
+    process::{Command, Stdio},
     sync::{Condvar, Mutex},
+    thread,
     time::{Duration, SystemTime},
 };
 
@@ -216,25 +218,71 @@ pub fn globs(mimes: &[PathBuf]) -> Answer {
     Ok(json!(found))
 }
 
+/// Files in the clipboard, and how programs say there that they were cut: those of GNOME write it over the list, those
+/// of KDE beside it
+const FILES: &str = "text/uri-list";
+const GNOME: &str = "x-special/gnome-copied-files";
+const KDE: &str = "application/x-kde-cutselection";
+
 /// Files that lie in the clipboard, of whatever program, or the kind of a picture in it
 pub fn clip() -> Answer {
     let kinds = run("wl-paste", &["--list-types"], 3).unwrap_or_default();
     let has = |kind: &str| kinds.lines().any(|l| l == kind);
-    let gnome = "x-special/gnome-copied-files";
-    let from = [gnome, "text/uri-list"].into_iter().find(|k| has(k));
-    let text = from
-        .and_then(|kind| run("wl-paste", &["--no-newline", "--type", kind], 3).ok())
-        .unwrap_or_default();
+    let read = |kind| run("wl-paste", &["--no-newline", "--type", kind], 3).unwrap_or_default();
+    let from = [GNOME, FILES].into_iter().find(|k| has(k));
+    let text = from.map(read).unwrap_or_default();
     let paths = read_uris(&text);
     if !paths.is_empty() {
-        return Ok(
-            json!({ "paths": paths, "cut": from == Some(gnome) && text.starts_with("cut") }),
-        );
+        let cut = from == Some(GNOME) && text.starts_with("cut")
+            || has(KDE) && read(KDE).starts_with('1');
+        return Ok(json!({ "paths": paths, "cut": cut }));
     }
     let image = ["image/png", "image/jpeg", "image/webp"]
         .into_iter()
         .find(|k| has(k));
-    Ok(json!({ "image": image }))
+    Ok(json!({ "image": image, "empty": kinds.is_empty() }))
+}
+
+/// Puts files into the clipboard. A program of its own offers them, for they outlive the window
+pub fn hold(urls: &Value, cut: bool) -> Answer {
+    let lines = urls.as_array().into_iter().flatten();
+    let text = std::iter::once(if cut { "cut" } else { "copy" })
+        .chain(lines.filter_map(Value::as_str))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let said = || -> io::Result<String> {
+        let mut child = Command::new(std::env::current_exe()?.with_file_name("strix-files-offer"))
+            // It must not hold on to a stick the window was started from
+            .current_dir("/")
+            .process_group(0)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()?;
+        let (to, from) = (child.stdin.take(), child.stdout.take());
+        thread::spawn(move || child.wait());
+        if let Some(mut to) = to {
+            to.write_all(text.as_bytes())?;
+        }
+        let mut line = String::new();
+        if let Some(from) = from {
+            BufReader::new(from).read_line(&mut line)?;
+        }
+        Ok(line.trim_end().to_owned())
+    };
+    match said() {
+        Ok(line) if line == "held" => Ok(Value::Null),
+        Ok(line) => Err(format!("The clipboard did not take it: {line}")),
+        Err(e) => Err(format!("The clipboard did not take it: {e}")),
+    }
+}
+
+/// Empties the clipboard, if these files are still what lies in it
+pub fn let_go(paths: &Value) -> Answer {
+    if clip()?["paths"] == *paths {
+        run("wl-copy", &["--clear"], 3)?;
+    }
+    Ok(Value::Null)
 }
 
 fn read_uris(text: &str) -> Vec<String> {
@@ -253,9 +301,7 @@ pub fn paste(folder: &Path, kind: &str) -> Answer {
         .strip_prefix("image/")
         .filter(|e| ["png", "jpeg", "webp"].contains(e))
         .ok_or("That is no picture")?;
-    let out = std::process::Command::new("wl-paste")
-        .args(["--type", kind])
-        .output();
+    let out = Command::new("wl-paste").args(["--type", kind]).output();
     let out = out.map_err(|e| format!("wl-paste could not be started: {e}"))?;
     if !out.status.success() || out.stdout.is_empty() {
         return Err("The picture is not there any more".to_owned());
