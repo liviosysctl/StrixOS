@@ -155,11 +155,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798560762,
-        "narHash": "sha256-s/qHXSvUpF7Y2trWvumz5JdcWJv9wFgGnLQgxDNtJp0=",
+        "lastModified": 1798568495,
+        "narHash": "sha256-xs9QCsxGZDmb3easuZiNeuZ4DOFJ5ojUxPzkpQJjVHI=",
         "ref": "main",
-        "rev": "5c796e309e9b41e1ebae3e1e87864df23bf9a321",
-        "revCount": 90,
+        "rev": "b5499a3e2f6c33bb4ba3b04671e4fe848fd0981f",
+        "revCount": 97,
         "type": "git",
         "url": "ssh://forgejo@deg-git-01.strix-lab.ch/Livio/strix-app-pc.git"
       },
