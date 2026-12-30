@@ -155,11 +155,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798571902,
-        "narHash": "sha256-BzN/tQQjbEUgAPBgh9b8G0NaYbauOHfrSTOBmj7ELSg=",
+        "lastModified": 1798638969,
+        "narHash": "sha256-MheacCPi4sbhCb803kZ+RODu/giVQfhtkjl1L/RKRys=",
         "ref": "main",
-        "rev": "48f9bd2950251cfa7331e109e3f180df44230f52",
-        "revCount": 98,
+        "rev": "bcc6c8bcac8cca6eaa9e59cf6faacbb41a977259",
+        "revCount": 109,
         "type": "git",
         "url": "ssh://forgejo@deg-git-01.strix-lab.ch/Livio/strix-app-pc.git"
       },
@@ -189,11 +189,11 @@
     "strixui": {
       "flake": false,
       "locked": {
-        "lastModified": 1798366449,
-        "narHash": "sha256-mfAkuoKVEBA184XBlLnkK9AhS/3uwirruvzjeb28g0g=",
+        "lastModified": 1798633461,
+        "narHash": "sha256-4PX0OUoJIhv+TstkjkimRn0kCLFWb/XerA7440Vzvhs=",
         "owner": "liviosysctl",
         "repo": "StrixUI",
-        "rev": "00c4588e2fdc80739dad6aeaf5b2bc8f1f318199",
+        "rev": "98dedd59d26190e261c7912869b1ab9e7adc7a81",
         "type": "github"
       },
       "original": {
