@@ -6,7 +6,8 @@
 //   FILES_LOOK    1: the first of them is looked at as well, an archive somebody opened
 //   FILES_ASK     a file with what another program asks for, written by the service of the portal (packages/files/portal)
 //   FILES_HELPER  the program that reads and moves the files (packages/files/helper)
-//   FILES_EDITOR  the editor for "Open in Code", FILES_PHONE the link to the phone; without them that is not offered
+//   FILES_EDITOR  the editor for "Open in Code", FILES_PHONE the link to the phone, FILES_ASSISTANT the window with the
+//                 chat; without them that is not offered
 import QtQuick
 import Quickshell
 import Quickshell.Io

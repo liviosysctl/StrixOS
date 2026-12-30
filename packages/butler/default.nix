@@ -1,6 +1,7 @@
 # The butler of the desktop: his drawing, his moods and his life at rest in Rust (core), and the module that brings him into
 # QML (`import StrixLiving`, qml). The small display on the desk is drawn by the same core.
 #
+#   bin/<id>-taby                   tells that display what he does (line); the shell starts it
 #   share/<id>-ui/qml/StrixLiving   beside the modules of the design system (packages/ui), for QML_IMPORT_PATH
 {
   lib,
@@ -27,6 +28,7 @@ let
         ./Cargo.lock
         ./core
         ./face
+        ./line
       ];
     };
     cargoLock.lockFile = ./Cargo.lock;
@@ -49,6 +51,10 @@ stdenv.mkDerivation {
     "-DBUTLER_FACE=${face}/lib/libstrix_butler_face.a"
     "-DQML_DIR=share/${id}-ui/qml"
   ];
+
+  postInstall = ''
+    install -Dm755 ${face}/bin/taby $out/bin/${id}-taby
+  '';
 
   doInstallCheck = true;
   installCheckPhase = ''

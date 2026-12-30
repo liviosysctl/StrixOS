@@ -11,7 +11,7 @@ import Quickshell.Hyprland
 Singleton {
     id: root
 
-    /// "", "calendar", "update", "wifi", "bluetooth", "phone", "sound", "power", "session", "tray",
+    /// "", "calendar", "update", "wifi", "bluetooth", "phone", "sound", "power", "session", "butler", "tray",
     /// "notifications", or a panel of the dock (DockPanel): "media", "night"
     property string current: ""
     /// The screen it is on

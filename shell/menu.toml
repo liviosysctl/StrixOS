@@ -330,6 +330,14 @@ run = ["qs", "-c", "{id}", "ipc", "call", "frames", "toggle"]
 # ------------------------------------------------------------------ System
 
 [[action]]
+id = "assistant"
+title = "Ask the assistant"
+group = "system"
+symbol = "top-hat"
+words = ["assistant", "quill", "butler", "chat", "ai", "question", "help"]
+run = ["qs", "-c", "{id}", "ipc", "call", "butler", "open"]
+
+[[action]]
 id = "overview"
 title = "Overview of the workspaces"
 group = "system"
@@ -643,6 +651,14 @@ group = "Workspaces"
 target = "Workspace"
 keys = "Super Tab"
 hypr = 'hl.dsp.focus({ workspace = "e+1" })'
+
+[[binding]]
+id = "assistant-key"
+title = "Assistant"
+group = "Apps"
+target = "The chat with the assistant"
+keys = "Super A"
+run = ["qs", "-c", "{id}", "ipc", "call", "butler", "open"]
 
 [[binding]]
 id = "overview-key"

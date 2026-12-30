@@ -17,6 +17,7 @@ Singleton {
             { id: "printers", title: "Printers", icon: "file-text", sign: "settings", file: "SettingsPrinters.qml", about: "On this machine and on the network" }
         ],
         [
+            { id: "assistant", title: "Assistant", icon: "top-hat", sign: null, file: "SettingsAssistant.qml", about: "Who keeps you company, and where" },
             { id: "themes", title: "Themes", icon: "palette", sign: "albums", file: "SettingsThemes.qml", about: "The picture and the colours" },
             { id: "display", title: "Display", icon: "monitor", sign: "settings", file: "SettingsDisplay.qml", about: "Screens, scale and night light" },
             { id: "sound", title: "Sound", icon: "volume-2", sign: "music", file: "SettingsSound.qml", about: "Speakers, microphones and volume" },

@@ -68,6 +68,9 @@ Singleton {
             options: [{ key: "place", name: "Place", type: "place", hint: "Open-Meteo gets the name you look for and the place, rounded to about 10 km, and nothing else" }, { key: "unit", name: "Degrees", type: "choice", choices: [["c", "Celsius"], ["f", "Fahrenheit"]] }] },
         { id: "note", name: "Note", group: "day", icon: "sticky-note", file: "NoteWidget.qml", sizes: ["small", "wide", "tall", "large"],
             text: "A few lines you want to keep in sight.", words: "text memo sticky write", keeps: ["text"] },
+        { id: "butler", name: "Assistant", group: "day", icon: "top-hat", file: "ButlerWidget.qml", sizes: ["large", "wide", "small", "tall"],
+            text: "He keeps you company, shows what is new and tells how things stand.", words: "butler quill assistant chat animation companion",
+            options: [{ key: "line", name: "Say what he does", type: "switch", hint: "In one line under him, where there is room" }] },
         // ------------------------------------------------------------ music and sound
         { id: "playing", name: "Now playing", group: "music", icon: "disc-3", file: "PlayingWidget.qml", sizes: ["wide", "small", "tall", "large"], max: [5, 6],
             text: "The cover and the track, with its buttons.", words: "music player media song album spotify" },

@@ -151,6 +151,10 @@ pub struct Butler {
     framed: Option<View>,
     /// How far the picture wanders so that nothing burns in, in pixels
     wanders: f32,
+    /// Without a line for a while he falls asleep, and then it gets dark
+    tires: bool,
+    /// He does things of his own at rest
+    pub lives: bool,
     sheet: Sheet,
     shut: Sheet,
     aside: Sheet,
@@ -224,6 +228,8 @@ impl Butler {
             looks: None,
             framed: None,
             wanders: WANDERS,
+            tires: true,
+            lives: true,
             sheet,
             shut: Sheet::default(),
             aside: Sheet::default(),
@@ -240,9 +246,22 @@ impl Butler {
             light: Light { view, width, glow: Glow::default(), glass: (0.0, 0.0), lens: None, dark: 0.0, colours: NOCTURNE, melt: None },
         }
     }
-    /// In a window nothing burns in: he stands where he stands
+    /// In a window nothing burns in, and whoever shows him is always there: he stands where he stands, and sleeps only
+    /// when he is told
     pub fn stays(&mut self) {
-        self.wanders = 0.0;
+        (self.wanders, self.tires) = (0.0, false);
+    }
+    /// How much goes on in the picture: 0 nothing, 1 he breathes, 2 he does something. So whoever draws him can draw less
+    pub fn pace(&self) -> u8 {
+        let settled = self.before.is_none() && self.show.is_none() && self.next.is_none() && self.after.is_none() && self.looks.is_none();
+        let cards = self.band.iter().all(|held| held.gone.is_none() && held.shown == if held.there { 1.0 } else { 0.0 });
+        match self.doing {
+            _ if self.being == Being::Away => 0,
+            _ if !settled || !cards || !self.stands() || self.since < 2.0 => 2,
+            Mood::Quiet => 0,
+            Mood::Rest | Mood::Asleep => 1,
+            _ => 2,
+        }
     }
     /// The picture has another size now
     pub fn sized(&mut self, width: usize, height: usize) {
@@ -538,7 +557,7 @@ impl Butler {
         if self.doing.scene() && !free {
             return self.enter(self.lasting);
         }
-        if self.doing != Mood::Rest || self.busy() || self.show.is_some() || self.next.is_some() {
+        if !self.lives || self.doing != Mood::Rest || self.busy() || self.show.is_some() || self.next.is_some() {
             return;
         }
         if self.since < RESTS || self.now - self.idled < APART {
@@ -635,10 +654,10 @@ impl Butler {
             }
         }
         self.live();
-        if self.now - self.heard > ALONE && !self.still() && self.stands() {
+        if self.tires && self.now - self.heard > ALONE && !self.still() && self.stands() {
             self.mood(Mood::Asleep);
         }
-        let sleeps = self.doing == Mood::Asleep && self.since > DARK_AFTER;
+        let sleeps = self.tires && self.doing == Mood::Asleep && self.since > DARK_AFTER;
         self.faded = unit(self.faded + if sleeps { seconds / DARKENS } else { -seconds });
         if sleeps && self.faded == 1.0 {
             self.being = Being::Away;
@@ -786,7 +805,8 @@ impl Butler {
         let (left, top, scale);
         if self.wide() {
             scale = mix(full, full.min(wide / 380.0), low);
-            (left, top) = (mix(wide / 2.0 - 100.0 * scale, 10.0 * scale, low), high / 2.0 - 96.0 * scale);
+            // The two of them stand in the middle
+            (left, top) = (mix(wide / 2.0 - 100.0 * scale, wide / 2.0 - 180.0 * scale, low), high / 2.0 - 96.0 * scale);
         } else {
             scale = mix(full, full.min(high / 330.0), low);
             let free = high - 200.0 * scale;

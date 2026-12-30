@@ -9,7 +9,7 @@
 //! | `FILES_SHOW` | what is chosen in it, one path per line |
 //! | `FILES_LOOK` | `1`: the look at the first of these opens at once |
 //! | `FILES_ASK` | the question of another program (window.rs) |
-//! | `FILES_EDITOR`, `FILES_PHONE` | `<id>-code` and `<id>-link`, where they are installed |
+//! | `FILES_EDITOR`, `FILES_PHONE`, `FILES_ASSISTANT` | `<id>-code`, `<id>-link` and `<id>-app-pc`, where they are installed |
 //! | `QS_APP_ID` | the class of the window, `<id>-files` or `<id>-files-ask` |
 //! | `QS_DISABLE_CRASH_HANDLER` | `1` for a question: a crash is its end, without a window about it |
 //!
@@ -152,6 +152,7 @@ fn command(id: &str, window: &OsStr, start: &Start) -> Command {
         ("FILES_ASK", path(&start.ask)),
         ("FILES_EDITOR", installed(&format!("{id}-code"))),
         ("FILES_PHONE", installed(&format!("{id}-link"))),
+        ("FILES_ASSISTANT", installed(&format!("{id}-app-pc"))),
         ("QS_APP_ID", Some(format!("{id}-files{part}").into())),
         (
             "QS_DISABLE_CRASH_HANDLER",

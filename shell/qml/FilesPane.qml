@@ -653,6 +653,7 @@ FocusScope {
         Entry { there: does.plain && does.of.some(e => e.kind === "archive"); text: "Unpack here"; iconName: "package"; onTriggered: root.asked("unpack", root.things.filter(e => e.kind === "archive")) }
         Entry { there: does.plain; text: "Pack"; iconName: "archive"; onTriggered: Qt.callLater(() => root.asked("pack", root.things)) }
         Entry { there: does.plain && !!Quickshell.env("FILES_PHONE") && does.of.every(e => !e.folder); text: "Send to the phone"; iconName: "smartphone"; onTriggered: root.asked("phone", root.things) }
+        Entry { there: does.plain && !!Quickshell.env("FILES_ASSISTANT") && does.of.every(e => !e.folder); text: "Give to " + (Quickshell.env("STRIX_ASSISTANT") || "the assistant"); iconName: "top-hat"; onTriggered: root.asked("assistant", root.things) }
         Entry { there: does.plain && does.one; text: "Copy its path"; iconName: "clipboard"; shortcut: "Ctrl Shift C"; onTriggered: root.asked("path", root.things) }
         Entry { there: does.plain && does.one && does.of[0].folder; text: "Pin at the left"; iconName: "pin"; shortcut: "Ctrl D"; onTriggered: root.pinned(root.current.path) }
         Entry { there: root.hits !== null && does.one; text: "Show in its folder"; iconName: "folder"; onTriggered: { const p = root.current.path; root.ended(); root.hits = null; root.reveal(p) } }

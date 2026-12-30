@@ -18,8 +18,10 @@ Singleton {
         !m.activeWorkspace || m.activeWorkspace.toplevels.values.length === 0)
     /// The media player of the dock is open
     property bool forDock: false
+    /// The assistant moves to the music (Butler)
+    property bool forButler: false
     readonly property bool playing: Mpris.players.values.some(p => p.isPlaying)
-    readonly property bool running: root.playing && (root.forDesktop || root.forDock)
+    readonly property bool running: root.playing && (root.forDesktop || root.forDock || root.forButler)
 
     onRunningChanged: if (!running) root.values = []
 

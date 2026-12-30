@@ -40,8 +40,11 @@ Scope {
                 width: parent.width - 2 * Theme.space5
                 spacing: Theme.space3
 
-                // Asleep it fills only the lower half of its place
+                // The assistant with his hat over his eyes, or where he is off the owl. Asleep it fills only the
+                // lower half of its place
+                StrixButler { visible: Butler.on; width: 104; ink: Theme.text; mood: "asleep"; breathes: true; running: visible && presence.present }
                 Item {
+                    visible: !Butler.on
                     width: 120
                     height: 36
                     Owl { width: 120; anchors.bottom: parent.bottom; mood: "asleep" }

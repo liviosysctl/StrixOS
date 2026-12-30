@@ -27,6 +27,7 @@ Scope {
         { id: "picture", title: "The picture" },
         { id: "phone", title: "The phone" },
         { id: "tailnet", title: "Tailscale" },
+        { id: "assistant", title: "The assistant" },
         { id: "keys", title: "The keys" }
     ]
     readonly property string mark: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/strix/welcomed"
@@ -150,7 +151,7 @@ Scope {
                     id: pages
                     width: scroll.width
                     height: Math.max(scroll.height, current.implicitHeight)
-                    readonly property Item current: [hello, network, picture, phone, tailnet, learn][root.step]
+                    readonly property Item current: [hello, network, picture, phone, tailnet, assistant, learn][root.step]
                     // A new step comes in from the side it lies on
                     transform: Translate { id: stepShift }
                     ParallelAnimation {
@@ -333,10 +334,50 @@ Scope {
                         }
                     }
 
+                    // ------------------------------------------------ the assistant
+                    // He comes out of the gold dust and lifts his hat
+                    Column {
+                        id: assistant
+                        visible: root.step === 5
+                        width: parent.width
+                        spacing: Theme.space2
+                        readonly property bool seen: assistant.visible && presence.present
+                        PageHead { width: parent.width; reading: Butler.name }
+                        Loader {
+                            width: parent.width
+                            height: 180
+                            active: assistant.seen
+                            sourceComponent: ButlerFace {
+                                arrives: true
+                                Timer { running: true; interval: 3400; onTriggered: Butler.happens("greeting") }
+                            }
+                        }
+                        Label {
+                            width: parent.width
+                            wrapMode: Text.WordWrap
+                            textStyle: "body"
+                            color: Theme.textMuted
+                            text: "He keeps you company: in the bar, and as a widget on the desktop. He brings what is new, watches "
+                                + "over timers and updates, and does not disturb while you play."
+                                + (Butler.chat ? " Super A opens the chat with him." : "")
+                        }
+                        SettingRow {
+                            width: parent.width
+                            last: true
+                            title: Butler.name + " on the desktop"
+                            text: "Settings › Assistant has more"
+                            Switch {
+                                look: "bar"
+                                checked: Butler.on
+                                onToggled: { Sounds.switched(checked); Butler.set("on", checked) }
+                            }
+                        }
+                    }
+
                     // ------------------------------------------------ keys
                     Column {
                         id: learn
-                        visible: root.step === 5
+                        visible: root.step === 6
                         width: parent.width - seal.width - Theme.space6
                         spacing: Theme.space1
                         PageHead { id: keysHead; width: parent.width; reading: "Keys" }
@@ -348,6 +389,7 @@ Scope {
                                 { action: "The theme picker", keys: "Super G" },
                                 { action: "The clipboard history", keys: "Super V" },
                                 { action: "Every workspace and its windows", keys: "Super O" },
+                                { action: "The assistant", keys: "Super A" },
                                 { action: "Lock the screen", keys: "Super Escape" }
                             ]
                             KeyLine {

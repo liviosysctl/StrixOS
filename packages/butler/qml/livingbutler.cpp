@@ -12,6 +12,8 @@ bool butler_tell(Face *face, const uint8_t *line, size_t length);
 void butler_tick(Face *face, float seconds);
 bool butler_paint(Face *face, uint32_t *out, size_t length);
 bool butler_saw(Face *face);
+void butler_lives(Face *face, bool lives);
+int32_t butler_pace(Face *face);
 }
 
 LivingButler::LivingButler(QQuickItem *parent)
@@ -61,9 +63,31 @@ void LivingButler::fit()
         butler_size(m_face, m_size.width(), m_size.height());
     } else {
         m_face = butler_new(m_size.width(), m_size.height(), m_arrives);
+        if (m_face)
+            butler_lives(m_face, m_lives);
         colour();
     }
     update();
+}
+
+void LivingButler::setLives(bool lives)
+{
+    if (lives == m_lives)
+        return;
+    m_lives = lives;
+    if (m_face)
+        butler_lives(m_face, lives);
+    Q_EMIT livesChanged();
+}
+
+// How much goes on may be something else now
+void LivingButler::look()
+{
+    const int pace = m_face ? butler_pace(m_face) : 0;
+    if (pace == m_pace)
+        return;
+    m_pace = pace;
+    Q_EMIT paceChanged();
 }
 
 void LivingButler::colour()
@@ -77,6 +101,7 @@ bool LivingButler::tell(const QString &line)
 {
     const QByteArray bytes = line.toUtf8();
     const bool understood = m_face && butler_tell(m_face, reinterpret_cast<const uint8_t *>(bytes.constData()), bytes.size());
+    look();
     return understood;
 }
 
@@ -87,6 +112,7 @@ void LivingButler::tick(qreal seconds)
     butler_tick(m_face, float(seconds));
     if (butler_saw(m_face))
         Q_EMIT saw();
+    look();
     update();
 }
 

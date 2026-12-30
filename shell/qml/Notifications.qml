@@ -204,8 +204,21 @@ PanelWindow {
                     y: Theme.space2
                     width: parent.width - 2 * Theme.space2
 
+                    // Nothing to bring: he has the time for something of his own
+                    Item {
+                        visible: Butler.on && Notifs.earlier.length === 0 && Notifs.count === 0 && !undo.shown
+                        width: parent.width
+                        height: 268
+                        ButlerFace { width: parent.width; height: 200; moves: Notifs.open && parent.visible }
+                        Column {
+                            y: 204
+                            width: parent.width
+                            Label { width: parent.width; horizontalAlignment: Text.AlignHCenter; textStyle: "subtitle"; text: "No messages" }
+                            Label { width: parent.width; horizontalAlignment: Text.AlignHCenter; color: Theme.textMuted; text: "What apps have to say stands here." }
+                        }
+                    }
                     Contours {
-                        visible: Notifs.earlier.length === 0 && Notifs.count === 0 && !undo.shown
+                        visible: !Butler.on && Notifs.earlier.length === 0 && Notifs.count === 0 && !undo.shown
                         width: parent.width
                         height: 200
                         sign: "notifications"

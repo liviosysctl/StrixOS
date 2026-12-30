@@ -34,6 +34,7 @@ in
     ./browser.nix
     ./default-apps.nix
     ./office.nix
+    ./butler.nix
     ./chat.nix
     ./deploy.nix
     ./session.nix

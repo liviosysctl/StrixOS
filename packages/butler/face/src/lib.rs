@@ -111,7 +111,25 @@ pub unsafe extern "C" fn butler_paint(face: *mut Face, out: *mut u32, length: us
         true
     })
 }
-/// 1 when a tap has shown him what was new, once
+/// Whether he does things of his own at rest
+///
+/// # Safety
+/// `face` is from `butler_new`
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn butler_lives(face: *mut Face, lives: bool) {
+    let Some(face) = (unsafe { face.as_mut() }) else { return };
+    face.with((), |face| face.butler.lives = lives);
+}
+/// How much goes on: 0 nothing, 1 he breathes, 2 he does something
+///
+/// # Safety
+/// `face` is from `butler_new`
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn butler_pace(face: *mut Face) -> i32 {
+    let Some(face) = (unsafe { face.as_mut() }) else { return 0 };
+    face.with(0, |face| face.butler.pace().into())
+}
+/// True when a tap has shown him what was new, once
 ///
 /// # Safety
 /// `face` is from `butler_new`
@@ -141,6 +159,28 @@ mod tests {
             assert!(out.iter().any(|p| p >> 24 == 255));
             // Mixed already: no colour is more than how much of it covers
             assert!(out.iter().all(|p| [16, 8, 0].iter().all(|at| (p >> at & 0xff) <= (p >> 24) + 1)));
+        }
+    }
+    #[test]
+    fn he_comes_to_rest() {
+        let face = butler_new(300, 300, false);
+        let mut out = vec![0; 300 * 300];
+        let mut after = |seconds: u32| unsafe {
+            for _ in 0..seconds * 30 {
+                butler_tick(face, 1.0 / 30.0);
+                assert!(butler_paint(face, out.as_mut_ptr(), out.len()));
+            }
+            butler_pace(face)
+        };
+        unsafe {
+            butler_lives(face, false);
+            // Nobody says a word for two minutes, and he neither sleeps nor goes dark
+            assert_eq!(after(120), 1);
+            butler_tell(face, b"mood thinking".as_ptr(), 13);
+            assert_eq!(after(20), 2);
+            butler_tell(face, b"mood quiet".as_ptr(), 10);
+            assert_eq!(after(5), 0);
+            butler_free(face);
         }
     }
     #[test]

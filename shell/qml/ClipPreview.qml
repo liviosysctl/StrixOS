@@ -12,7 +12,7 @@ Item {
     /// The entry, or null, and where its picture and its text come from (ClipStore)
     property var entry: null
     required property var store
-    /// "open", "draw", "read", "save", "line" or "pin" was pressed
+    /// "open", "draw", "read", "save", "line", "ask" or "pin" was pressed
     signal done(string action)
     /// One of the values of a colour was pressed
     signal value(string text)
@@ -45,6 +45,7 @@ Item {
             { id: "save", icon: "download", text: "Save", keys: "Ctrl S" })
         if (link !== "") all.push({ id: "open", icon: "arrow-up-right", text: kind === "link" || host.length > 30 ? "Open" : "Open " + host, keys: "Ctrl O" })
         if (kind === "text" && broken) all.push({ id: "line", icon: "minus", text: "Copy as one line", keys: "Shift Enter" })
+        if (Butler.on && Butler.chat && (kind === "picture" || kind === "text" || kind === "link")) all.push({ id: "ask", icon: "top-hat", text: "Give it to " + Butler.name, keys: "Ctrl G" })
         all.push({ id: "pin", icon: "pin", text: entry.pinned ? "Unpin" : "Pin", keys: "Ctrl P" })
         return all
     }

@@ -44,7 +44,7 @@ Item {
     /// window like this one
     function start(command) {
         const without = {}
-        for (const name of ["FILES_AT", "FILES_SHOW", "FILES_LOOK", "FILES_ASK", "FILES_HELPER", "FILES_EDITOR", "FILES_PHONE", "QS_APP_ID"]) without[name] = null
+        for (const name of ["FILES_AT", "FILES_SHOW", "FILES_LOOK", "FILES_ASK", "FILES_HELPER", "FILES_EDITOR", "FILES_PHONE", "FILES_ASSISTANT", "QS_APP_ID"]) without[name] = null
         Quickshell.execDetached({ command: command, environment: without })
     }
     /// The terminal, in a window that lives on its own

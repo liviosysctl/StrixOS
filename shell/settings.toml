@@ -80,6 +80,52 @@ type = "action"
 words = ["macro", "keys", "remote", "buttons"]
 
 [[page]]
+id = "assistant"
+title = "Assistant"
+symbol = "top-hat"
+words = ["assistant", "quill", "butler", "chat", "ai", "taby", "companion"]
+
+[[row]]
+id = "on"
+page = "assistant"
+title = "The assistant on the desktop"
+description = "His head in the bar, his panel and his widget"
+type = "switch"
+words = ["assistant", "quill", "butler", "hide", "off"]
+
+[[row]]
+id = "lives"
+page = "assistant"
+title = "Things of his own"
+description = "He reads, has tea or plays chess while nothing goes on"
+type = "switch"
+words = ["assistant", "animation", "tea", "chess", "still"]
+
+[[row]]
+id = "brings"
+page = "assistant"
+title = "He brings what is new"
+description = "A letter for a message, a parcel for an update"
+type = "switch"
+words = ["assistant", "messages", "letter", "notifications"]
+
+[[row]]
+id = "dances"
+page = "assistant"
+title = "He moves to the music"
+description = "While something plays"
+type = "switch"
+words = ["assistant", "music", "sound"]
+
+[[row]]
+id = "desk"
+page = "assistant"
+title = "The display on the desk"
+description = "Shows the assistant on a small display at a USB port"
+type = "switch"
+words = ["taby", "display", "usb", "desk", "assistant"]
+
+[[page]]
 id = "printers"
 title = "Printers"
 symbol = "file-text"

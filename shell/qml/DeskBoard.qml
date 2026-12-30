@@ -175,7 +175,7 @@ Singleton {
         }
     }
     /// The layout of a desktop nobody has arranged yet
-    readonly property var usual: [{ id: "system", type: "system", col: 0, row: 0, w: 4, h: 2 }, { id: "playing", type: "playing", col: 0, row: 2, w: 4, h: 2 }]
+    readonly property var usual: [{ id: "system", type: "system", col: 0, row: 0, w: 4, h: 2 }, { id: "playing", type: "playing", col: 0, row: 2, w: 4, h: 2 }, { id: "butler", type: "butler", col: 0, row: 4, w: 4, h: 3 }]
     FileView { id: aside; path: store.path + ".broken"; preload: false; printErrors: false }
     Timer {
         interval: 3000

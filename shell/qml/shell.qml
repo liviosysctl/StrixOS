@@ -39,6 +39,7 @@ ShellRoot {
     Binding { target: Theme; property: "reducedMotion"; value: !Desktop.motion }
     Binding { target: PhoneLink; property: "locked"; value: lock.active }
     Binding { target: Sounds; property: "locked"; value: lock.active }
+    Binding { target: Butler; property: "locked"; value: lock.active }
     SearchPanel {}
     Cheatsheet {}
     Notifications { id: notifications }

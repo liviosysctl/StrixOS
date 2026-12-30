@@ -183,6 +183,7 @@ Item {
         else if (what === "trash") trash(paths)
         else if (what === "pack") pack(paths)
         else if (what === "unpack") for (const p of paths) unpack(p)
+        else if (what === "assistant") store.start(["uwsm", "app", "--", Quickshell.env("FILES_ASSISTANT"), "ask"].concat(...paths.map(p => ["--file", p])))
         else if (what === "phone") { store.start([Quickshell.env("FILES_PHONE"), "send"].concat(paths)); said(count(paths) + (paths.length === 1 ? " goes to the phone" : " go to the phone"), null) }
     }
 }

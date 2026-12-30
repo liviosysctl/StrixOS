@@ -84,6 +84,12 @@ Scope {
         } else if (action === "open") {
             Quickshell.execDetached(["xdg-open", preview.link])
             root.open = false
+        } else if (action === "ask") {
+            // A picture as a file, words into the field; both are sent only there
+            if (entry.kind !== "picture") Butler.ask(preview.words)
+            else if (store.source(entry) !== "") Butler.ask("", [entry.file])
+            else store.run(["pictures", entry.file.slice(entry.file.lastIndexOf("/") + 1)], () => Butler.ask("", [entry.file]))
+            root.open = false
         } else if (action === "save") {
             store.run(["save", entry.ref], file => {
                 if (file) Pill.say("download", "Saved in Pictures, Clipboard")
@@ -324,7 +330,7 @@ Scope {
         Shortcut { sequence: "Up"; enabled: root.open; onActivated: root.selected = Math.max(root.selected - 1, 0) }
         // The field takes these before a Shortcut hears of them. Inside a text that is typed Delete
         // belongs to the text, at its end and in an empty field to the marked row
-        readonly property var letters: ({ [Qt.Key_O]: "open", [Qt.Key_D]: "draw", [Qt.Key_T]: "read", [Qt.Key_S]: "save", [Qt.Key_P]: "pin" })
+        readonly property var letters: ({ [Qt.Key_O]: "open", [Qt.Key_D]: "draw", [Qt.Key_T]: "read", [Qt.Key_S]: "save", [Qt.Key_G]: "ask", [Qt.Key_P]: "pin" })
         Connections {
             target: input.field.Keys
             function onPressed(event) {

@@ -17,6 +17,10 @@ class LivingButler : public QQuickItem
     Q_PROPERTY(QColor alert MEMBER m_alert NOTIFY coloursChanged)
     /// He comes out of gold dust when he is made
     Q_PROPERTY(bool arrives MEMBER m_arrives)
+    /// He does things of his own while nothing goes on
+    Q_PROPERTY(bool lives READ lives WRITE setLives NOTIFY livesChanged)
+    /// How much goes on: 0 nothing moves, 1 he breathes, 2 he does something
+    Q_PROPERTY(int pace READ pace NOTIFY paceChanged)
 
 public:
     explicit LivingButler(QQuickItem *parent = nullptr);
@@ -29,8 +33,14 @@ public:
     /// A press at this place of the item
     Q_INVOKABLE void tap(qreal x, qreal y);
 
+    bool lives() const { return m_lives; }
+    void setLives(bool lives);
+    int pace() const { return m_pace; }
+
 Q_SIGNALS:
     void coloursChanged();
+    void livesChanged();
+    void paceChanged();
     /// A press has shown what was new
     void saw();
 
@@ -43,6 +53,7 @@ protected:
 private:
     void fit();
     void colour();
+    void look();
 
     Face *m_face = nullptr;
     QSize m_size;
@@ -51,4 +62,6 @@ private:
     QColor m_accent = QColor(0xc1, 0x9f, 0x66);
     QColor m_alert = QColor(0xc4, 0x3a, 0x24);
     bool m_arrives = false;
+    bool m_lives = true;
+    int m_pace = 2;
 };

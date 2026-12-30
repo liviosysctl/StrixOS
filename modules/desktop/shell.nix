@@ -255,12 +255,14 @@ in
         PATH = lib.mkForce sessionPath;
         QML_IMPORT_PATH = qmlPath;
         STRIX_SOUNDS = "${sounds}/share/${id}-sounds";
+        STRIX_ASSISTANT = branding.assistant;
         # The welcome at the first login (Welcome.qml); not on the ISO, and off for tests
         STRIX_WELCOME = if cfg.welcome && !cfg.live then "1" else "0";
       };
       # Theme.qml finds the wallpapers next to the module, the path must not be resolved
       restartTriggers = [
         ui
+        cfg.butler.package
         shell
       ];
       serviceConfig = {

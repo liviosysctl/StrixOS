@@ -12,6 +12,10 @@ rec {
   # The line under the wordmark: boot menu, about page.
   motto = "nocte vigilat";
 
+  # The assistant of the desktop, until the service behind its chat gives another name. In the code it is
+  # the assistant or the butler, never this.
+  assistant = "Quill";
+
   # Prefix for D-Bus names (D-Bus requires a reversed domain).
   dbus = "org.${id}";
 }

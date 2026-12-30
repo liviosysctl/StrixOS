@@ -7,7 +7,7 @@
 // the screen has room for below the field, and in up to three columns side by side when there are
 // more; the panel widens for them. What still does not fit is counted under them.
 //
-// When nothing is found, the one row left offers the web. Taking it grows the panel into the
+// When nothing is found, a row offers the web, and one under it the assistant, where there is one. Taking it grows the panel into the
 // window of the browser: the field stays where the hand is and becomes the address, the tabs come
 // in at its left and the page takes the place of the results. The browser (Zen) is asked for the
 // page at the same moment; when the panel stands where a window stands and the browser has one,
@@ -37,6 +37,10 @@ Scope {
 
     /// Nothing found for what was typed: the web is offered
     readonly property bool web: input.text !== "" && root.results.length === 0 && root.answer === null
+    /// Then the assistant may be asked as well: the second row, and whether it is the chosen one
+    readonly property bool asks: root.web && Butler.on && Butler.chat
+    property bool asking: false
+    onAsksChanged: root.asking = false
     /// The panel is on its way to being the browser window, and what was searched for
     property bool browsing: false
     property string page: ""
@@ -120,6 +124,9 @@ Scope {
     function accept() {
         if (root.browsing) {
             return
+        } else if (root.asks && root.asking) {
+            Butler.ask(input.text)
+            root.open = false
         } else if (root.web) {
             root.browse(input.text)
         } else if (root.answer && root.selected === -1) {
@@ -348,11 +355,24 @@ Scope {
                     height: list.rowHeight
                     opacity: 1 - root.grown
                     width: parent.width
-                    selected: true
+                    selected: !root.asking
                     iconName: "search"
                     text: "Search the web for \u201c" + input.text + "\u201d"
-                    detail: "Enter opens the browser"
-                    onClicked: root.accept()
+                    detail: root.asking ? "" : "Enter opens the browser"
+                    onClicked: { root.asking = false; root.accept() }
+                }
+                // Or the assistant: the words go into the field of a new talk, and are sent only there
+                ListRow {
+                    visible: root.asks && root.grown === 0
+                    leftPadding: panel.edge
+                    rightPadding: panel.edge
+                    height: list.rowHeight
+                    width: parent.width
+                    selected: root.asking
+                    iconName: "top-hat"
+                    text: "Ask " + Butler.name
+                    detail: root.asking ? "Enter opens the chat" : ""
+                    onClicked: { root.asking = true; root.accept() }
                 }
 
                 // The results, column by column: as many rows as fit below the field, then the next
@@ -362,7 +382,7 @@ Scope {
                     readonly property int rowHeight: 46
                     /// The rows that fit between the field and the bottom of the screen
                     readonly property int fit: Math.max(4, Math.floor((overlay.height - panel.y - Theme.space7
-                        - Theme.control - 4 * Theme.space2 - (root.answer || root.web ? panel.row : 0)) / rowHeight))
+                        - Theme.control - 4 * Theme.space2 - (root.answer || root.web ? panel.row : 0) - (root.asks ? rowHeight : 0)) / rowHeight))
                     readonly property int capacity: fit * 3
                     readonly property var shown: root.results.length > capacity ? root.results.slice(0, capacity - 1) : root.results
                     readonly property int cols: Math.min(3, Math.max(1, Math.ceil(shown.length / fit)))
@@ -457,11 +477,11 @@ Scope {
             }
         }
 
-        Shortcut { sequence: "Down"; enabled: root.open && !root.browsing; onActivated: root.selected = Math.min(root.selected + 1, list.shown.length - 1) }
+        Shortcut { sequence: "Down"; enabled: root.open && !root.browsing; onActivated: if (root.asks) root.asking = true; else root.selected = Math.min(root.selected + 1, list.shown.length - 1) }
         // With more than one column and nothing typed, Left and Right go to the column beside
         Shortcut { sequence: "Right"; enabled: root.open && !root.browsing && list.cols > 1 && input.text === ""; onActivated: root.selected = Math.min(root.selected + list.rows, list.shown.length - 1) }
         Shortcut { sequence: "Left"; enabled: root.open && !root.browsing && list.cols > 1 && input.text === ""; onActivated: root.selected = Math.max(root.selected - list.rows, 0) }
-        Shortcut { sequence: "Up"; enabled: root.open && !root.browsing; onActivated: root.selected = Math.max(root.selected - 1, root.answer ? -1 : 0) }
+        Shortcut { sequence: "Up"; enabled: root.open && !root.browsing; onActivated: if (root.asks) root.asking = false; else root.selected = Math.max(root.selected - 1, root.answer ? -1 : 0) }
         // Escape clears what is typed, then goes back out of the groups it was opened into, then
         // closes; on the way to the browser it only takes the panel away, the page is loading
         WayOut {

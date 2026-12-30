@@ -25,6 +25,7 @@ Row {
     Do { visible: root.picture; iconName: "pencil"; name: "Draw on it"; run: path => Captures.run("draw", path) }
     Do { visible: root.picture; iconName: "type"; name: "Read the text"; run: path => Captures.run("read", path) }
     Do { iconName: "copy"; name: "Copy"; run: Captures.copy }
+    Do { visible: root.picture && Butler.on && Butler.chat; iconName: "top-hat"; name: "Give it to " + Butler.name; run: path => Butler.ask("", [path]) }
     Do { iconName: "folder"; name: "Show the folder"; run: Captures.showFolder }
     Do { iconName: "trash-2"; name: "Delete"; run: Captures.trash }
 }

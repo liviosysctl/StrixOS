@@ -35,7 +35,7 @@ Scope {
         target: "bar"
         function toggle(): void { root.shown = !root.shown }
         function open(panel: string): void {
-            Popups.show(["wifi", "bluetooth", "phone", "sound", "power", "session"].indexOf(panel) >= 0 || (panel === "update" && root.updateReady) ? panel : "session", Popups.here())
+            Popups.show(["wifi", "bluetooth", "phone", "sound", "power", "session", "butler"].indexOf(panel) >= 0 || (panel === "update" && root.updateReady) ? panel : "session", Popups.here())
         }
         /// The session panel with its question: "log-out", "restart" or "shut-down"
         function ask(what: string): void { Popups.ask(what) }
@@ -43,8 +43,8 @@ Scope {
         function isOpen(): string { return root.drop }
     }
 
-    /// The quick panel under a symbol: "", "update", "wifi", "bluetooth", "phone", "sound", "power" or "session"
-    readonly property var drops: ["update", "wifi", "bluetooth", "phone", "sound", "power", "session"]
+    /// The quick panel under a symbol: "", "update", "wifi", "bluetooth", "phone", "sound", "power", "session" or "butler"
+    readonly property var drops: ["update", "wifi", "bluetooth", "phone", "sound", "power", "session", "butler"]
     readonly property string drop: root.drops.indexOf(Popups.current) >= 0 ? Popups.current : ""
     // Hidden, the bar takes what hangs from it along
     onShownChanged: if (!shown && Popups.current !== "media") Popups.close()
@@ -154,6 +154,7 @@ Scope {
     }
     readonly property bool updateReady: !!(root.update && root.update.available)
     onUpdateReadyChanged: if (!updateReady && root.drop === "update") Popups.close()
+    Binding { target: Butler; property: "update"; value: root.updateReady }
 
     // The layout of the keyboard, once it was switched (Alt Shift with several layouts in
     // Settings › Input): the bar names it
@@ -484,6 +485,25 @@ Scope {
                                 onClicked: { Popups.close(); Sounds.switched(!root.awake); root.stayAwake(!root.awake) }
                                 Cup { full: root.awake; color: rest.symbolInk; hovered: rest.hovered || rest.visualFocus; anchors.verticalCenter: parent.verticalCenter }
                             }
+                            // The assistant: what he does shows on him, and what waits for one is counted
+                            NamedChip {
+                                id: butler
+                                name: Butler.name
+                                visible: Butler.on
+                                on: Butler.waits > 0
+                                open: bar.dropHere === "butler"
+                                onClicked: Popups.toggle("butler", bar.modelData.name)
+                                StrixButler {
+                                    width: 28
+                                    ink: Theme.text
+                                    mood: ButlerMoods.plain(Butler.mood)
+                                    // He never sleeps up here: behind the lock nobody sees him
+                                    running: !Butler.front
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    Accessible.ignored: true
+                                }
+                                Label { visible: Butler.waits + Butler.fresh > 0; anchors.verticalCenter: parent.verticalCenter; text: String(Butler.waits + Butler.fresh); textStyle: "value"; color: butler.ink }
+                            }
                             NamedChip {
                                 name: "Notifications"
                                 iconName: "bell"
@@ -607,11 +627,11 @@ Scope {
 
             PopupWindow {
                 id: dropWindow
-                readonly property Item source: ({ update: upd, wifi: net, bluetooth: bt, phone: phone, sound: vol, power: bat, session: powerButton })[bar.dropShowing] || powerButton
-                readonly property Item body: ({ update: updateDrop, wifi: wifiDrop, bluetooth: btDrop, phone: phoneDrop, sound: soundDrop, power: powerDrop, session: sessionDrop })[bar.dropShowing] || sessionDrop
+                readonly property Item source: ({ update: upd, wifi: net, bluetooth: bt, phone: phone, sound: vol, power: bat, session: powerButton, butler: butler })[bar.dropShowing] || powerButton
+                readonly property Item body: ({ update: updateDrop, wifi: wifiDrop, bluetooth: btDrop, phone: phoneDrop, sound: soundDrop, power: powerDrop, session: sessionDrop, butler: butlerDrop })[bar.dropShowing] || sessionDrop
 
                 /// The buttons of the bar its own is one of: the panel hangs under them
-                readonly property Item group: bar.dropShowing === "session" ? wayGroup : stateGroup
+                readonly property Item group: bar.dropShowing === "session" || bar.dropShowing === "butler" ? wayGroup : stateGroup
 
                 visible: root.shown && dropPresence.present
                 anchor.window: bar
@@ -624,7 +644,7 @@ Scope {
                 readonly property real left: Math.min(Theme.space6, place)
                 readonly property real right: Math.min(Theme.space6, bar.width - place - plateWidth)
                 /// The panel of the last button is one with the frame at the side of the screen
-                readonly property int joins: bar.dropShowing === "session" ? Edges.Right : 0
+                readonly property int joins: group === wayGroup ? Edges.Right : 0
                 /// It begins over the lower edge of the bar, whose light it covers (Hang)
                 readonly property real foot: Theme.lineBold
                 anchor.rect.x: place - left
@@ -648,7 +668,7 @@ Scope {
                     Keys.onPressed: event => Popups.key(event)
                     WayOut {
                         name: bar.dropHere
-                        names: root.drops.filter(n => n !== "update" || root.updateReady)
+                        names: root.drops.filter(n => (n !== "update" || root.updateReady) && (n !== "butler" || Butler.on))
                         open: bar.dropHere !== ""
                         windows: [bar, dropWindow]
                         // A question is where the answer is
@@ -714,6 +734,13 @@ Scope {
                         active: bar.dropHere === "power"
                         awake: root.awake
                         onStayAwake: on => root.stayAwake(on)
+                        onSettings: page => root.settings(page)
+                    }
+                    ButlerPanel {
+                        id: butlerDrop
+                        width: dropStage.width
+                        under: dropWindow
+                        visible: bar.dropShowing === "butler" && dropPresence.present
                         onSettings: page => root.settings(page)
                     }
                     SessionPanel {
