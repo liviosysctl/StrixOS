@@ -18,11 +18,9 @@ Item {
     Loader {
         id: living
         anchors.fill: parent
-        source: "LivingButler.qml"
-        onLoaded: {
-            item.arrives = root.arrives
-            item.moves = Qt.binding(() => root.moves)
-        }
+        // Whether he arrives counts at the moment he is made
+        Component.onCompleted: living.setSource("LivingButler.qml", { arrives: root.arrives, moves: root.moves })
+        onLoaded: item.moves = Qt.binding(() => root.moves)
     }
     Loader {
         anchors.centerIn: parent
