@@ -240,7 +240,8 @@ let
             for at in points:
                 found = list(image.crop((at[0], at[1], at[0] + 1, at[1] + 1)).tobytes())
                 assert all(abs(int(ground[i:i + 2], 16) - part) <= 12 for i, part in zip((1, 3, 5), found)), f"no frame at the {side}: {found} at {at}, the ground is {ground}"
-        for beside in [(10, h // 2, 60, h // 2 + 50), (w - 60, h // 2, w - 10, h // 2 + 50), (w // 2, h - 60, w // 2 + 50, h - 10)]:
+        # At the left below the widgets of a new desktop (DeskBoard, usual)
+        for beside in [(10, h * 3 // 4, 60, h * 3 // 4 + 50), (w - 60, h // 2, w - 10, h // 2 + 50), (w // 2, h - 60, w // 2 + 50, h - 10)]:
             colors = len(image.crop(beside).getcolors(1 << 24) or [])
             assert colors > 12, f"the picture does not reach the frame at {beside}: {colors} colors"
         # What the desktop starts with: a plate of the first album, the theme is that plate's
