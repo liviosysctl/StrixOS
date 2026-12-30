@@ -336,8 +336,23 @@
       # Tests that boot VMs, too slow for every push: nix build .#tests.theme -L
       legacyPackages.${system}.tests = {
         theme = import ./tests/theme-vm.nix { inherit self pkgs; };
-        # Hyprland after the login, a window in the theme's colors, a switch while it runs
-        desktop = import ./tests/desktop-vm.nix { inherit self pkgs; };
+        # Hyprland after the login, a window in the theme's colors, a switch while it runs; and beside it, on a machine of its
+        # own, everything that opens left with Escape. Both of them, or one alone: tests.desktop-escape
+        desktop = pkgs.symlinkJoin {
+          name = "strix-desktop-tests";
+          paths = with self.legacyPackages.${system}.tests; [
+            desktop-look
+            desktop-escape
+          ];
+        };
+        desktop-look = import ./tests/desktop-vm.nix {
+          inherit self pkgs;
+          part = "desktop";
+        };
+        desktop-escape = import ./tests/desktop-vm.nix {
+          inherit self pkgs;
+          part = "escape";
+        };
         # A phone at the other end of the link: the desktop turns off after a yes in the evening
         phone = import ./tests/phone-vm.nix { inherit self pkgs; };
         # The homelab service with a real keyring, against a homelab that stands in
