@@ -123,8 +123,8 @@ fn a_fault_of_the_fresh_check_and_a_yes_are_behind_the_run() {
     let asks = ask(
         &place,
         &YES.replace(
-            "\"sealed\":true",
-            &format!("\"commits\":[[\"{commit}\",\"Begin\"]]"),
+            "\"back\":\"B\"",
+            &format!("\"back\":\"B\",\"sealed\":false,\"commits\":[[\"{commit}\",\"Begin\"]]"),
         ),
     );
     let yes = json!({ "do": "answer", "card": card(&place), "word": "yes" });

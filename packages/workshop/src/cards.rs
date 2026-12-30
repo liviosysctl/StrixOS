@@ -6,9 +6,10 @@
 //!   <id>.refused   why that was no answer: the password was missing
 //!   <id>.answer    the answer
 //!
-//! A yes that brings something to `main`, to a server or into the system (`"sealed": true`) counts only with the password:
-//! the window of polkit asks for it. That proves to the one who asked that a person was there. It holds nobody back who
-//! never asks. What a card is about never holds a command: it is words, and whoever asked acts on the answer.
+//! A yes brings something to `main`, to a server or into the system, so it counts only with the password: the window of
+//! polkit asks for it. A card for less than that says `"sealed": false`. The password proves to the one who asked that a
+//! person was there. It holds nobody back who never asks. What a card is about never holds a command: it is words, and
+//! whoever asked acts on the answer.
 
 use crate::{after, ask::Ask, desk, place, runs};
 use serde_json::{Value, json};

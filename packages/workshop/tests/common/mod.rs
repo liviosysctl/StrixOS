@@ -235,4 +235,5 @@ pub fn program(place: &Place, name: &str, script: &str) {
     fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
 }
 
-pub const YES: &str = r#"{"kind":"yes","title":"T","changes":"C","notice":"N","checked":"K","back":"B","sealed":true}"#;
+pub const YES: &str =
+    r#"{"kind":"yes","title":"T","changes":"C","notice":"N","checked":"K","back":"B"}"#;

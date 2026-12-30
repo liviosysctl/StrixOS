@@ -2,6 +2,10 @@
 
 use serde::{Deserialize, Serialize};
 
+fn always() -> bool {
+    true
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "lowercase", deny_unknown_fields)]
 pub enum Ask {
@@ -15,7 +19,8 @@ pub enum Ask {
         /// Hash and subject
         #[serde(default)]
         commits: Vec<(String, String)>,
-        #[serde(default)]
+        /// It asks for the password. Only a card that says otherwise does without
+        #[serde(default = "always")]
         sealed: bool,
         #[serde(default)]
         from: String,
