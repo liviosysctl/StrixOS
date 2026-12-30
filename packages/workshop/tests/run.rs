@@ -17,7 +17,7 @@ impl Drop for Place {
     }
 }
 
-const STEP: &str = r#"printf 'machine # strix-step {"run":"x/%s","step":"%s","state":"%s","number":%s,"of":2,"why":"%s"}\r\n'"#;
+const STEP: &str = r#"printf '%s> machine # strix-step {"run":"x/%s","step":"%s","state":"%s","number":%s,"of":2,"why":"%s"}\r\n'"#;
 
 impl Place {
     /// A repository with this plan, committed
@@ -50,7 +50,7 @@ impl Place {
     }
 
     fn command(&self, words: &[&str]) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_strix-workshop"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_workshop"));
         // Nothing of the desktop: no game is on, and no message pops up
         command
             .args(words)
@@ -137,10 +137,52 @@ fn plan(quick: &str, machines: &str) -> String {
 
 fn step(machine: &str, name: &str, state: &str, number: u32, why: &str) -> String {
     let mut words = STEP.to_owned();
-    for part in [machine, name, state, &number.to_string(), why] {
+    for part in [machine, machine, name, state, &number.to_string(), why] {
         words = format!("{words} '{part}'");
     }
     words + ";"
+}
+
+fn over(machine: &str) -> String {
+    format!("echo '{machine}> [12.3s] test script finished in 12.3s';")
+}
+
+/// How long a field took by the lines, in the order of the lines: where it ended
+fn place_of(lines: &[Value], what: impl Fn(&Value) -> bool) -> usize {
+    lines.iter().position(what).unwrap()
+}
+
+#[test]
+fn a_machine_is_done_when_its_test_is_and_not_with_a_last_step() {
+    let walk = |m: &str, name: &str| step(m, name, "begins", 2, "") + &step(m, name, "ok", 2, "");
+    let place = Place::new(
+        "walks",
+        &plan(
+            "true",
+            &(walk("one", "a")
+                + &walk("one", "b")
+                + &over("one")
+                + &walk("two", "c")
+                + &over("two")),
+        ),
+    );
+    assert!(place.run(&["run", "rollout"]).status.success());
+    let lines = place.lines();
+    let end = |id: &str| {
+        place_of(&lines, |l| {
+            l["ev"] == "node" && l["id"] == id && l["state"] == "ok"
+        })
+    };
+    let last = |name: &str| {
+        place_of(&lines, |l| {
+            l["ev"] == "step" && l["said"]["step"] == name && l["said"]["state"] == "ok"
+        })
+    };
+    assert!(last("a") < last("b") && last("b") < end("one"), "{lines:?}");
+    assert!(end("one") < last("c") && last("c") < end("two"));
+    for id in ["one", "two"] {
+        assert_eq!(ended(&lines, id).len(), 1);
+    }
 }
 
 #[test]
@@ -197,7 +239,10 @@ fn the_first_fault_stops_it_and_the_other_machine_ends() {
         + &step("two", "a", "ok", 1, "")
         + &step("two", "b", "begins", 2, "")
         + &step("two", "b", "ok", 2, "");
-    let place = Place::new("fault", &plan("echo fine", &(one + &two + "exit 1")));
+    let place = Place::new(
+        "fault",
+        &plan("echo fine", &(one + &two + &over("two") + "exit 1")),
+    );
     assert!(!place.run(&["run", "rollout"]).status.success());
     let lines = place.lines();
     assert_eq!(result(&lines), "failed");

@@ -1,5 +1,5 @@
 [package]
-name = "strix-workshop"
+name = "workshop"
 version = "0.1.0"
 edition = "2024"
 description = "Runs the tests of a repository step by step, says how far they are, and brings what waits for a yes to the window"

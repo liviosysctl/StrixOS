@@ -1,7 +1,7 @@
 //! Speaks with the window. It says by itself what has changed, `{"ev":"runs",…}`, and answers a request,
 //! `{"id":1,"do":"stop",…}`, with one line of the same id. When the window closes it ends; a run it started goes on.
 
-use crate::{cards, fold::Outcome, place, plan::Kind, runs, sessions, usage};
+use crate::{cards, fold::Outcome, place, plan::Kind, runs, said, sessions, usage};
 use serde_json::{Value, json};
 use std::{
     env,
@@ -161,6 +161,9 @@ fn log(id: &str) -> Result<Value, String> {
         .map_err(|e| e.to_string())?;
     let bytes = std::fs::read(path.with_extension("log")).map_err(|e| e.to_string())?;
     let text = String::from_utf8_lossy(&bytes[bytes.len().saturating_sub(200_000)..]).into_owned();
-    let lines: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).collect();
+    let lines: Vec<&str> = text
+        .lines()
+        .filter(|l| !l.trim().is_empty() && !l.contains(said::MARK))
+        .collect();
     Ok(json!(lines[lines.len().saturating_sub(400)..]))
 }

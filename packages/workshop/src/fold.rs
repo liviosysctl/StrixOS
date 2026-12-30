@@ -112,7 +112,11 @@ pub struct Step {
 
 /// `the_two_have_met` as a person reads it
 pub fn title(step: &str) -> String {
-    let words = step.replace('_', " ");
+    let words: Vec<&str> = step
+        .split(['_', ' '])
+        .map(|w| if w == "ai" { "AI" } else { w })
+        .collect();
+    let words = words.join(" ");
     let mut letters = words.chars();
     letters
         .next()

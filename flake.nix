@@ -277,6 +277,9 @@
         # The file window with its helper and the dialogs of other apps
         files = pkgs.callPackage ./packages/files { };
 
+        # The window for the tests of a repository, with the program that runs them
+        workshop = pkgs.callPackage ./packages/workshop { };
+
         # The editor, as the reference machine has it: one of its extensions is unfree, and that is allowed there
         code = self.nixosConfigurations."${branding.id}-reference".config.${branding.id}.code.package;
 

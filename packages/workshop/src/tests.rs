@@ -5,7 +5,7 @@ use crate::{
 };
 
 const PLAN: &str = r#"
-name = "StrixApp"
+name = "Garden"
 [[step]]
 id = "clippy"
 title = "Clippy"
@@ -64,10 +64,20 @@ fn a_step_is_heard_whatever_stands_around_it() {
     assert_eq!((said.number, said.of, said.seconds), (2, 26, Some(0.4)));
     assert_eq!(said::hear("strix-step {\"run\": \"strix-app/pa"), None);
     assert_eq!(said::hear("machine # nothing"), None);
+    assert_eq!(
+        said::from("strix-app-papers> machine # x"),
+        "strix-app-papers"
+    );
+    assert_eq!(
+        said::over("strix-app-papers> [9.1s] test script finished in 9.1s"),
+        Some("strix-app-papers")
+    );
+    assert_eq!(said::over("strix-app-papers> machine # finished"), None);
+    assert_eq!(fold::title("the_ai_step"), "The AI step");
 }
 
 fn lines(more: &str) -> String {
-    let head = r#"{"ev":"begins","id":"1","at":1000,"pid":1,"name":"StrixApp","kind":"rollout","folder":"/x","commit":"abc","branch":"main","subject":"s","nodes":[{"id":"commit","title":"Commit","group":"quick","takes":1},{"id":"papers","title":"Papers","group":"machine","takes":320}]}"#;
+    let head = r#"{"ev":"begins","id":"1","at":1000,"pid":1,"name":"Garden","kind":"rollout","folder":"/x","commit":"abc","branch":"main","subject":"s","nodes":[{"id":"commit","title":"Commit","group":"quick","takes":1},{"id":"papers","title":"Papers","group":"machine","takes":320}]}"#;
     format!("{head}\n{more}")
 }
 

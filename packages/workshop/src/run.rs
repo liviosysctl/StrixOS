@@ -4,35 +4,19 @@
 
 use crate::{
     fold::{Group, Head, Line, NodeHead, Outcome},
-    game, place,
+    place,
     plan::{Kind, Plan, Step},
     runs,
-    said::{self, Said, State},
+    said::State,
+    wait::{self, stopped},
 };
 use std::{
-    collections::HashMap,
-    fs::{self, File, OpenOptions, TryLockError},
-    io::{self, BufRead, BufReader, Read, Write},
-    os::unix::{fs::OpenOptionsExt, process::CommandExt},
+    fs::{self, File, OpenOptions},
+    io::{self, Write},
+    os::unix::fs::OpenOptionsExt,
     path::{Path, PathBuf},
-    process::{Command, Stdio},
-    sync::{
-        atomic::{AtomicBool, Ordering},
-        mpsc::{self, RecvTimeoutError},
-    },
-    thread,
-    time::Duration,
+    process::Command,
 };
-
-static STOP: AtomicBool = AtomicBool::new(false);
-
-extern "C" fn stop(_: libc::c_int) {
-    STOP.store(true, Ordering::SeqCst);
-}
-
-fn stopped() -> bool {
-    STOP.load(Ordering::SeqCst)
-}
 
 fn git(folder: &Path, words: &[&str]) -> Result<String, String> {
     let out = Command::new("git")
@@ -47,15 +31,12 @@ fn git(folder: &Path, words: &[&str]) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&out.stdout).trim().to_owned())
 }
 
-/// The lock of a step, for as long as it is kept
-struct Held(#[allow(dead_code)] Option<File>);
-
 /// What a run has at hand
-struct Runner {
+pub struct Runner {
     file: File,
-    log: File,
-    folder: PathBuf,
-    locks: PathBuf,
+    pub log: File,
+    pub folder: PathBuf,
+    pub locks: PathBuf,
 }
 
 /// `again` also where this commit is green already
@@ -94,11 +75,7 @@ pub fn run(folder: &Path, kind: Kind, again: bool) -> Result<Outcome, String> {
     let log = private(&path.with_extension("log")).map_err(|e| e.to_string())?;
     let locks = place::locks();
     fs::create_dir_all(&locks).map_err(|e| format!("{}: {e}", locks.display()))?;
-    let handler: extern "C" fn(libc::c_int) = stop;
-    for signal in [libc::SIGTERM, libc::SIGINT, libc::SIGHUP] {
-        // SAFETY: the handler only sets an atomic
-        unsafe { libc::signal(signal, handler as libc::sighandler_t) };
-    }
+    wait::listen();
 
     let mut run = Runner {
         file,
@@ -155,7 +132,7 @@ fn nodes(name: &str, steps: &[&Step], kind: Kind, before: &[runs::Past]) -> Vec<
 }
 
 impl Runner {
-    fn tell(&mut self, line: &Line) {
+    pub fn tell(&mut self, line: &Line) {
         let text = serde_json::to_string(line).expect("a line is plain JSON");
         // Where the drive is full the test itself still counts
         let _ = writeln!(self.file, "{text}");
@@ -178,7 +155,7 @@ impl Runner {
         }
     }
 
-    fn node(&mut self, id: &str, state: State, why: Option<String>) {
+    pub fn node(&mut self, id: &str, state: State, why: Option<String>) {
         self.tell(&Line::Node {
             id: id.to_owned(),
             state,
@@ -224,197 +201,6 @@ impl Runner {
         }
         Outcome::Green
     }
-
-    /// Until no game is in the way of the machines and the lock is free. The lock holds as long as what comes back;
-    /// nothing comes back when it was stopped
-    fn wait(&mut self, step: &Step) -> Option<Held> {
-        let mut said = None;
-        loop {
-            let mut why = (!step.machines.is_empty() && game::on()).then(|| "game".to_owned());
-            if why.is_none() {
-                match self.take(step.lock.as_deref()) {
-                    Ok(held) => {
-                        if said.is_some() {
-                            self.tell(&Line::Waits {
-                                at: place::now(),
-                                why: None,
-                            });
-                        }
-                        return Some(held);
-                    }
-                    Err(name) => why = Some(name),
-                }
-            }
-            if why != said {
-                self.tell(&Line::Waits {
-                    at: place::now(),
-                    why: why.clone(),
-                });
-                said = why;
-            }
-            for _ in 0..10 {
-                if stopped() {
-                    return None;
-                }
-                thread::sleep(Duration::from_millis(200));
-            }
-        }
-    }
-
-    /// The lock, or its name where somebody else has it
-    fn take(&self, name: Option<&str>) -> Result<Held, String> {
-        let Some(name) = name else {
-            return Ok(Held(None));
-        };
-        let path = self.locks.join(format!("{name}.lock"));
-        let file = OpenOptions::new().create(true).append(true).open(path);
-        let file = file.map_err(|_| name.to_owned())?;
-        match file.try_lock() {
-            Ok(()) => Ok(Held(Some(file))),
-            Err(TryLockError::WouldBlock | TryLockError::Error(_)) => Err(name.to_owned()),
-        }
-    }
-
-    fn step(&mut self, step: &Step) -> Result<bool, String> {
-        let mut child = Command::new(&step.command[0])
-            .args(&step.command[1..])
-            .current_dir(&self.folder)
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            // A group of its own, so that all of it can be stopped
-            .process_group(0)
-            .spawn()
-            .map_err(|e| format!("{}: {e}", step.command[0]))?;
-        if step.machines.is_empty() {
-            self.node(&step.id, State::Begins, None);
-        }
-        let (tx, rx) = mpsc::channel();
-        listen(child.stdout.take(), tx.clone());
-        listen(child.stderr.take(), tx);
-        let mut heard = Heard::default();
-        let mut told = false;
-        loop {
-            match rx.recv_timeout(Duration::from_millis(200)) {
-                Ok(line) => {
-                    let _ = writeln!(self.log, "{line}");
-                    heard.why(&line);
-                    if let Some(said) = said::hear(&line) {
-                        self.machine(step, said, &mut heard);
-                    }
-                }
-                Err(RecvTimeoutError::Timeout) => {}
-                Err(RecvTimeoutError::Disconnected) => break,
-            }
-            if stopped() && !told {
-                told = true;
-                let group = i32::try_from(child.id()).map_err(|e| e.to_string())?;
-                // SAFETY: the group of the child, which is still there: nobody has waited for it
-                unsafe { libc::kill(-group, libc::SIGTERM) };
-            }
-        }
-        let good = child.wait().map_err(|e| e.to_string())?.success();
-        if stopped() {
-            return Ok(false);
-        }
-        self.end(step, good, &mut heard);
-        Ok(good)
-    }
-
-    /// A machine has said something about one of its steps
-    fn machine(&mut self, step: &Step, said: Said, heard: &mut Heard) {
-        let id = said.machine().to_owned();
-        if !step.machines.iter().any(|m| m.id == id) {
-            return;
-        }
-        let known = heard.machines.entry(id.clone()).or_default();
-        if !known.begun {
-            known.begun = true;
-            self.node(&id, State::Begins, None);
-        }
-        if said.state == State::Failed {
-            known
-                .failed
-                .get_or_insert_with(|| said.why.clone().unwrap_or_else(|| said.step.clone()));
-        }
-        let last = said.state != State::Begins && said.number == said.of;
-        let failed = known.failed.clone();
-        known.ended |= last;
-        self.tell(&Line::Step {
-            at: place::now(),
-            said,
-        });
-        if last {
-            let state = if failed.is_some() {
-                State::Failed
-            } else {
-                State::Ok
-            };
-            self.node(&id, state, failed);
-        }
-    }
-
-    /// The program has ended: what is still open now has its end too
-    fn end(&mut self, step: &Step, good: bool, heard: &mut Heard) {
-        let state = if good { State::Ok } else { State::Failed };
-        let why = (!good).then(|| heard.last.clone());
-        if step.machines.is_empty() {
-            self.node(&step.id, state, why);
-            return;
-        }
-        let blamed = heard.machines.values().any(|m| m.failed.is_some());
-        for machine in &step.machines {
-            let known = heard.machines.remove(&machine.id).unwrap_or_default();
-            // One that never began says nothing where another one is to blame
-            if known.ended || (!good && blamed && !known.begun) {
-                continue;
-            }
-            self.node(&machine.id, state, known.failed.or_else(|| why.clone()));
-        }
-    }
-}
-
-#[derive(Default)]
-struct Heard {
-    machines: HashMap<String, Known>,
-    last: String,
-    /// `last` is a line that says what went wrong, and no later one takes its place
-    sure: bool,
-}
-
-#[derive(Default)]
-struct Known {
-    begun: bool,
-    ended: bool,
-    failed: Option<String>,
-}
-
-impl Heard {
-    fn why(&mut self, line: &str) {
-        let line = line.trim();
-        let sure =
-            line.starts_with("error") || line.contains("panicked at") || line.contains("FAILED");
-        if line.is_empty() || self.sure || line.contains(said::MARK) {
-            return;
-        }
-        self.sure = sure;
-        self.last = line.chars().take(300).collect();
-    }
-}
-
-fn listen(from: Option<impl Read + Send + 'static>, to: mpsc::Sender<String>) {
-    let Some(from) = from else { return };
-    thread::spawn(move || {
-        let mut from = BufReader::new(from);
-        let mut line = Vec::new();
-        while matches!(from.read_until(b'\n', &mut line), Ok(n) if n > 0) {
-            let text = String::from_utf8_lossy(&line).trim_end().to_owned();
-            line.clear();
-            if to.send(text).is_err() {
-                break;
-            }
-        }
-    });
 }
 
 /// What the fresh check found, or that a yes was given: written behind the run of this commit

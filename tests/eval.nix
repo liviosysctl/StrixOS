@@ -529,8 +529,22 @@ in
         WAYLAND_DISPLAY=wl-check XDG_CONFIG_DIRS=$TMPDIR/xdg QT_QPA_PLATFORM=wayland \
           QML_IMPORT_PATH=${ui}/share/${branding.id}-ui/qml GREETER_STATE=$TMPDIR \
           timeout 15 qs -c ${branding.id}-greeter > greeter.txt 2>&1 || true
+        # Workshop, a window of its own, with nothing in it and each of its tiles enlarged
+        export WAYLAND_DISPLAY=wl-check QT_QPA_PLATFORM=wayland
+        workshop=$TMPDIR/xdg/quickshell/${branding.id}/Workshop.qml
+        QML_IMPORT_PATH=${ui}/share/${branding.id}-ui/qml WORKSHOP_HELPER=${
+          lib.getExe (pkgs.callPackage ../packages/workshop { })
+        } timeout 12 qs -p $workshop > workshop.txt 2>&1 &
+        window=$!
+        sleep 4
+        for page in tests waiting sessions past usage; do
+          qs -p $workshop ipc call workshop page $page >> calls.txt 2>&1 || true
+          sleep 1
+        done
+        wait $window || true
+        unset WAYLAND_DISPLAY QT_QPA_PLATFORM
         kill %1 || true
-        for log in log.txt greeter.txt; do
+        for log in log.txt greeter.txt workshop.txt; do
           cat $log
           grep -q "Configuration Loaded" $log
           if grep -E "Failed to load|\.qml\[[0-9]+|\.qml:[0-9]+|is not a type|ReferenceError|TypeError|Cannot assign" $log; then
@@ -906,6 +920,22 @@ in
       # The service the bus starts is the one of the session
       grep -hx "SystemdService=${id}-files-portal.service" ${files}/share/dbus-1/services/*.service | wc -l | grep -qx 2
       grep -qx "DBusName=${unit.serviceConfig.BusName}" ${files}/share/xdg-desktop-portal/portals/${id}.portal
+      touch $out
+    '';
+
+  # Workshop is there for who asks for it, with the sentence its password window says
+  workshop =
+    let
+      inherit (branding) id;
+      with' = reference.extendModules { modules = [ { ${id}.desktop.workshop.enable = true; } ]; };
+      has =
+        machine: lib.any (p: lib.getName p == "${id}-workshop") machine.config.environment.systemPackages;
+      package = pkgs.callPackage ../packages/workshop { };
+    in
+    assert has with' && !has reference;
+    pkgs.runCommand "check-workshop" { nativeBuildInputs = [ pkgs.desktop-file-utils ]; } ''
+      desktop-file-validate ${package}/share/applications/*.desktop
+      grep -q 'id="${id}.workshop.yes"' ${package}/share/polkit-1/actions/${id}.workshop.policy
       touch $out
     '';
 

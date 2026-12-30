@@ -1,0 +1,28 @@
+# What is tested, and in which order, for Strix Workshop (packages/workshop, `strix-workshop run KIND`): working, main and
+# rollout. The commit before these steps and the yes behind them belong to every run.
+name = "StrixOS"
+
+[[step]]
+id = "format"
+title = "Format and rules"
+lock = "heavy"
+command = ["nix", "build", "-L", "--no-link", "--keep-going", ".#checks.x86_64-linux.format", ".#checks.x86_64-linux.lint", ".#checks.x86_64-linux.no-emoji", ".#checks.x86_64-linux.look", ".#checks.x86_64-linux.shell"]
+takes = 40
+
+[[step]]
+id = "checks"
+title = "All quick checks"
+for = ["main", "rollout"]
+lock = "heavy"
+command = ["nix", "flake", "check", "-L", "--keep-going", "--max-jobs", "4", "--no-write-lock-file"]
+takes = 80
+
+[[step]]
+id = "machines"
+for = ["rollout"]
+lock = "heavy"
+command = ["nix", "build", "-L", "--no-link", "--keep-going", "--max-jobs", "4", "--no-write-lock-file", ".#tests.desktop"]
+machines = [
+  { id = "desktop", title = "Desktop", takes = 365 },
+  { id = "escape", title = "Escape", takes = 219 },
+]

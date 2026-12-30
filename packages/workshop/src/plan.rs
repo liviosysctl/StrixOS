@@ -1,7 +1,7 @@
 //! What is tested, and in which order. Each repository says it itself, in `workshop.toml` at its top, so a commit always
 //! brings the order it is tested in.
 //!
-//!   name = "StrixApp"
+//!   name = "Garden"
 //!
 //!   [[step]]
 //!   id = "clippy"

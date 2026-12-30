@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- A yes on a card of Workshop that is to be sealed: whoever sits at the machine gives their own
+     password. Nothing is started with more rights, and each yes is asked for anew. -->
+<policyconfig>
+  <action id="@id@.workshop.yes">
+    <description>Say yes to a card in Workshop</description>
+    <message>Workshop wants your password for this yes</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+</policyconfig>

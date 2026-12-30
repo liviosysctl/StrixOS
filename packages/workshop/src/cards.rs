@@ -1,10 +1,10 @@
-//! What waits for Livio. Whoever asks puts a card down and waits; the window shows it and writes the answer beside it.
+//! What waits for the person. Whoever asks puts a card down and waits; the window shows it and writes the answer beside it.
 //!
 //! A yes that brings something to `main`, to a server or into the system (`"sealed": true`) counts only with the password:
 //! the window of polkit asks for it. What a card is about never holds a command: it is words, and whoever asked acts on
 //! the answer.
 
-use crate::place;
+use crate::{desk, place, runs};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
@@ -15,6 +15,9 @@ use std::{
     thread,
     time::Duration,
 };
+
+/// How many cards are shown, with those that are answered
+const SHOWN: usize = 30;
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "lowercase", deny_unknown_fields)]
@@ -143,7 +146,10 @@ pub fn ask() -> Result<(), String> {
     let answer = path(&id)?.with_extension("answer");
     let whole = json!({ "id": id, "at": place::now(), "pid": std::process::id(), "ask": ask });
     place::write(&card, &whole.to_string()).map_err(|e| e.to_string())?;
-    tell(ask.title());
+    // Held for as long as somebody waits for the answer: a card nobody waits for is not shown
+    let held = fs::File::open(&card).map_err(|e| e.to_string())?;
+    held.lock().map_err(|e| e.to_string())?;
+    let _told = desk::tell(ask.title());
     loop {
         if let Ok(said) = fs::read_to_string(&answer) {
             let _ = writeln!(io::stdout(), "{said}");
@@ -174,10 +180,13 @@ pub fn all() -> Vec<Value> {
             card["answer"] = answer
                 .and_then(|a| serde_json::from_str(&a).ok())
                 .unwrap_or(Value::Null);
-            Some(card)
+            (!card["answer"].is_null() || runs::at_work(&p)).then_some(card)
         })
         .collect();
     cards.sort_by_key(|c| std::cmp::Reverse(c["at"].as_u64()));
+    // What waits stands before what is answered
+    cards.sort_by_key(|c| !c["answer"].is_null());
+    cards.truncate(SHOWN);
     cards
 }
 
@@ -188,7 +197,7 @@ pub fn answer(id: &str, word: &str, why: &str) -> Result<(), String> {
         return Err("that is no answer to this card".to_owned());
     }
     if word == "yes" && matches!(ask, Ask::Yes { sealed: true, .. }) {
-        seal()?;
+        desk::seal()?;
     }
     close(id, word, why)
 }
@@ -233,48 +242,4 @@ fn close(id: &str, word: &str, why: &str) -> Result<(), String> {
     let answer = json!({ "word": word, "why": why, "at": place::now() });
     place::write(&path(id)?.with_extension("answer"), &answer.to_string())
         .map_err(|e| e.to_string())
-}
-
-/// The password, in the window the system asks with everywhere
-fn seal() -> Result<(), String> {
-    let action = format!("{}.workshop.yes", place::ID);
-    let me = std::process::id().to_string();
-    let words = [
-        "--action-id",
-        &action,
-        "--process",
-        &me,
-        "--allow-user-interaction",
-    ];
-    let out = Command::new("pkcheck")
-        .args(words)
-        .stdin(Stdio::null())
-        .output();
-    let out = out.map_err(|e| format!("pkcheck: {e}"))?;
-    if out.status.success() {
-        Ok(())
-    } else {
-        Err("Without the password it is no yes".to_owned())
-    }
-}
-
-/// A message on the desktop
-fn tell(line: &str) {
-    let name = format!("{}-workshop", place::ID);
-    let hint = format!("string:desktop-entry:{name}");
-    let words = [
-        "--app-name",
-        "Workshop",
-        "--icon",
-        &name,
-        "--hint",
-        &hint,
-        "Waits for you",
-        line,
-    ];
-    let _ = Command::new("notify-send")
-        .args(words)
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .status();
 }

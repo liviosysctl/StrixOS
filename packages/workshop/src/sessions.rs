@@ -87,6 +87,30 @@ pub fn told(end: &str) -> Value {
     told
 }
 
+/// A program and those it was started from: one of them has the window
+fn from(pid: u64) -> Vec<u64> {
+    let mut all = vec![pid];
+    while let Some(up) = all
+        .last()
+        .and_then(|p| above(*p))
+        .filter(|p| *p > 1 && all.len() < 20)
+    {
+        all.push(up);
+    }
+    all
+}
+
+fn above(pid: u64) -> Option<u64> {
+    let text = fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    // The name of the program stands in brackets and may hold anything
+    text.rsplit_once(')')?
+        .1
+        .split_whitespace()
+        .nth(1)?
+        .parse()
+        .ok()
+}
+
 /// What a session is about, for the list: running ones with what they do
 pub fn all(running: &[Value]) -> Vec<Value> {
     let live = |id: &str| running.iter().find(|r| r["sessionId"] == id);
@@ -105,6 +129,7 @@ pub fn all(running: &[Value]) -> Vec<Value> {
         }
         session["id"] = id.into();
         session["at"] = at.into();
+        session["from"] = now.and_then(|r| r["pid"].as_u64()).map(from).into();
         // One without a word of a person is no session anybody looks for
         (!session["title"].is_null() || !session["asked"].is_null()).then_some(session)
     };

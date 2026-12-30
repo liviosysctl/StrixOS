@@ -42,3 +42,14 @@ pub fn hear(line: &str) -> Option<Said> {
         .next()?
         .ok()
 }
+
+/// Whose line it is: `nix build -L` writes the name of what it builds in front of each
+pub fn from(line: &str) -> &str {
+    line.split_once("> ").map_or("", |(name, _)| name)
+}
+
+/// The machine whose test is over, as the test driver of NixOS says it
+pub fn over(line: &str) -> Option<&str> {
+    let (from, rest) = line.split_once("> ")?;
+    rest.contains("test script finished in").then_some(from)
+}

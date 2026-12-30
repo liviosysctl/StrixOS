@@ -1,7 +1,7 @@
 //! Where things lie. Everything is under the state of the person, so nothing is lost when the window closes.
 //!
 //!   runs/<id>.jsonl   what happened in a run, one line each; runs/<id>.log what its programs wrote
-//!   cards/<id>.json   what waits for Livio, and beside it <id>.answer.json
+//!   cards/<id>.json   what waits for the person, and beside it <id>.answer.json
 //!   usage.json        what Claude Code last said about the subscription
 
 use std::{
