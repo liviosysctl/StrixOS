@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
 members = ["core", "face", "line"]
+# Built with another compiler for another machine, and only for looking at him
+exclude = ["firmware", "preview"]
 
 [workspace.package]
 version = "0.12.0"

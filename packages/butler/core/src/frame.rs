@@ -126,6 +126,9 @@ impl Default for Marks {
 impl Marks {
     pub fn begin(&mut self, view: View, high: f32) {
         self.all.clear();
+        // Nobody is there, nothing is drawn, and nothing of the last picture is looked for
+        self.order.clear();
+        self.begins.clear();
         self.view = view;
         self.high = high;
     }

@@ -1368,6 +1368,24 @@ mod tests {
         assert_eq!((b.doing, band(&b)), (Mood::Music, [true, false, false]));
     }
     #[test]
+    fn nobody_is_there_for_a_long_time() {
+        let (mut b, mut brush, mut out) = (Butler::new(456, 280), Brush::new(456), alloc::vec![7u16; 456 * 280]);
+        // He falls asleep, and at last it is dark: that is painted too
+        for i in 0..640 * 20 {
+            b.tick(0.05);
+            if i % 400 == 0 || i > 600 * 20 && i % 5 == 0 {
+                b.prepare();
+                b.paint(&mut brush, 0, &mut out);
+            }
+        }
+        assert!(b.being == Being::Away && out.iter().all(|p| *p == 0));
+        b.tell("mood rest").unwrap();
+        b.tick(3.0);
+        b.prepare();
+        b.paint(&mut brush, 0, &mut out);
+        assert!(out.iter().any(|p| *p != 0));
+    }
+    #[test]
     fn he_nods_only_with_what_is_heard() {
         let mut b = there();
         tell(&mut b, &["mood music"]);
