@@ -226,13 +226,22 @@ let
         for target in ["bar", "lock", "search", "cheatsheet", "notifications"]:
             assert f"target {target}" in targets, target
         machine.wait_for_unit("${id}-search.service", "alice")
-        picture("desktop", 15)
-        image = Image.open(machine.out_dir / "desktop.png").convert("RGB")
+        # On a fast machine the bar stands still before the picture is there, and nothing moves then either
+        began = time.time()
+        while True:
+            picture("desktop", 15)
+            image = Image.open(machine.out_dir / "desktop.png").convert("RGB")
+            w, h = image.size
+            # At the left below the widgets of a new desktop (DeskBoard, usual)
+            besides = [(10, h * 3 // 4, 60, h * 3 // 4 + 50), (w - 60, h // 2, w - 10, h // 2 + 50), (w // 2, h - 60, w // 2 + 50, h - 10)]
+            plate = [len(image.crop(beside).getcolors(1 << 24) or []) for beside in besides]
+            if min(plate) > 12 or time.time() - began > 20:
+                break
+        print(f"the picture after {time.time() - began:.1f} s: {plate} colors beside the frame")
         colors = len(image.getcolors(1 << 24) or [])
         assert colors > 200, f"the screen has {colors} colors, the wallpaper is missing"
         # The frame (Frame): all around the screen, in the ground of the theme, and the picture in it
         _, ground = border_of(shown())
-        w, h = image.size
         for side, points in {
             "top": [(w * part // 10, 3) for part in (0, 3, 7)], "bottom": [(w * part // 10, h - 4) for part in (0, 3, 7)],
             "left": [(3, h * part // 10) for part in (1, 5, 9)], "right": [(w - 4, h * part // 10) for part in (1, 5, 9)],
@@ -240,9 +249,7 @@ let
             for at in points:
                 found = list(image.crop((at[0], at[1], at[0] + 1, at[1] + 1)).tobytes())
                 assert all(abs(int(ground[i:i + 2], 16) - part) <= 12 for i, part in zip((1, 3, 5), found)), f"no frame at the {side}: {found} at {at}, the ground is {ground}"
-        # At the left below the widgets of a new desktop (DeskBoard, usual)
-        for beside in [(10, h * 3 // 4, 60, h * 3 // 4 + 50), (w - 60, h // 2, w - 10, h // 2 + 50), (w // 2, h - 60, w // 2 + 50, h - 10)]:
-            colors = len(image.crop(beside).getcolors(1 << 24) or [])
+        for beside, colors in zip(besides, plate):
             assert colors > 12, f"the picture does not reach the frame at {beside}: {colors} colors"
         # What the desktop starts with: a plate of the first album, the theme is that plate's
         first = session("state")
