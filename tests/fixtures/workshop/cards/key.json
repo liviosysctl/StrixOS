@@ -1,0 +1,9 @@
+{
+  "kind": "key",
+  "title": "A key for the gate",
+  "from": "The garden",
+  "what": "It opens the gate",
+  "made": "At the smith",
+  "goes": "The keyring",
+  "name": "gate"
+}

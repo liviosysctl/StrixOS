@@ -7,6 +7,8 @@
 //!   <id>-workshop usage                            the status line of Claude Code: keeps what it says of the subscription
 //!   <id>-workshop window                           speaks with the window, one object of JSON a line
 
+mod after;
+mod ask;
 mod cards;
 mod desk;
 mod fold;
@@ -28,7 +30,11 @@ mod window;
 use fold::Outcome;
 use plan::Kind;
 use said::State;
-use std::{path::Path, process::ExitCode};
+use std::{
+    io::{self, Write},
+    path::Path,
+    process::ExitCode,
+};
 
 const USAGE: &str =
     "[PAGE] | run KIND [FOLDER] [--again] | checked ok | checked failed WHY | ask | usage | window";
@@ -45,9 +51,9 @@ fn main() -> ExitCode {
         [] => open::open(""),
         ["run", kind] => start(kind, ".", again),
         ["run", kind, folder] => start(kind, folder, again),
-        ["checked", "ok"] => run::add(Path::new("."), "check", State::Ok, None),
+        ["checked", "ok"] => after::checked(Path::new("."), State::Ok, None),
         ["checked", "failed", why] => {
-            run::add(Path::new("."), "check", State::Failed, Some(why.to_owned()))
+            after::checked(Path::new("."), State::Failed, Some(why.to_owned()))
         }
         ["ask"] => cards::ask(),
         ["usage"] => usage::keep(),
@@ -58,7 +64,7 @@ fn main() -> ExitCode {
     match done {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("{e}");
+            let _ = writeln!(io::stderr(), "{e}");
             ExitCode::FAILURE
         }
     }

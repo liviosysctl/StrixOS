@@ -41,6 +41,7 @@ pub fn read(path: &Path) -> Option<Past> {
         run = fold::fold(&fs::read_to_string(path).ok()?)?;
         if run.end.is_none() {
             run.result = Some(Outcome::Lost);
+            run.waits = None;
             let last = run.fields.iter().filter_map(|n| n.end.or(n.begin)).max();
             run.end = Some(last.unwrap_or(run.head.at));
         }

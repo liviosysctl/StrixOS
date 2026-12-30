@@ -1,0 +1,14 @@
+# A repository for the check of the window Workshop (tests/eval.nix): one step, and two machines of which one goes wrong
+name = "Garden"
+
+[[step]]
+id = "sow"
+title = "Sow"
+command = ["true"]
+takes = 1
+
+[[step]]
+id = "machines"
+for = ["rollout"]
+command = ["sh", "machines.sh"]
+machines = [{ id = "one", title = "One", takes = 2 }, { id = "two", title = "Two", takes = 2 }]

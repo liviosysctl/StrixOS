@@ -64,5 +64,6 @@ Item {
             visible: !!card
         }
     }
+    EmptyState { visible: root.more > 0 && root.cards.length > 0 && !WorkshopStore.asked; opacity: root.more; anchors.centerIn: parent; title: "Nobody waits for this card any more"; text: "The one who asked has ended. The others stand at the left." }
     EmptyState { visible: root.more > 0 && root.cards.length === 0; opacity: root.more; anchors.centerIn: parent; title: "Nothing waits for you"; text: "A yes, a key or a question comes here, and a message on the desktop with it." }
 }

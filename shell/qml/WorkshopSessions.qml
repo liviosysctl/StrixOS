@@ -10,21 +10,27 @@ import "WorkshopWords.js" as Words
 Item {
     id: root
     property WorkshopTile tile
-    readonly property var groups: [{ title: "At work", state: "runs" }, { title: "Wait for you", state: "waits" }, { title: "Open", state: "open" }, { title: "Earlier", state: "old" }]
+    readonly property var groups: [{ title: "At work", state: "runs" }, { title: "Wait for you", state: "waits" }, { title: "Open", state: "open" }, { title: "Earlier", state: "old" }, { title: "Not known whether they run", state: "unknown" }]
     readonly property var of: WorkshopStore.talked
     readonly property real more: Math.max(0, 2 * tile.grown - 1)
     /// Its card, where one waits
     readonly property var card: WorkshopStore.open.find(c => c.ask.session !== "" && c.ask.session === of?.id) ?? null
     function called(s) { return s.title || s.asked || "" }
     /// A session that has put a card down waits, whatever it does meanwhile
-    function state(s) { return s.state !== "old" && WorkshopStore.open.some(c => c.ask.session === s.id) ? "waits" : s.state }
+    function state(s) { return s.state !== "old" && s.state !== "unknown" && WorkshopStore.open.some(c => c.ask.session === s.id) ? "waits" : s.state }
     function found(s) { const f = tile.open ? search.text.toLowerCase().trim() : ""; return f === "" || [s.title, s.asked, s.last, s.folder, s.branch].join(" ").toLowerCase().includes(f) }
 
     /// The window it runs in: that of a program it was started from
     readonly property var window: Hyprland.toplevels.values.find(t => (of?.from ?? []).includes(t.lastIpcObject?.pid)) ?? null
+    /// Why it was not opened, and which one that was
+    property var error: null
+    property bool sent: false
     function go() {
-        if (window) window.wayland?.activate()
-        else if (of.state === "old") Quickshell.execDetached({ command: ["ghostty", "--working-directory=" + (of.folder || Quickshell.env("HOME")), "-e", "claude", "--resume", of.id], environment: { WORKSHOP_HELPER: null, QS_APP_ID: null } })
+        if (window) { window.wayland?.activate(); return }
+        const id = of.id
+        sent = true
+        error = null
+        WorkshopStore.request({ do: "go", session: id }, () => sent = false, text => { sent = false; error = { id: id, text: text } })
     }
 
     WorkshopHead { id: head; text: "Sessions" }
@@ -90,9 +96,10 @@ Item {
             Label { width: parent.width; text: root.of ? root.called(root.of) : ""; textStyle: "title"; elide: Text.ElideRight; maximumLineCount: 1 }
             Row {
                 spacing: Theme.space2
-                Button { visible: root.of?.state === "old" || !!root.window; text: root.of?.state === "old" ? "Go on with it" : "Go to its window"; variant: "primary"; iconName: root.of?.state === "old" ? "play" : "app-window"; onClicked: root.go() }
+                Button { visible: root.of?.state === "old" || !!root.window; text: root.of?.state === "old" ? "Go on with it" : "Go to its window"; variant: "primary"; iconName: root.of?.state === "old" ? "play" : "app-window"; enabled: !root.sent; onClicked: root.go() }
                 Button { visible: !!root.card; text: "See what it asks"; onClicked: WorkshopStore.ask(root.card.id) }
             }
+            Notice { width: parent.width; visible: !!root.error && root.error.id === root.of?.id; kind: "error"; word: "Not opened"; text: root.error?.text ?? "" }
             component Said: Column {
                 id: said
                 property string head

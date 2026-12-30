@@ -31,7 +31,7 @@ Item {
     /// The end of what the run wrote, read where there is a fault
     property var wrote: []
     readonly property string fault: open && failed ? WorkshopStore.of.id : ""
-    onFaultChanged: if (fault !== "") WorkshopStore.request({ do: "log", run: fault }, lines => wrote = lines)
+    onFaultChanged: if (fault !== "") WorkshopStore.request({ do: "log", run: fault, node: root.machine ? root.of.id : "" }, lines => wrote = lines)
 
     property real grown: open ? 1 : 0
     Behavior on grown { NumberAnimation { duration: Theme.durFlip; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut } }
@@ -118,7 +118,7 @@ Item {
                 LogStream {
                     width: parent.width - Math.round(parent.width * 0.38) - Theme.space5
                     height: 176
-                    title: "What the machine wrote"
+                    title: root.machine ? "What the machine wrote" : "What the run wrote"
                     readonly property var wrote: root.wrote
                     onWroteChanged: { lines.clear(); for (const l of wrote) add({ time: "", host: "", level: /error|FAILED|panicked/.test(l) ? "error" : "info", text: l }) }
                 }

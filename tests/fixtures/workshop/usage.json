@@ -1,0 +1,1 @@
+{"session_id": "a-session", "cost": {"total_cost_usd": 2.5}, "rate_limits": {"five_hour": {"used_percentage": 34, "resets_at": 4102444800}, "seven_day": {"used_percentage": 61, "resets_at": 4102444800}}}

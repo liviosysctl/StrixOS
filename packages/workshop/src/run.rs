@@ -1,9 +1,9 @@
 //! Runs the tests of a worktree, one step after the other, and writes down what happens. It is a program of its own: the
 //! window only looks on, and a run goes on without it. The first fault stops it; where several machines run beside each
-//! other, the others come to their end.
+//! other, the others come to their end. What is green is a commit: when another one lies there meanwhile, it is not.
 
 use crate::{
-    fold::{Group, Head, Line, NodeHead, Outcome},
+    fold::{CHECK, COMMIT, Group, Head, Line, NodeHead, Outcome, YES},
     place,
     plan::{Kind, Plan, Step},
     runs,
@@ -11,14 +11,13 @@ use crate::{
     wait::{self, stopped},
 };
 use std::{
-    fs::{self, File, OpenOptions},
+    fs::{self, File},
     io::{self, Write},
-    os::unix::fs::OpenOptionsExt,
     path::{Path, PathBuf},
     process::Command,
 };
 
-fn git(folder: &Path, words: &[&str]) -> Result<String, String> {
+pub fn git(folder: &Path, words: &[&str]) -> Result<String, String> {
     let out = Command::new("git")
         .arg("-C")
         .arg(folder)
@@ -31,48 +30,62 @@ fn git(folder: &Path, words: &[&str]) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&out.stdout).trim().to_owned())
 }
 
+/// What lies in a worktree: its commit, and how many files are not in it
+#[derive(PartialEq)]
+struct Lies {
+    commit: String,
+    open: usize,
+}
+
+impl Lies {
+    fn look(folder: &Path) -> Result<Self, String> {
+        Ok(Self {
+            commit: git(folder, &["rev-parse", "HEAD"])?,
+            open: git(folder, &["status", "--porcelain"])?.lines().count(),
+        })
+    }
+}
+
+/// Says something to whoever started it, who may be gone already
+fn say(line: &str) {
+    let _ = writeln!(io::stdout(), "{line}");
+}
+
 /// What a run has at hand
 pub struct Runner {
     file: File,
     pub log: File,
     pub folder: PathBuf,
     pub locks: PathBuf,
+    lies: Lies,
 }
 
 /// `again` also where this commit is green already
 pub fn run(folder: &Path, kind: Kind, again: bool) -> Result<Outcome, String> {
     let folder = PathBuf::from(git(folder, &["rev-parse", "--show-toplevel"])?);
     let plan = Plan::read(&folder)?;
+    if !plan.kinds().contains(&kind) {
+        return Err(format!("{} has no step for this kind of run", plan.name));
+    }
     let steps = plan.steps(kind);
+    let lies = Lies::look(&folder)?;
     let commit = git(&folder, &["rev-parse", "--short", "HEAD"])?;
-    let open = git(&folder, &["status", "--porcelain"])?.lines().count();
     let before = runs::all();
-    let same = |r: &&runs::Past| {
+    let same = |r: &runs::Past| {
         r.head.name == plan.name && r.head.commit == commit && r.head.kind == Some(kind)
     };
-    if !again
-        && open == 0
-        && before
-            .iter()
-            .filter(same)
-            .any(|r| r.result == Some(Outcome::Green))
-    {
-        println!("{commit} is green already. With --again it is tested once more");
+    // The newest one counts: a fresh check may have found something in it
+    let last = before.iter().rev().find(|r| same(r) && r.tested);
+    if !again && lies.open == 0 && last.is_some_and(|r| r.result == Some(Outcome::Green)) {
+        say(&format!(
+            "{commit} is green already. With --again it is tested once more"
+        ));
         return Ok(Outcome::Green);
     }
 
-    let id = place::now().to_string();
+    let (id, file) = place::new("runs", runs::ENDING).map_err(|e| e.to_string())?;
     let path = runs::path(&id).map_err(|e| e.to_string())?;
-    let private = |path: &Path| {
-        OpenOptions::new()
-            .create_new(true)
-            .append(true)
-            .mode(0o600)
-            .open(path)
-    };
-    let file = private(&path).map_err(|e| e.to_string())?;
-    file.lock().map_err(|e| e.to_string())?;
-    let log = private(&path.with_extension("log")).map_err(|e| e.to_string())?;
+    let log = place::private(&path.with_extension("log")).map_err(|e| e.to_string())?;
     let locks = place::locks();
     fs::create_dir_all(&locks).map_err(|e| format!("{}: {e}", locks.display()))?;
     wait::listen();
@@ -82,6 +95,7 @@ pub fn run(folder: &Path, kind: Kind, again: bool) -> Result<Outcome, String> {
         log,
         folder,
         locks,
+        lies,
     };
     run.tell(&Line::Begins(Head {
         at: place::now(),
@@ -91,14 +105,18 @@ pub fn run(folder: &Path, kind: Kind, again: bool) -> Result<Outcome, String> {
         folder: run.folder.display().to_string(),
         branch: git(&run.folder, &["branch", "--show-current"])?,
         subject: git(&run.folder, &["log", "-1", "--format=%s"])?,
+        open: run.lies.open,
+        kinds: plan.kinds(),
         nodes: nodes(&plan.name, &steps, kind, &before),
         commit,
         id,
     }));
-    let result = run.steps(&steps, kind, open);
+    let result = run.steps(&steps, kind);
+    let clean = run.lies.open == 0 && Lies::look(&run.folder).is_ok_and(|now| now == run.lies);
     run.tell(&Line::Ends {
         at: place::now(),
         result,
+        clean,
     });
     let _ = runs::tidy();
     Ok(result)
@@ -111,7 +129,7 @@ fn nodes(name: &str, steps: &[&Step], kind: Kind, before: &[runs::Past]) -> Vec<
         group,
         takes: runs::took(before, name, id).unwrap_or(guess),
     };
-    let mut all = vec![node("commit", "Commit", Group::Quick, 1)];
+    let mut all = vec![node(COMMIT, "Commit", Group::Quick, 1)];
     for step in steps {
         if step.machines.is_empty() {
             all.push(node(&step.id, &step.title, Group::Quick, step.takes));
@@ -123,10 +141,10 @@ fn nodes(name: &str, steps: &[&Step], kind: Kind, before: &[runs::Past]) -> Vec<
         );
     }
     if matches!(kind, Kind::Rollout | Kind::Large) {
-        all.push(node("check", "Fresh check", Group::Last, 0));
+        all.push(node(CHECK, "Fresh check", Group::Last, 0));
     }
     if kind != Kind::Working {
-        all.push(node("yes", "Your yes", Group::Last, 0));
+        all.push(node(YES, "Your yes", Group::Last, 0));
     }
     all
 }
@@ -138,19 +156,22 @@ impl Runner {
         let _ = writeln!(self.file, "{text}");
         match line {
             Line::Node { id, state, why, .. } => {
-                println!("{id}: {state:?} {}", why.as_deref().unwrap_or_default())
+                say(&format!(
+                    "{id}: {state:?} {}",
+                    why.as_deref().unwrap_or_default()
+                ));
             }
             Line::Step { said, .. } if said.state != State::Begins => {
-                println!(
-                    "  {} {}: {:?} {}",
+                let why = said.why.as_deref().unwrap_or_default();
+                say(&format!(
+                    "  {} {}: {:?} {why}",
                     said.machine(),
                     said.step,
-                    said.state,
-                    said.why.as_deref().unwrap_or_default()
-                );
+                    said.state
+                ));
             }
-            Line::Waits { why: Some(why), .. } => println!("waits: {why}"),
-            Line::Ends { result, .. } => println!("{result:?}"),
+            Line::Waits { why: Some(why), .. } => say(&format!("waits: {why}")),
+            Line::Ends { result, .. } => say(&format!("{result:?}")),
             _ => {}
         }
     }
@@ -164,76 +185,56 @@ impl Runner {
         });
     }
 
-    fn steps(&mut self, steps: &[&Step], kind: Kind, open: usize) -> Outcome {
-        self.node("commit", State::Begins, None);
+    fn steps(&mut self, steps: &[&Step], kind: Kind) -> Outcome {
+        self.node(COMMIT, State::Begins, None);
         // While working something is always open; everything else counts for a commit
-        if kind != Kind::Working && open > 0 {
-            let files = if open == 1 {
+        if kind != Kind::Working && self.lies.open > 0 {
+            let files = if self.lies.open == 1 {
                 "One file is".to_owned()
             } else {
-                format!("{open} files are")
+                format!("{} files are", self.lies.open)
             };
             self.node(
-                "commit",
+                COMMIT,
                 State::Failed,
                 Some(format!("{files} not committed")),
             );
             return Outcome::Failed;
         }
-        self.node("commit", State::Ok, None);
+        self.node(COMMIT, State::Ok, None);
         for step in steps {
-            let Some(_held) = self.wait(step) else {
-                return Outcome::Stopped;
+            let good = match self.wait(step) {
+                Ok(None) => return Outcome::Stopped,
+                // Waiting may take long, and so may a step: each time it is looked whether it is still the same
+                Ok(Some(_held)) => self.same(kind).and_then(|()| {
+                    let good = self.step(step)?;
+                    self.same(kind).map(|()| good)
+                }),
+                Err(e) => Err(e),
             };
-            match self.step(step) {
+            match good {
                 _ if stopped() => return Outcome::Stopped,
                 Ok(true) => {}
                 Ok(false) => return Outcome::Failed,
                 Err(e) => {
-                    self.node(
-                        step.machines.first().map_or(&step.id, |m| &m.id),
-                        State::Failed,
-                        Some(e),
-                    );
+                    let shown = step.machines.first().map_or(&step.id, |m| &m.id);
+                    self.node(shown, State::Failed, Some(e));
                     return Outcome::Failed;
                 }
             }
         }
         Outcome::Green
     }
-}
 
-/// What the fresh check found, or that a yes was given: written behind the run of this commit
-pub fn add(folder: &Path, node: &str, state: State, why: Option<String>) -> Result<(), String> {
-    let folder = git(folder, &["rev-parse", "--show-toplevel"])?;
-    let commit = git(Path::new(&folder), &["rev-parse", "--short", "HEAD"])?;
-    let runs = runs::all();
-    let fits = |r: &&runs::Past| {
-        r.head.commit == commit
-            && r.head.folder == folder
-            && r.fields.iter().any(|n| n.head.id == node)
-    };
-    let run = runs
-        .iter()
-        .rev()
-        .find(fits)
-        .ok_or_else(|| format!("no run of {commit} has a field for that"))?;
-    if run.result != Some(Outcome::Green) {
-        return Err(format!("the run of {commit} is not green"));
+    /// `Err` when it is no longer the commit the run began with
+    fn same(&self, kind: Kind) -> Result<(), String> {
+        let now = Lies::look(&self.folder)?;
+        if kind == Kind::Working || now == self.lies {
+            Ok(())
+        } else if now.commit != self.lies.commit {
+            Err("Another commit lies there since it began".to_owned())
+        } else {
+            Err("Files were changed while they were tested".to_owned())
+        }
     }
-    append(
-        &run.head.id,
-        &Line::Node {
-            id: node.to_owned(),
-            state,
-            at: place::now(),
-            why,
-        },
-    )
-    .map_err(|e| e.to_string())
-}
-
-fn append(id: &str, line: &Line) -> io::Result<()> {
-    let mut file = OpenOptions::new().append(true).open(runs::path(id)?)?;
-    writeln!(file, "{}", serde_json::to_string(line)?)
 }

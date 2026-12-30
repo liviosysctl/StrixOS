@@ -34,22 +34,22 @@ pub struct Held(#[allow(dead_code)] Option<File>);
 impl Runner {
     /// Until no game is in the way of the machines and the lock is free. The lock holds as long as what comes back;
     /// nothing comes back when it was stopped
-    pub fn wait(&mut self, step: &Step) -> Option<Held> {
+    pub fn wait(&mut self, step: &Step) -> Result<Option<Held>, String> {
         let mut said = None;
         loop {
             let mut why = (!step.machines.is_empty() && game::on()).then(|| "game".to_owned());
             if why.is_none() {
-                match self.take(step.lock.as_deref()) {
-                    Ok(held) => {
+                match self.take(step.lock.as_deref())? {
+                    Some(held) => {
                         if said.is_some() {
                             self.tell(&Line::Waits {
                                 at: place::now(),
                                 why: None,
                             });
                         }
-                        return Some(held);
+                        return Ok(Some(held));
                     }
-                    Err(name) => why = Some(name),
+                    None => why.clone_from(&step.lock),
                 }
             }
             if why != said {
@@ -61,24 +61,26 @@ impl Runner {
             }
             for _ in 0..10 {
                 if stopped() {
-                    return None;
+                    return Ok(None);
                 }
                 thread::sleep(Duration::from_millis(200));
             }
         }
     }
 
-    /// The lock, or its name where somebody else has it
-    fn take(&self, name: Option<&str>) -> Result<Held, String> {
+    /// The lock, or nothing where somebody else has it. `Err` where nobody could ever have it
+    fn take(&self, name: Option<&str>) -> Result<Option<Held>, String> {
         let Some(name) = name else {
-            return Ok(Held(None));
+            return Ok(Some(Held(None)));
         };
         let path = self.locks.join(format!("{name}.lock"));
-        let file = OpenOptions::new().create(true).append(true).open(path);
-        let file = file.map_err(|_| name.to_owned())?;
+        let wrong = |e: std::io::Error| format!("the lock {}: {e}", path.display());
+        let file = OpenOptions::new().create(true).append(true).open(&path);
+        let file = file.map_err(wrong)?;
         match file.try_lock() {
-            Ok(()) => Ok(Held(Some(file))),
-            Err(TryLockError::WouldBlock | TryLockError::Error(_)) => Err(name.to_owned()),
+            Ok(()) => Ok(Some(Held(Some(file)))),
+            Err(TryLockError::WouldBlock) => Ok(None),
+            Err(TryLockError::Error(e)) => Err(wrong(e)),
         }
     }
 }

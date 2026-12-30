@@ -4,10 +4,13 @@
 use crate::{cards, fold::Outcome, place, plan::Kind, runs, said, sessions, usage};
 use serde_json::{Value, json};
 use std::{
+    collections::VecDeque,
     env,
-    io::{self, BufRead, Write},
+    fs::File,
+    io::{self, BufRead, BufReader, Read, Write},
     os::unix::process::CommandExt,
-    process::{Command, Stdio},
+    process::{Child, Command, Stdio},
+    sync::mpsc,
     thread,
     time::{Duration, Instant},
 };
@@ -26,12 +29,12 @@ pub fn speak() -> Result<(), String> {
     thread::spawn(|| watch("usage", Duration::from_secs(5), usage::read));
     thread::spawn(|| {
         watch("sessions", Duration::from_secs(8), || {
-            json!(sessions::all(&sessions::running()))
+            json!(sessions::all(sessions::running().as_deref()))
         })
     });
-    for line in io::stdin().lock().lines() {
+    for line in io::stdin().lock().split(b'\n') {
         let line = line.map_err(|e| e.to_string())?;
-        let Ok(ask) = serde_json::from_str::<Value>(&line) else {
+        let Ok(ask) = serde_json::from_slice::<Value>(&line) else {
             continue;
         };
         // A yes waits for the password, and nothing else has to wait with it
@@ -90,7 +93,8 @@ fn answer(ask: &Value) -> Result<Value, String> {
         "stop" => stop(word("run")),
         "answer" => cards::answer(word("card"), word("word"), word("why")).map(|()| Value::Null),
         "key" => cards::key(word("card"), word("value")).map(|()| Value::Null),
-        "log" => log(word("run")),
+        "go" => sessions::go(word("session")).map(|()| Value::Null),
+        "log" => log(word("run"), word("node")),
         other => Err(format!("{other}: nobody knows how")),
     }
 }
@@ -118,7 +122,7 @@ fn start(name: &str, kind: &str) -> Result<Value, String> {
     ]);
     run.stdin(Stdio::null())
         .stdout(Stdio::null())
-        .stderr(Stdio::null());
+        .stderr(Stdio::piped());
     // SAFETY: setsid may be called between fork and exec. Without the window's session the run outlives it
     unsafe {
         run.pre_exec(|| {
@@ -129,9 +133,44 @@ fn start(name: &str, kind: &str) -> Result<Value, String> {
             }
         })
     };
-    let mut child = run.spawn().map_err(|e| e.to_string())?;
-    thread::spawn(move || child.wait());
-    Ok(Value::Null)
+    begun(run.spawn().map_err(|e| e.to_string())?)
+}
+
+/// Waits until the run says that it begins, or why it does not
+fn begun(mut child: Child) -> Result<Value, String> {
+    let pid = child.id();
+    let (tx, rx) = mpsc::channel();
+    let from = child.stderr.take();
+    // Read to its end, also when nobody asks for it any more
+    thread::spawn(move || {
+        let mut text = String::new();
+        let _ = from.map(|mut f| f.read_to_string(&mut text));
+        let _ = tx.send(text);
+    });
+    let there = || {
+        let newest = runs::files().ok()?.into_iter().rev().take(3);
+        newest
+            .filter_map(|p| runs::read(&p))
+            .find(|r| r.head.pid == pid)
+    };
+    let began = Instant::now();
+    loop {
+        let ended = child.try_wait().map_err(|e| e.to_string())?;
+        if there().is_some() {
+            thread::spawn(move || child.wait());
+            return Ok(Value::Null);
+        }
+        if ended.is_some() {
+            let said = rx.recv_timeout(Duration::from_secs(1)).unwrap_or_default();
+            let why = said.lines().rfind(|l| !l.trim().is_empty());
+            return Err(why.unwrap_or("The run ended before it began").to_owned());
+        }
+        if began.elapsed() > Duration::from_secs(20) {
+            thread::spawn(move || child.wait());
+            return Err("The run has not begun yet".to_owned());
+        }
+        thread::sleep(Duration::from_millis(60));
+    }
 }
 
 fn stop(id: &str) -> Result<Value, String> {
@@ -153,17 +192,36 @@ fn stop(id: &str) -> Result<Value, String> {
     }
 }
 
-/// The end of what the programs of a run wrote
-fn log(id: &str) -> Result<Value, String> {
+/// The end of what the programs of a run wrote; for a machine only what is its own
+fn log(id: &str, node: &str) -> Result<Value, String> {
     let path = place::plain(id)
         .then(|| runs::path(id))
         .ok_or("there is no such run")?
         .map_err(|e| e.to_string())?;
-    let bytes = std::fs::read(path.with_extension("log")).map_err(|e| e.to_string())?;
-    let text = String::from_utf8_lossy(&bytes[bytes.len().saturating_sub(200_000)..]).into_owned();
-    let lines: Vec<&str> = text
-        .lines()
-        .filter(|l| !l.trim().is_empty() && !l.contains(said::MARK))
-        .collect();
-    Ok(json!(lines[lines.len().saturating_sub(400)..]))
+    let mut lines: VecDeque<String> = VecDeque::new();
+    let mut own: Option<String> = None;
+    let file = File::open(path.with_extension("log")).map_err(|e| e.to_string())?;
+    for line in BufReader::new(file).split(b'\n') {
+        let line = String::from_utf8_lossy(&line.map_err(|e| e.to_string())?).into_owned();
+        if let Some(said) = said::hear(&line) {
+            // From here on it is known what Nix writes in front of the lines of this machine
+            if own.is_none() && said.machine() == node && !said::from(&line).is_empty() {
+                let from = format!("{}> ", said::from(&line));
+                lines.retain(|l| l.starts_with(&from));
+                own = Some(from);
+            }
+            continue;
+        }
+        if line.trim().is_empty() || own.as_ref().is_some_and(|f| !line.starts_with(f)) {
+            continue;
+        }
+        lines.push_back(line);
+        if lines.len() > 5000 {
+            lines.pop_front();
+        }
+    }
+    let from = own.unwrap_or_default();
+    let last = lines.iter().skip(lines.len().saturating_sub(400));
+    let last: Vec<&str> = last.map(|l| l.strip_prefix(&from).unwrap_or(l)).collect();
+    Ok(json!(last))
 }

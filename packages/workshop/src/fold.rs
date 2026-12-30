@@ -6,6 +6,11 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 
+/// The fields every run may have beside its steps
+pub const COMMIT: &str = "commit";
+pub const CHECK: &str = "check";
+pub const YES: &str = "yes";
+
 /// One line of a run. The first is always `Begins`
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase", tag = "ev")]
@@ -32,6 +37,9 @@ pub enum Line {
     Ends {
         at: u64,
         result: Outcome,
+        /// What was tested was the commit, and nothing else, from the first step to the last
+        #[serde(default)]
+        clean: bool,
     },
 }
 
@@ -47,6 +55,12 @@ pub struct Head {
     pub commit: String,
     pub branch: String,
     pub subject: String,
+    /// How many files were not committed when it began
+    #[serde(default)]
+    pub open: usize,
+    /// The kinds of runs this repository has
+    #[serde(default)]
+    pub kinds: Vec<Kind>,
     pub nodes: Vec<NodeHead>,
 }
 
@@ -85,6 +99,8 @@ pub struct Run {
     pub waits: Option<String>,
     pub end: Option<u64>,
     pub result: Option<Outcome>,
+    /// Every step was green, for exactly this commit. The fresh check may say something else afterwards
+    pub tested: bool,
     pub fields: Vec<Node>,
 }
 
@@ -142,9 +158,14 @@ pub fn fold(text: &str) -> Option<Run> {
         waits: None,
         end: None,
         result: None,
+        tested: false,
         fields,
     };
     lines.for_each(|line| run.hear(line));
+    let check = run.fields.iter().find(|n| n.head.id == CHECK);
+    if run.result == Some(Outcome::Green) && check.is_some_and(|n| n.state == Some(State::Failed)) {
+        run.result = Some(Outcome::Failed);
+    }
     Some(run)
 }
 
@@ -172,7 +193,8 @@ impl Run {
                 }
             }
             Line::Waits { why, .. } => self.waits = why,
-            Line::Ends { at, result } => {
+            Line::Ends { at, result, clean } => {
+                self.tested = clean && result == Outcome::Green;
                 self.end = Some(at);
                 self.result = Some(result);
                 self.waits = None;

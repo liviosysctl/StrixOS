@@ -18,6 +18,10 @@
 //!
 //! The commit before them and the yes behind them belong to every run and stand in no file.
 
+use crate::{
+    fold::{CHECK, COMMIT, YES},
+    place,
+};
 use serde::{Deserialize, Serialize};
 use std::{collections::HashSet, fs, path::Path};
 
@@ -81,7 +85,7 @@ impl Plan {
 
     pub fn parse(text: &str) -> Result<Self, String> {
         let plan: Self = toml::from_str(text).map_err(|e| e.to_string())?;
-        let mut seen = HashSet::from(["commit", "yes"]);
+        let mut seen = HashSet::from([COMMIT, CHECK, YES]);
         for step in &plan.steps {
             if step.command.is_empty() {
                 return Err(format!("the step {} has no command", step.id));
@@ -89,12 +93,19 @@ impl Plan {
             if step.machines.is_empty() && step.title.is_empty() {
                 return Err(format!("the step {} has no title", step.id));
             }
+            // It is the name of a file
+            if step.lock.as_ref().is_some_and(|l| !place::plain(l)) {
+                return Err(format!(
+                    "the lock of {} has letters, digits and hyphens",
+                    step.id
+                ));
+            }
             // A step with machines is shown by them and not by itself
             let shown = step.machines.iter().map(|m| m.id.as_str());
             let own = step.machines.is_empty().then_some(step.id.as_str());
             for id in shown.chain(own) {
                 if !seen.insert(id) {
-                    return Err(format!("{id} is there twice"));
+                    return Err(format!("{id} is there twice, or a field every run has"));
                 }
             }
         }
@@ -105,5 +116,14 @@ impl Plan {
     pub fn steps(&self, kind: Kind) -> Vec<&Step> {
         let fits = |s: &&Step| s.kinds.is_empty() || s.kinds.contains(&kind);
         self.steps.iter().filter(fits).collect()
+    }
+
+    /// The kinds this repository has. The large one only where a step is made for it: without one it is no larger
+    pub fn kinds(&self) -> Vec<Kind> {
+        let made = |kind| self.steps.iter().any(|s| s.kinds.contains(&kind));
+        [Kind::Working, Kind::Main, Kind::Rollout, Kind::Large]
+            .into_iter()
+            .filter(|k| !self.steps(*k).is_empty() && (*k != Kind::Large || made(*k)))
+            .collect()
     }
 }

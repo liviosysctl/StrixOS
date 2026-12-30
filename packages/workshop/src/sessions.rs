@@ -6,9 +6,12 @@ use serde_json::{Value, json};
 use std::{
     fs::{self, File},
     io::{Read, Seek, SeekFrom},
+    os::unix::process::CommandExt,
     path::{Path, PathBuf},
     process::{Command, Stdio},
-    time::UNIX_EPOCH,
+    sync::Mutex,
+    thread,
+    time::{Duration, Instant, UNIX_EPOCH},
 };
 
 /// How many old ones are shown
@@ -16,14 +19,77 @@ const SHOWN: usize = 60;
 /// How much of the end of a file is read
 const END: u64 = 512 * 1024;
 
-pub fn running() -> Vec<Value> {
+/// The ones that run. Nothing where Claude Code does not say it: then nobody knows, and none may be opened
+pub fn running() -> Option<Vec<Value>> {
     let out = Command::new("claude")
         .args(["agents", "--json", "--all"])
         .stdin(Stdio::null())
         .stderr(Stdio::null())
-        .output();
-    let text = out.map(|o| o.stdout).unwrap_or_default();
-    serde_json::from_slice(&text).unwrap_or_default()
+        .output()
+        .ok()?;
+    list(&String::from_utf8_lossy(&out.stdout)).filter(|_| out.status.success())
+}
+
+/// The list, also where a word to the person stands before it. Those that are done stand in it too, without a program
+pub fn list(text: &str) -> Option<Vec<Value>> {
+    let starts = text.match_indices('[').map(|(at, _)| at);
+    let all: Vec<Value> = starts
+        .filter(|at| *at == 0 || text[..*at].ends_with('\n'))
+        .find_map(|at| serde_json::from_str(&text[at..]).ok())?;
+    let lives = |r: &Value| {
+        let pid = r["pid"].as_u64();
+        pid.is_none_or(|p| Path::new(&format!("/proc/{p}")).exists())
+            && (pid.is_some() || matches!(r["state"].as_str(), Some("working" | "blocked")))
+    };
+    Some(all.into_iter().filter(lives).collect())
+}
+
+/// Goes on with an old session in a terminal. It is looked anew whether it runs: two programs would write into one file
+pub fn go(id: &str) -> Result<(), String> {
+    static OPENED: Mutex<Vec<(String, Instant)>> = Mutex::new(Vec::new());
+    // Held until the end, so a second press waits for the first one
+    let mut opened = OPENED.lock().map_err(|e| e.to_string())?;
+    // Until Claude Code lists it itself
+    opened.retain(|(_, at)| at.elapsed() < Duration::from_secs(20));
+    if opened.iter().any(|(o, _)| o == id) {
+        return Err("It is being opened already".to_owned());
+    }
+    let running = running()
+        .ok_or("Claude Code does not say which sessions run, so this one is not opened twice")?;
+    if running.iter().any(|r| r["sessionId"] == id) {
+        return Err("It runs already".to_owned());
+    }
+    let (_, file) = files()
+        .into_iter()
+        .find(|(_, p)| p.file_stem().is_some_and(|s| s == id))
+        .ok_or("There is no such session any more")?;
+    let end = part(&file, |length| length.saturating_sub(END)).unwrap_or_default();
+    let folder = told(&end)["folder"].as_str().map(PathBuf::from);
+    let folder = folder.ok_or("It is not known which folder it belongs to")?;
+    if !folder.is_dir() {
+        return Err(format!("Its folder {} is gone", folder.display()));
+    }
+    let mut terminal = Command::new("ghostty");
+    terminal
+        .arg(format!("--working-directory={}", folder.display()))
+        .args(["-e", "claude", "--resume", id])
+        .current_dir(&folder)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .process_group(0);
+    for name in [
+        "WORKSHOP_HELPER",
+        "WORKSHOP_WINDOW",
+        "WORKSHOP_PAGE",
+        "QS_APP_ID",
+    ] {
+        terminal.env_remove(name);
+    }
+    let mut child = terminal.spawn().map_err(|e| format!("ghostty: {e}"))?;
+    thread::spawn(move || child.wait());
+    opened.push((id.to_owned(), Instant::now()));
+    Ok(())
 }
 
 /// Newest first
@@ -111,19 +177,31 @@ fn above(pid: u64) -> Option<u64> {
         .ok()
 }
 
+/// What a session does: `runs`, `waits` for the person, is `open`, or is `old`
+pub fn does(now: Option<&Value>) -> &'static str {
+    let Some(r) = now else { return "old" };
+    if r["state"] == "blocked" || r["status"] == "waiting" || !r["waitingFor"].is_null() {
+        "waits"
+    } else if r["status"] == "busy" || r["state"] == "working" {
+        "runs"
+    } else {
+        "open"
+    }
+}
+
 /// What a session is about, for the list: running ones with what they do
-pub fn all(running: &[Value]) -> Vec<Value> {
-    let live = |id: &str| running.iter().find(|r| r["sessionId"] == id);
+pub fn all(running: Option<&[Value]>) -> Vec<Value> {
+    let live = |id: &str| running?.iter().find(|r| r["sessionId"] == id);
     let one = |(at, path): (u64, PathBuf)| {
         let id = path.file_stem()?.to_str()?.to_owned();
         let mut session = told(&part(&path, |length| length.saturating_sub(END))?);
         let now = live(&id);
-        session["state"] = match now {
-            Some(r) if r["state"] == "blocked" => "waits".into(),
-            Some(r) if r["status"] == "busy" || r["state"] == "working" => "runs".into(),
-            Some(_) => "open".into(),
-            None => "old".into(),
-        };
+        session["state"] = if running.is_some() {
+            does(now)
+        } else {
+            "unknown"
+        }
+        .into();
         if session["title"].is_null() {
             session["title"] = now.map_or(Value::Null, |r| r["name"].clone());
         }

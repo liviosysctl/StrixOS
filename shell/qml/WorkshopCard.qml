@@ -12,17 +12,18 @@ Column {
     /// What was answered, empty while it waits
     readonly property string said: card?.answer?.word ?? ""
     /// The answer is on its way: the password is asked for, or the keyring takes the key
-    property bool sent: false
+    property bool begun: false
+    readonly property bool sent: begun || card?.pressed === true
     property string error: ""
     property bool wrong: false
     readonly property string id: card?.id ?? ""
-    onIdChanged: { sent = false; wrong = false; error = ""; key.field.clear(); why.field.clear() }
+    onIdChanged: { begun = false; wrong = false; error = ""; key.field.clear(); why.field.clear() }
 
     function send(what) {
         const id = root.id
-        sent = true
+        begun = true
         error = ""
-        WorkshopStore.request(Object.assign({ card: id }, what), () => { if (root.id === id) { root.sent = false; root.wrong = false } }, text => { if (root.id === id) { root.sent = false; root.error = text } else WorkshopStore.failed(text) })
+        WorkshopStore.request(Object.assign({ card: id }, what), () => { if (root.id === id) { root.begun = false; root.wrong = false } }, text => { if (root.id === id) { root.begun = false; root.error = text } else WorkshopStore.failed(text) })
     }
     function answer(word) { send({ do: "answer", word: word, why: why.field.text.trim() }) }
     function keep() {
@@ -31,7 +32,7 @@ Column {
         key.field.clear()
     }
 
-    readonly property var facts: of.kind === "yes" ? [["Changes", of.changes], ["You will notice", of.notice], ["Checked", of.checked], ["Way back", of.back]] : of.kind === "key" ? [["What it is", of.what], ["Made at", of.made], ["Goes to", of.goes]] : []
+    readonly property var facts: of.kind === "yes" ? [["Changes", of.changes], ["You will notice", of.notice], ["Checked", of.checked], ["Way back", of.back]] : of.kind === "key" ? [["What it is", of.what], ["Made at", of.made], ["Goes to", of.goes], ["Kept as", of.name + (card.there ? ". There is a key of this name already, and this one takes its place" : "")]] : []
 
     spacing: Theme.space4
 
@@ -88,12 +89,22 @@ Column {
         Repeater {
             model: root.of.options ?? []
             Card {
+                id: option
                 required property var modelData
                 required property int index
                 width: parent.width
                 title: modelData.title + (modelData.recommended ? ", recommended" : "")
                 text: modelData.note ?? ""
                 interactive: root.said === "" && !root.sent
+                activeFocusOnTab: true
+                Accessible.role: Accessible.Button
+                Accessible.name: title
+                Accessible.onPressAction: clicked()
+                Keys.onReturnPressed: clicked()
+                Keys.onEnterPressed: clicked()
+                Keys.onSpacePressed: clicked()
+                readonly property bool visualFocus: activeFocus
+                FocusRing { parent: option; target: option }
                 opacity: root.said === "" || root.said === String(index) ? 1 : 0.4
                 onClicked: if (interactive) root.answer(String(index))
             }
@@ -113,7 +124,9 @@ Column {
                 required property var modelData
                 width: (shots.width - (shots.columns - 1) * Theme.space3) / shots.columns
                 spacing: Theme.space2
-                Image { width: parent.width; height: width * 9 / 16; sourceSize.width: 1280; asynchronous: true; fillMode: Image.PreserveAspectFit; source: "file://" + shot.modelData.path.split("/").map(encodeURIComponent).join("/") }
+                Image { width: parent.width; height: width * 9 / 16; sourceSize.width: 1280; asynchronous: true; fillMode: Image.PreserveAspectFit; source: "file://" + shot.modelData.path.split("/").map(encodeURIComponent).join("/")
+                    Label { visible: parent.status === Image.Error; anchors.centerIn: parent; text: "This picture cannot be shown"; color: Theme.textMuted }
+                }
                 Label { text: shot.modelData.title; textStyle: "caption"; color: Theme.textMuted }
             }
         }
@@ -137,11 +150,12 @@ Column {
         visible: root.said === "" && root.of.kind !== "question"
         spacing: Theme.space2
         readonly property bool look: root.of.kind === "look"
-        Button { visible: !root.wrong && root.of.kind !== "key"; enabled: !root.sent; text: parent.look ? "It is good" : root.sent ? "Waits for the password" : "Yes"; variant: "primary"; onClicked: root.answer(parent.look ? "good" : "yes") }
+        Button { visible: !root.wrong && root.of.kind !== "key"; enabled: !root.sent; text: parent.look ? "It is good" : root.sent && root.of.sealed ? "Waits for the password" : "Yes"; variant: "primary"; onClicked: root.answer(parent.look ? "good" : "yes") }
         Button { visible: !root.wrong && root.of.kind === "key"; enabled: !root.sent && key.field.text !== ""; text: "Keep it"; variant: "primary"; onClicked: root.keep() }
         Button { visible: !root.wrong; enabled: !root.sent; text: parent.look ? "Something is wrong" : root.of.kind === "key" ? "Not now" : "No"; onClicked: { root.wrong = true; why.field.forceActiveFocus() } }
         Button { visible: root.wrong; enabled: !root.sent; text: "Send it"; variant: "primary"; onClicked: root.answer(parent.look ? "wrong" : "no") }
         Button { visible: root.wrong; text: "Back"; variant: "quiet"; onClicked: root.wrong = false }
+        Label { visible: !root.wrong && root.of.sealed === true && !root.sent; anchors.verticalCenter: parent.verticalCenter; leftPadding: Theme.space2; text: "Yes asks for your password"; textStyle: "caption"; color: Theme.textMuted }
         Button { visible: !root.wrong && WorkshopStore.wanted?.id === root.id; text: "See the run"; iconName: "list-checks"; variant: "quiet"; onClicked: WorkshopStore.page = "tests" }
     }
 }

@@ -1,0 +1,14 @@
+{
+  "kind": "question",
+  "title": "What is sown?",
+  "options": [
+    {
+      "title": "Beans",
+      "note": "They grow fast.",
+      "recommended": true
+    },
+    {
+      "title": "Peas"
+    }
+  ]
+}

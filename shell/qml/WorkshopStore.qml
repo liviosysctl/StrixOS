@@ -14,7 +14,7 @@ Singleton {
     property string page: ""
     /// The machine that is enlarged in the run
     property string machine: ""
-    onPageChanged: if (page !== "tests") machine = ""
+    onPageChanged: { if (page !== "tests") machine = ""; if (page !== "waiting" || !asked) choose() }
     function back() { if (machine !== "") machine = ""; else page = "" }
     function ask(id) { card = id; page = "waiting" }
     function talk(id) { session = id; page = "sessions" }
@@ -33,7 +33,7 @@ Singleton {
         let said
         try { said = JSON.parse(line) } catch (e) { return }
         if (said.ev === "runs") { whole = said.now.whole; past = said.now.brief; known = said.now.steps; read = true }
-        else if (said.ev === "cards") cards = said.now
+        else if (said.ev === "cards") { cards = said.now; if (page !== "waiting" || card === "") choose() }
         else if (said.ev === "sessions") sessions = said.now
         else if (said.ev === "usage") usage = said.now
         else if (waiting[said.id]) {
@@ -48,7 +48,13 @@ Singleton {
         running: true
         stdinEnabled: true
         stdout: SplitParser { onRead: line => root.heard(line) }
-        onExited: again.start()
+        // Whoever waits for a word from it waits in vain
+        onExited: {
+            const all = Object.values(root.waiting)
+            root.waiting = {}
+            for (const w of all) (w.otherwise ?? root.failed)("The program behind this window has ended. It starts anew")
+            again.start()
+        }
     }
     Timer { id: again; interval: 2000; onTriggered: helper.running = true }
 
@@ -67,6 +73,8 @@ Singleton {
     property string kind: "main"
     readonly property string shown: of ? of.id + of.kind : ""
     onShownChanged: { machine = ""; if (of) kind = of.kind }
+    /// The kinds of runs its repository has
+    readonly property var kinds: Words.kinds.filter(k => of?.kinds?.length > 0 ? of.kinds.includes(k.id) : k.id !== "large")
 
     property real now: Date.now()
     Timer { interval: 1000; repeat: true; running: true; triggeredOnStart: true; onTriggered: root.now = Date.now() }
@@ -112,7 +120,10 @@ Singleton {
     property var cards: []
     readonly property var open: cards.filter(c => !c.answer)
     property string card: ""
-    readonly property var asked: cards.find(c => c.id === card) ?? open[0] ?? cards[0] ?? null
+    readonly property var asked: cards.find(c => c.id === card) ?? null
+    /// The newest one. While cards are read nothing chooses but the person: whatever comes in or goes meanwhile, a yes never
+    /// lands on another card than the one that stood there
+    function choose() { card = (open[0] ?? cards[0])?.id ?? "" }
 
     property var sessions: []
     property string session: ""

@@ -1,156 +1,14 @@
 //! Whole runs in a repository made for it: what is written down, what stops one, and what it waits for.
 
-use serde_json::Value;
+mod common;
+
+use common::*;
 use std::{
     fs::{self, File},
-    path::{Path, PathBuf},
-    process::{Child, Command, Output, Stdio},
+    process::Command,
     thread,
     time::{Duration, Instant},
 };
-
-struct Place(PathBuf);
-
-impl Drop for Place {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
-
-const STEP: &str = r#"printf '%s> machine # strix-step {"run":"x/%s","step":"%s","state":"%s","number":%s,"of":2,"why":"%s"}\r\n'"#;
-
-impl Place {
-    /// A repository with this plan, committed
-    fn new(name: &str, plan: &str) -> Self {
-        let place =
-            Self(std::env::temp_dir().join(format!("workshop-{name}-{}", std::process::id())));
-        fs::create_dir_all(place.repo()).unwrap();
-        fs::write(place.repo().join("workshop.toml"), plan).unwrap();
-        for words in [
-            &["init", "-q", "-b", "main"][..],
-            &["add", "."],
-            &["commit", "-qm", "Begin"],
-        ] {
-            let git = Command::new("git")
-                .args(["-c", "user.name=a", "-c", "user.email=a@b"])
-                .args(words)
-                .current_dir(place.repo())
-                .status();
-            assert!(git.unwrap().success());
-        }
-        place
-    }
-
-    fn repo(&self) -> PathBuf {
-        self.0.join("repo")
-    }
-
-    fn state(&self) -> PathBuf {
-        self.0.join("state/strix-workshop")
-    }
-
-    fn command(&self, words: &[&str]) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_workshop"));
-        // Nothing of the desktop: no game is on, and no message pops up
-        command
-            .args(words)
-            .current_dir(self.repo())
-            .env("HOME", &self.0)
-            .env("XDG_STATE_HOME", self.0.join("state"));
-        command
-            .env("XDG_CONFIG_HOME", self.0.join("config"))
-            .env_remove("HYPRLAND_INSTANCE_SIGNATURE");
-        command
-    }
-
-    fn run(&self, words: &[&str]) -> Output {
-        self.command(words).output().unwrap()
-    }
-
-    fn start(&self, words: &[&str]) -> Child {
-        self.command(words)
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .unwrap()
-    }
-
-    /// The lines of the newest run
-    fn lines(&self) -> Vec<Value> {
-        let files = fs::read_dir(self.state().join("runs"))
-            .into_iter()
-            .flatten()
-            .flatten()
-            .map(|e| e.path());
-        let newest = files
-            .filter(|p| p.extension().is_some_and(|e| e == "jsonl"))
-            .max();
-        let text = newest
-            .map(|p| fs::read_to_string(p).unwrap())
-            .unwrap_or_default();
-        text.lines()
-            .filter_map(|l| serde_json::from_str(l).ok())
-            .collect()
-    }
-
-    fn until(&self, what: impl Fn(&[Value]) -> bool) {
-        let began = Instant::now();
-        while !what(&self.lines()) {
-            assert!(
-                began.elapsed() < Duration::from_secs(20),
-                "{:?}",
-                self.lines()
-            );
-            thread::sleep(Duration::from_millis(50));
-        }
-    }
-}
-
-fn ended(lines: &[Value], node: &str) -> Vec<(String, String)> {
-    let of = lines
-        .iter()
-        .filter(|l| l["ev"] == "node" && l["id"] == node && l["state"] != "begins");
-    of.map(|l| {
-        (
-            l["state"].as_str().unwrap().to_owned(),
-            l["why"].as_str().unwrap_or_default().to_owned(),
-        )
-    })
-    .collect()
-}
-
-fn result(lines: &[Value]) -> &str {
-    lines
-        .last()
-        .and_then(|l| l["result"].as_str())
-        .unwrap_or("it goes on")
-}
-
-fn plan(quick: &str, machines: &str) -> String {
-    let word = |s: &str| toml::Value::String(s.to_owned()).to_string();
-    format!(
-        "name = \"Trial\"\n[[step]]\nid = \"quick\"\ntitle = \"Quick\"\nlock = \"heavy\"\ncommand = [\"sh\", \"-c\", {}]\n[[step]]\nid = \"machines\"\nfor = [\"rollout\"]\nmachines = [{{ id = \"one\", title = \"One\" }}, {{ id = \"two\", title = \"Two\" }}]\ncommand = [\"sh\", \"-c\", {}]\n",
-        word(quick),
-        word(machines)
-    )
-}
-
-fn step(machine: &str, name: &str, state: &str, number: u32, why: &str) -> String {
-    let mut words = STEP.to_owned();
-    for part in [machine, machine, name, state, &number.to_string(), why] {
-        words = format!("{words} '{part}'");
-    }
-    words + ";"
-}
-
-fn over(machine: &str) -> String {
-    format!("echo '{machine}> [12.3s] test script finished in 12.3s';")
-}
-
-/// How long a field took by the lines, in the order of the lines: where it ended
-fn place_of(lines: &[Value], what: impl Fn(&Value) -> bool) -> usize {
-    lines.iter().position(what).unwrap()
-}
 
 #[test]
 fn a_machine_is_done_when_its_test_is_and_not_with_a_last_step() {
@@ -314,64 +172,47 @@ fn it_waits_for_the_lock_and_can_be_stopped() {
 }
 
 #[test]
-fn a_card_waits_for_its_answer() {
-    use std::io::Write;
-    let place = Place::new("card", &plan("true", "true"));
-    let card = |place: &Path| {
-        fs::read_dir(place.join("cards"))
-            .into_iter()
-            .flatten()
-            .flatten()
-            .map(|e| e.path())
-            .find(|p| p.extension().is_some_and(|e| e == "json"))
-    };
-    let mut ask = place
-        .command(&["ask"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()
-        .unwrap();
-    ask.stdin
-        .take()
-        .unwrap()
-        .write_all(
-            br#"{"kind":"question","title":"Which?","options":[{"title":"A"},{"title":"B"}]}"#,
-        )
-        .unwrap();
-    let began = Instant::now();
-    let path = loop {
-        if let Some(path) = card(&place.state()) {
-            break path;
-        }
-        assert!(began.elapsed() < Duration::from_secs(10));
-        thread::sleep(Duration::from_millis(50));
-    };
-    let id = path.file_stem().unwrap().to_str().unwrap().to_owned();
-    let mut window = place
-        .command(&["window"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::null())
-        .spawn()
-        .unwrap();
-    let mut to = window.stdin.take().unwrap();
-    writeln!(
-        to,
-        "{{\"id\":1,\"do\":\"answer\",\"card\":\"{id}\",\"word\":\"7\"}}"
-    )
-    .unwrap();
-    thread::sleep(Duration::from_millis(600));
-    assert!(
-        ask.try_wait().unwrap().is_none(),
-        "a word that is no answer was taken for one"
+fn green_is_only_what_was_tested() {
+    // Another commit lies there before the step is done
+    let git = "git -c user.name=a -c user.email=a@b commit -q --allow-empty -m Next";
+    let place = Place::new("moved", &plan(git, "true"));
+    assert!(!place.run(&["run", "main"]).status.success());
+    let lines = place.lines();
+    assert_eq!(
+        ended(&lines, "quick").last().unwrap().1,
+        "Another commit lies there since it began"
     );
-    writeln!(
-        to,
-        "{{\"id\":2,\"do\":\"answer\",\"card\":\"{id}\",\"word\":\"1\"}}"
-    )
-    .unwrap();
-    let out = ask.wait_with_output().unwrap();
-    let said: Value = serde_json::from_slice(&out.stdout).unwrap();
-    assert_eq!(said["word"], "1");
-    drop(to);
-    window.wait().unwrap();
+    // What was green with open files says nothing of the commit
+    let place = Place::new("dirty", &plan("test -e new", "true"));
+    fs::write(place.repo().join("new"), "").unwrap();
+    assert!(place.run(&["run", "working"]).status.success());
+    fs::remove_file(place.repo().join("new")).unwrap();
+    assert!(!place.run(&["run", "working"]).status.success());
+    // And a kind nobody made a step for is no run
+    let none = place.run(&["run", "large"]);
+    assert!(
+        !none.status.success() && String::from_utf8_lossy(&none.stderr).contains("has no step")
+    );
+}
+
+#[test]
+fn what_a_step_leaves_behind_holds_nothing_up() {
+    let place = Place::new("left", &plan("sleep 60 & echo done", "true"));
+    let began = Instant::now();
+    assert!(place.run(&["run", "main"]).status.success());
+    assert!(began.elapsed() < Duration::from_secs(10));
+    // One that does not want to stop is ended all the same
+    let place = Place::new(
+        "deaf",
+        &plan("trap '' TERM; while :; do sleep 1; done", "true"),
+    );
+    let mut run = place.start(&["run", "main"]);
+    place.until(|l| l.last().is_some_and(|l| l["id"] == "quick"));
+    thread::sleep(Duration::from_millis(300));
+    let kill = Command::new("kill").arg(run.id().to_string()).status();
+    assert!(kill.unwrap().success());
+    let began = Instant::now();
+    assert!(!run.wait().unwrap().success());
+    assert!(began.elapsed() < Duration::from_secs(10));
+    assert_eq!(result(&place.lines()), "stopped");
 }

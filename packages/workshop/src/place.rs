@@ -64,6 +64,33 @@ pub fn write(path: &Path, text: &str) -> io::Result<()> {
     fs::rename(&half, path)
 }
 
+/// A new file only the person can read
+pub fn private(path: &Path) -> io::Result<fs::File> {
+    use std::os::unix::fs::OpenOptionsExt;
+    fs::OpenOptions::new()
+        .create_new(true)
+        .append(true)
+        .mode(0o600)
+        .open(path)
+}
+
+/// A new file in a folder of the state, called by the time, and held by this program for as long as it lives. Two that
+/// begin at once get two names
+pub fn new(name: &str, ending: &str) -> io::Result<(String, fs::File)> {
+    let folder = folder(name)?;
+    let mut id = now();
+    loop {
+        match private(&folder.join(id.to_string()).with_extension(ending)) {
+            Ok(file) => {
+                file.lock()?;
+                return Ok((id.to_string(), file));
+            }
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => id += 1,
+            Err(e) => return Err(e),
+        }
+    }
+}
+
 /// A name that may be part of a path
 pub fn plain(id: &str) -> bool {
     !id.is_empty() && id.len() <= 80 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')

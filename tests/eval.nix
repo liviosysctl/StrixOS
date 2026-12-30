@@ -485,6 +485,7 @@ in
           pkgs.weston
           pkgs.gnugrep
           pkgs.coreutils
+          pkgs.git
         ];
       }
       ''
@@ -529,20 +530,46 @@ in
         WAYLAND_DISPLAY=wl-check XDG_CONFIG_DIRS=$TMPDIR/xdg QT_QPA_PLATFORM=wayland \
           QML_IMPORT_PATH=${ui}/share/${branding.id}-ui/qml GREETER_STATE=$TMPDIR \
           timeout 15 qs -c ${branding.id}-greeter > greeter.txt 2>&1 || true
-        # Workshop, a window of its own, with nothing in it and each of its tiles enlarged
-        export WAYLAND_DISPLAY=wl-check QT_QPA_PLATFORM=wayland
+        # Workshop, a window of its own: first with nothing in it, then with runs, a card of each kind and a
+        # session, and each time with every tile enlarged. One that is not reached is a fault too. Drawn without a
+        # graphics card: there is none here, and a window that cannot be drawn closes
+        export QT_QUICK_BACKEND=software
+        export WAYLAND_DISPLAY=wl-check QT_QPA_PLATFORM=wayland XDG_STATE_HOME=$TMPDIR/state
         workshop=$TMPDIR/xdg/quickshell/${branding.id}/Workshop.qml
-        QML_IMPORT_PATH=${ui}/share/${branding.id}-ui/qml WORKSHOP_HELPER=${
-          lib.getExe (pkgs.callPackage ../packages/workshop { })
-        } timeout 12 qs -p $workshop > workshop.txt 2>&1 &
-        window=$!
-        sleep 4
-        for page in tests waiting sessions past usage; do
-          qs -p $workshop ipc call workshop page $page >> calls.txt 2>&1 || true
+        program=${lib.getExe (pkgs.callPackage ../packages/workshop { })}
+        look() {
+          QML_IMPORT_PATH=${ui}/share/${branding.id}-ui/qml WORKSHOP_HELPER=$program \
+            timeout 30 qs -p $workshop >> workshop.txt 2>&1 &
+          window=$!
+          sleep 4
+          for page in tests waiting sessions past usage; do
+            qs -p $workshop ipc call workshop page $page || { cat workshop.txt; exit 1; }
+            sleep 1
+          done
+          qs -p $workshop ipc call workshop machine one
           sleep 1
+          kill $window
+          wait $window || true
+        }
+        look
+        cp -r ${./fixtures/workshop} garden
+        chmod -R u+w garden
+        mkdir -p $HOME/.claude/projects/garden
+        mv garden/session.jsonl $HOME/.claude/projects/garden/a-session.jsonl
+        (
+          cd garden
+          git init -q
+          git add .
+          git -c user.name=a -c user.email=a@b commit -qm "Begin"
+          $program run working
+          ! $program run rollout
+          $program usage < usage.json
+        )
+        for card in garden/cards/*.json; do
+          $program ask < $card > /dev/null 2>&1 &
         done
-        wait $window || true
-        unset WAYLAND_DISPLAY QT_QPA_PLATFORM
+        look
+        unset WAYLAND_DISPLAY QT_QPA_PLATFORM QT_QUICK_BACKEND XDG_STATE_HOME
         kill %1 || true
         for log in log.txt greeter.txt workshop.txt; do
           cat $log

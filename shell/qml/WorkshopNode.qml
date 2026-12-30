@@ -29,7 +29,7 @@ T.AbstractButton {
 
     readonly property string word: {
         if (asks) return "Is asked for"
-        if (status === "passed") return Words.took(spent)
+        if (status === "passed") return node.id === "yes" ? "Given" : node.id === "check" ? "Found nothing" : Words.took(spent)
         if (failed) return "Fault"
         if (on) return Words.clock(spent)
         if (live?.begin) return "Stopped"

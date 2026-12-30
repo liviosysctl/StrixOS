@@ -143,7 +143,7 @@ Item {
         anchors { left: title.right; leftMargin: Theme.space4; right: figures.left; rightMargin: Theme.space4; top: title.top; topMargin: Theme.space1 }
         visible: !!root.of
         Label { width: parent.width; text: root.of?.subject ?? ""; elide: Text.ElideRight }
-        Label { width: parent.width; text: root.of ? root.of.commit + (root.of.branch !== "" ? " on " + root.of.branch : "") : ""; textStyle: "caption"; color: Theme.textMuted; elide: Text.ElideRight }
+        Label { width: parent.width; text: root.of ? root.of.commit + (root.of.branch !== "" ? " on " + root.of.branch : "") + (root.of.open > 0 ? ", " + (root.of.open === 1 ? "one file" : root.of.open + " files") + " not committed" : "") : ""; textStyle: "caption"; color: Theme.textMuted; elide: Text.ElideRight }
     }
     Row {
         id: figures
@@ -175,7 +175,7 @@ Item {
             spacing: Theme.space3
             Segmented { visible: WorkshopStore.names.length > 1; model: WorkshopStore.names; currentIndex: WorkshopStore.names.indexOf(root.of?.name); onActivated: index => WorkshopStore.repo = WorkshopStore.names[index] }
             // While it runs it says which run it is, and before that which one begins
-            Segmented { enabled: !WorkshopStore.runs; model: Words.kinds.map(k => k.title); currentIndex: Words.kinds.findIndex(k => k.id === WorkshopStore.kind); onActivated: index => WorkshopStore.kind = Words.kinds[index].id }
+            Segmented { enabled: !WorkshopStore.runs; model: WorkshopStore.kinds.map(k => k.title); currentIndex: WorkshopStore.kinds.findIndex(k => k.id === WorkshopStore.kind); onActivated: index => WorkshopStore.kind = WorkshopStore.kinds[index].id }
         }
         Row {
             anchors.right: parent.right

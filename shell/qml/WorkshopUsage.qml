@@ -82,7 +82,8 @@ Item {
                 high: 100
                 values: root.way.map(p => p[1])
                 figure: v => Math.round(v) + "%"
-                words: i => "of the week, " + Words.when(root.way[i][0], WorkshopStore.now)
+                // It asks for a point also while there is none
+                words: i => root.way[i] ? "of the week, " + Words.when(root.way[i][0], WorkshopStore.now) : ""
                 // The first figure of each day
                 marks: root.way.map((p, i) => ({ at: i, text: Words.day(p[0], WorkshopStore.now) })).filter((m, i, all) => i === 0 || m.text !== all[i - 1].text)
             }

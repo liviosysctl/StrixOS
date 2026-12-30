@@ -6,7 +6,7 @@
 <policyconfig>
   <action id="@id@.workshop.yes">
     <description>Say yes to a card in Workshop</description>
-    <message>Workshop wants your password for this yes</message>
+    <message>Workshop wants your password for the yes to the card you have just answered</message>
     <defaults>
       <allow_any>no</allow_any>
       <allow_inactive>no</allow_inactive>

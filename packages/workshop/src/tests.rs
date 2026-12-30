@@ -124,7 +124,7 @@ fn what_is_no_run_is_none() {
 
 #[test]
 fn a_card_takes_only_its_own_answers() {
-    use crate::cards::Ask;
+    use crate::ask::Ask;
     let yes = Ask::parse(r#"{"kind":"yes","title":"To main?","changes":"a","notice":"b","checked":"c","back":"d","sealed":true}"#).unwrap();
     assert!(yes.takes("yes") && yes.takes("no") && !yes.takes("0") && !yes.takes("kept"));
     let question = |n: usize| {
@@ -184,4 +184,37 @@ fn the_end_of_a_session_tells_what_it_was_about() {
         ),
         (Some("Done."), Some("/x"), Some("main"))
     );
+}
+
+#[test]
+fn what_claude_code_says_of_its_sessions() {
+    use crate::sessions::{does, list};
+    let me = std::process::id();
+    let text = format!(
+        "A word [to the person]\n[{{\"sessionId\":\"a\",\"pid\":{me},\"status\":\"waiting\"}},{{\"sessionId\":\"b\",\"state\":\"done\"}},{{\"sessionId\":\"c\",\"state\":\"blocked\"}}]"
+    );
+    let all = list(&text).unwrap();
+    let ids: Vec<_> = all
+        .iter()
+        .map(|r| r["sessionId"].as_str().unwrap())
+        .collect();
+    assert_eq!(ids, ["a", "c"]);
+    assert_eq!(does(all.first()), "waits");
+    assert_eq!(does(all.last()), "waits");
+    assert_eq!(does(None), "old");
+    assert_eq!(list("[]"), Some(Vec::new()));
+    assert_eq!(list("error: not signed in"), None);
+}
+
+#[test]
+fn a_large_run_is_there_only_where_a_step_is_made_for_it() {
+    let step = |more: &str| {
+        let text = format!(
+            "name = \"G\"\n[[step]]\nid = \"a\"\ntitle = \"A\"\ncommand = [\"true\"]\n{more}"
+        );
+        Plan::parse(&text)
+    };
+    assert_eq!(step("").unwrap().kinds().len(), 3);
+    assert_eq!(step("for = [\"large\"]").unwrap().kinds(), [Kind::Large]);
+    assert!(step("lock = \"a/b\"").is_err());
 }
