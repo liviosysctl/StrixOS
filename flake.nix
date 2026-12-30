@@ -277,6 +277,9 @@
         # The file window with its helper and the dialogs of other apps
         files = pkgs.callPackage ./packages/files { };
 
+        # The butler as a module for QML, with everything he does
+        butler = pkgs.callPackage ./packages/butler { };
+
         # The window for the tests of a repository, with the program that runs them
         workshop = pkgs.callPackage ./packages/workshop { };
 

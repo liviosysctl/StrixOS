@@ -1,0 +1,12 @@
+[package]
+name = "strix-butler-face"
+description = "The butler of Strix for a window: what the QML module asks him"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+strix-butler = { path = "../core" }

@@ -1,0 +1,9 @@
+[package]
+name = "strix-butler"
+description = "The butler of Strix: his drawing, his moods and what he brings"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+libm = "0.2"
