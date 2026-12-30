@@ -1,6 +1,6 @@
 // The assistant on the desktop: here he lives, with everything he does and brings (packages/butler). A press on him shows
 // what he has. Larger, a line under him says what he is doing, and leads to the chat.
-// He moves only while the desktop itself is in view: under windows he stands as he would.
+// He moves only while the desktop itself is in view: under windows, and while his panel is open, he stands as he would.
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
@@ -34,7 +34,7 @@ DeskWidget {
         active: Butler.on
         width: parent.width
         height: parent.height - (widget.written ? foot.height : 0)
-        sourceComponent: ButlerFace { moves: widget.live && (widget.bare || widget.preview); arrives: !widget.preview; presses: !widget.arranging && !widget.preview }
+        sourceComponent: ButlerFace { moves: widget.live && (widget.bare && Popups.current !== "butler" || widget.preview); arrives: !widget.preview; presses: !widget.arranging && !widget.preview }
     }
     Item {
         id: foot
