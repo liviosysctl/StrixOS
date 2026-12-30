@@ -84,7 +84,7 @@ Singleton {
         if (root.doing === "asking") patience.restart(); else patience.stop()
     }
 
-    /// Opens the chat: the one there is, or a new talk with words and files, which are sent only there
+    /// Opens the chat: the one there is, or a new talk with words and files. He reads them once they are sent there
     function open() { if (root.chat) Quickshell.execDetached(["uwsm", "app", "--", "strix-app-pc", "chat"]) }
     function ask(words, files) {
         if (!root.chat) return
@@ -107,8 +107,9 @@ Singleton {
                 let told = null
                 try { told = JSON.parse(text) } catch (e) { return }
                 root.called(told.name)
-                root.waits = told.waits || 0
-                root.fresh = told.fresh || 0
+                // "{}" says that nobody knows: signed out, or the homelab is out of reach. What was known stays
+                if (typeof told.waits === "number") root.waits = told.waits
+                if (typeof told.fresh === "number") root.fresh = told.fresh
             }
         }
     }

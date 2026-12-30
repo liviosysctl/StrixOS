@@ -83,7 +83,7 @@ SettingsPage {
         }
         SettingsRow {
             title: "Give him something"
-            text: "A file from its menu in Files, a picture from the message about it, or what the clipboard holds, with Ctrl G. Nothing is sent before you send it"
+            text: "A file from its menu in Files, a picture from the message about it, or what the clipboard holds, with Ctrl G. A file goes into your homelab at once, and he reads it once you send it"
         }
     }
 }
