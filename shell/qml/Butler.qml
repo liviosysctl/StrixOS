@@ -4,7 +4,7 @@
 //
 // It says so in lines, the same to all: "mood thinking", "band gold cream", "bring letter 2" (packages/butler/core
 // understands them). A face asks with `greet` for how things stand and listens to `said` from then on. No line holds a
-// name, a title or a word of anybody, and nothing here asks a network: the window tells what the assistant does
+// name, a title or a word of anybody. What he does the window tells; every few minutes it is asked what waits in the chats
 //   qs -c strix ipc call butler doing thinking | once done | waits 2 | fresh 1 | called NAME | front yes
 //
 // What lasts, the first one that is true: a game (he keeps still), the locked screen (he sleeps), something critical,
@@ -88,9 +88,23 @@ Singleton {
     function open() { if (root.chat) Quickshell.execDetached(["uwsm", "app", "--", "strix-app-pc", "chat"]) }
     function ask(words, files) {
         if (!root.chat) return
+        if (words && !root.fits(words)) return
         const command = ["uwsm", "app", "--", "strix-app-pc", "ask"]
         for (const file of files || []) command.push("--file", file)
         Quickshell.execDetached(command.concat("--", words ? [words] : []))
+    }
+
+    /// Words go along as one argument, and Linux takes 128 KiB for one
+    function fits(words) {
+        const most = 120000
+        if (words.length * 3 <= most) return true
+        let bytes = 0
+        for (let i = 0; i < words.length && bytes <= most; i++) {
+            const unit = words.charCodeAt(i)
+            // Half of a pair of two that take four bytes together
+            bytes += unit < 0x80 ? 1 : unit < 0x800 || unit >= 0xd800 && unit < 0xe000 ? 2 : 3
+        }
+        return bytes <= most
     }
 
     Process {
@@ -202,7 +216,10 @@ Singleton {
         return ""
     }
     property bool falling: false
-    onFallsChanged: { root.falling = root.falls !== ""; if (root.falling) dries.restart() }
+    // What falls already when the shell comes has not just begun
+    property bool settled: false
+    Timer { running: true; interval: 60000; onTriggered: root.settled = true }
+    onFallsChanged: { root.falling = root.settled && root.falls !== ""; if (root.falling) dries.restart() }
     Timer { id: dries; interval: 600000; onTriggered: root.falling = false }
 
     readonly property bool plays: root.dances && Spectrum.playing
@@ -212,7 +229,7 @@ Singleton {
     readonly property string mood: Play.active ? "quiet"
         : root.locked ? "asleep"
         : root.rings ? "alarm"
-        : root.doing === "asking" ? (root.asksLong || root.front ? "rest" : "asking")
+        : root.doing === "asking" && !root.asksLong && !root.front ? "asking"
         : ["searching", "writing", "thinking", "listening", "working"].indexOf(root.doing) >= 0 ? root.doing
         : root.updating ? "working"
         : root.counts ? "timer"
@@ -231,9 +248,9 @@ Singleton {
 
     /// One line for every face
     signal said(string line)
-    /// So many faces move at this moment: the loudness of the music is read only for them
+    /// So many faces move at this moment: the loudness of the music is read only for them and the display on the desk
     property int watched: 0
-    Binding { target: Spectrum; property: "forButler"; value: root.mood === "music" && root.watched > 0 }
+    Binding { target: Spectrum; property: "forButler"; value: root.mood === "music" && (root.watched > 0 || root.deskThere && Desktop.motion) }
     Connections {
         target: Spectrum
         enabled: Spectrum.forButler

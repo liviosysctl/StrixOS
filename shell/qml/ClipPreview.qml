@@ -46,7 +46,7 @@ Item {
         if (link !== "") all.push({ id: "open", icon: "arrow-up-right", text: kind === "link" || host.length > 30 ? "Open" : "Open " + host, keys: "Ctrl O" })
         if (kind === "text" && broken) all.push({ id: "line", icon: "minus", text: "Copy as one line", keys: "Shift Enter" })
         // Of a very long text only the beginning is here, and half of it he does not get
-        if (Butler.on && Butler.chat && (kind === "picture" || (kind === "text" || kind === "link") && whole !== null && !whole.cut)) all.push({ id: "ask", icon: "top-hat", text: "Give to " + Butler.name, keys: "Ctrl G" })
+        if (Butler.on && Butler.chat && (kind === "picture" || (kind === "text" || kind === "link") && whole !== null && !whole.cut && Butler.fits(whole.text))) all.push({ id: "ask", icon: "top-hat", text: "Give to " + Butler.name, keys: "Ctrl G" })
         all.push({ id: "pin", icon: "pin", text: entry.pinned ? "Unpin" : "Pin", keys: "Ctrl P" })
         return all
     }

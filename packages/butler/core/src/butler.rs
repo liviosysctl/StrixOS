@@ -387,7 +387,7 @@ impl Butler {
     fn busy(&self) -> bool {
         self.doing.lasts() > 0.0 && !self.doing.scene() || !self.stands()
     }
-    /// How loud what he says is, or what plays; 50 times a second
+    /// How loud what he says is, or what plays; 30 times a second
     pub fn loud(&mut self, loudness: f32) {
         (self.loudness, self.loud_at) = (unit(loudness), self.now);
     }
