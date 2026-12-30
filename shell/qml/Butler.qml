@@ -60,6 +60,8 @@ Singleton {
 
     /// His name, as the service gives it; before that the one this system gives him
     property string name: Quickshell.env("STRIX_ASSISTANT") || "Butler"
+    // One without a name of his own is "the butler" there: then he keeps the one he has here
+    function called(name) { if (typeof name === "string" && name !== "" && !name.startsWith("the ")) root.name = name.slice(0, 40) }
     /// The window with the chat is installed
     property bool chat: false
     /// What he does there, and how far it is where that is known
@@ -104,7 +106,7 @@ Singleton {
             onStreamFinished: {
                 let told = null
                 try { told = JSON.parse(text) } catch (e) { return }
-                if (typeof told.name === "string" && told.name !== "") root.name = told.name
+                root.called(told.name)
                 root.waits = told.waits || 0
                 root.fresh = told.fresh || 0
             }
@@ -114,7 +116,7 @@ Singleton {
 
     IpcHandler {
         target: "butler"
-        function called(name: string): void { if (name !== "") root.name = name.slice(0, 40) }
+        function called(name: string): void { root.called(name) }
         function doing(what: string): void {
             const [word, share] = what.split(" ")
             if (root.doings.indexOf(word) < 0) return
