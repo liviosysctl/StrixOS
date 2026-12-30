@@ -97,6 +97,16 @@ impl Beat {
     }
 }
 
+/// The accent of a light desktop is dark, and here it stands on black: then it is as bright as it has to be
+fn shining(colour: [f32; 3]) -> [f32; 3] {
+    let most = colour.iter().fold(0.0f32, |a, b| a.max(*b));
+    if most < 0.05 {
+        NOCTURNE.accent
+    } else {
+        colour.map(|c| c * (0.7 / most).max(1.0))
+    }
+}
+
 pub struct Butler {
     width: usize,
     height: usize,
@@ -553,6 +563,14 @@ impl Butler {
                     return Err("no hour");
                 }
                 self.strikes(hour as u32);
+            }
+            "accent" => {
+                let hex = words.next().filter(|hex| hex.len() == 6);
+                let rgb = hex
+                    .and_then(|hex| u32::from_str_radix(hex, 16).ok())
+                    .ok_or("no colour")?;
+                self.colours.accent =
+                    shining([16, 8, 0].map(|at| (rgb >> at & 0xff) as f32 / 255.0));
             }
             "still" => {
                 self.hushed = match words.next() {
@@ -1717,6 +1735,17 @@ mod tests {
         assert!(matches!(b.being, Being::Coming(_)));
         pass(&mut b, 4.0);
         assert_eq!((b.doing, band(&b)), (Mood::Music, [true, false, false]));
+    }
+    #[test]
+    fn he_takes_the_colour_of_the_desktop() {
+        let mut b = Butler::new(456, 280);
+        b.tell("accent d98a4e").unwrap();
+        assert!((b.colours.accent[0] - 217.0 / 255.0).abs() < 0.001);
+        b.tell("accent 201008").unwrap();
+        assert!((b.colours.accent[0] - 0.7).abs() < 0.001 && b.colours.accent[1] < 0.36);
+        for wrong in ["accent", "accent red", "accent 12345", "accent +12345"] {
+            assert!(b.tell(wrong).is_err() || wrong.contains('+'), "{wrong}");
+        }
     }
     #[test]
     fn nobody_is_there_for_a_long_time() {

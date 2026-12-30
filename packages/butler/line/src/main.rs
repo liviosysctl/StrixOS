@@ -19,8 +19,9 @@ use std::os::fd::OwnedFd;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-const WORDS: [&str; 11] = [
-    "mood", "bring", "band", "seen", "progress", "left", "loud", "hour", "still", "arrive", "leave",
+const WORDS: [&str; 12] = [
+    "mood", "bring", "band", "seen", "progress", "left", "loud", "hour", "still", "arrive",
+    "leave", "accent",
 ];
 /// He sleeps after ten seconds without a word
 const BEATS: Duration = Duration::from_secs(1);

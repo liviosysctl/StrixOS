@@ -16,6 +16,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Notifications
+import Strix
 import qs.widgets.read
 import "JobWords.js" as Words
 
@@ -306,11 +307,13 @@ Singleton {
     Process {
         id: desk
         command: ["strix-taby"]
+        /// It has the accent of the desktop. Its ground is black, whatever the theme
+        function colour() { desk.write("accent " + String(root.accent).slice(-6) + "\n") }
         running: root.on && root.desk
         stdinEnabled: true
         stdout: SplitParser {
             onRead: line => {
-                if (line === "there") { root.deskThere = true; root.greet(l => desk.write(l + "\n")) }
+                if (line === "there") { root.deskThere = true; desk.colour(); root.greet(l => desk.write(l + "\n")) }
                 else if (line === "gone") root.deskThere = false
                 else if (line === "seen") root.seen()
             }
@@ -319,4 +322,6 @@ Singleton {
     }
     Timer { id: again; interval: 30000; onTriggered: desk.running = root.on && root.desk }
     Connections { target: root; enabled: root.deskThere; function onSaid(line) { desk.write(line + "\n") } }
+    readonly property color accent: Theme.accent
+    onAccentChanged: if (root.deskThere) desk.colour()
 }
