@@ -93,6 +93,10 @@ Singleton {
         root.arranging = !root.arranging
     }
 
+    /// Puts a new widget of this kind on the screen one looks at, where there is room for it (DeskWidgets)
+    signal placing(string screen, string type)
+    function place(type) { root.placing(Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : "", type) }
+
     // The timer. It has one countdown; who runs it (`timerFor`: nobody in particular, or the rounds
     // of Focus) names it
     signal timerOver(string who)

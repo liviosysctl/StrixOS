@@ -30,7 +30,12 @@ SettingsPage {
             visible: Butler.on
             title: "His widget"
             text: "The large one, for the desktop"
-            Button { text: DeskBoard.layout.some(e => e.type === "butler") ? "Arrange" : "Put him there"; onClicked: DeskBoard.arrange("") }
+            Button {
+                readonly property bool stands: DeskBoard.layout.some(e => e.type === "butler")
+                text: stands ? "Arrange" : "Put him there"
+                // The shelf stands on the desktop, under this window
+                onClicked: { if (!stands) DeskBoard.place("butler"); else { page.settings.open = false; DeskBoard.arrange("") } }
+            }
         }
     }
 

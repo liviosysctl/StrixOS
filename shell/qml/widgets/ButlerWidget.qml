@@ -26,6 +26,7 @@ DeskWidget {
 
     Nothing {
         visible: !Butler.on
+        anchors.margins: Theme.space4
         iconName: "top-hat"
         title: Butler.name + " is off"
         text: "Settings › Assistant brings him back."

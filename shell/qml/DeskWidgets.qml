@@ -19,6 +19,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
 import Strix
+import qs.widgets
 import qs.widgets.board
 
 Item {
@@ -86,5 +87,16 @@ Item {
         layout: DeskBoard.on(root.screenName, root.first)
         onChanged: layout => DeskBoard.keep(root.screenName, root.first, layout)
         onDone: DeskBoard.arranging = false
+    }
+
+    Connections {
+        target: DeskBoard
+        // In the largest size that finds room; on a full desktop one makes room first
+        function onPlacing(screen, type) {
+            if (screen !== root.screenName && !(root.first && DeskBoard.screens.indexOf(screen) < 0)) return
+            const kind = Kinds.of(type)
+            const sizes = kind ? kind.sizes.map(name => Kinds.sizes[name]).sort((a, b) => b.w * b.h - a.w * a.h) : []
+            if (!sizes.some(size => board.places.place(type, size.w, size.h) !== "")) DeskBoard.arrange(root.screenName)
+        }
     }
 }
