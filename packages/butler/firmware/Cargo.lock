@@ -1309,7 +1309,7 @@ dependencies = [
 
 [[package]]
 name = "strix-butler"
-version = "0.1.0"
+version = "0.12.0"
 dependencies = [
  "libm",
 ]
