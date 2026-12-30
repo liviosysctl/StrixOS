@@ -20,16 +20,27 @@ fn pass(butler: &mut Butler, seconds: f32, alone: bool) {
 
 fn main() {
     // As it stands on the desk; UPRIGHT=1 for the other way
-    let (width, height) = if env::var_os("UPRIGHT").is_some() { (280, 456) } else { (456, 280) };
+    let (width, height) = if env::var_os("UPRIGHT").is_some() {
+        (280, 456)
+    } else {
+        (456, 280)
+    };
     let args: Vec<String> = env::args().collect();
-    let [_, out, columns, moments, scripts @ ..] = args.as_slice() else { panic!("sheet OUT COLUMNS MOMENTS SCRIPT...") };
+    let [_, out, columns, moments, scripts @ ..] = args.as_slice() else {
+        panic!("sheet OUT COLUMNS MOMENTS SCRIPT...")
+    };
     let columns: usize = columns.parse().expect("columns");
-    let moments: Vec<f32> = moments.split(',').map(|m| m.parse().expect("moment")).collect();
+    let moments: Vec<f32> = moments
+        .split(',')
+        .map(|m| m.parse().expect("moment"))
+        .collect();
     let mut pictures = Vec::new();
     let (mut spent, mut frames) = (0.0, 0);
     for script in scripts {
         let mut butler = Butler::new(width, height);
-        let (mut alone, script) = script.strip_prefix("power;").map_or((false, script.as_str()), |rest| (true, rest));
+        let (mut alone, script) = script
+            .strip_prefix("power;")
+            .map_or((false, script.as_str()), |rest| (true, rest));
         if !alone {
             butler.arrive();
             pass(&mut butler, 3.3, false);
@@ -72,8 +83,16 @@ fn main() {
             bytes[at + 2] = ((p & 31) * 255 / 31) as u8;
         }
     }
-    let mut encoder = png::Encoder::new(BufWriter::new(File::create(out).expect("file")), wide as u32, high as u32);
+    let mut encoder = png::Encoder::new(
+        BufWriter::new(File::create(out).expect("file")),
+        wide as u32,
+        high as u32,
+    );
     encoder.set_color(png::ColorType::Rgb);
     encoder.set_depth(png::BitDepth::Eight);
-    encoder.write_header().expect("header").write_image_data(&bytes).expect("data");
+    encoder
+        .write_header()
+        .expect("header")
+        .write_image_data(&bytes)
+        .expect("data");
 }

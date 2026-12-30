@@ -34,7 +34,16 @@ pub fn seats(right: &[Cell], left: &[Cell]) -> Vec<Seat> {
                 let at = cell(c as i32 - side * COLUMNS as i32, r as i32);
                 let n = seats.len() as u32;
                 let (z, far) = (chance(n), hypot(at.0 - GLASS.0, at.1 - GLASS.1));
-                seats.push(Seat { at, size: held.size, paint: held.paint, far, from: atan2(at.1 - GLASS.1, at.0 - GLASS.0), begins: far / 170.0 * 0.62 + z * 0.3, turns: 1.9 + chance(n + 5000) * 1.5, wide: 14.0 + z * 34.0 });
+                seats.push(Seat {
+                    at,
+                    size: held.size,
+                    paint: held.paint,
+                    far,
+                    from: atan2(at.1 - GLASS.1, at.0 - GLASS.0),
+                    begins: far / 170.0 * 0.62 + z * 0.3,
+                    turns: 1.9 + chance(n + 5000) * 1.5,
+                    wide: 14.0 + z * 34.0,
+                });
             }
         }
     }
@@ -42,8 +51,14 @@ pub fn seats(right: &[Cell], left: &[Cell]) -> Vec<Seat> {
 }
 fn place(g: &Seat, v: f32) -> P {
     let left = pow(1.0 - unit(v), 3.4);
-    let (a, r) = (g.from - left * g.turns, g.far * (1.0 + left * 0.1) + left * g.wide);
-    (GLASS.0 + r * cos(a), GLASS.1 + r * sin(a) * (1.0 - 0.22 * left))
+    let (a, r) = (
+        g.from - left * g.turns,
+        g.far * (1.0 + left * 0.1) + left * g.wide,
+    );
+    (
+        GLASS.0 + r * cos(a),
+        GLASS.1 + r * sin(a) * (1.0 - 0.22 * left),
+    )
 }
 /// All grains at the time t, with a trail while they fly
 pub fn flight(seats: &[Seat], t: f32, marks: &mut Marks) {
@@ -52,14 +67,25 @@ pub fn flight(seats: &[Seat], t: f32, marks: &mut Marks) {
         if v <= 0.0 {
             continue;
         }
-        let melts = if g.at.0 < 100.0 { 1.0 - soft((melted(g.at, t) - 0.5) / 0.5) } else { 1.0 };
+        let melts = if g.at.0 < 100.0 {
+            1.0 - soft((melted(g.at, t) - 0.5) / 0.5)
+        } else {
+            1.0
+        };
         if melts <= 0.0 {
             continue;
         }
         let sits = v > 0.8;
         let at = if v < 1.0 { place(g, v) } else { g.at };
         let swells = unit((t - g.begins - 0.76) / 0.36);
-        let r = melts * g.size * (v * 3.2).min(1.0) * if sits { 1.0 + 0.32 * sin(swells * PI) } else { 0.72 };
+        let r = melts
+            * g.size
+            * (v * 3.2).min(1.0)
+            * if sits {
+                1.0 + 0.32 * sin(swells * PI)
+            } else {
+                0.72
+            };
         if r < 0.1 {
             continue;
         }

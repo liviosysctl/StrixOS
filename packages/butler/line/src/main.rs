@@ -19,7 +19,9 @@ use std::os::fd::OwnedFd;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-const WORDS: [&str; 11] = ["mood", "bring", "band", "seen", "progress", "left", "loud", "hour", "still", "arrive", "leave"];
+const WORDS: [&str; 11] = [
+    "mood", "bring", "band", "seen", "progress", "left", "loud", "hour", "still", "arrive", "leave",
+];
 /// He sleeps after ten seconds without a word
 const BEATS: Duration = Duration::from_secs(1);
 const ANSWERS: Duration = Duration::from_millis(1500);
@@ -28,7 +30,10 @@ const ANSWERS: Duration = Duration::from_millis(1500);
 fn passes(line: &str) -> Option<&str> {
     let line = line.trim();
     let word = line.split(' ').next()?;
-    let plain = line.len() <= 48 && line.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b' ' || b == b'.' || b == b'-');
+    let plain = line.len() <= 48
+        && line.bytes().all(|b| {
+            b.is_ascii_lowercase() || b.is_ascii_digit() || b == b' ' || b == b'.' || b == b'-'
+        });
     (plain && WORDS.contains(&word)).then_some(line)
 }
 
@@ -52,8 +57,12 @@ impl Lines {
 
 /// The ports a board of this kind stands at
 fn ports(sys: &Path) -> Vec<PathBuf> {
-    let Ok(all) = sys.read_dir() else { return Vec::new() };
-    let is = |tty: &Path, file: &str, value: &str| std::fs::read_to_string(tty.join("device/..").join(file)).is_ok_and(|v| v.trim() == value);
+    let Ok(all) = sys.read_dir() else {
+        return Vec::new();
+    };
+    let is = |tty: &Path, file: &str, value: &str| {
+        std::fs::read_to_string(tty.join("device/..").join(file)).is_ok_and(|v| v.trim() == value)
+    };
     let mut found: Vec<PathBuf> = all
         .flatten()
         .filter(|tty| tty.file_name().to_string_lossy().starts_with("ttyACM"))
@@ -70,14 +79,21 @@ struct Port {
 }
 impl Port {
     fn open(path: &Path) -> io::Result<Port> {
-        let file = rustix::fs::open(path, OFlags::RDWR | OFlags::NOCTTY | OFlags::NONBLOCK | OFlags::CLOEXEC, Mode::empty())?;
+        let file = rustix::fs::open(
+            path,
+            OFlags::RDWR | OFlags::NOCTTY | OFlags::NONBLOCK | OFlags::CLOEXEC,
+            Mode::empty(),
+        )?;
         // Nobody else speaks meanwhile, and nothing that comes is sent back
         termios::ioctl_tiocexcl(&file)?;
         let mut how = termios::tcgetattr(&file)?;
         how.make_raw();
         termios::tcsetattr(&file, OptionalActions::Now, &how)?;
         termios::tcflush(&file, QueueSelector::IOFlush)?;
-        Ok(Port { file, lines: Lines::default() })
+        Ok(Port {
+            file,
+            lines: Lines::default(),
+        })
     }
     /// What does not go out at once is not said: it is old a moment later
     fn say(&self, line: &str) -> io::Result<()> {
@@ -116,7 +132,11 @@ fn main() {
             let found = ports(sys);
             // What was unplugged may be something else when it comes back
             foreign.retain(|path| found.contains(path));
-            for path in found.into_iter().filter(|path| !foreign.contains(path)).collect::<Vec<_>>() {
+            for path in found
+                .into_iter()
+                .filter(|path| !foreign.contains(path))
+                .collect::<Vec<_>>()
+            {
                 if let Ok(opened) = Port::open(&path)
                     && opened.say("\nwho").is_ok()
                 {
@@ -136,7 +156,10 @@ fn main() {
             }
         }
 
-        let wait = Timespec { tv_sec: 0, tv_nsec: 250_000_000 };
+        let wait = Timespec {
+            tv_sec: 0,
+            tv_nsec: 250_000_000,
+        };
         let mut ready = vec![PollFd::new(&stdin, PollFlags::IN)];
         if let Some((_, open)) = &port {
             ready.push(PollFd::new(&open.file, PollFlags::IN));
@@ -144,12 +167,17 @@ fn main() {
         if poll(&mut ready, Some(&wait)).is_err() {
             continue;
         }
-        let (words, answers) = (!ready[0].revents().is_empty(), ready.get(1).is_some_and(|p| !p.revents().is_empty()));
+        let (words, answers) = (
+            !ready[0].revents().is_empty(),
+            ready.get(1).is_some_and(|p| !p.revents().is_empty()),
+        );
         drop(ready);
 
         if words {
             let mut bytes = [0; 4096];
-            let Ok(n) = rustix::io::read(&stdin, &mut bytes) else { return };
+            let Ok(n) = rustix::io::read(&stdin, &mut bytes) else {
+                return;
+            };
             // The shell is gone: the display falls asleep by itself
             if n == 0 {
                 return;
@@ -194,10 +222,26 @@ mod tests {
 
     #[test]
     fn only_words_of_the_butler_pass() {
-        for line in ["mood thinking", "band red gold cream", "band", "progress -1.000", "bring letter 3", " still yes\r"] {
+        for line in [
+            "mood thinking",
+            "band red gold cream",
+            "band",
+            "progress -1.000",
+            "bring letter 3",
+            " still yes\r",
+        ] {
             assert_eq!(passes(line), Some(line.trim()));
         }
-        for line in ["", "who", "tap 3 4", "mood Somebody", "Rent 1200", "mood rest; reset", "hello there", &"mood ".repeat(20)] {
+        for line in [
+            "",
+            "who",
+            "tap 3 4",
+            "mood Somebody",
+            "Rent 1200",
+            "mood rest; reset",
+            "hello there",
+            &"mood ".repeat(20),
+        ] {
             assert_eq!(passes(line), None, "{line}");
         }
     }
@@ -205,7 +249,10 @@ mod tests {
     fn lines_are_put_together() {
         let mut lines = Lines::default();
         assert!(lines.take(b"strix-").is_empty());
-        assert_eq!(lines.take(b"desk 0.1\r\nseen\nse"), ["strix-desk 0.1", "seen"]);
+        assert_eq!(
+            lines.take(b"desk 0.1\r\nseen\nse"),
+            ["strix-desk 0.1", "seen"]
+        );
         assert_eq!(lines.take(b"en\n"), ["seen"]);
         lines.take(&[b'x'; 5000]);
         assert_eq!(lines.take(b"\n"), [""]);

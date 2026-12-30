@@ -31,7 +31,10 @@ pub fn mirror(p: P) -> P {
 
 impl Default for Form {
     fn default() -> Self {
-        let piece = |paint, line| Piece { paint, line: even(line, HALF) };
+        let piece = |paint, line| Piece {
+            paint,
+            line: even(line, HALF),
+        };
         let hat = [
             piece(
                 Paint::Ink,
@@ -41,15 +44,14 @@ impl Default for Form {
                 Paint::Accent,
                 "M100 77.75C82.5 77.75 65 76.5 50 74V83C65 85.5 82.5 86.75 100 86.75",
             ),
-            piece(
-                Paint::Ink,
-                "M100 93C58 93 24 85 13 72C8 92 48 107 100 107",
-            ),
+            piece(Paint::Ink, "M100 93C58 93 24 85 13 72C8 92 48 107 100 107"),
         ];
         let roof = roof(&hat);
         Self {
             hat,
-            hat_over: flat("M50 69C50 33 70 13 100 13C130 13 150 33 150 69L187 72C192 92 152 107 100 107C48 107 8 92 13 72Z"),
+            hat_over: flat(
+                "M50 69C50 33 70 13 100 13C130 13 150 33 150 69L187 72C192 92 152 107 100 107C48 107 8 92 13 72Z",
+            ),
             moustache: even(
                 "M100 159C95 149 81 148 70 155C59 162 45 160 37 144C31 165 46 180 66 180C83 180 95 174 100 167",
                 HALF,
@@ -74,5 +76,7 @@ fn roof(hat: &[Piece; 3]) -> Vec<f32> {
         }
         top
     };
-    (0..=200).map(|x| half(if x > 100 { 200 - x } else { x } as f32 - 0.01)).collect()
+    (0..=200)
+        .map(|x| half(if x > 100 { 200 - x } else { x } as f32 - 0.01))
+        .collect()
 }

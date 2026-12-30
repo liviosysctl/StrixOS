@@ -20,7 +20,11 @@ fn pass(butler: &mut Butler, steps: usize) {
 }
 
 fn tell(butler: &mut Butler, script: &str) {
-    for line in script.split(';').map(str::trim).filter(|line| !line.is_empty() && *line != "beat") {
+    for line in script
+        .split(';')
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && *line != "beat")
+    {
         if let Some(seconds) = line.strip_prefix("wait ") {
             let seconds: f32 = seconds.parse().expect("seconds");
             pass(butler, (seconds * (RATE * STEPS) as f32) as usize);
@@ -33,19 +37,37 @@ fn tell(butler: &mut Butler, script: &str) {
 fn save(path: &Path, picture: &[u16]) {
     let bytes: Vec<u8> = picture
         .iter()
-        .flat_map(|p| [((p >> 11) * 255 / 31) as u8, ((p >> 5 & 63) * 255 / 63) as u8, ((p & 31) * 255 / 31) as u8])
+        .flat_map(|p| {
+            [
+                ((p >> 11) * 255 / 31) as u8,
+                ((p >> 5 & 63) * 255 / 63) as u8,
+                ((p & 31) * 255 / 31) as u8,
+            ]
+        })
         .collect();
-    let mut encoder = png::Encoder::new(BufWriter::new(File::create(path).expect("file")), WIDTH as u32, HEIGHT as u32);
+    let mut encoder = png::Encoder::new(
+        BufWriter::new(File::create(path).expect("file")),
+        WIDTH as u32,
+        HEIGHT as u32,
+    );
     encoder.set_color(png::ColorType::Rgb);
     encoder.set_depth(png::BitDepth::Eight);
-    encoder.write_header().expect("header").write_image_data(&bytes).expect("data");
+    encoder
+        .write_header()
+        .expect("header")
+        .write_image_data(&bytes)
+        .expect("data");
 }
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let [folder, films @ ..] = args.as_slice() else { panic!("film FOLDER NAME SECONDS BEFORE AT ...") };
+    let [folder, films @ ..] = args.as_slice() else {
+        panic!("film FOLDER NAME SECONDS BEFORE AT ...")
+    };
     for film in films.chunks_exact(4) {
-        let [name, seconds, before, at] = film else { unreachable!() };
+        let [name, seconds, before, at] = film else {
+            unreachable!()
+        };
         let mut butler = Butler::new(WIDTH, HEIGHT);
         butler.arrive();
         pass(&mut butler, 34 * RATE * STEPS / 10);
@@ -56,11 +78,19 @@ fn main() {
             if at.contains("beat") {
                 let t = i as f32 / RATE as f32;
                 let (beat, slow) = (t % 0.52, 0.5 + 0.5 * (t * 0.9).sin());
-                butler.tell(&format!("loud {:.3}", (0.9 * (-beat * 7.0).exp() + 0.2 * slow).min(1.0))).expect("loud");
+                butler
+                    .tell(&format!(
+                        "loud {:.3}",
+                        (0.9 * (-beat * 7.0).exp() + 0.2 * slow).min(1.0)
+                    ))
+                    .expect("loud");
             }
             butler.prepare();
             butler.rows(0, &mut picture);
-            save(&Path::new(folder).join(format!("{name}_{i:03}.png")), &picture);
+            save(
+                &Path::new(folder).join(format!("{name}_{i:03}.png")),
+                &picture,
+            );
             pass(&mut butler, STEPS);
         }
     }

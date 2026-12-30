@@ -35,25 +35,50 @@ impl Senses {
         let motion = bus.write_read(MOTION, &[0x00], &mut who).is_ok() && who[0] == 0x05;
         if motion {
             // Outputs off, 2 g at 62.5 Hz, no gyroscope, a soft filter, and on
-            for (register, value) in [(0x08, 0x00), (0x02, 0x40), (0x03, 0x07), (0x04, 0x00), (0x06, 0x07), (0x08, 0x01)] {
+            for (register, value) in [
+                (0x08, 0x00),
+                (0x02, 0x40),
+                (0x03, 0x07),
+                (0x04, 0x00),
+                (0x06, 0x07),
+                (0x08, 0x01),
+            ] {
                 let _ = bus.write(MOTION, &[register, value]);
             }
         }
         let _ = bus.write(TOUCH, &[0x00, 0x00]);
-        Self { bus, motion, finger: None, last: None, shaken: 0.0, calm: 0, turned: false, leans: 0, round: 0 }
+        Self {
+            bus,
+            motion,
+            finger: None,
+            last: None,
+            shaken: 0.0,
+            calm: 0,
+            turned: false,
+            leans: 0,
+            round: 0,
+        }
     }
     /// Once a frame. The finger and the motion take turns
     pub fn feel(&mut self) -> Option<Felt> {
         self.round += 1;
-        if self.round % 2 == 0 { self.touch() } else { self.motion() }
+        if self.round % 2 == 0 {
+            self.touch()
+        } else {
+            self.motion()
+        }
     }
     fn touch(&mut self) -> Option<Felt> {
         let mut read = [0u8; 5];
-        let down = self.bus.write_read(TOUCH, &[0x02], &mut read).is_ok() && matches!(read[0] & 0x0f, 1..=2);
+        let down = self.bus.write_read(TOUCH, &[0x02], &mut read).is_ok()
+            && matches!(read[0] & 0x0f, 1..=2);
         if down {
             let at = |high: u8, low: u8| (((high as u16) & 0x0f) << 8 | low as u16) as usize;
             // In the panel, which stands upright, and from there into the picture
-            let (mut x, mut y) = (at(read[1], read[2]).min(HEIGHT - 1), at(read[3], read[4]).min(WIDTH - 1));
+            let (mut x, mut y) = (
+                at(read[1], read[2]).min(HEIGHT - 1),
+                at(read[3], read[4]).min(WIDTH - 1),
+            );
             if self.turned {
                 (x, y) = (HEIGHT - 1 - x, WIDTH - 1 - y);
             }
@@ -62,7 +87,10 @@ impl Senses {
             return None;
         }
         // Longer than a tap is a hand that carries it or wipes it
-        self.finger.take().filter(|f| f.0.elapsed().as_millis() < 900).map(|f| Felt::Tap(f.1, f.2))
+        self.finger
+            .take()
+            .filter(|f| f.0.elapsed().as_millis() < 900)
+            .map(|f| Felt::Tap(f.1, f.2))
     }
     fn motion(&mut self) -> Option<Felt> {
         let mut raw = [0u8; 6];
@@ -70,7 +98,12 @@ impl Senses {
             return None;
         }
         let now = [0, 2, 4].map(|i| i16::from_le_bytes([raw[i], raw[i + 1]]) as f32 / G);
-        let jolt = self.last.map_or(0.0, |last| last.iter().zip(&now).map(|(a, b)| (a - b).abs()).sum::<f32>());
+        let jolt = self.last.map_or(0.0, |last| {
+            last.iter()
+                .zip(&now)
+                .map(|(a, b)| (a - b).abs())
+                .sum::<f32>()
+        });
         self.last = Some(now);
         self.shaken = self.shaken * 0.85 + (jolt - 0.5).max(0.0);
         self.calm = self.calm.saturating_sub(1);
@@ -79,7 +112,10 @@ impl Senses {
             return Some(Felt::Shaken);
         }
         // Down is along the short side; it has to lie still like that for a while
-        let leans = jolt < 0.1 && now[1].abs() > 0.5 && now[1].abs() > now[0].abs() && (now[1] > 0.0) != self.turned;
+        let leans = jolt < 0.1
+            && now[1].abs() > 0.5
+            && now[1].abs() > now[0].abs()
+            && (now[1] > 0.0) != self.turned;
         self.leans = if leans { self.leans + 1 } else { 0 };
         if self.leans > 12 {
             (self.turned, self.leans) = (!self.turned, 0);

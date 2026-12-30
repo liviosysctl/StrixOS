@@ -39,7 +39,14 @@ pub extern "C" fn butler_new(width: usize, height: usize, arrives: bool) -> *mut
         }
         butler
     });
-    made.map_or(std::ptr::null_mut(), |butler| Box::into_raw(Box::new(Face { butler, width, height, lost: false })))
+    made.map_or(std::ptr::null_mut(), |butler| {
+        Box::into_raw(Box::new(Face {
+            butler,
+            width,
+            height,
+            lost: false,
+        }))
+    })
 }
 /// # Safety
 /// `face` is from `butler_new` and is not used afterwards
@@ -53,7 +60,9 @@ pub unsafe extern "C" fn butler_free(face: *mut Face) {
 /// `face` is from `butler_new`
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn butler_size(face: *mut Face, width: usize, height: usize) {
-    let Some(face) = (unsafe { face.as_mut() }) else { return };
+    let Some(face) = (unsafe { face.as_mut() }) else {
+        return;
+    };
     face.with((), |face| {
         (face.width, face.height) = (width.clamp(1, MOST), height.clamp(1, MOST));
         face.butler.sized(face.width, face.height);
@@ -65,9 +74,17 @@ pub unsafe extern "C" fn butler_size(face: *mut Face, width: usize, height: usiz
 /// `face` is from `butler_new`
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn butler_colours(face: *mut Face, ink: u32, accent: u32, alert: u32) {
-    let Some(face) = (unsafe { face.as_mut() }) else { return };
+    let Some(face) = (unsafe { face.as_mut() }) else {
+        return;
+    };
     let of = |c: u32| [16, 8, 0].map(|at| (c >> at & 0xff) as f32 / 255.0);
-    face.with((), |face| face.butler.colours = Colours { ink: of(ink), accent: of(accent), alert: of(alert) });
+    face.with((), |face| {
+        face.butler.colours = Colours {
+            ink: of(ink),
+            accent: of(accent),
+            alert: of(alert),
+        }
+    });
 }
 /// One line, as they go to the small display too. False when he did not understand it
 ///
@@ -75,12 +92,15 @@ pub unsafe extern "C" fn butler_colours(face: *mut Face, ink: u32, accent: u32, 
 /// `face` is from `butler_new`, and `line` points to `length` bytes
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn butler_tell(face: *mut Face, line: *const u8, length: usize) -> bool {
-    let Some(face) = (unsafe { face.as_mut() }) else { return false };
+    let Some(face) = (unsafe { face.as_mut() }) else {
+        return false;
+    };
     if line.is_null() {
         return false;
     }
     let bytes = unsafe { std::slice::from_raw_parts(line, length) };
-    std::str::from_utf8(bytes).is_ok_and(|line| face.with(false, |face| face.butler.tell(line).is_ok()))
+    std::str::from_utf8(bytes)
+        .is_ok_and(|line| face.with(false, |face| face.butler.tell(line).is_ok()))
 }
 /// So many seconds later
 ///
@@ -88,7 +108,9 @@ pub unsafe extern "C" fn butler_tell(face: *mut Face, line: *const u8, length: u
 /// `face` is from `butler_new`
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn butler_tick(face: *mut Face, seconds: f32) {
-    let Some(face) = (unsafe { face.as_mut() }) else { return };
+    let Some(face) = (unsafe { face.as_mut() }) else {
+        return;
+    };
     if seconds.is_finite() && seconds > 0.0 {
         face.with((), |face| face.butler.tick(seconds.min(1.0)));
     }
@@ -100,7 +122,9 @@ pub unsafe extern "C" fn butler_tick(face: *mut Face, seconds: f32) {
 /// `face` is from `butler_new`, and `out` has room for `length` pixels
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn butler_paint(face: *mut Face, out: *mut u32, length: usize) -> bool {
-    let Some(face) = (unsafe { face.as_mut() }) else { return false };
+    let Some(face) = (unsafe { face.as_mut() }) else {
+        return false;
+    };
     if out.is_null() || length != face.width * face.height {
         return false;
     }
@@ -117,7 +141,9 @@ pub unsafe extern "C" fn butler_paint(face: *mut Face, out: *mut u32, length: us
 /// `face` is from `butler_new`
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn butler_lives(face: *mut Face, lives: bool) {
-    let Some(face) = (unsafe { face.as_mut() }) else { return };
+    let Some(face) = (unsafe { face.as_mut() }) else {
+        return;
+    };
     face.with((), |face| face.butler.lives = lives);
 }
 /// How much goes on: 0 nothing, 1 he breathes, 2 he does something
@@ -126,7 +152,9 @@ pub unsafe extern "C" fn butler_lives(face: *mut Face, lives: bool) {
 /// `face` is from `butler_new`
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn butler_pace(face: *mut Face) -> i32 {
-    let Some(face) = (unsafe { face.as_mut() }) else { return 0 };
+    let Some(face) = (unsafe { face.as_mut() }) else {
+        return 0;
+    };
     face.with(0, |face| face.butler.pace().into())
 }
 /// True when a tap has shown him what was new, once
@@ -135,7 +163,9 @@ pub unsafe extern "C" fn butler_pace(face: *mut Face) -> i32 {
 /// `face` is from `butler_new`
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn butler_saw(face: *mut Face) -> bool {
-    let Some(face) = (unsafe { face.as_mut() }) else { return false };
+    let Some(face) = (unsafe { face.as_mut() }) else {
+        return false;
+    };
     face.with(false, |face| face.butler.says() == Some("seen"))
 }
 
@@ -158,7 +188,11 @@ mod tests {
             assert_eq!(out[0], 0);
             assert!(out.iter().any(|p| p >> 24 == 255));
             // Mixed already: no colour is more than how much of it covers
-            assert!(out.iter().all(|p| [16, 8, 0].iter().all(|at| (p >> at & 0xff) <= (p >> 24) + 1)));
+            assert!(out.iter().all(|p| {
+                [16, 8, 0]
+                    .iter()
+                    .all(|at| (p >> at & 0xff) <= (p >> 24) + 1)
+            }));
         }
     }
     #[test]

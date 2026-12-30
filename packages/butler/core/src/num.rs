@@ -103,7 +103,11 @@ pub fn spring(v: f32, turns: f32, hard: f32) -> f32 {
 /// Lands, and gives a little
 pub fn lands(u: f32, at: f32, lasts: f32) -> f32 {
     let v = (u - at) / lasts;
-    if !(0.0..=1.0).contains(&v) { 1.0 } else { 1.0 - 0.15 * sin(v * PI * 2.5) * pow(1.0 - v, 1.5) }
+    if !(0.0..=1.0).contains(&v) {
+        1.0
+    } else {
+        1.0 - 0.15 * sin(v * PI * 2.5) * pow(1.0 - v, 1.5)
+    }
 }
 /// The same number always gives the same chance, 0 to 1
 pub fn chance(n: u32) -> f32 {

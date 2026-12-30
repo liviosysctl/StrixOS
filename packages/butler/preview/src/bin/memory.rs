@@ -12,7 +12,10 @@ static MOST: AtomicUsize = AtomicUsize::new(0);
 // SAFETY: it only counts and hands everything on
 unsafe impl GlobalAlloc for Counts {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        MOST.fetch_max(NOW.fetch_add(layout.size(), Relaxed) + layout.size(), Relaxed);
+        MOST.fetch_max(
+            NOW.fetch_add(layout.size(), Relaxed) + layout.size(),
+            Relaxed,
+        );
         unsafe { System.alloc(layout) }
     }
     unsafe fn dealloc(&self, at: *mut u8, layout: Layout) {
@@ -43,5 +46,9 @@ fn main() {
         butler.rows(0, &mut picture);
     }
     println!("the butler himself {} B", size_of::<Butler>());
-    println!("at most {} KB, now {} KB", (MOST.load(Relaxed) - before) / 1024, (NOW.load(Relaxed) - before) / 1024);
+    println!(
+        "at most {} KB, now {} KB",
+        (MOST.load(Relaxed) - before) / 1024,
+        (NOW.load(Relaxed) - before) / 1024
+    );
 }

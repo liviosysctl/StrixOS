@@ -23,7 +23,10 @@ use esp_hal::{
     gpio::{Level, Output, OutputConfig},
     i2c::master::{Config as I2cConfig, I2c},
     psram::{Psram, PsramConfig},
-    spi::{Mode, master::{Config as SpiConfig, Spi}},
+    spi::{
+        Mode,
+        master::{Config as SpiConfig, Spi},
+    },
     system::{CpuControl, Stack},
     time::{Duration, Instant, Rate},
     timer::timg::{MwdtStage, TimerGroup},
@@ -58,7 +61,10 @@ static TURNED: AtomicU8 = AtomicU8::new(0);
 /// panel, and sent (this one on the second core)
 static STEPS: [AtomicU32; 4] = [const { AtomicU32::new(0) }; 4];
 fn lasted(step: usize, since: Instant) {
-    let (now, before) = (since.elapsed().as_micros() as u32, STEPS[step].load(Relaxed));
+    let (now, before) = (
+        since.elapsed().as_micros() as u32,
+        STEPS[step].load(Relaxed),
+    );
     STEPS[step].store((before * 15 + now) / 16, Relaxed);
 }
 
@@ -66,7 +72,9 @@ static mut SECOND: Stack<16384> = Stack::new();
 
 /// The next part of this frame, if there is one left
 fn take(number: u32) -> Option<usize> {
-    let taken = TAKEN.try_update(AcqRel, Acquire, |taken| (taken >> 8 == number & 0xff_ffff && (taken & 0xff) < PARTS as u32).then_some(taken + 1));
+    let taken = TAKEN.try_update(AcqRel, Acquire, |taken| {
+        (taken >> 8 == number & 0xff_ffff && (taken & 0xff) < PARTS as u32).then_some(taken + 1)
+    });
     taken.ok().map(|taken| (taken & 0xff) as usize)
 }
 /// Paints parts of a frame until all are taken
@@ -76,7 +84,8 @@ fn paint(number: u32, brush: &mut Brush) {
         // SAFETY: the first core lends the butler until all parts are done, and every part is given out once
         unsafe {
             let butler = &*BUTLER.load(Acquire);
-            let rows = core::slice::from_raw_parts_mut(picture.add(part * ROWS * WIDTH), ROWS * WIDTH);
+            let rows =
+                core::slice::from_raw_parts_mut(picture.add(part * ROWS * WIDTH), ROWS * WIDTH);
             butler.paint(brush, part * ROWS, rows);
         }
         DONE.fetch_add(1, AcqRel);
@@ -104,7 +113,12 @@ fn second(mut panel: Panel) -> ! {
         }
         // SAFETY: all parts are done, and the first core leaves this picture alone until it was sent
         let began = Instant::now();
-        panel.show(unsafe { core::slice::from_raw_parts(PICTURES[(number % 2) as usize].load(Acquire), WIDTH * HEIGHT) });
+        panel.show(unsafe {
+            core::slice::from_raw_parts(
+                PICTURES[(number % 2) as usize].load(Acquire),
+                WIDTH * HEIGHT,
+            )
+        });
         lasted(3, began);
         if light != LIGHT.load(Relaxed) {
             light = LIGHT.load(Relaxed);
@@ -126,38 +140,69 @@ fn main() -> ! {
         let pictures = 2 * WIDTH * HEIGHT * 2;
         core::ptr::write_bytes(large, 0, pictures);
         // What the small memory cannot hold goes into the rest of it: slower, but no reason to fall over
-        esp_alloc::HEAP.add_region(esp_alloc::HeapRegion::new(large.add(pictures), room - pictures, esp_alloc::MemoryCapability::External.into()));
+        esp_alloc::HEAP.add_region(esp_alloc::HeapRegion::new(
+            large.add(pictures),
+            room - pictures,
+            esp_alloc::MemoryCapability::External.into(),
+        ));
     }
     for (i, picture) in PICTURES.iter().enumerate() {
-        picture.store(unsafe { large.cast::<u16>().add(i * WIDTH * HEIGHT) }, Release);
+        picture.store(
+            unsafe { large.cast::<u16>().add(i * WIDTH * HEIGHT) },
+            Release,
+        );
     }
 
-    let bus = I2c::new(p.I2C0, I2cConfig::default().with_frequency(Rate::from_khz(300))).expect("i2c").with_sda(p.GPIO47).with_scl(p.GPIO48);
+    let bus = I2c::new(
+        p.I2C0,
+        I2cConfig::default().with_frequency(Rate::from_khz(300)),
+    )
+    .expect("i2c")
+    .with_sda(p.GPIO47)
+    .with_scl(p.GPIO48);
     let mut senses = Senses::new(bus);
     let high = || OutputConfig::default();
-    let select = [Output::new(p.GPIO9, Level::High, high()), Output::new(p.GPIO46, Level::High, high())];
+    let select = [
+        Output::new(p.GPIO9, Level::High, high()),
+        Output::new(p.GPIO46, Level::High, high()),
+    ];
     let mut reset = Output::new(p.GPIO21, Level::High, high());
-    let bus = Spi::new(p.SPI2, SpiConfig::default().with_frequency(Rate::from_mhz(40)).with_mode(Mode::_0))
-        .expect("spi")
-        .with_sck(p.GPIO10)
-        .with_sio0(p.GPIO11)
-        .with_sio1(p.GPIO12)
-        .with_sio2(p.GPIO13)
-        .with_sio3(p.GPIO14)
-        .with_dma(p.DMA_CH0)
-        // Commands go through a buffer of the driver, which is empty unless it gets one
-        .with_buffers(dma_rx_buffer!(4).expect("buffer"), dma_tx_buffer!(64).expect("buffer"));
-    let pieces = [dma_tx_buffer!(PIECE).expect("piece"), dma_tx_buffer!(PIECE).expect("piece")];
+    let bus = Spi::new(
+        p.SPI2,
+        SpiConfig::default()
+            .with_frequency(Rate::from_mhz(40))
+            .with_mode(Mode::_0),
+    )
+    .expect("spi")
+    .with_sck(p.GPIO10)
+    .with_sio0(p.GPIO11)
+    .with_sio1(p.GPIO12)
+    .with_sio2(p.GPIO13)
+    .with_sio3(p.GPIO14)
+    .with_dma(p.DMA_CH0)
+    // Commands go through a buffer of the driver, which is empty unless it gets one
+    .with_buffers(
+        dma_rx_buffer!(4).expect("buffer"),
+        dma_tx_buffer!(64).expect("buffer"),
+    );
+    let pieces = [
+        dma_tx_buffer!(PIECE).expect("piece"),
+        dma_tx_buffer!(PIECE).expect("piece"),
+    ];
     let panel = Panel::new(bus, pieces, select, &mut reset);
 
-    let mut line = Line::new(UsbSerialJtag::new(p.USB_DEVICE, p.GPIO20, p.GPIO19, UsbConfig::default()).expect("usb"));
+    let mut line = Line::new(
+        UsbSerialJtag::new(p.USB_DEVICE, p.GPIO20, p.GPIO19, UsbConfig::default()).expect("usb"),
+    );
     let butler: *mut Butler = Box::into_raw(Box::new(Butler::new(WIDTH, HEIGHT)));
     BUTLER.store(butler, Release);
     let mut brush = Brush::new(WIDTH);
 
     let mut control = CpuControl::new(p.CPU_CTRL);
     // SAFETY: the stack is given away once
-    let _second = control.start_app_core(unsafe { &mut *addr_of_mut!(SECOND) }, move || second(panel)).expect("second core");
+    let _second = control
+        .start_app_core(unsafe { &mut *addr_of_mut!(SECOND) }, move || second(panel))
+        .expect("second core");
 
     // If a frame ever takes this long, something hangs: begin anew
     let mut dog = TimerGroup::new(p.TIMG0).wdt;
@@ -177,7 +222,13 @@ fn main() -> ! {
             let butler = unsafe { &mut *butler };
             line.take(butler, |line| {
                 let mean = spent.iter().sum::<u32>() / 32;
-                line.say(&format!("strix-desk {} {WIDTH} {HEIGHT} {mean} us {:?} {} free {} failed\n", env!("CARGO_PKG_VERSION"), STEPS.each_ref().map(|step| step.load(Relaxed)), esp_alloc::HEAP.free(), panel::FAILED.load(Relaxed)));
+                line.say(&format!(
+                    "strix-desk {} {WIDTH} {HEIGHT} {mean} us {:?} {} free {} failed\n",
+                    env!("CARGO_PKG_VERSION"),
+                    STEPS.each_ref().map(|step| step.load(Relaxed)),
+                    esp_alloc::HEAP.free(),
+                    panel::FAILED.load(Relaxed)
+                ));
             });
             match senses.feel() {
                 Some(Felt::Tap(x, y)) => butler.tap(x, y),

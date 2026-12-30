@@ -40,9 +40,18 @@ pub struct Panel {
 }
 
 impl Panel {
-    pub fn new(bus: Bus, pieces: [DmaTxBuf; 2], select: [Output<'static>; 2], reset: &mut Output<'static>) -> Self {
+    pub fn new(
+        bus: Bus,
+        pieces: [DmaTxBuf; 2],
+        select: [Output<'static>; 2],
+        reset: &mut Output<'static>,
+    ) -> Self {
         let [one, two] = pieces;
-        let mut panel = Self { state: State::Ready(bus, one), spare: Some(two), select };
+        let mut panel = Self {
+            state: State::Ready(bus, one),
+            spare: Some(two),
+            select,
+        };
         let wait = Delay::new();
         reset.set_low();
         wait.delay_millis(10);
@@ -80,8 +89,14 @@ impl Panel {
         self.idle();
         self.selected(true);
         if let State::Ready(bus, _) = &mut self.state {
-            let (command, address) = (Command::_8Bit(0x02, DataMode::Single), Address::_24Bit((register as u32) << 8, DataMode::Single));
-            if bus.half_duplex_write(DataMode::Single, command, address, 0, values).is_err() {
+            let (command, address) = (
+                Command::_8Bit(0x02, DataMode::Single),
+                Address::_24Bit((register as u32) << 8, DataMode::Single),
+            );
+            if bus
+                .half_duplex_write(DataMode::Single, command, address, 0, values)
+                .is_err()
+            {
                 FAILED.fetch_add(1, Relaxed);
             }
         }
@@ -98,7 +113,9 @@ impl Panel {
     /// Sends a picture, row by row as it is seen
     pub fn show(&mut self, picture: &[u16]) {
         for strip in 0..WIDTH / STRIP {
-            let Some(mut piece) = self.spare.take() else { return };
+            let Some(mut piece) = self.spare.take() else {
+                return;
+            };
             let first = strip * STRIP;
             // The lowest row of the picture is the first column of the panel
             let bytes = piece.as_mut_slice();
@@ -114,8 +131,18 @@ impl Panel {
             self.state = match core::mem::replace(&mut self.state, State::Lost) {
                 State::Ready(bus, last) => {
                     self.spare = Some(last);
-                    let (command, address) = (Command::_8Bit(0x32, DataMode::Single), Address::_24Bit(0x2c00, DataMode::Single));
-                    match bus.half_duplex_write_buffer(DataMode::Quad, command, address, 0, PIECE, piece) {
+                    let (command, address) = (
+                        Command::_8Bit(0x32, DataMode::Single),
+                        Address::_24Bit(0x2c00, DataMode::Single),
+                    );
+                    match bus.half_duplex_write_buffer(
+                        DataMode::Quad,
+                        command,
+                        address,
+                        0,
+                        PIECE,
+                        piece,
+                    ) {
                         Ok(transfer) => State::Out(transfer),
                         Err((_, bus, piece)) => {
                             FAILED.fetch_add(1, Relaxed);

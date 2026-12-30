@@ -37,7 +37,8 @@ pub extern "C" fn words() -> *mut u8 {
 pub extern "C" fn tell(length: usize) -> i32 {
     STAGE.with_borrow_mut(|s| {
         let Stage { butler, words, .. } = s;
-        std::str::from_utf8(&words[..length.min(64)]).map_or(2, |line| butler.tell(line).map_or(1, |()| 0))
+        std::str::from_utf8(&words[..length.min(64)])
+            .map_or(2, |line| butler.tell(line).map_or(1, |()| 0))
     })
 }
 /// The power comes on, and nobody has spoken yet. The display is so many pixels wide and high
@@ -53,12 +54,22 @@ pub extern "C" fn power(width: usize, height: usize) {
 #[unsafe(no_mangle)]
 pub extern "C" fn step(seconds: f32) -> *const u8 {
     STAGE.with_borrow_mut(|s| {
-        let Stage { width, height, butler, row, picture, .. } = s;
+        let Stage {
+            width,
+            height,
+            butler,
+            row,
+            picture,
+            ..
+        } = s;
         butler.tick(seconds);
         butler.prepare();
         for y in 0..*height {
             butler.rows(y, row);
-            for (pixel, out) in row.iter().zip(picture[y * *width * 4..].chunks_exact_mut(4)) {
+            for (pixel, out) in row
+                .iter()
+                .zip(picture[y * *width * 4..].chunks_exact_mut(4))
+            {
                 out[0] = ((pixel >> 11) * 255 / 31) as u8;
                 out[1] = ((pixel >> 5 & 63) * 255 / 63) as u8;
                 out[2] = ((pixel & 31) * 255 / 31) as u8;

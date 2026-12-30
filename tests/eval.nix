@@ -467,6 +467,7 @@ in
     let
       cfg = reference.config;
       ui = cfg.${branding.id}.ui.package;
+      butler = cfg.${branding.id}.desktop.butler.package;
       # The pages of Settings, as Search knows them
       settingsPages = map (page: page.id) (lib.importTOML ../shell/settings.toml).page;
     in
@@ -504,7 +505,7 @@ in
         weston --backend=headless --socket=wl-check --width=1280 --height=800 > weston.log 2>&1 &
         for _ in $(seq 50); do [ -S $XDG_RUNTIME_DIR/wl-check ] && break; sleep 0.2; done
         export WAYLAND_DISPLAY=wl-check XDG_CONFIG_DIRS=$TMPDIR/xdg QT_QPA_PLATFORM=wayland
-        QML_IMPORT_PATH=${ui}/share/${branding.id}-ui/qml \
+        QML_IMPORT_PATH=${ui}/share/${branding.id}-ui/qml:${butler}/share/${branding.id}-ui/qml \
           timeout 40 qs -c ${branding.id} > log.txt 2>&1 &
         shell=$!
         # What is only built when it opens: every page of Settings, the welcome, the news, the

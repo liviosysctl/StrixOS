@@ -19,7 +19,10 @@ pub const ROWS: usize = 72;
 const GRAIN: usize = 4;
 
 pub fn cell(column: i32, row: i32) -> P {
-    (100.0 + (column as f32 + 0.5) * PITCH, NET_Y + ((row + FIRST) as f32 + 0.5) * PITCH)
+    (
+        100.0 + (column as f32 + 0.5) * PITCH,
+        NET_Y + ((row + FIRST) as f32 + 0.5) * PITCH,
+    )
 }
 
 /// A point of the net: how large, 0 for none, and in which paint
@@ -28,7 +31,10 @@ pub struct Cell {
     pub size: f32,
     pub paint: Paint,
 }
-pub const NOTHING: Cell = Cell { size: 0.0, paint: Paint::Ink };
+pub const NOTHING: Cell = Cell {
+    size: 0.0,
+    paint: Paint::Ink,
+};
 
 /// Paints that are only counted, each in a place of its own
 const APART: [Colour; 4] = [0xff, 0xff00, 0xff_0000, 0];
@@ -40,15 +46,33 @@ pub fn measure(row: &mut Row, band: &mut Slice, sheet: &Sheet, cells: &mut Vec<C
     again(row, band, sheet, cells, side, (f32::MIN, f32::MAX));
 }
 /// The same for a sheet that is another one only between two heights
-pub fn measure_from(row: &mut Row, band: &mut Slice, sheet: &Sheet, cells: &mut Vec<Cell>, other: &Sheet, others: &[Cell]) {
+pub fn measure_from(
+    row: &mut Row,
+    band: &mut Slice,
+    sheet: &Sheet,
+    cells: &mut Vec<Cell>,
+    other: &Sheet,
+    others: &[Cell],
+) {
     cells.clear();
     cells.extend_from_slice(others);
     again(row, band, sheet, cells, 0, sheet.differs(other));
 }
-fn again(row: &mut Row, band: &mut Slice, sheet: &Sheet, cells: &mut [Cell], side: i32, between: (f32, f32)) {
+fn again(
+    row: &mut Row,
+    band: &mut Slice,
+    sheet: &Sheet,
+    cells: &mut [Cell],
+    side: i32,
+    between: (f32, f32),
+) {
     let scale = GRAIN as f32 / PITCH;
     let begin = 100.0 - side as f32 * COLUMNS as f32 * PITCH;
-    let view = View { scale, left: -begin * scale, top: -(NET_Y + FIRST as f32 * PITCH) * scale };
+    let view = View {
+        scale,
+        left: -begin * scale,
+        top: -(NET_Y + FIRST as f32 * PITCH) * scale,
+    };
     let mut gathered = usize::MAX;
     for r in 0..ROWS {
         let (top, bottom) = (cell(0, r as i32).1 - PITCH, cell(0, r as i32).1 + PITCH);
@@ -56,7 +80,11 @@ fn again(row: &mut Row, band: &mut Slice, sheet: &Sheet, cells: &mut [Cell], sid
             continue;
         }
         cells[r * COLUMNS..(r + 1) * COLUMNS].fill(NOTHING);
-        if !sheet.shapes.iter().any(|s| s.low.1 < bottom && s.high.1 > top && s.paint != Paint::Cut) {
+        if !sheet
+            .shapes
+            .iter()
+            .any(|s| s.low.1 < bottom && s.high.1 > top && s.paint != Paint::Cut)
+        {
             continue;
         }
         // Two rows of cells at once
@@ -90,8 +118,15 @@ fn again(row: &mut Row, band: &mut Slice, sheet: &Sheet, cells: &mut [Cell], sid
             }
             // Smaller towards the right, as if the light stood on the left; what is not ink stays as it is
             let x = cell(c as i32 - side * COLUMNS as i32, 0).0;
-            let fades = if paint == Paint::Ink { 1.04 - 0.6 * unit((x - 104.67) * (1.0 / 93.33)) } else { 1.0 };
-            cells[r * COLUMNS + c] = Cell { size: PITCH * 0.47 * sqrt(share) * unit((share - 0.1) * (1.0 / 0.14)) * fades, paint };
+            let fades = if paint == Paint::Ink {
+                1.04 - 0.6 * unit((x - 104.67) * (1.0 / 93.33))
+            } else {
+                1.0
+            };
+            cells[r * COLUMNS + c] = Cell {
+                size: PITCH * 0.47 * sqrt(share) * unit((share - 0.1) * (1.0 / 0.14)) * fades,
+                paint,
+            };
         }
     }
 }
@@ -120,7 +155,18 @@ pub struct Marks {
 }
 impl Default for Marks {
     fn default() -> Self {
-        Self { all: Vec::new(), order: Vec::new(), begins: Vec::new(), tallest: 0, view: View { scale: 1.0, left: 0.0, top: 0.0 }, high: 0.0 }
+        Self {
+            all: Vec::new(),
+            order: Vec::new(),
+            begins: Vec::new(),
+            tallest: 0,
+            view: View {
+                scale: 1.0,
+                left: 0.0,
+                top: 0.0,
+            },
+            high: 0.0,
+        }
     }
 }
 impl Marks {
@@ -162,7 +208,11 @@ impl Marks {
     }
     /// Those that may be seen between two rows
     fn near(&self, above: usize, below: usize) -> &[u16] {
-        let place = |row: usize| self.begins.get(row).map_or(self.order.len(), |at| *at as usize);
+        let place = |row: usize| {
+            self.begins
+                .get(row)
+                .map_or(self.order.len(), |at| *at as usize)
+        };
         &self.order[place(above.saturating_sub(self.tallest))..place(below + 1)]
     }
     /// From now on in the units of something else
@@ -177,12 +227,24 @@ impl Marks {
         let at = |p: P| (p.0 * v.scale + v.left, p.1 * v.scale + v.top);
         let (from, to, r) = (at(a), at(b), r * v.scale);
         // One smaller than a pixel keeps its weight
-        let weight = if r < 0.5 { 3.0 * r * r / ((r + 0.5) * (r + 0.5) * (r + 0.5)) } else { r * r / (r * r + 0.0833) };
+        let weight = if r < 0.5 {
+            3.0 * r * r / ((r + 0.5) * (r + 0.5) * (r + 0.5))
+        } else {
+            r * r / (r * r + 0.0833)
+        };
         let (top, light) = (from.1.min(to.1) - r - 1.0, light * weight);
         if light < 0.01 || top > self.high || from.1.max(to.1) + r < 0.0 {
             return;
         }
-        self.all.push(Mark { from, to, r, paint, light, top, rim: per(2.0 * r + 1.0) });
+        self.all.push(Mark {
+            from,
+            to,
+            r,
+            paint,
+            light,
+            top,
+            rim: per(2.0 * r + 1.0),
+        });
     }
 }
 
@@ -193,7 +255,11 @@ pub struct Colours {
     pub accent: [f32; 3],
     pub alert: [f32; 3],
 }
-pub const NOCTURNE: Colours = Colours { ink: [0.953, 0.914, 0.875], accent: [0.757, 0.624, 0.4], alert: [0.769, 0.227, 0.141] };
+pub const NOCTURNE: Colours = Colours {
+    ink: [0.953, 0.914, 0.875],
+    accent: [0.757, 0.624, 0.4],
+    alert: [0.769, 0.227, 0.141],
+};
 
 /// Light that glows behind everything, in the units of the head
 #[derive(Clone, Copy, Default)]
@@ -218,7 +284,8 @@ pub struct Light {
 
 /// How far the whole side has melted together at a place, from the glass outwards
 pub fn melted(p: P, t: f32) -> f32 {
-    let from = 1.15 + hypot(p.0 - GLASS.0, p.1 - GLASS.1) * (0.62 / 170.0) + (100.0 - p.0).abs() * 0.0012;
+    let from =
+        1.15 + hypot(p.0 - GLASS.0, p.1 - GLASS.1) * (0.62 / 170.0) + (100.0 - p.0).abs() * 0.0012;
     crate::num::soft((t - from) * (1.0 / 0.35))
 }
 
@@ -242,10 +309,24 @@ pub struct Brush {
 }
 impl Brush {
     pub fn new(width: usize) -> Self {
-        Self { row: Row::new(width), sheet: Slice::default(), asides: [Slice::default(), Slice::default()], marks: Vec::new(), grown: Grown::default() }
+        Self {
+            row: Row::new(width),
+            sheet: Slice::default(),
+            asides: [Slice::default(), Slice::default()],
+            marks: Vec::new(),
+            grown: Grown::default(),
+        }
     }
     /// Paints rows from `top` on. The marks are in their order
-    pub fn paint<S: Screen>(&mut self, sheet: &Sheet, asides: &[Aside; 2], marks: &Marks, light: &Light, top: usize, out: &mut [S]) {
+    pub fn paint<S: Screen>(
+        &mut self,
+        sheet: &Sheet,
+        asides: &[Aside; 2],
+        marks: &Marks,
+        light: &Light,
+        top: usize,
+        out: &mut [S],
+    ) {
         let paints = light.paints(S::MOST);
         for (i, out) in out.chunks_mut(light.width * BAND).enumerate() {
             let (y, rows) = (top + i * BAND, out.len() / light.width);
@@ -255,17 +336,26 @@ impl Brush {
             }
             let above = y as f32;
             self.marks.clear();
-            self.marks.extend(marks.near(y, y + rows).iter().filter(|i| {
-                let mark = &marks.all[**i as usize];
-                mark.from.1.max(mark.to.1) + mark.r + 0.5 >= above
-            }));
+            self.marks
+                .extend(marks.near(y, y + rows).iter().filter(|i| {
+                    let mark = &marks.all[**i as usize];
+                    mark.from.1.max(mark.to.1) + mark.r + 0.5 >= above
+                }));
             for (k, out) in out.chunks_mut(light.width).enumerate() {
                 self.one(asides, &marks.all, light, &paints, y + k, out);
             }
         }
     }
     /// Draws one row
-    fn one<S: Screen>(&mut self, asides: &[Aside; 2], marks: &[Mark], light: &Light, paints: &[Colour; 4], y: usize, out: &mut [S]) {
+    fn one<S: Screen>(
+        &mut self,
+        asides: &[Aside; 2],
+        marks: &[Mark],
+        light: &Light,
+        paints: &[Colour; 4],
+        y: usize,
+        out: &mut [S],
+    ) {
         let (row, view) = (&mut self.row, light.view);
         let middle = (100.0 * view.scale + view.left + 0.5) as usize;
         let mid = y as f32 + 0.5;
@@ -275,7 +365,11 @@ impl Brush {
             let (dy, r) = ((mid - l.y).abs(), l.r);
             (dy < r + 0.5).then(|| (l, sqrt((r * r - dy * dy).max(0.0))))
         });
-        let end = glass.map_or(middle, |(l, half)| middle.max(((l.x + half + 2.0).max(0.0)) as usize)).min(light.width);
+        let end = glass
+            .map_or(middle, |(l, half)| {
+                middle.max(((l.x + half + 2.0).max(0.0)) as usize)
+            })
+            .min(light.width);
         row.draw(&self.sheet, paints, y, end, false);
         if let Some(t) = light.melt {
             self.grown.melt(row, view, mid, middle, t);
@@ -290,13 +384,16 @@ impl Brush {
             row.pixels[x] = dimmed(row.pixels[x], steps(inside(x)));
         }
         for (band, aside) in self.asides.iter().zip(asides) {
-            let beside = ((100.0 * aside.view.scale + aside.view.left + 0.5).max(0.0) as usize).min(light.width);
+            let beside = ((100.0 * aside.view.scale + aside.view.left + 0.5).max(0.0) as usize)
+                .min(light.width);
             row.draw(band, paints, y, beside, false);
         }
         for mark in self.marks.iter().map(|i| &marks[*i as usize]) {
             let colour = paints[mark.paint as usize];
             if glass.is_some() {
-                mark.lay(row, mid, light.width, colour, |x| if x >= middle { 1.0 - inside(x) } else { 1.0 });
+                mark.lay(row, mid, light.width, colour, |x| {
+                    if x >= middle { 1.0 - inside(x) } else { 1.0 }
+                });
             } else {
                 mark.lay(row, mid, light.width, colour, |_| 1.0);
             }
@@ -310,7 +407,14 @@ impl Brush {
 }
 impl Mark {
     /// Lays it into a row
-    fn lay(&self, row: &mut Row, mid: f32, width: usize, colour: Colour, seen: impl Fn(usize) -> f32) {
+    fn lay(
+        &self,
+        row: &mut Row,
+        mid: f32,
+        width: usize,
+        colour: Colour,
+        seen: impl Fn(usize) -> f32,
+    ) {
         let reach = self.r + 0.5;
         if self.top > mid || self.from.1.max(self.to.1) + reach < mid {
             return;
@@ -327,9 +431,15 @@ impl Mark {
             let half = sqrt(far - py * py);
             (self.from.0 - half - 0.5, self.from.0 + half - 0.5)
         } else {
-            (self.from.0.min(self.to.0) - reach, self.from.0.max(self.to.0) + reach)
+            (
+                self.from.0.min(self.to.0) - reach,
+                self.from.0.max(self.to.0) + reach,
+            )
         };
-        let (from, to) = (left.max(0.0) as i32 as usize, ((right + 1.0).max(0.0) as i32 as usize).min(width));
+        let (from, to) = (
+            left.max(0.0) as i32 as usize,
+            ((right + 1.0).max(0.0) as i32 as usize).min(width),
+        );
         if from >= to {
             return;
         }
@@ -370,9 +480,17 @@ impl Light {
         let bright = 1.0 - self.dark;
         let one = |c: [f32; 3]| {
             let part = |v: f32, most: f32| (unit(v * bright) * most + 0.5) as u32;
-            part(1.0, 255.0) << 24 | part(c[0], most[0]) << 16 | part(c[1], most[1]) << 8 | part(c[2], most[2])
+            part(1.0, 255.0) << 24
+                | part(c[0], most[0]) << 16
+                | part(c[1], most[1]) << 8
+                | part(c[2], most[2])
         };
-        [one(self.colours.ink), one(self.colours.accent), one(self.colours.alert), 0]
+        [
+            one(self.colours.ink),
+            one(self.colours.accent),
+            one(self.colours.alert),
+            0,
+        ]
     }
     /// Out of a row become colours of the screen
     fn shine<S: Screen>(&self, row: &Row, accent: Colour, y: usize, out: &mut [S]) {
@@ -394,14 +512,22 @@ impl Light {
         if self.glow.strong <= 0.0 || (mid - self.glass.1).abs() >= wide {
             return;
         }
-        let (from, to) = ((self.glass.0 - wide).max(0.0) as usize, ((self.glass.0 + wide).max(0.0) as usize).min(self.width));
+        let (from, to) = (
+            (self.glass.0 - wide).max(0.0) as usize,
+            ((self.glass.0 + wide).max(0.0) as usize).min(self.width),
+        );
         let thin = per(reach);
         for x in from..to {
             let pixel = row.pixels[x];
             let far = hypot(x as f32 + 0.5 - self.glass.0, mid - self.glass.1) - inner;
-            let share = steps(self.glow.strong * unit(1.0 - far * thin)) * (255 - (pixel >> 24)) / 255;
+            let share =
+                steps(self.glow.strong * unit(1.0 - far * thin)) * (255 - (pixel >> 24)) / 255;
             if share > 0 {
-                out[x] = S::glowing(pixel, over(0, accent, share), PATTERN[(y & 3) * 4 + (x & 3)]);
+                out[x] = S::glowing(
+                    pixel,
+                    over(0, accent, share),
+                    PATTERN[(y & 3) * 4 + (x & 3)],
+                );
             }
         }
     }
@@ -418,14 +544,21 @@ struct Grown {
 }
 impl Default for Grown {
     fn default() -> Self {
-        Self { line: i32::MIN, at: 0.0, rows: [[0.0; Self::WIDE]; 2] }
+        Self {
+            line: i32::MIN,
+            at: 0.0,
+            rows: [[0.0; Self::WIDE]; 2],
+        }
     }
 }
 impl Grown {
     const WIDE: usize = 44;
     const FULL: f32 = 0.82 * PITCH;
     fn place(i: usize, j: i32) -> P {
-        (100.0 + (i as f32 - Self::WIDE as f32 + 2.5) * PITCH, NET_Y + (j as f32 + 0.5) * PITCH)
+        (
+            100.0 + (i as f32 - Self::WIDE as f32 + 2.5) * PITCH,
+            NET_Y + (j as f32 + 0.5) * PITCH,
+        )
     }
     fn melt(&mut self, row: &mut Row, view: View, mid: f32, middle: usize, t: f32) {
         let small = per(view.scale);
@@ -482,17 +615,23 @@ impl Stirred {
         }
         q *= 1.0 - self.talk * 0.12 * (1.0 - self.loud);
         if self.think > 0.0 {
-            let round = fract(atan2(p.1 - 105.0, p.0 - 100.0) * (1.0 / crate::num::TAU) - self.think_at);
+            let round =
+                fract(atan2(p.1 - 105.0, p.0 - 100.0) * (1.0 / crate::num::TAU) - self.think_at);
             q *= 1.0 - self.think * (0.36 - 0.62 * (1.0 - 2.6 * round).max(0.0));
         }
         if self.listen > 0.0 {
-            q *= 1.0 + self.listen * 0.3 * sin(t * 4.2 + hypot(p.0 - 100.0, p.1 - 120.0) * (7.0 / 120.0));
+            q *= 1.0
+                + self.listen
+                    * 0.3
+                    * sin(t * 4.2 + hypot(p.0 - 100.0, p.1 - 120.0) * (7.0 / 120.0));
         }
         if self.pulse > 0.0 {
             // The music runs from the middle out over the points
             let ago = (hypot(p.0 - 100.0, p.1 - 130.0) * (1.0 / 15.0)).min(10.99);
             let (i, share) = (ago as usize, fract(ago));
-            q *= 1.0 + self.pulse * (0.6 * crate::num::mix(self.echo[i], self.echo[i + 1], share) - 0.28);
+            q *= 1.0
+                + self.pulse
+                    * (0.6 * crate::num::mix(self.echo[i], self.echo[i + 1], share) - 0.28);
         }
         q
     }

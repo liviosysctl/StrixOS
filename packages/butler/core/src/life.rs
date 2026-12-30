@@ -5,7 +5,10 @@
 
 use crate::frame::{PITCH, cell};
 use crate::moods::{Mood, wink};
-use crate::num::{P, PI, TAU, between, chance, cos, exp, floor, fract, hypot, mix, out, part, sin, soft, spring, unit, visit};
+use crate::num::{
+    P, PI, TAU, between, chance, cos, exp, floor, fract, hypot, mix, out, part, sin, soft, spring,
+    unit, visit,
+};
 use crate::path::curve;
 use crate::pose::{Pose, REST};
 use crate::props::TRAY;
@@ -13,7 +16,17 @@ use crate::sheet::{Paint, Sheet};
 use alloc::vec::Vec;
 
 /// The scenes, in the order of the bits of a bag
-pub const SCENES: [Mood; 9] = [Mood::Tea, Mood::Read, Mood::Doze, Mood::Moth, Mood::Juggle, Mood::Sneeze, Mood::Stars, Mood::Rose, Mood::Chess];
+pub const SCENES: [Mood; 9] = [
+    Mood::Tea,
+    Mood::Read,
+    Mood::Doze,
+    Mood::Moth,
+    Mood::Juggle,
+    Mood::Sneeze,
+    Mood::Stars,
+    Mood::Rose,
+    Mood::Chess,
+];
 pub const GESTURES: [Mood; 4] = [Mood::Glance, Mood::Polish, Mood::Tidy, Mood::Twirl];
 
 /// Each once before one comes again, and never the same twice in a row
@@ -25,13 +38,19 @@ pub struct Bag {
 }
 impl Bag {
     pub fn new() -> Self {
-        Self { used: 0, last: None, second: false }
+        Self {
+            used: 0,
+            last: None,
+            second: false,
+        }
     }
     /// `likes` says how much rather one is taken than another, 0 is never; `luck` is 0 to 1
     pub fn draw(&mut self, of: &[Mood], likes: impl Fn(Mood) -> f32, luck: f32) -> Option<Mood> {
         for _ in 0..3 {
             let open = |i: usize| {
-                let held = self.used >> i & 1 == 0 && self.last != Some(of[i]) && (self.second || !seldom(of[i]));
+                let held = self.used >> i & 1 == 0
+                    && self.last != Some(of[i])
+                    && (self.second || !seldom(of[i]));
                 if held { likes(of[i]) } else { 0.0 }
             };
             let mut at = luck * (0..of.len()).map(open).sum::<f32>();
@@ -101,16 +120,25 @@ pub fn pose(mood: Mood, u: f32, t: f32) -> Pose {
         Mood::Tea => {
             let sum = |f: &dyn Fn(f32) -> f32| SIPS.iter().map(|s| f(u - s)).sum::<f32>();
             let sip = sum(&|v| visit(v, 0.75, 1.05, 1.9, 2.3));
-            let watches = visit(u, 0.5, 0.9, 1.5, 1.9) + sum(&|v| visit(v, 0.0, 0.2, 0.7, 0.9) + visit(v, 2.3, 2.6, 3.0, 3.3));
+            let watches = visit(u, 0.5, 0.9, 1.5, 1.9)
+                + sum(&|v| visit(v, 0.0, 0.2, 0.7, 0.9) + visit(v, 2.3, 2.6, 3.0, 3.3));
             // The steam sits on the glass, goes away a little, and at the end he sees clearly again
-            let fog = SIPS.iter().map(|s| soft(part(u, s + 0.8, s + 1.5)) * (1.0 - 0.7 * soft(part(u, s + 2.3, s + 3.9)))).fold(0.0, f32::max) * (1.0 - soft(part(u, 13.0, 13.7)));
+            let fog = SIPS
+                .iter()
+                .map(|s| {
+                    soft(part(u, s + 0.8, s + 1.5)) * (1.0 - 0.7 * soft(part(u, s + 2.3, s + 3.9)))
+                })
+                .fold(0.0, f32::max)
+                * (1.0 - soft(part(u, 13.0, 13.7)));
             let pleased = sum(&|v| visit(v, 2.4, 2.7, 3.2, 3.6));
             Pose {
                 own: 1.0,
                 room: visit(u, 0.0, 0.7, 14.5, 15.3),
                 breath: 1.0,
                 look_y: 5.0 * watches,
-                lid: (0.8 * sip + 0.55 * pleased).max(wink(t) * (1.0 - sip)).min(1.0),
+                lid: (0.8 * sip + 0.55 * pleased)
+                    .max(wink(t) * (1.0 - sip))
+                    .min(1.0),
                 lip: 5.0 * sip,
                 down: -3.0 * sip,
                 turn: -0.03 * sip,
@@ -124,11 +152,18 @@ pub fn pose(mood: Mood, u: f32, t: f32) -> Pose {
         Mood::Read => {
             let n = floor(u / LINE);
             let along = fract(u / LINE);
-            let turns: f32 = PAGES.iter().map(|p| visit(u, p - 0.1, p + 0.2, p + 0.8, p + 1.1)).sum();
+            let turns: f32 = PAGES
+                .iter()
+                .map(|p| visit(u, p - 0.1, p + 0.2, p + 0.8, p + 1.1))
+                .sum();
             // He reads on after it as if nothing had been
             let amused = visit(u, AMUSED, AMUSED + 0.35, AMUSED + 1.7, AMUSED + 2.3);
             let there = visit(u, 0.3, 0.8, 38.2, 38.8);
-            let eyes = mix(-3.2, 3.2, soft(part(along, 0.0, 0.88)) - soft(part(along, 0.9, 1.0)));
+            let eyes = mix(
+                -3.2,
+                3.2,
+                soft(part(along, 0.0, 0.88)) - soft(part(along, 0.9, 1.0)),
+            );
             Pose {
                 own: 1.0,
                 room: visit(u, 0.0, 0.8, 38.6, 39.5),
@@ -156,7 +191,8 @@ pub fn pose(mood: Mood, u: f32, t: f32) -> Pose {
             Pose {
                 own: 1.0,
                 breath: 1.0 + 0.5 * asleep,
-                lid: (asleep * (0.7 + 0.3 * soft(part(u, 2.4, 4.4)))).max(visit(v, 4.2, 4.4, 4.5, 4.8)),
+                lid: (asleep * (0.7 + 0.3 * soft(part(u, 2.4, 4.4))))
+                    .max(visit(v, 4.2, 4.4, 4.5, 4.8)),
                 down: nods - 4.0 * start,
                 turn: 0.05 * nods / 15.0,
                 high: 1.0 - 0.04 * nods / 15.0 + 0.03 * start,
@@ -164,7 +200,11 @@ pub fn pose(mood: Mood, u: f32, t: f32) -> Pose {
                 wide: 0.8 * visit(v, 0.0, 0.09, 0.7, 1.2),
                 yaw: 0.15 * (r - l),
                 look_x: 5.0 * (r - l),
-                glass_swing: if v > 0.0 { 1.4 * sin(v * 28.0) * exp(-5.0 * v) } else { 0.0 },
+                glass_swing: if v > 0.0 {
+                    1.4 * sin(v * 28.0) * exp(-5.0 * v)
+                } else {
+                    0.0
+                },
                 ..REST
             }
         }
@@ -192,7 +232,14 @@ pub fn pose(mood: Mood, u: f32, t: f32) -> Pose {
             // With a perfectly straight face
             let e = visit(u, 0.1, 0.8, 7.0, 7.7);
             let after = visit(u, DROPS + 0.1, DROPS + 0.35, 6.0, 6.3);
-            Pose { own: 1.0, down: 9.0 * e, look_x: 5.0 * after, look_y: 4.5 * after, lid: visit(u, 6.35, 6.5, 6.6, 6.8), ..REST }
+            Pose {
+                own: 1.0,
+                down: 9.0 * e,
+                look_x: 5.0 * after,
+                look_y: 4.5 * after,
+                lid: visit(u, 6.35, 6.5, 6.6, 6.8),
+                ..REST
+            }
         }
         Mood::Sneeze => {
             // He turns aside, it is hardly to be heard, and he bows by way of excuse
@@ -213,7 +260,11 @@ pub fn pose(mood: Mood, u: f32, t: f32) -> Pose {
                 high: 1.0 + 0.02 * back - 0.04 * burst - 0.05 * bows,
                 turn: -0.03 * back + 0.02 * burst - 0.05 * bows,
                 hat_up: 5.0 * visit(v, 0.03, 0.14, 0.18, 0.5),
-                glass_swing: if v > 0.0 { 1.5 * sin(v * 22.0) * exp(-4.0 * v) } else { 0.0 },
+                glass_swing: if v > 0.0 {
+                    1.5 * sin(v * 22.0) * exp(-4.0 * v)
+                } else {
+                    0.0
+                },
                 ..REST
             }
         }
@@ -224,7 +275,9 @@ pub fn pose(mood: Mood, u: f32, t: f32) -> Pose {
             Pose {
                 own: 1.0,
                 breath: 1.0,
-                look_x: (4.5 * sin(u * 0.75 + 2.6) * (1.0 - follows) + 5.0 * follows) * e * (1.0 - greets),
+                look_x: (4.5 * sin(u * 0.75 + 2.6) * (1.0 - follows) + 5.0 * follows)
+                    * e
+                    * (1.0 - greets),
                 look_y: -5.5 * e * (1.0 - greets) * (1.0 - 0.7 * follows),
                 brow: 0.5 * follows,
                 turn: -0.02 * e,
@@ -239,12 +292,28 @@ pub fn pose(mood: Mood, u: f32, t: f32) -> Pose {
         Mood::Tidy => {
             let stares = visit(u, 0.7, 0.9, 1.9, 2.15);
             let nods = visit(u, 2.15, 2.4, 2.5, 2.85);
-            Pose { own: 1.0, breath: 1.0 - stares, look_x: 4.2 * stares, look_y: -3.2 * stares, brow: 0.45 * stares, down: 5.0 * nods, turn: -0.02 * nods, lid: 0.6 * nods, ..REST }
+            Pose {
+                own: 1.0,
+                breath: 1.0 - stares,
+                look_x: 4.2 * stares,
+                look_y: -3.2 * stares,
+                brow: 0.45 * stares,
+                down: 5.0 * nods,
+                turn: -0.02 * nods,
+                lid: 0.6 * nods,
+                ..REST
+            }
         }
         // At your service, as if there had never been a cup
         _ => {
             let bows = visit(u, 0.35, 0.7, 0.85, 1.35);
-            Pose { down: 9.0 * bows, turn: -0.045 * bows, high: 1.0 - 0.05 * bows, lid: 0.7 * bows, ..REST }
+            Pose {
+                down: 9.0 * bows,
+                turn: -0.045 * bows,
+                high: 1.0 - 0.05 * bows,
+                lid: 0.7 * bows,
+                ..REST
+            }
         }
     }
 }
@@ -271,7 +340,14 @@ pub struct Loose {
     pub from: Option<P>,
 }
 fn loose(cell: (usize, usize), at: P) -> Loose {
-    Loose { cell, at, size: None, wings: 0.0, spark: 0.0, from: None }
+    Loose {
+        cell,
+        at,
+        size: None,
+        wings: 0.0,
+        spark: 0.0,
+        from: None,
+    }
 }
 fn home(at: (usize, usize)) -> P {
     cell(at.0 as i32, at.1 as i32)
@@ -279,37 +355,85 @@ fn home(at: (usize, usize)) -> P {
 const MOTH: (usize, usize) = (5, 24);
 const ODD: (usize, usize) = (7, 26);
 const BALLS: [(usize, usize); 3] = [(2, 22), (4, 25), (6, 27)];
-const STARS: [(usize, usize); 7] = [(1, 24), (3, 21), (4, 28), (6, 25), (7, 28), (5, 46), (8, 47)];
+const STARS: [(usize, usize); 7] = [
+    (1, 24),
+    (3, 21),
+    (4, 28),
+    (6, 25),
+    (7, 28),
+    (5, 46),
+    (8, 47),
+];
 /// Where they stand: a share of the width of the sky, and of the way from its top down to his brim
-const SKY: [P; 7] = [(0.07, 0.62), (0.155, 0.16), (0.27, 0.3), (0.73, 0.14), (0.815, 0.64), (0.9, 0.24), (0.965, 0.8)];
+const SKY: [P; 7] = [
+    (0.07, 0.62),
+    (0.155, 0.16),
+    (0.27, 0.3),
+    (0.73, 0.14),
+    (0.815, 0.64),
+    (0.9, 0.24),
+    (0.965, 0.8),
+];
 
 /// The points that are out of their place. `sky` is where the display begins and ends, `top` its upper edge
 pub fn strays(mood: Mood, u: f32, own: f32, t: f32, sky: P, top: f32) -> Vec<Loose> {
     let mut all: Vec<Loose> = match mood {
         Mood::Tidy => {
-            let e = spring(part(u, 0.0, 0.5), 2.0, 5.0) * (1.0 - spring(part(u, 1.85, 2.2), 2.0, 6.0));
+            let e =
+                spring(part(u, 0.0, 0.5), 2.0, 5.0) * (1.0 - spring(part(u, 1.85, 2.2), 2.0, 6.0));
             let p = home(ODD);
             alloc::vec![loose(ODD, (p.0 + 8.0 * e, p.1 - 3.0 * e))]
         }
         Mood::Moth => {
             let p = moth(u);
-            let flies = visit(u, 0.4, 0.8, LANDS - 0.1, LANDS + 0.3) + visit(u, GOES - 0.3, GOES, GOES + 0.8, GOES + 1.2);
+            let flies = visit(u, 0.4, 0.8, LANDS - 0.1, LANDS + 0.3)
+                + visit(u, GOES - 0.3, GOES, GOES + 0.8, GOES + 1.2);
             let rests = visit(u, LANDS - 0.1, LANDS + 0.3, GOES - 0.3, GOES);
             let (beat, slow) = (0.35 + 0.65 * sin(u * 34.0).abs(), 0.45 + 0.3 * sin(u * 2.2));
-            alloc::vec![Loose { size: Some(mix(2.6, 1.5, (flies + rests).min(1.0))), wings: beat * flies + slow * rests, ..loose(MOTH, p) }]
+            alloc::vec![Loose {
+                size: Some(mix(2.6, 1.5, (flies + rests).min(1.0))),
+                wings: beat * flies + slow * rests,
+                ..loose(MOTH, p)
+            }]
         }
-        Mood::Juggle => (0..3).map(|i| Loose { size: Some(3.4), ..loose(BALLS[i], ball(i, u)) }).collect(),
+        Mood::Juggle => (0..3)
+            .map(|i| Loose {
+                size: Some(3.4),
+                ..loose(BALLS[i], ball(i, u))
+            })
+            .collect(),
         Mood::Stars => (0..7)
             .map(|i| {
                 let k = i as f32;
-                let (at, from) = (home(STARS[i]), (mix(sky.0, sky.1, SKY[i].0), mix(top + 5.0, 62.0, SKY[i].1)));
+                let (at, from) = (
+                    home(STARS[i]),
+                    (mix(sky.0, sky.1, SKY[i].0), mix(top + 5.0, 62.0, SKY[i].1)),
+                );
                 let up = soft(part(u, 0.4 + 0.22 * k, 1.5 + 0.22 * k));
                 // One of them comes down before the others
-                let (back, falls) = if i == 3 { (part(u, FALLS, FALLS + 0.75), true) } else { (soft(part(u, 11.6 + 0.12 * k, 12.7 + 0.12 * k)), false) };
-                let way = |e: f32| if falls { let e = e * e; (mix(from.0, at.0, e), mix(from.1, at.1, e) - 10.0 * sin(e * PI)) } else { between(from, at, e) };
+                let (back, falls) = if i == 3 {
+                    (part(u, FALLS, FALLS + 0.75), true)
+                } else {
+                    (soft(part(u, 11.6 + 0.12 * k, 12.7 + 0.12 * k)), false)
+                };
+                let way = |e: f32| {
+                    if falls {
+                        let e = e * e;
+                        (
+                            mix(from.0, at.0, e),
+                            mix(from.1, at.1, e) - 10.0 * sin(e * PI),
+                        )
+                    } else {
+                        between(from, at, e)
+                    }
+                };
                 let there = up * (1.0 - soft(part(back, 0.8, 1.0)));
                 let twinkles = 0.5 + 0.5 * sin(t * (1.7 + 0.4 * chance(i as u32)) + k * 2.0);
-                let place = if up < 1.0 { between(at, from, up) } else { way(back) };
+                let place = if up < 1.0 {
+                    between(at, from, up)
+                } else {
+                    way(back)
+                };
                 Loose {
                     size: Some(mix(2.5, 1.3 + 0.7 * twinkles, there)),
                     spark: there * twinkles * twinkles * (1.0 - unit(back * 4.0)),
@@ -338,10 +462,20 @@ fn moth(u: f32) -> P {
     let v = part(u, 0.5, LANDS);
     let a = -0.75 + (TAU + 0.5) * v - 0.35 * sin(v * TAU * 2.0);
     let wide = 1.0 + 0.07 * sin(u * 2.3);
-    let round = (100.0 + 122.0 * wide * cos(a) + 5.0 * sin(u * 9.0), 94.0 + 104.0 * wide * sin(a) + 6.0 * sin(u * 7.0 + 1.0));
-    let flies = between(between(start, round, soft(part(u, 0.5, 1.5))), sits, soft(part(u, LANDS - 1.2, LANDS)));
+    let round = (
+        100.0 + 122.0 * wide * cos(a) + 5.0 * sin(u * 9.0),
+        94.0 + 104.0 * wide * sin(a) + 6.0 * sin(u * 7.0 + 1.0),
+    );
+    let flies = between(
+        between(start, round, soft(part(u, 0.5, 1.5))),
+        sits,
+        soft(part(u, LANDS - 1.2, LANDS)),
+    );
     let e = soft(part(u, GOES, GOES + 1.2));
-    (mix(flies.0, at.0, e) + 7.0 * sin(e * PI) * sin(u * 8.0), mix(flies.1, at.1, e) - 16.0 * sin(e * PI))
+    (
+        mix(flies.0, at.0, e) + 7.0 * sin(e * PI) * sin(u * 8.0),
+        mix(flies.1, at.1, e) - 16.0 * sin(e * PI),
+    )
 }
 /// How far the balls have gone round: faster and faster, and slowly once one is lost
 fn turned(u: f32) -> f32 {
@@ -359,29 +493,59 @@ fn ball(i: usize, u: f32) -> P {
     if i == 2 && u > DROPS {
         // Over the brim and down to the ground, where it hops once
         let (from, v) = (round(DROPS), u - DROPS);
-        let (x, y) = (from.0 + (196.0 - from.0) * out(unit(v / 0.75)), from.1 - 70.0 * v + 420.0 * v * v);
+        let (x, y) = (
+            from.0 + (196.0 - from.0) * out(unit(v / 0.75)),
+            from.1 - 70.0 * v + 420.0 * v * v,
+        );
         let hop = part(v, 0.79, 1.1);
-        p = (x + 4.0 * hop, if v < 0.79 { y.min(204.0) } else { 204.0 - 40.0 * hop * (1.0 - hop) });
+        p = (
+            x + 4.0 * hop,
+            if v < 0.79 {
+                y.min(204.0)
+            } else {
+                204.0 - 40.0 * hop * (1.0 - hop)
+            },
+        );
     }
-    between(p, home(BALLS[i]), soft(part(u, HOME + 0.1 * k, HOME + 0.4 + 0.1 * k)))
+    between(
+        p,
+        home(BALLS[i]),
+        soft(part(u, HOME + 0.1 * k, HOME + 0.4 + 0.1 * k)),
+    )
 }
 
 /// The points of the right side as he sneezes: where the one at `p` is, and how large it is there
 pub fn blown(u: f32, own: f32, p: P, i: u32) -> (P, f32) {
     let v = u - SNEEZES;
-    let back = soft(part(v, 0.6 + 1.0 * chance(i + 11), 1.2 + 1.0 * chance(i + 11)));
+    let back = soft(part(
+        v,
+        0.6 + 1.0 * chance(i + 11),
+        1.2 + 1.0 * chance(i + 11),
+    ));
     let e = out(unit(v / 0.55)) * (1.0 - back) * own;
     // Only a few come loose
     if v <= 0.0 || e <= 0.0 || chance(i + 23) > 0.05 {
         return (p, 1.0);
     }
-    let (a, far) = (mix(-0.75, 0.55, chance(i)) + (p.1 - 110.0) * 0.004, 12.0 + 26.0 * chance(i + 5));
-    ((p.0 + far * cos(a) * e, p.1 + (far * sin(a) + 16.0 * unit(v) * unit(v)) * e), 1.0 - 0.3 * e)
+    let (a, far) = (
+        mix(-0.75, 0.55, chance(i)) + (p.1 - 110.0) * 0.004,
+        12.0 + 26.0 * chance(i + 5),
+    );
+    (
+        (
+            p.0 + far * cos(a) * e,
+            p.1 + (far * sin(a) + 16.0 * unit(v) * unit(v)) * e,
+        ),
+        1.0 - 0.3 * e,
+    )
 }
 /// The grain of dust that is to blame
 pub fn grain(u: f32) -> Option<(P, f32)> {
     let e = soft(part(u, 0.1, 1.15));
-    let at = (mix(178.0, 100.0, e) + 9.0 * sin(u * 5.0) * (1.0 - e), mix(108.0, 152.0, e * e));
+    let at = (
+        mix(178.0, 100.0, e) + 9.0 * sin(u * 5.0) * (1.0 - e),
+        mix(108.0, 152.0, e * e),
+    );
     (u < SNEEZES + 0.05).then(|| (at, soft(part(u, 0.0, 0.25))))
 }
 
@@ -389,8 +553,16 @@ pub fn grain(u: f32) -> Option<(P, f32)> {
 
 /// The cup: how far it is on its way to his moustache, how much is in it, and how much it steams
 pub fn cup(u: f32) -> (f32, f32, f32) {
-    let up = SIPS.iter().map(|s| visit(u, *s, s + 0.95, s + 2.0, s + 2.95)).sum();
-    let left = 1.0 - SIPS.iter().map(|s| soft(part(u, s + 1.0, s + 1.9))).sum::<f32>() / 3.0;
+    let up = SIPS
+        .iter()
+        .map(|s| visit(u, *s, s + 0.95, s + 2.0, s + 2.95))
+        .sum();
+    let left = 1.0
+        - SIPS
+            .iter()
+            .map(|s| soft(part(u, s + 1.0, s + 1.9)))
+            .sum::<f32>()
+            / 3.0;
     (up, left, unit(1.4 * left) * soft(part(u, 0.8, 1.4)))
 }
 /// Its way there, from the tray that hangs so far away from him
@@ -418,13 +590,28 @@ pub fn book(to: &mut Sheet, room: f32, u: f32) {
     // A page from the middle to its edge; `up` is how high it stands while it is turned
     let page = |by: f32, up: f32| {
         let mut line = alloc::vec![(x, y - 21.0)];
-        curve(&mut line, (x, y - 21.0), (x + by * 0.25, y - 29.0 - up * 0.6), (x + by * 0.6, y - 28.0 - up), (x + by, y - 23.0 - up));
+        curve(
+            &mut line,
+            (x, y - 21.0),
+            (x + by * 0.25, y - 29.0 - up * 0.6),
+            (x + by * 0.6, y - 28.0 - up),
+            (x + by, y - 23.0 - up),
+        );
         line.push((x + by, y + 17.0 - up));
-        curve(&mut line, (x + by, y + 17.0 - up), (x + by * 0.6, y + 12.0 - up), (x + by * 0.25, y + 11.0 - up * 0.6), (x, y + 19.0));
+        curve(
+            &mut line,
+            (x + by, y + 17.0 - up),
+            (x + by * 0.6, y + 12.0 - up),
+            (x + by * 0.25, y + 11.0 - up * 0.6),
+            (x, y + 19.0),
+        );
         line
     };
     for side in [-1.0, 1.0] {
-        let cover: Vec<P> = page(side * (wide + 3.0), 0.0).into_iter().map(|p| (p.0, p.1 + 4.0)).collect();
+        let cover: Vec<P> = page(side * (wide + 3.0), 0.0)
+            .into_iter()
+            .map(|p| (p.0, p.1 + 4.0))
+            .collect();
         to.tint(Paint::Accent, e, |pen| pen.closed(cover.iter().copied()));
         let leaf = page(side * wide, 0.0);
         to.stroke(Paint::Cut, 2.0, |pen| pen.closed(leaf.iter().copied()));
@@ -432,12 +619,22 @@ pub fn book(to: &mut Sheet, room: f32, u: f32) {
         for k in 0..5 {
             // On the right a line of the book is a row of smaller points
             let high = y - 16.5 + 5.7037 * k as f32 * if side < 0.0 { 1.05 } else { 1.0 };
-            let long = if (k * 3 + if side < 0.0 { 0 } else { 2 }) % 5 == 4 { 0.55 } else { 0.84 };
-            let ends = [(x + side * wide * 0.15, high + 0.5), (x + side * wide * 0.5, high - 2.6), (x + side * wide * long, high - 1.0)];
+            let long = if (k * 3 + if side < 0.0 { 0 } else { 2 }) % 5 == 4 {
+                0.55
+            } else {
+                0.84
+            };
+            let ends = [
+                (x + side * wide * 0.15, high + 0.5),
+                (x + side * wide * 0.5, high - 2.6),
+                (x + side * wide * long, high - 1.0),
+            ];
             to.stroke(Paint::Cut, 1.7, |pen| pen.open(ends.iter().copied()));
         }
     }
-    to.stroke(Paint::Cut, 1.8, |pen| pen.open([(x, y - 21.0), (x, y + 19.0)].into_iter()));
+    to.stroke(Paint::Cut, 1.8, |pen| {
+        pen.open([(x, y - 21.0), (x, y + 19.0)].into_iter())
+    });
     for turns in PAGES {
         let v = soft(part(u, turns, turns + 0.95));
         if v > 0.0 && v < 1.0 {
@@ -447,7 +644,18 @@ pub fn book(to: &mut Sheet, room: f32, u: f32) {
         }
     }
     // The ribbon
-    to.tint(Paint::Accent, e, |pen| pen.closed([(x - 9.0, y + 16.0), (x - 4.0, y + 17.5), (x - 4.5, y + 30.0), (x - 7.0, y + 27.0), (x - 10.0, y + 30.0)].into_iter()));
+    to.tint(Paint::Accent, e, |pen| {
+        pen.closed(
+            [
+                (x - 9.0, y + 16.0),
+                (x - 4.0, y + 17.5),
+                (x - 4.5, y + 30.0),
+                (x - 7.0, y + 27.0),
+                (x - 10.0, y + 30.0),
+            ]
+            .into_iter(),
+        )
+    });
 }
 /// How large the moth's wings are
 pub const WING: f32 = PITCH;

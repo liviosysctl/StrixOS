@@ -31,7 +31,9 @@ impl Screen for u16 {
         ((v >> 8) & 0xf800 | (v >> 5) & 0x07e0 | (v >> 3) & 0x001f) as u16
     }
     fn glowing(pixel: Colour, light: Colour, grain: u32) -> u16 {
-        let v = (pixel & 0x00ff_ffff) + (light & 0x00ff_ffff) + (grain << 16 | (grain / 2) << 8 | grain);
+        let v = (pixel & 0x00ff_ffff)
+            + (light & 0x00ff_ffff)
+            + (grain << 16 | (grain / 2) << 8 | grain);
         ((v >> 8) & 0xf800 | (v >> 5) & 0x07e0 | (v >> 3) & 0x001f) as u16
     }
 }
@@ -74,7 +76,11 @@ pub struct Row {
 
 impl Row {
     pub fn new(width: usize) -> Self {
-        Self { pixels: alloc::vec![0; width], cover: alloc::vec![0.0f32; width + 2], lit: (width, 0) }
+        Self {
+            pixels: alloc::vec![0; width],
+            cover: alloc::vec![0.0f32; width + 2],
+            lit: (width, 0),
+        }
     }
     pub fn clear(&mut self) {
         let (from, to) = self.lit;
@@ -96,7 +102,10 @@ impl Row {
                 continue;
             }
             self.cover[from..to + 2].fill(0.0);
-            let (edges, colour) = (&band.edges[shape.from..shape.to], paints[shape.paint as usize]);
+            let (edges, colour) = (
+                &band.edges[shape.from..shape.to],
+                paints[shape.paint as usize],
+            );
             self.touch(from, to);
             if shape.half > 0.0 {
                 self.line(edges, shape, line, to);
@@ -119,7 +128,14 @@ impl Row {
                 continue;
             }
             let (a, b) = (y0.clamp(0.0, 1.0), y1.clamp(0.0, 1.0));
-            self.edge(x0 + (a - y0) * slope, a, x0 + (b - y0) * slope, b, from as f32, to as f32);
+            self.edge(
+                x0 + (a - y0) * slope,
+                a,
+                x0 + (b - y0) * slope,
+                b,
+                from as f32,
+                to as f32,
+            );
         }
     }
     /// Lays the colour of a filled shape, from change to change
@@ -136,7 +152,9 @@ impl Row {
             match share {
                 0 => {}
                 256 => self.pixels[begin..x].fill(colour),
-                _ => self.pixels[begin..x].iter_mut().for_each(|pixel| *pixel = over(*pixel, colour, share)),
+                _ => self.pixels[begin..x]
+                    .iter_mut()
+                    .for_each(|pixel| *pixel = over(*pixel, colour, share)),
             }
         }
     }
@@ -167,7 +185,11 @@ impl Row {
             self.cover[from as usize] += b - cut;
             (x1, b) = (from, cut);
         }
-        let (left, right, high) = if x0 < x1 { (x0, x1, b - a) } else { (x1, x0, b - a) };
+        let (left, right, high) = if x0 < x1 {
+            (x0, x1, b - a)
+        } else {
+            (x1, x0, b - a)
+        };
         let first = floor(left);
         let mut i = first as usize;
         if right <= first + 1.0 {
@@ -207,7 +229,10 @@ impl Row {
                 let (low, high) = (a.min(b), a.max(b));
                 (a, b) = (c.min(d).max(low), c.max(d).min(high));
             }
-            let (first, last) = ((a.min(b) - reach).max(0.0) as usize, ((a.max(b) + reach + 1.0).max(0.0) as usize).min(to));
+            let (first, last) = (
+                (a.min(b) - reach).max(0.0) as usize,
+                ((a.max(b) + reach + 1.0).max(0.0) as usize).min(to),
+            );
             for x in first..last {
                 let px = x as f32 + 0.5 - x0;
                 let t = ((px * dx + py * dy) * long).clamp(0.0, 1.0);
@@ -216,7 +241,11 @@ impl Row {
                 if away >= far {
                     continue;
                 }
-                let cover = if away <= near { shape.weak } else { (reach - sqrt(away)).min(1.0) * shape.weak };
+                let cover = if away <= near {
+                    shape.weak
+                } else {
+                    (reach - sqrt(away)).min(1.0) * shape.weak
+                };
                 if cover > self.cover[x] {
                     self.cover[x] = cover;
                 }
@@ -254,12 +283,19 @@ impl Slice {
         self.edges.clear();
         let (above, below) = (first as f32, (first + rows) as f32);
         for shape in &sheet.shapes {
-            let (top, bottom) = (shape.low.1 * view.scale + view.top, shape.high.1 * view.scale + view.top);
+            let (top, bottom) = (
+                shape.low.1 * view.scale + view.top,
+                shape.high.1 * view.scale + view.top,
+            );
             if bottom < above - 0.5 || top > below + 0.5 {
                 continue;
             }
             let half = shape.width * view.scale * 0.5;
-            let (half, weak) = if half > 0.0 && half < 0.5 { (0.5, half * 2.0) } else { (half, 1.0) };
+            let (half, weak) = if half > 0.0 && half < 0.5 {
+                (0.5, half * 2.0)
+            } else {
+                (half, 1.0)
+            };
             let (from, reach) = (self.edges.len(), half + 0.5);
             for e in &sheet.edges[shape.from..shape.to] {
                 let (y0, y1) = (e[1] * view.scale + view.top, e[3] * view.scale + view.top);
@@ -269,8 +305,12 @@ impl Slice {
                         continue;
                     }
                     let (dy, long) = (y1 - y0, dx * dx + (y1 - y0) * (y1 - y0));
-                    self.edges.push([x0, y0, dx, dy, if long > 1e-6 { per(long) } else { 0.0 }]);
-                } else if !((y0 <= above && y1 <= above) || (y0 >= below && y1 >= below) || y0 == y1) {
+                    self.edges
+                        .push([x0, y0, dx, dy, if long > 1e-6 { per(long) } else { 0.0 }]);
+                } else if !((y0 <= above && y1 <= above)
+                    || (y0 >= below && y1 >= below)
+                    || y0 == y1)
+                {
                     self.edges.push([x0, y0, y1, dx * per(y1 - y0), 0.0]);
                 }
             }
@@ -279,7 +319,19 @@ impl Slice {
             }
             let left = floor(shape.low.0 * view.scale + view.left - 1.0).max(0.0) as usize;
             let right = (shape.high.0 * view.scale + view.left + 2.0).max(0.0) as usize;
-            self.shapes.push(Near { from, to: self.edges.len(), paint: shape.paint, strength: shape.strength, half, weak, over: shape.over, left, right, top, bottom });
+            self.shapes.push(Near {
+                from,
+                to: self.edges.len(),
+                paint: shape.paint,
+                strength: shape.strength,
+                half,
+                weak,
+                over: shape.over,
+                left,
+                right,
+                top,
+                bottom,
+            });
         }
     }
 }

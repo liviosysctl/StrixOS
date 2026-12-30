@@ -2,7 +2,10 @@
 
 use crate::dust::{APPEARS, SITS, Seat, flight, seats};
 use crate::form::{Form, GLASS};
-use crate::frame::{Aside, Brush, Screen, COLUMNS, Cell, Colours, ECHO, Glow, Light, Marks, NOCTURNE, PITCH, ROWS, Stirred, cell, measure, measure_from};
+use crate::frame::{
+    Aside, Brush, COLUMNS, Cell, Colours, ECHO, Glow, Light, Marks, NOCTURNE, PITCH, ROWS, Screen,
+    Stirred, cell, measure, measure_from,
+};
 use crate::life::{self, Bag, GESTURES, SCENES};
 use crate::moods::{Mood, Told, lens, pose};
 use crate::num::{P, TAU, chance, cos, exp, fract, mix, part, sin, soft, spring, unit};
@@ -85,7 +88,11 @@ impl Beat {
         if above && !self.above && self.ago > 0.28 {
             (self.hit, self.left, self.ago) = (1.0, !self.left, 0.0);
         }
-        self.above = if self.above { loud > 1.05 * self.mean + 0.02 } else { above };
+        self.above = if self.above {
+            loud > 1.05 * self.mean + 0.02
+        } else {
+            above
+        };
         self.mean = mix(self.mean, loud, (seconds / 1.2).min(1.0));
     }
 }
@@ -182,14 +189,24 @@ impl Butler {
         butler(&mut sheet, &form, &REST, [0.0, 0.0], None, &[0.0; 3]);
         measure(&mut line, &mut slice, &sheet, &mut right, 0);
         measure(&mut line, &mut slice, &sheet, &mut left, 1);
-        let view = View { scale: 1.0, left: 0.0, top: 0.0 };
+        let view = View {
+            scale: 1.0,
+            left: 0.0,
+            top: 0.0,
+        };
         Self {
             width,
             height,
             form,
             seats: seats(&right, &left),
             colours: NOCTURNE,
-            told: Told { progress: -1.0, left: 1.0, sound: 0.0, hit: 0.0, side: 1.0 },
+            told: Told {
+                progress: -1.0,
+                left: 1.0,
+                sound: 0.0,
+                hit: 0.0,
+                side: 1.0,
+            },
             lasting: Mood::Rest,
             doing: Mood::Rest,
             since: 0.0,
@@ -243,7 +260,16 @@ impl Butler {
             marks: Marks::default(),
             brush: Brush::new(width),
             slice,
-            light: Light { view, width, glow: Glow::default(), glass: (0.0, 0.0), lens: None, dark: 0.0, colours: NOCTURNE, melt: None },
+            light: Light {
+                view,
+                width,
+                glow: Glow::default(),
+                glass: (0.0, 0.0),
+                lens: None,
+                dark: 0.0,
+                colours: NOCTURNE,
+                melt: None,
+            },
         }
     }
     /// In a window nothing burns in, and whoever shows him is always there: he stands where he stands, and sleeps only
@@ -253,8 +279,15 @@ impl Butler {
     }
     /// How much goes on in the picture: 0 nothing, 1 he breathes, 2 he does something. So whoever draws him can draw less
     pub fn pace(&self) -> u8 {
-        let settled = self.before.is_none() && self.show.is_none() && self.next.is_none() && self.after.is_none() && self.looks.is_none();
-        let cards = self.band.iter().all(|held| held.gone.is_none() && held.shown == if held.there { 1.0 } else { 0.0 });
+        let settled = self.before.is_none()
+            && self.show.is_none()
+            && self.next.is_none()
+            && self.after.is_none()
+            && self.looks.is_none();
+        let cards = self
+            .band
+            .iter()
+            .all(|held| held.gone.is_none() && held.shown == if held.there { 1.0 } else { 0.0 });
         match self.doing {
             _ if self.being == Being::Away => 0,
             _ if !settled || !cards || !self.stands() || self.since < 2.0 => 2,
@@ -311,11 +344,17 @@ impl Butler {
         }
         match self.being {
             Being::Away | Being::Going(_) => self.arrive(),
-            Being::Here if self.doing == Mood::Asleep && self.stands() => return self.enter(Mood::Wake),
+            Being::Here if self.doing == Mood::Asleep && self.stands() => {
+                return self.enter(Mood::Wake);
+            }
             _ => {}
         }
         self.lasting = mood;
-        let leaves = if self.doing.scene() { mood != Mood::Rest } else { self.doing != mood && self.doing.lasts() == 0.0 };
+        let leaves = if self.doing.scene() {
+            mood != Mood::Rest
+        } else {
+            self.doing != mood && self.doing.lasts() == 0.0
+        };
         if leaves && self.stands() {
             self.enter(mood);
         }
@@ -329,7 +368,11 @@ impl Butler {
         if self.still() || matches!(self.being, Being::Away | Being::Going(_)) {
             return;
         }
-        if self.busy() { self.after = Some((mood, 0.0)) } else { self.enter(mood) }
+        if self.busy() {
+            self.after = Some((mood, 0.0))
+        } else {
+            self.enter(mood)
+        }
     }
     fn busy(&self) -> bool {
         self.doing.lasts() > 0.0 && !self.doing.scene() || !self.stands()
@@ -351,7 +394,10 @@ impl Butler {
             None if stands => self.show(thing, count, true),
             // Never two things at once: the most important one waits, the others are just there
             _ => {
-                if self.next.is_none_or(|(waits, _)| thing.rank() <= waits.rank()) {
+                if self
+                    .next
+                    .is_none_or(|(waits, _)| thing.rank() <= waits.rank())
+                {
                     (self.next, self.asked) = (Some((thing, count)), false);
                 }
             }
@@ -361,7 +407,13 @@ impl Butler {
         if self.doing.scene() {
             self.enter(self.lasting);
         }
-        self.show = Some(Show { thing, count, since: 0.0, away: None, stays });
+        self.show = Some(Show {
+            thing,
+            count,
+            since: 0.0,
+            away: None,
+            stays,
+        });
     }
     /// Which cards are true now. One that is not true any more goes at once
     pub fn band(&mut self, there: [bool; 3]) {
@@ -373,7 +425,11 @@ impl Butler {
             if !there {
                 self.band[i].of = None;
                 self.next = self.next.filter(|(thing, _)| thing.card() != card);
-                if let Some(show) = self.show.as_mut().filter(|s| s.thing.card() == card && s.stays) {
+                if let Some(show) = self
+                    .show
+                    .as_mut()
+                    .filter(|s| s.thing.card() == card && s.stays)
+                {
                     (show.stays, show.away) = (false, show.away.or(Some(0.0)));
                 }
             }
@@ -410,8 +466,17 @@ impl Butler {
             return;
         }
         let view = self.view();
-        self.looks = Some((((x - view.left) / view.scale - 100.0) / 100.0, ((y - view.top) / view.scale - 125.0) / 100.0, 0.0));
-        let there = |after: usize| Card::ALL.into_iter().skip(after).find(|card| self.band[*card as usize].there);
+        self.looks = Some((
+            ((x - view.left) / view.scale - 100.0) / 100.0,
+            ((y - view.top) / view.scale - 125.0) / 100.0,
+            0.0,
+        ));
+        let there = |after: usize| {
+            Card::ALL
+                .into_iter()
+                .skip(after)
+                .find(|card| self.band[*card as usize].there)
+        };
         match self.show {
             // On what he shows: he puts it away and shows what comes after it
             Some(show) if show.away.is_none() => {
@@ -459,7 +524,13 @@ impl Butler {
     pub fn tell(&mut self, line: &str) -> Result<(), &'static str> {
         let mut words = line.split_ascii_whitespace();
         let word = words.next().ok_or("empty")?;
-        let mut number = |or: f32| words.next().and_then(|w| w.parse::<f32>().ok()).filter(|n| n.is_finite()).unwrap_or(or);
+        let mut number = |or: f32| {
+            words
+                .next()
+                .and_then(|w| w.parse::<f32>().ok())
+                .filter(|n| n.is_finite())
+                .unwrap_or(or)
+        };
         match word {
             // Somebody is there, and nothing else
             "here" => {}
@@ -539,7 +610,12 @@ impl Butler {
     }
     /// Never the same after the power came on: it hangs on when the lines came
     fn luck(&self, n: u32) -> f32 {
-        chance(self.now.to_bits().wrapping_mul(31).wrapping_add(n + 97 * self.turn))
+        chance(
+            self.now
+                .to_bits()
+                .wrapping_mul(31)
+                .wrapping_add(n + 97 * self.turn),
+        )
     }
     fn strikes(&mut self, hour: u32) {
         if self.hour == Some(15) && hour == 16 {
@@ -557,7 +633,12 @@ impl Butler {
         if self.doing.scene() && !free {
             return self.enter(self.lasting);
         }
-        if !self.lives || self.doing != Mood::Rest || self.busy() || self.show.is_some() || self.next.is_some() {
+        if !self.lives
+            || self.doing != Mood::Rest
+            || self.busy()
+            || self.show.is_some()
+            || self.next.is_some()
+        {
             return;
         }
         if self.since < RESTS || self.now - self.idled < APART {
@@ -568,8 +649,17 @@ impl Butler {
             self.large.took(&SCENES, Mood::Tea);
             self.enter(Mood::Tea);
         } else if free && self.now > self.strays {
-            let (hour, sneezed) = (self.hour, self.sneezed.is_some_and(|turn| self.turn - turn < DAY));
-            let likes = |scene| if scene == Mood::Sneeze && sneezed { 0.0 } else { life::likes(scene, hour) };
+            let (hour, sneezed) = (
+                self.hour,
+                self.sneezed.is_some_and(|turn| self.turn - turn < DAY),
+            );
+            let likes = |scene| {
+                if scene == Mood::Sneeze && sneezed {
+                    0.0
+                } else {
+                    life::likes(scene, hour)
+                }
+            };
             if let Some(scene) = self.large.draw(&SCENES, likes, self.luck(4)) {
                 if scene == Mood::Sneeze {
                     self.sneezed = Some(self.turn);
@@ -585,11 +675,22 @@ impl Butler {
     }
     /// The clock begins anew, and everything that waits for it goes along
     fn turns(&mut self) {
-        if self.now < TURNS || self.show.is_some() || !matches!(self.doing, Mood::Rest | Mood::Asleep | Mood::Quiet) {
+        if self.now < TURNS
+            || self.show.is_some()
+            || !matches!(self.doing, Mood::Rest | Mood::Asleep | Mood::Quiet)
+        {
             return;
         }
         self.turn += 1;
-        for at in [&mut self.now, &mut self.heard, &mut self.seen_at, &mut self.loud_at, &mut self.idles, &mut self.strays, &mut self.idled] {
+        for at in [
+            &mut self.now,
+            &mut self.heard,
+            &mut self.seen_at,
+            &mut self.loud_at,
+            &mut self.idles,
+            &mut self.strays,
+            &mut self.idled,
+        ] {
             *at -= TURNS;
         }
         self.tea_at = self.tea_at.map(|at| at - TURNS);
@@ -623,8 +724,16 @@ impl Butler {
         }
         self.wait(seconds);
         self.carry(seconds);
-        let target = if self.doing == Mood::Lost { self.pose_of(Mood::Lost, self.since).fallen } else { 0.0 };
-        self.fallen = if target > self.fallen { target } else { (self.fallen - seconds / 1.5).max(target) };
+        let target = if self.doing == Mood::Lost {
+            self.pose_of(Mood::Lost, self.since).fallen
+        } else {
+            0.0
+        };
+        self.fallen = if target > self.fallen {
+            target
+        } else {
+            (self.fallen - seconds / 1.5).max(target)
+        };
         if let Some(looks) = &mut self.looks {
             looks.2 += seconds;
             if looks.2 > 1.4 {
@@ -632,10 +741,19 @@ impl Butler {
             }
         }
         // What nobody has said for a moment is not loud any more
-        let loud = if matches!(self.doing, Mood::Talking | Mood::Music) && self.now - self.loud_at < 0.3 { self.loudness } else { 0.0 };
+        let loud =
+            if matches!(self.doing, Mood::Talking | Mood::Music) && self.now - self.loud_at < 0.3 {
+                self.loudness
+            } else {
+                0.0
+            };
         self.voice.hear(self.now, loud);
         self.beat.hear(loud, seconds);
-        (self.told.sound, self.told.hit, self.told.side) = (soft(self.beat.mean / 0.04), self.beat.hit, if self.beat.left { -1.0 } else { 1.0 });
+        (self.told.sound, self.told.hit, self.told.side) = (
+            soft(self.beat.mean / 0.04),
+            self.beat.hit,
+            if self.beat.left { -1.0 } else { 1.0 },
+        );
     }
     /// What comes by itself: the end of something, the next thing, sleep and the dark
     fn wait(&mut self, seconds: f32) {
@@ -648,10 +766,11 @@ impl Butler {
         if self.doing.lasts() > 0.0 && self.since >= self.doing.lasts() {
             self.enter(self.lasting);
         }
-        if self.after.is_some() && !self.busy() {
-            if let Some((mood, _)) = self.after.take() {
-                self.enter(mood);
-            }
+        if self.after.is_some()
+            && !self.busy()
+            && let Some((mood, _)) = self.after.take()
+        {
+            self.enter(mood);
         }
         self.live();
         if self.tires && self.now - self.heard > ALONE && !self.still() && self.stands() {
@@ -668,8 +787,11 @@ impl Butler {
         let still = self.still();
         for card in Card::ALL {
             // What is being shown is not in the band, and neither is what comes next
-            let shows = self.show.is_some_and(|s| s.thing.card() == card && (!s.stays || s.away.unwrap_or(0.0) < Show::TUCKED));
-            let hidden = !still && (shows || self.next.is_some_and(|(thing, _)| thing.card() == card));
+            let shows = self.show.is_some_and(|s| {
+                s.thing.card() == card && (!s.stays || s.away.unwrap_or(0.0) < Show::TUCKED)
+            });
+            let hidden =
+                !still && (shows || self.next.is_some_and(|(thing, _)| thing.card() == card));
             let held = &mut self.band[card as usize];
             held.gone = held.gone.map(|u| u + seconds).filter(|u| *u < 1.0);
             if still {
@@ -686,10 +808,15 @@ impl Butler {
         let clears = self.pose.room > 0.02 && !self.doing.scene();
         let shows = self.show.is_some_and(|s| s.away.unwrap_or(0.0) < 0.45);
         self.yields = unit(self.yields + if clears || shows { seconds } else { -seconds } / 0.45);
-        let waits = self.pose.pen.max(self.pose.watch) > 0.02 && self.yields < 1.0 || self.pose.room > 0.02;
+        let waits =
+            self.pose.pen.max(self.pose.watch) > 0.02 && self.yields < 1.0 || self.pose.room > 0.02;
         if let Some(show) = &mut self.show {
             show.since += if waits { 0.0 } else { seconds };
-            let holds = if show.thing == Thing::Cards { SHOWS * 1.8 } else { SHOWS };
+            let holds = if show.thing == Thing::Cards {
+                SHOWS * 1.8
+            } else {
+                SHOWS
+            };
             match &mut show.away {
                 None if show.since > holds => show.away = Some(0.0),
                 None => {}
@@ -700,13 +827,14 @@ impl Butler {
                     }
                 }
             }
-        } else if !still && self.stands() {
-            if let Some((thing, count)) = self.next.take() {
-                let cream = self.asked && thing.card() == Card::Cream;
-                self.show(thing, count, !cream);
-                if cream {
-                    self.touched();
-                }
+        } else if !still
+            && self.stands()
+            && let Some((thing, count)) = self.next.take()
+        {
+            let cream = self.asked && thing.card() == Card::Cream;
+            self.show(thing, count, !cream);
+            if cream {
+                self.touched();
             }
         }
     }
@@ -717,8 +845,14 @@ impl Butler {
     pub fn shines(&self) -> f32 {
         if self.being == Being::Away {
             0.0
-        } else if self.show.is_some() || !matches!(self.doing, Mood::Rest | Mood::Asleep | Mood::Quiet) {
-            if self.show.is_none() && self.doing.idle() { 0.6 } else { 1.0 }
+        } else if self.show.is_some()
+            || !matches!(self.doing, Mood::Rest | Mood::Asleep | Mood::Quiet)
+        {
+            if self.show.is_none() && self.doing.idle() {
+                0.6
+            } else {
+                1.0
+            }
         } else {
             0.4
         }
@@ -730,7 +864,11 @@ impl Butler {
         let wide = self.wide();
         self.pose = if let Being::Coming(t) | Being::Going(t) = self.being {
             let g = part(t, 2.4, 2.95);
-            Pose { glint: if g < 1.0 { g } else { 0.0 }, lid: sin(part(t, 2.95, 3.15) * crate::num::PI), ..REST }
+            Pose {
+                glint: if g < 1.0 { g } else { 0.0 },
+                lid: sin(part(t, 2.95, 3.15) * crate::num::PI),
+                ..REST
+            }
         } else {
             let mut next = self.pose_of(self.doing, self.since);
             next.pen *= 1.0 - soft(self.yields);
@@ -738,7 +876,13 @@ impl Butler {
             if wide {
                 // What he works on stands beside him, not below
                 let e = unit(next.pen.max(next.watch).max(next.room));
-                next.look_x += 3.0 * e * if next.pen > 0.0 { 1.0 } else { unit(next.look_y / 5.0) };
+                next.look_x += 3.0
+                    * e
+                    * if next.pen > 0.0 {
+                        1.0
+                    } else {
+                        unit(next.look_y / 5.0)
+                    };
                 next.look_y *= 1.0 - 0.6 * e;
             } else if matches!(self.doing, Mood::Rose | Mood::Chess) {
                 // The table stands below him then
@@ -766,11 +910,17 @@ impl Butler {
         if share >= 1.0 {
             self.before = None;
         }
-        self.before.as_ref().map_or(next, |before| Pose::mixed(before, &next, share))
+        self.before
+            .as_ref()
+            .map_or(next, |before| Pose::mixed(before, &next, share))
     }
     /// The clock of a mood that is still to be seen while the next one begins
     fn clock(&self, mood: Mood) -> f32 {
-        if self.doing != mood && self.was.0 == mood { self.was.1 } else { self.since }
+        if self.doing != mood && self.was.0 == mood {
+            self.was.1
+        } else {
+            self.since
+        }
     }
 
     // ------------------------------------------------------------ the picture
@@ -806,14 +956,24 @@ impl Butler {
         if self.wide() {
             scale = mix(full, full.min(wide / 380.0), low);
             // The two of them stand in the middle
-            (left, top) = (mix(wide / 2.0 - 100.0 * scale, wide / 2.0 - 180.0 * scale, low), high / 2.0 - 96.0 * scale);
+            (left, top) = (
+                mix(wide / 2.0 - 100.0 * scale, wide / 2.0 - 180.0 * scale, low),
+                high / 2.0 - 96.0 * scale,
+            );
         } else {
             scale = mix(full, full.min(high / 330.0), low);
             let free = high - 200.0 * scale;
-            (left, top) = (wide / 2.0 - 100.0 * scale, mix(free * 0.472, 0.136 * high, low).min(free));
+            (left, top) = (
+                wide / 2.0 - 100.0 * scale,
+                mix(free * 0.472, 0.136 * high, low).min(free),
+            );
         }
         let wanders = |lasts: f32| self.wanders * sin(self.now * TAU / lasts);
-        View { scale, left: left + wanders(170.0), top: top + wanders(230.0) }
+        View {
+            scale,
+            left: left + wanders(170.0),
+            top: top + wanders(230.0),
+        }
     }
     /// Makes the next frame ready; then `rows` gives it out
     pub fn prepare(&mut self) {
@@ -827,7 +987,11 @@ impl Butler {
         self.aside.clear();
         self.cup.clear();
         let off = self.off();
-        self.aside_view = View { scale: view.scale, left: view.left + off.0 * view.scale, top: view.top + off.1 * view.scale };
+        self.aside_view = View {
+            scale: view.scale,
+            left: view.left + off.0 * view.scale,
+            top: view.top + off.1 * view.scale,
+        };
         if self.being == Being::Away {
             self.light.dark = 1.0;
             return;
@@ -835,12 +999,27 @@ impl Butler {
         let glass = (at.seek > 0.01).then(|| {
             let (x, y) = lens(self.clock(Mood::Searching));
             let e = at.seek;
-            Lens { x: mix(GLASS.0, x, e), y: mix(GLASS.1, y, e), r: mix(19.0, 31.0, unit(e)) }
+            Lens {
+                x: mix(GLASS.0, x, e),
+                y: mix(GLASS.1, y, e),
+                r: mix(19.0, 31.0, unit(e)),
+            }
         });
         scene::behind(&mut self.sheet, &at, self.now);
         {
-            let at = if self.wide() { Pose { watch: 0.0, ..at } } else { at };
-            butler(&mut self.sheet, &self.form, &at, [at.lid, 0.0], glass, &cards);
+            let at = if self.wide() {
+                Pose { watch: 0.0, ..at }
+            } else {
+                at
+            };
+            butler(
+                &mut self.sheet,
+                &self.form,
+                &at,
+                [at.lid, 0.0],
+                glass,
+                &cards,
+            );
             if at.lid > 0.01 {
                 butler(&mut self.shut, &self.form, &at, [1.0, 1.0], glass, &cards);
             }
@@ -860,9 +1039,16 @@ impl Butler {
         self.light = Light {
             view,
             width: self.width,
-            glow: Glow { strong: at.talk * (0.3 + 0.7 * loud), reach: 22.0 + 34.0 * loud },
+            glow: Glow {
+                strong: at.talk * (0.3 + 0.7 * loud),
+                reach: 22.0 + 34.0 * loud,
+            },
             glass: place,
-            lens: glass.map(|l| Lens { x: l.x * view.scale + view.left, y: l.y * view.scale + view.top, r: (l.r - 1.0) * view.scale }),
+            lens: glass.map(|l| Lens {
+                x: l.x * view.scale + view.left,
+                y: l.y * view.scale + view.top,
+                r: (l.r - 1.0) * view.scale,
+            }),
             dark: 1.0 - (1.0 - unit(at.dark)) * (1.0 - self.faded),
             colours: self.colours,
             melt,
@@ -875,16 +1061,39 @@ impl Butler {
         let writes = self.clock(Mood::Writing);
         let (wide, off, view) = (self.wide(), self.off(), self.view());
         // Where the display begins and ends, in the units of the head
-        let sky = ((-view.left / view.scale - 2.0).min(-14.0), ((self.width as f32 - view.left) / view.scale + 2.0).max(214.0));
+        let sky = (
+            (-view.left / view.scale - 2.0).min(-14.0),
+            ((self.width as f32 - view.left) / view.scale + 2.0).max(214.0),
+        );
         let brim = wide.then_some((BRIM.0 - off.0, BRIM.1 - off.1 - at.hat_up + at.down));
         self.marks.turn_to(self.aside_view);
-        let to = if wide { &mut self.aside } else { &mut self.sheet };
+        let to = if wide {
+            &mut self.aside
+        } else {
+            &mut self.sheet
+        };
         to.stand(UPRIGHT);
-        scene::before(to, &mut self.marks, at, writes, self.now, self.told.left, brim);
+        scene::before(
+            to,
+            &mut self.marks,
+            at,
+            writes,
+            self.now,
+            self.told.left,
+            brim,
+        );
         let lidded = at.lid > 0.01 && !wide;
         if lidded {
             let mut none = Marks::default();
-            scene::before(&mut self.shut, &mut none, at, writes, self.now, self.told.left, None);
+            scene::before(
+                &mut self.shut,
+                &mut none,
+                at,
+                writes,
+                self.now,
+                self.told.left,
+                None,
+            );
         }
         if let Some(show) = self.show {
             show.draw(to, &self.form, self.now, off);
@@ -892,18 +1101,41 @@ impl Butler {
                 show.draw(&mut self.shut, &self.form, self.now, off);
             }
             let marks = &mut self.marks;
-            show.dust(off, |x, y, r, light| marks.dot(x, y, r, Paint::Accent, light));
+            show.dust(off, |x, y, r, light| {
+                marks.dot(x, y, r, Paint::Accent, light)
+            });
         }
         self.own(at, off);
         self.marks.turn_to(view);
         if at.snow > 0.0 {
             let (c, s) = (cos(at.hat_turn + at.turn), sin(at.hat_turn + at.turn));
-            let worn = |p: (f32, f32)| (100.0 + (p.0 - 100.0) * c - (p.1 - 130.0) * s, 130.0 - at.hat_up + at.down + (p.0 - 100.0) * s + (p.1 - 130.0) * c);
+            let worn = |p: (f32, f32)| {
+                (
+                    100.0 + (p.0 - 100.0) * c - (p.1 - 130.0) * s,
+                    130.0 - at.hat_up + at.down + (p.0 - 100.0) * s + (p.1 - 130.0) * c,
+                )
+            };
             let u = self.clock(Mood::Snow);
-            scene::snow(&mut self.sheet, &mut self.marks, &self.form, at.snow, u, sky, &worn);
+            scene::snow(
+                &mut self.sheet,
+                &mut self.marks,
+                &self.form,
+                at.snow,
+                u,
+                sky,
+                &worn,
+            );
             if at.lid > 0.01 {
                 let mut none = Marks::default();
-                scene::snow(&mut self.shut, &mut none, &self.form, at.snow, u, sky, &worn);
+                scene::snow(
+                    &mut self.shut,
+                    &mut none,
+                    &self.form,
+                    at.snow,
+                    u,
+                    sky,
+                    &worn,
+                );
             }
         }
         if at.rain > 0.0 {
@@ -913,7 +1145,9 @@ impl Butler {
         for card in Card::ALL {
             if let Some(u) = self.band[card as usize].gone {
                 let marks = &mut self.marks;
-                scatter(u, card, |x, y, r, light| marks.dot(x, y, r, Paint::Accent, light));
+                scatter(u, card, |x, y, r, light| {
+                    marks.dot(x, y, r, Paint::Accent, light)
+                });
             }
         }
         if at.fallen > 0.95 {
@@ -927,8 +1161,18 @@ impl Butler {
         if at.own <= 0.01 {
             return;
         }
-        let sky = ((-view.left / view.scale).min(-14.0) + 6.0, ((self.width as f32 - view.left) / view.scale).max(214.0) - 6.0);
-        self.loose = life::strays(scene, u, unit(at.own), self.now, sky, -view.top / view.scale);
+        let sky = (
+            (-view.left / view.scale).min(-14.0) + 6.0,
+            ((self.width as f32 - view.left) / view.scale).max(214.0) - 6.0,
+        );
+        self.loose = life::strays(
+            scene,
+            u,
+            unit(at.own),
+            self.now,
+            sky,
+            -view.top / view.scale,
+        );
         if at.room > 0.0 {
             // Below him it has to stay clear of his moustache
             let down = match scene {
@@ -946,7 +1190,9 @@ impl Butler {
                     table::rose(to, at.room, u);
                     let marks = &mut self.marks;
                     marks.turn_to(self.aside_view);
-                    table::scent(u, at.room, |x, y, r, light| marks.dot(x, y, r, Paint::Accent, light));
+                    table::scent(u, at.room, |x, y, r, light| {
+                        marks.dot(x, y, r, Paint::Accent, light)
+                    });
                 }
                 _ => {}
             }
@@ -958,9 +1204,15 @@ impl Butler {
             // It has a middle of its own, and stands on (100, 150) there
             let p = life::cup_at(up * e, off);
             let size = spring(part(at.room, 0.5, 1.0), 1.0, 3.0);
-            self.cup_view = View { scale: view.scale, left: view.left + (p.0 - 100.0) * view.scale, top: view.top + (p.1 - 150.0) * view.scale };
+            self.cup_view = View {
+                scale: view.scale,
+                left: view.left + (p.0 - 100.0) * view.scale,
+                top: view.top + (p.1 - 150.0) * view.scale,
+            };
             if size > 0.02 {
-                tea(&mut self.cup, full, steam * e, self.now, size, &|q| (100.0 + q.0 * size, 150.0 + q.1 * size));
+                tea(&mut self.cup, full, steam * e, self.now, size, &|q| {
+                    (100.0 + q.0 * size, 150.0 + q.1 * size)
+                });
                 let hides = |q: P| (p.0 + q.0 * size, p.1 + q.1 * size);
                 hidden_by_cup(&mut self.sheet, size, &hides);
                 if at.lid > 0.01 {
@@ -970,7 +1222,8 @@ impl Butler {
         }
         if let (Mood::Sneeze, Some((p, light))) = (scene, life::grain(u)) {
             self.marks.turn_to(view);
-            self.marks.dot(p.0, p.1, 1.9, Paint::Accent, light * unit(at.own));
+            self.marks
+                .dot(p.0, p.1, 1.9, Paint::Accent, light * unit(at.own));
         }
     }
     /// The right side: every cell of the net becomes a point
@@ -978,10 +1231,23 @@ impl Butler {
         if matches!(self.being, Being::Coming(t) | Being::Going(t) if t < SITS) {
             return;
         }
-        measure(&mut self.line, &mut self.slice, &self.sheet, &mut self.right, 0);
+        measure(
+            &mut self.line,
+            &mut self.slice,
+            &self.sheet,
+            &mut self.right,
+            0,
+        );
         let lidded = !self.shut.shapes.is_empty();
         if lidded {
-            measure_from(&mut self.line, &mut self.slice, &self.shut, &mut self.closed, &self.sheet, &self.right);
+            measure_from(
+                &mut self.line,
+                &mut self.slice,
+                &self.shut,
+                &mut self.closed,
+                &self.sheet,
+                &self.right,
+            );
         }
         let t = self.now;
         let (view, mut echo) = (self.view(), [0.0; 12]);
@@ -1012,11 +1278,19 @@ impl Butler {
                 let (mut held, p) = (self.right[i], cell(c as i32, r as i32));
                 if lidded {
                     let shut = self.closed[i];
-                    held.paint = if at.lid > 0.5 && shut.size > 0.0 || held.size == 0.0 { shut.paint } else { held.paint };
+                    held.paint = if at.lid > 0.5 && shut.size > 0.0 || held.size == 0.0 {
+                        shut.paint
+                    } else {
+                        held.paint
+                    };
                     held.size = mix(held.size, shut.size, at.lid);
                 }
                 if held.size <= 0.12 {
-                    let ring = if at.rings > 0.0 && p.0 + 2.7 < edge { scene::ringed(p, &rings) * at.rings } else { 0.0 };
+                    let ring = if at.rings > 0.0 && p.0 + 2.7 < edge {
+                        scene::ringed(p, &rings) * at.rings
+                    } else {
+                        0.0
+                    };
                     self.marks.dot(p.0, p.1, 2.7 * ring, Paint::Alert, 1.0);
                     continue;
                 }
@@ -1030,7 +1304,11 @@ impl Butler {
                 }
                 if let Some(one) = self.loose.iter().find(|one| one.cell == (c, r)) {
                     let one = *one;
-                    self.stray(&one, one.size.map_or(q, |size| mix(q, size, unit(at.own))), edge);
+                    self.stray(
+                        &one,
+                        one.size.map_or(q, |size| mix(q, size, unit(at.own))),
+                        edge,
+                    );
                     continue;
                 }
                 let (mut x, mut y) = p;
@@ -1058,7 +1336,13 @@ impl Butler {
                 if p.0 + 2.7 >= edge {
                     continue;
                 }
-                self.marks.dot(p.0, p.1, 2.7 * scene::ringed(p, &rings) * at.rings, Paint::Alert, 1.0);
+                self.marks.dot(
+                    p.0,
+                    p.1,
+                    2.7 * scene::ringed(p, &rings) * at.rings,
+                    Paint::Alert,
+                    1.0,
+                );
             }
         }
         for (sheet, place) in [(&self.aside, self.aside_view), (&self.cup, self.cup_view)] {
@@ -1068,7 +1352,12 @@ impl Butler {
             measure(&mut self.line, &mut self.slice, sheet, &mut self.beside, 0);
             self.marks.turn_to(place);
             let edge = (self.width as f32 - place.left) / view.scale;
-            for (i, held) in self.beside.iter().enumerate().filter(|(_, held)| held.size > 0.12) {
+            for (i, held) in self
+                .beside
+                .iter()
+                .enumerate()
+                .filter(|(_, held)| held.size > 0.12)
+            {
                 let p = cell((i % COLUMNS) as i32, (i / COLUMNS) as i32);
                 if p.0 + held.size < edge {
                     self.marks.dot(p.0, p.1, held.size, held.paint, 1.0);
@@ -1077,7 +1366,8 @@ impl Butler {
             self.marks.turn_to(view);
         }
         if at.talk > 0.0 {
-            self.voice.rays(&self.right, t, at.talk, edge, &mut self.marks);
+            self.voice
+                .rays(&self.right, t, at.talk, edge, &mut self.marks);
         }
     }
     /// A point that is not where it belongs
@@ -1092,7 +1382,13 @@ impl Butler {
         if one.wings > 0.02 {
             let w = life::WING * one.wings;
             for side in [-1.0, 1.0] {
-                marks.line((x, y), (x + side * w, y - 0.75 * w), size * 0.8, Paint::Ink, 1.0);
+                marks.line(
+                    (x, y),
+                    (x + side * w, y - 0.75 * w),
+                    size * 0.8,
+                    Paint::Ink,
+                    1.0,
+                );
             }
         }
         if one.spark > 0.05 {
@@ -1110,12 +1406,25 @@ impl Butler {
     }
     /// The same with a brush of ones own
     pub fn paint<S: Screen>(&self, brush: &mut Brush, top: usize, out: &mut [S]) {
-        let asides = [Aside { sheet: &self.aside, view: self.aside_view }, Aside { sheet: &self.cup, view: self.cup_view }];
+        let asides = [
+            Aside {
+                sheet: &self.aside,
+                view: self.aside_view,
+            },
+            Aside {
+                sheet: &self.cup,
+                view: self.cup_view,
+            },
+        ];
         brush.paint(&self.sheet, &asides, &self.marks, &self.light, top, out);
     }
     /// How many shapes, edges and marks the last frame had
     pub fn weight(&self) -> (usize, usize, usize) {
-        (self.sheet.shapes.len(), self.sheet.edges.len(), self.marks.all.len())
+        (
+            self.sheet.shapes.len(),
+            self.sheet.edges.len(),
+            self.marks.all.len(),
+        )
     }
 }
 
@@ -1170,7 +1479,10 @@ mod tests {
     #[test]
     fn of_several_things_the_most_important_comes_next() {
         let mut b = there();
-        tell(&mut b, &["bring letter", "bring parcel", "bring bell", "bring cards"]);
+        tell(
+            &mut b,
+            &["bring letter", "bring parcel", "bring bell", "bring cards"],
+        );
         assert_eq!(shows(&b), Some(Thing::Letter));
         pass(&mut b, 5.5);
         assert_eq!(shows(&b), Some(Thing::Bell));
@@ -1207,7 +1519,10 @@ mod tests {
         pass(&mut b, 2.0);
         tell(&mut b, &["bring bell", "mood done", "tap 140 200"]);
         b.tick(0.03);
-        assert_eq!((shows(&b), band(&b), b.doing), (None, [true, false, true], Mood::Quiet));
+        assert_eq!(
+            (shows(&b), band(&b), b.doing),
+            (None, [true, false, true], Mood::Quiet)
+        );
         let still = b.pose_of(Mood::Quiet, 5.0);
         assert_eq!(still, b.pose_of(Mood::Quiet, 9.0));
         // And nothing of it is made up for
@@ -1242,7 +1557,14 @@ mod tests {
     }
     #[test]
     fn a_scene_gives_way_to_everything() {
-        for (line, then) in [("mood thinking", Mood::Thinking), ("mood done", Mood::Done), ("bring letter", Mood::Rest), ("band red", Mood::Rest), ("still yes", Mood::Rest), ("tap 200 100", Mood::Attend)] {
+        for (line, then) in [
+            ("mood thinking", Mood::Thinking),
+            ("mood done", Mood::Done),
+            ("bring letter", Mood::Rest),
+            ("band red", Mood::Rest),
+            ("still yes", Mood::Rest),
+            ("tap 200 100", Mood::Attend),
+        ] {
             let mut b = there();
             tell(&mut b, &["mood tea"]);
             pass(&mut b, 4.0);
@@ -1299,10 +1621,17 @@ mod tests {
         let count = |mood| all.iter().filter(|m| **m == mood).count();
         let scenes: Vec<Mood> = all.iter().copied().filter(|m| m.scene()).collect();
         assert!((230..330).contains(&scenes.len()), "{}", scenes.len());
-        assert!((130..260).contains(&(all.len() - scenes.len())), "{}", all.len() - scenes.len());
+        assert!(
+            (130..260).contains(&(all.len() - scenes.len())),
+            "{}",
+            all.len() - scenes.len()
+        );
         assert!(scenes.windows(2).all(|two| two[0] != two[1]));
         assert!(SCENES.iter().all(|scene| count(*scene) > 0));
-        assert!(count(Mood::Sneeze) <= 2 && count(Mood::Juggle) * 3 < count(Mood::Doze) * 2, "{all:?}");
+        assert!(
+            count(Mood::Sneeze) <= 2 && count(Mood::Juggle) * 3 < count(Mood::Doze) * 2,
+            "{all:?}"
+        );
         assert!(count(Mood::Twirl) * 3 < count(Mood::Glance) * 2);
         assert!(b.now < TURNS + 60.0 && b.turn > 8);
     }
@@ -1310,7 +1639,8 @@ mod tests {
     #[test]
     fn scenes_and_small_things_keep_apart() {
         let mut b = there();
-        let (mut last, mut over, mut scenes, mut small) = (Mood::Rest, None, Vec::new(), Vec::new());
+        let (mut last, mut over, mut scenes, mut small) =
+            (Mood::Rest, None, Vec::new(), Vec::new());
         for i in 0..6 * 3600 * 5 {
             if i % 5 == 0 {
                 tell(&mut b, &["here"]);
@@ -1323,14 +1653,32 @@ mod tests {
                     over = Some(at);
                 }
                 if b.doing.idle() {
-                    assert!(over.is_none_or(|over| at - over > APART - 0.5), "{:?} at {at}", b.doing);
-                    if b.doing.scene() { scenes.push(at) } else { small.push(at) }
+                    assert!(
+                        over.is_none_or(|over| at - over > APART - 0.5),
+                        "{:?} at {at}",
+                        b.doing
+                    );
+                    if b.doing.scene() {
+                        scenes.push(at)
+                    } else {
+                        small.push(at)
+                    }
                 }
             }
             last = b.doing;
         }
-        assert!(scenes.windows(2).all(|two| (239.0..362.0).contains(&(two[1] - two[0]))), "{scenes:?}");
-        assert!(small.windows(2).all(|two| (239.0..780.0).contains(&(two[1] - two[0]))), "{small:?}");
+        assert!(
+            scenes
+                .windows(2)
+                .all(|two| (239.0..362.0).contains(&(two[1] - two[0]))),
+            "{scenes:?}"
+        );
+        assert!(
+            small
+                .windows(2)
+                .all(|two| (239.0..780.0).contains(&(two[1] - two[0]))),
+            "{small:?}"
+        );
         assert!(small.len() > 30, "{}", small.len());
     }
     #[test]
@@ -1347,7 +1695,10 @@ mod tests {
             let mut b = there();
             tell(&mut b, &[line]);
             let all = lives(&mut b, 180);
-            assert!(!all.is_empty() && all.iter().all(|m| GESTURES.contains(m)), "{all:?}");
+            assert!(
+                !all.is_empty() && all.iter().all(|m| GESTURES.contains(m)),
+                "{all:?}"
+            );
         }
     }
     #[test]
@@ -1369,7 +1720,11 @@ mod tests {
     }
     #[test]
     fn nobody_is_there_for_a_long_time() {
-        let (mut b, mut brush, mut out) = (Butler::new(456, 280), Brush::new(456), alloc::vec![7u16; 456 * 280]);
+        let (mut b, mut brush, mut out) = (
+            Butler::new(456, 280),
+            Brush::new(456),
+            alloc::vec![7u16; 456 * 280],
+        );
         // He falls asleep, and at last it is dark: that is painted too
         for i in 0..640 * 20 {
             b.tick(0.05);
@@ -1405,10 +1760,25 @@ mod tests {
     #[test]
     fn nonsense_changes_nothing() {
         let mut b = there();
-        for line in ["", "   ", "mood", "mood grumpy", "bring", "bring moon 3", "band blue", "hello", "bring letter -4", "loud nan", "progress x"] {
+        for line in [
+            "",
+            "   ",
+            "mood",
+            "mood grumpy",
+            "bring",
+            "bring moon 3",
+            "band blue",
+            "hello",
+            "bring letter -4",
+            "loud nan",
+            "progress x",
+        ] {
             let _ = b.tell(line);
         }
-        assert_eq!((b.doing, b.band.map(|held| held.there)), (Mood::Rest, [false, false, true]));
+        assert_eq!(
+            (b.doing, b.band.map(|held| held.there)),
+            (Mood::Rest, [false, false, true])
+        );
         assert!(b.loudness.is_finite() && b.told.progress.is_finite());
     }
     /// Two hands that share a frame paint the same as one
@@ -1418,7 +1788,12 @@ mod tests {
         b.arrive();
         pass(&mut b, 3.5);
         let mut brushes = [Brush::new(456), Brush::new(456)];
-        for line in ["mood alarm", "bring letter 2", "mood searching", "mood snow"] {
+        for line in [
+            "mood alarm",
+            "bring letter 2",
+            "mood searching",
+            "mood snow",
+        ] {
             tell(&mut b, &[line]);
             pass(&mut b, 1.0);
             let (mut one, mut two) = (alloc::vec![0u16; 456 * 280], alloc::vec![1u16; 456 * 280]);

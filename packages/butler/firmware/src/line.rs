@@ -1,7 +1,10 @@
 //! The line to the PC: short words over USB, one in a row. Nothing here ever waits for the other side.
 
 use alloc::vec::Vec;
-use esp_hal::{Blocking, usb::usb_serial_jtag::{UsbSerialJtag, UsbSerialJtagRx, UsbSerialJtagTx}};
+use esp_hal::{
+    Blocking,
+    usb::usb_serial_jtag::{UsbSerialJtag, UsbSerialJtagRx, UsbSerialJtagTx},
+};
 use strix_butler::Butler;
 
 /// The longest line that is taken; what is longer is no line of ours
@@ -21,7 +24,14 @@ pub struct Line {
 impl Line {
     pub fn new(port: UsbSerialJtag<'static, Blocking>) -> Self {
         let (ear, mouth) = port.split();
-        Self { ear, mouth, held: [0; LONGEST], length: 0, lost: false, waiting: Vec::with_capacity(WAITS) }
+        Self {
+            ear,
+            mouth,
+            held: [0; LONGEST],
+            length: 0,
+            lost: false,
+            waiting: Vec::with_capacity(WAITS),
+        }
     }
     /// Takes what came in since the last time
     pub fn take(&mut self, butler: &mut Butler, mut asked: impl FnMut(&mut Self)) {
@@ -36,7 +46,10 @@ impl Line {
             for &byte in &some[..count] {
                 match byte {
                     b'\n' | b'\r' => {
-                        let (length, lost) = (core::mem::take(&mut self.length), core::mem::take(&mut self.lost));
+                        let (length, lost) = (
+                            core::mem::take(&mut self.length),
+                            core::mem::take(&mut self.lost),
+                        );
                         if length == 0 || lost {
                             continue;
                         }

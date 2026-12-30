@@ -31,7 +31,13 @@ pub fn flat(path: &str) -> Vec<P> {
             (b'M' | b'L', 2) => points.push((held[0], held[1])),
             (b'H', 1) => points.push((held[0], last.1)),
             (b'V', 1) => points.push((last.0, held[0])),
-            (b'C', 6) => curve(&mut points, last, (held[0], held[1]), (held[2], held[3]), (held[4], held[5])),
+            (b'C', 6) => curve(
+                &mut points,
+                last,
+                (held[0], held[1]),
+                (held[2], held[3]),
+                (held[4], held[5]),
+            ),
             _ => continue,
         }
         held.clear();
@@ -46,7 +52,10 @@ pub fn curve(points: &mut Vec<P>, a: P, b: P, c: P, d: P) {
         let t = i as f32 / STEPS as f32;
         let w = 1.0 - t;
         let (p, q, r, s) = (w * w * w, 3.0 * w * w * t, 3.0 * w * t * t, t * t * t);
-        points.push((p * a.0 + q * b.0 + r * c.0 + s * d.0, p * a.1 + q * b.1 + r * c.1 + s * d.1));
+        points.push((
+            p * a.0 + q * b.0 + r * c.0 + s * d.0,
+            p * a.1 + q * b.1 + r * c.1 + s * d.1,
+        ));
     }
 }
 
@@ -66,7 +75,10 @@ pub fn even(path: &str, count: usize) -> Vec<P> {
                 k += 1;
             }
             let t = (s - at[k]) / (at[k + 1] - at[k]).max(1e-6);
-            (mix(line[k].0, line[k + 1].0, t), mix(line[k].1, line[k + 1].1, t))
+            (
+                mix(line[k].0, line[k + 1].0, t),
+                mix(line[k].1, line[k + 1].1, t),
+            )
         })
         .collect()
 }

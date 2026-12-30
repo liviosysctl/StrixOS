@@ -51,7 +51,10 @@ fn moustache(to: &mut Sheet, form: &Form, at: &Pose, map: Map) {
             let (x, y) = if at.curl != 0.0 && x < 66.0 {
                 let a = at.curl * pow((66.0 - x) / 29.0, 1.4);
                 let (cx, cy, dx, dy) = (62.0, 158.0, x - 62.0, y - 158.0);
-                (cx + dx * cos(a) - dy * sin(a), cy + dx * sin(a) + dy * cos(a))
+                (
+                    cx + dx * cos(a) - dy * sin(a),
+                    cy + dx * sin(a) + dy * cos(a),
+                )
             } else {
                 (x, y)
             };
@@ -72,27 +75,48 @@ pub struct Lens {
 
 /// The butler as he holds himself. `lids` are those of the left and of the right eye, apart, as the points are mixed
 /// from an open eye and a shut one
-pub fn butler(to: &mut Sheet, form: &Form, at: &Pose, lids: [f32; 2], lens: Option<Lens>, cards: &Band) {
-    to.stand(Stance { side: at.side, down: at.down, turn: at.turn, high: at.high });
+pub fn butler(
+    to: &mut Sheet,
+    form: &Form,
+    at: &Pose,
+    lids: [f32; 2],
+    lens: Option<Lens>,
+    cards: &Band,
+) {
+    to.stand(Stance {
+        side: at.side,
+        down: at.down,
+        turn: at.turn,
+        high: at.high,
+    });
     let (c, s) = (cos(at.hat_turn), sin(at.hat_turn));
     // Tipped, the hat turns on its brim; thrown, around its own middle
     let thrown = unit((at.hat_up - 16.0) / 20.0);
     let pivot = mix(95.0, 62.0, thrown);
     let worn = |p: P| {
         let (x, y) = (p.0 - 100.0, p.1 - pivot);
-        (100.0 + at.hat_side + x * c - y * s, pivot - at.hat_up + x * s + y * c)
+        (
+            100.0 + at.hat_side + x * c - y * s,
+            pivot - at.hat_up + x * s + y * c,
+        )
     };
     let low = at.hat_up < 0.0;
     let put_on = |to: &mut Sheet| {
         if low {
-            to.stroke(Paint::Cut, 8.0, |pen| pen.closed(form.hat_over.iter().map(|p| worn(*p))));
-            to.fill(Paint::Cut, |pen| pen.closed(form.hat_over.iter().map(|p| worn(*p))));
+            to.stroke(Paint::Cut, 8.0, |pen| {
+                pen.closed(form.hat_over.iter().map(|p| worn(*p)))
+            });
+            to.fill(Paint::Cut, |pen| {
+                pen.closed(form.hat_over.iter().map(|p| worn(*p)))
+            });
         }
         for (i, piece) in form.hat.iter().enumerate() {
             if i == 1 {
                 crate::props::tucked(to, cards, &worn);
             }
-            to.fill(piece.paint, |pen| both(pen, piece.line.iter().copied(), &worn));
+            to.fill(piece.paint, |pen| {
+                both(pen, piece.line.iter().copied(), &worn)
+            });
         }
     };
     if !low {
@@ -108,7 +132,10 @@ pub fn butler(to: &mut Sheet, form: &Form, at: &Pose, lids: [f32; 2], lens: Opti
         (x - 19.0 + 12.0 * f, y + 7.0 + 8.0 * f),
         (35.0 - 12.0 * f + w, 152.0 + 42.0 * f),
         (36.0 - 2.0 * f, 172.0 + 26.0 * f),
-        (mix(50.0, 100.0, at.watch), mix(192.0 + 4.0 * f, crate::scene::WATCH.1 - 43.0, at.watch)),
+        (
+            mix(50.0, 100.0, at.watch),
+            mix(192.0 + 4.0 * f, crate::scene::WATCH.1 - 43.0, at.watch),
+        ),
     ];
     let mut line = Vec::with_capacity(24);
     if let Some(lens) = lens {
@@ -116,28 +143,65 @@ pub fn butler(to: &mut Sheet, form: &Form, at: &Pose, lids: [f32; 2], lens: Opti
         let a = atan2(192.0 - y, 50.0 - x);
         let from = (x + r * cos(a), y + r * sin(a));
         let e = unit(at.seek);
-        let slack = [from, (mix(from.0, 50.0, 0.3), mix(from.1, 192.0, 0.45) + 14.0), (mix(from.0, 50.0, 0.7), 206.0), (50.0, 192.0)];
-        let p: Vec<P> = hangs.iter().zip(&slack).map(|(a, b)| between(*a, *b, e)).collect();
+        let slack = [
+            from,
+            (mix(from.0, 50.0, 0.3), mix(from.1, 192.0, 0.45) + 14.0),
+            (mix(from.0, 50.0, 0.7), 206.0),
+            (50.0, 192.0),
+        ];
+        let p: Vec<P> = hangs
+            .iter()
+            .zip(&slack)
+            .map(|(a, b)| between(*a, *b, e))
+            .collect();
         line.push(p[0]);
         curve(&mut line, p[0], p[1], p[2], p[3]);
     } else {
-        let end = if at.watch > 0.0 { (mix(36.0, 62.0, at.watch), mix(172.0, 196.0, at.watch)) } else { hangs[2] };
+        let end = if at.watch > 0.0 {
+            (mix(36.0, 62.0, at.watch), mix(172.0, 196.0, at.watch))
+        } else {
+            hangs[2]
+        };
         line.push(hangs[0]);
         curve(&mut line, hangs[0], hangs[1], end, hangs[3]);
     }
-    to.shape(Paint::Ink, 1.0, 2.4, lens.is_some(), |pen| pen.open(line.iter().map(|p| map(*p))));
+    to.shape(Paint::Ink, 1.0, 2.4, lens.is_some(), |pen| {
+        pen.open(line.iter().map(|p| map(*p)))
+    });
     let lidded = |to: &mut Sheet, x: f32, y: f32, r: f32, tilt: f32, lid: f32, brow: f32| {
-        to.fill(Paint::Ink, |pen| eye(pen, x + at.look_x, y + at.look_y, r, tilt, 0.3 + 0.75 * (at.wide + brow) - 1.15 * lid, map));
+        to.fill(Paint::Ink, |pen| {
+            eye(
+                pen,
+                x + at.look_x,
+                y + at.look_y,
+                r,
+                tilt,
+                0.3 + 0.75 * (at.wide + brow) - 1.15 * lid,
+                map,
+            )
+        });
     };
     if f < 0.05 && at.seek < 0.05 {
         to.fill(Paint::Cut, |pen| disc(pen, GLASS.0, GLASS.1, 23.0, map));
     }
-    lidded(to, GLASS.0, GLASS.1, 10.0 + 2.0 * f.max(unit(at.seek)), 0.1, lids[0], at.brow);
+    lidded(
+        to,
+        GLASS.0,
+        GLASS.1,
+        10.0 + 2.0 * f.max(unit(at.seek)),
+        0.1,
+        lids[0],
+        at.brow,
+    );
     if lens.is_none() {
         if at.fog > 0.01 {
             // What is behind it is hardly to be seen
-            to.tint(Paint::Cut, 0.85 * at.fog, |pen| disc(pen, x, y, r - 1.0, map));
-            to.tint(Paint::Ink, 0.42 * at.fog, |pen| disc(pen, x, y, r - 1.0, map));
+            to.tint(Paint::Cut, 0.85 * at.fog, |pen| {
+                disc(pen, x, y, r - 1.0, map)
+            });
+            to.tint(Paint::Ink, 0.42 * at.fog, |pen| {
+                disc(pen, x, y, r - 1.0, map)
+            });
         }
         to.stroke(Paint::Ink, 5.0, |pen| disc(pen, x, y, r, map));
     }
@@ -149,7 +213,9 @@ pub fn butler(to: &mut Sheet, form: &Form, at: &Pose, lids: [f32; 2], lens: Opti
         put_on(to);
     }
     if lens.is_some() {
-        to.shape(Paint::Accent, 1.0, 4.6, true, |pen| disc(pen, x, y, r, SAME));
+        to.shape(Paint::Accent, 1.0, 4.6, true, |pen| {
+            disc(pen, x, y, r, SAME)
+        });
     }
 }
 
@@ -163,7 +229,11 @@ fn glint(to: &mut Sheet, x: f32, y: f32, r: f32, at: f32, map: Map) {
         map((x + (middle - v / 4.0 + by).clamp(-most, most), y + v))
     };
     to.tint(Paint::Ink, sin(at * PI) * 0.75, |pen| {
-        pen.closed((0..=16).map(|i| edge(i, -3.09)).chain((0..=16).rev().map(|i| edge(i, 3.09))));
+        pen.closed(
+            (0..=16)
+                .map(|i| edge(i, -3.09))
+                .chain((0..=16).rev().map(|i| edge(i, 3.09))),
+        );
     });
 }
 

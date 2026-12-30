@@ -35,7 +35,12 @@ pub struct Stance {
     pub turn: f32,
     pub high: f32,
 }
-pub const UPRIGHT: Stance = Stance { side: 0.0, down: 0.0, turn: 0.0, high: 1.0 };
+pub const UPRIGHT: Stance = Stance {
+    side: 0.0,
+    down: 0.0,
+    turn: 0.0,
+    high: 1.0,
+};
 
 pub struct Sheet {
     pub edges: Vec<[f32; 4]>,
@@ -52,7 +57,13 @@ pub struct Pen<'a> {
 
 impl Default for Sheet {
     fn default() -> Self {
-        Self { edges: Vec::new(), shapes: Vec::new(), stance: UPRIGHT, turn: (1.0, 0.0), line: Vec::new() }
+        Self {
+            edges: Vec::new(),
+            shapes: Vec::new(),
+            stance: UPRIGHT,
+            turn: (1.0, 0.0),
+            line: Vec::new(),
+        }
     }
 }
 
@@ -69,7 +80,10 @@ impl Sheet {
     }
     pub fn place(&self, p: P) -> P {
         let (x, y, (c, s)) = (p.0 - 100.0, (p.1 - 170.0) * self.stance.high, self.turn);
-        (100.0 + self.stance.side + x * c - y * s, 170.0 + self.stance.down + x * s + y * c)
+        (
+            100.0 + self.stance.side + x * c - y * s,
+            170.0 + self.stance.down + x * s + y * c,
+        )
     }
     pub fn fill(&mut self, paint: Paint, draw: impl FnOnce(&mut Pen)) {
         self.shape(paint, 1.0, 0.0, false, draw);
@@ -80,7 +94,14 @@ impl Sheet {
     pub fn stroke(&mut self, paint: Paint, width: f32, draw: impl FnOnce(&mut Pen)) {
         self.shape(paint, 1.0, width, false, draw);
     }
-    pub fn shape(&mut self, paint: Paint, strength: f32, width: f32, over: bool, draw: impl FnOnce(&mut Pen)) {
+    pub fn shape(
+        &mut self,
+        paint: Paint,
+        strength: f32,
+        width: f32,
+        over: bool,
+        draw: impl FnOnce(&mut Pen),
+    ) {
         let from = self.edges.len();
         draw(&mut Pen { sheet: self });
         let to = self.edges.len();
@@ -115,9 +136,13 @@ impl Sheet {
         }
         let (mut low, mut high) = (f32::MAX, f32::MIN);
         for (a, b) in self.shapes.iter().zip(&other.shapes) {
-            let same = (a.paint, a.strength, a.width, a.over) == (b.paint, b.strength, b.width, b.over);
+            let same =
+                (a.paint, a.strength, a.width, a.over) == (b.paint, b.strength, b.width, b.over);
             if !same || self.edges[a.from..a.to] != other.edges[b.from..b.to] {
-                (low, high) = (low.min(a.low.1).min(b.low.1), high.max(a.high.1).max(b.high.1));
+                (low, high) = (
+                    low.min(a.low.1).min(b.low.1),
+                    high.max(a.high.1).max(b.high.1),
+                );
             }
         }
         (low, high)
@@ -138,7 +163,9 @@ impl Pen<'_> {
         line.clear();
         line.extend(points.map(|p| sheet.place(p)));
         for pair in line.windows(2) {
-            sheet.edges.push([pair[0].0, pair[0].1, pair[1].0, pair[1].1]);
+            sheet
+                .edges
+                .push([pair[0].0, pair[0].1, pair[1].0, pair[1].1]);
         }
         if closed && line.len() > 2 {
             let (a, b) = (line[line.len() - 1], line[0]);
