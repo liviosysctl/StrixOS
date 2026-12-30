@@ -1,10 +1,16 @@
 #!/bin/sh
 # Builds the firmware and writes it to the display: firmware/flash.sh [PORT]
+# Without PORT it takes the one board of Espressif there is; with several, or none, it writes nothing.
 # With `image OUT.bin` it writes a file instead, whole from address 0.
 set -e
 cd "$(dirname "$0")"
-port=${1:-$(ls /dev/ttyACM* 2>/dev/null | head -1)}
-export port file="${2:-}"
+port=${1:-} file=${2:-}
+if [ -z "$port" ]; then
+    set -- /dev/serial/by-id/*Espressif*
+    [ $# = 1 ] && [ -e "$1" ] || { echo "there is not exactly one board: say which port" >&2; exit 1; }
+    port=$1
+fi
+export port file
 exec nix develop .#chip -c sh -ec '
 cargo build --release
 E=target/xtensa-esp32s3-none-elf/release/strix-desk-firmware
